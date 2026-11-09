@@ -65,13 +65,13 @@ Use an `analysis.run` task after parsing, or point it directly at a project-rela
 
 | Operation ID | Function | Required user decisions |
 |---|---|---|
-| `xrd.peaks` | `analyze_xrd_peaks` | Peak thresholds; wavelength and `x_axis_kind` when d-spacing is requested |
+| `xrd.profile` | `analyze_xrd_peaks` | Peak thresholds; wavelength and `x_axis_kind` when d-spacing is requested |
 | `xas.xanes_normalization` | `normalize_xanes` | Energy/mu columns; pre/post-edge windows; explicit edge energy or search window |
 | `eis.screening_metrics` | `analyze_eis` | Canonical EIS spectrum input |
 | `eis.plot` | `plot_eis` | Canonical EIS spectrum; optional `.[eis]` dependencies |
-| `eis.fit_randles` | `fit_randles` | Explicit circuit, initial guesses and weighting; optional `.[eis]` dependencies |
+| `eis.equivalent_circuit_fit` | `fit_randles` | Explicit circuit, initial guesses and weighting; optional `.[eis]` dependencies |
 | `battery.cycle_metrics` | `analyze_battery_steps` | Cycle/mode/capacity mappings, charge/discharge labels and capacity unit |
-| `statistics.describe` | `summarize_table` | Value columns and any grouping/replicate semantics |
+| `statistics.descriptive` | `summarize_table` | Value columns and any grouping/replicate semantics |
 
 No operation is chosen automatically. The allowlist is enforced in Python; workflow JSON cannot import an arbitrary module or function. EIS fitting still requires the exact supported circuit and explicit initial guesses. Statistical independence is never inferred: use `replicate_kind: "independent"` only when that is scientifically justified.
 
