@@ -16,14 +16,19 @@ _BUILTIN_DESCRIPTORS = {
         "data_analysis.adapters.tabular",
         "TabularAdapter",
     ),
+    "stdlib.xrd-1d": (
+        "data_analysis.adapters.xrd",
+        "XrdAdapter",
+    ),
 }
 
 
 def list_adapter_descriptors() -> tuple[AdapterDescriptor, ...]:
     """Return descriptors for known built-ins without constructing adapters."""
     from data_analysis.adapters.tabular import TabularAdapter
+    from data_analysis.adapters.xrd import XrdAdapter
 
-    return (TabularAdapter.descriptor,)
+    return (TabularAdapter.descriptor, XrdAdapter.descriptor)
 
 
 def get_adapter(adapter_id: str) -> Any:
@@ -37,6 +42,10 @@ def get_adapter(adapter_id: str) -> Any:
         from data_analysis.adapters.tabular import TabularAdapter
 
         return TabularAdapter()
+    if module_name == "data_analysis.adapters.xrd" and class_name == "XrdAdapter":
+        from data_analysis.adapters.xrd import XrdAdapter
+
+        return XrdAdapter()
     raise RuntimeError(f"invalid built-in adapter registration for {adapter_id!r}")
 
 
