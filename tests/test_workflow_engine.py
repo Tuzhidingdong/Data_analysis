@@ -130,3 +130,27 @@ def test_workflow_requires_explicit_acceptance_of_partial_dependency(tmp_path: P
     result = engine.execute("partial-workflow", "run-007", tasks)
     assert result["tasks"]["partial"]["state"] == "partial"
     assert result["tasks"]["next"]["state"] == "skipped"
+
+
+def test_workflow_retry_preserves_attempt_history(tmp_path: Path):
+    calls = {"count": 0}
+
+    def flaky(context: TaskContext, config):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("first attempt fails")
+        (context.output_dir / "ok.txt").write_text("ok", encoding="utf-8")
+        return {"value": "ok"}
+
+    engine = WorkflowEngine(tmp_path, {"flaky": flaky})
+    task = WorkflowTask(task_id="retry-task", handler_id="flaky")
+    first = engine.execute("retry-workflow", "run-008", [task])
+    second = engine.execute("retry-workflow", "run-008", [task], resume=True)
+    assert first["tasks"]["retry-task"]["state"] == "failed"
+    assert second["tasks"]["retry-task"]["state"] == "succeeded"
+    assert [item["attempt"] for item in second["tasks"]["retry-task"]["attempts"]] == [1, 2]
+
+
+def test_workflow_rejects_path_like_task_ids(tmp_path: Path):
+    with pytest.raises(ValueError, match="safe filename"):
+        WorkflowTask(task_id="../escape", handler_id="write")
