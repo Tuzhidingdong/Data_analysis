@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/battery_metrics.schema.json",
+  "title": "Battery cycling metrics report",
+  "type": "object",
+  "required": ["schema_version", "analysis_run_id", "operation_id", "source_sha256", "cycle_count", "cycle_metrics", "configuration", "status"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "analysis_run_id": {"type": "string"},
+    "operation_id": {"const": "battery.cycle_metrics"},
+    "operation_version": {"type": "string"},
+    "source_artifact_ids": {"type": "array", "items": {"type": "string"}},
+    "source_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "input_row_count": {"type": "integer", "minimum": 0},
+    "matched_segment_count": {"type": "integer", "minimum": 0},
+    "cycle_count": {"type": "integer", "minimum": 0},
+    "complete_cycle_count": {"type": "integer", "minimum": 0},
+    "incomplete_cycle_count": {"type": "integer", "minimum": 0},
+    "unknown_mode_counts": {"type": "object"},
+    "configuration": {"type": "object"},
+    "cycle_metrics": {"type": "array", "items": {
+      "type": "object",
+      "required": ["cycle_id", "charge_capacity_mAh", "discharge_capacity_mAh", "coulombic_efficiency_percent", "status", "quality_flags"],
+      "properties": {
+        "cycle_id": {"type": "string"},
+        "source_order": {"type": "integer"},
+        "charge_capacity_mAh": {"type": ["number", "null"]},
+        "discharge_capacity_mAh": {"type": ["number", "null"]},
+        "coulombic_efficiency_percent": {"type": ["number", "null"]},
+        "charge_energy_mWh": {"type": ["number", "null"]},
+        "discharge_energy_mWh": {"type": ["number", "null"]},
+        "energy_efficiency_percent": {"type": ["number", "null"]},
+        "status": {"enum": ["complete", "incomplete"]},
+        "quality_flags": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    }},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "status": {"enum": ["completed", "partial"]}
+  },
+  "additionalProperties": true
+}
