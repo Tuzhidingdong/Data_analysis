@@ -97,6 +97,8 @@ def summarize_table(
         raise ValueError("replicate_kind must be unknown, technical or independent")
     if replicate_kind != "unknown" and not replicate_column:
         raise ValueError("replicate_column is required when replicate_kind is declared")
+    if units and (set(units) - set(value_columns) or any(not isinstance(unit, str) for unit in units.values())):
+        raise ValueError("units must map only selected value columns to string unit labels")
     if output_path == source_path or output_path == source_path.parent:
         raise ValueError("output directory must be separate from source file and its parent")
     if any(part.casefold() in {"raw", "original_received"} for part in output_path.parts):

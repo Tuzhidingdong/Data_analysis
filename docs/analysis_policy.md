@@ -82,3 +82,7 @@ Ask for observations, interpretation, alternative explanations, uncertainty and 
 The current battery.cycle_metrics implementation accepts normalized step/segment tables with explicit cycle/mode/capacity mapping. Capacity is taken from the final source-order record per segment. If multiple segments are present, their endpoints are summed only after an explicit additive-segment declaration. Current-time integration and automatic step classification are not implemented.
 
 Use da-evidence with --battery-json to package compact cycle trends. It reports first/last complete-cycle discharge capacity, capacity retention relative to the first complete cycle, efficiency summary statistics and a bounded deterministic sample of cycles. Do not send the full cycle table to an LLM by default.
+
+## 7. General descriptive statistics adapter
+
+The `statistics.descriptive` operation is implemented as `da-describe`. It performs streaming grouped summaries using Welford's algorithm and reports counts, missing/invalid values, means, sample standard deviations, standard errors, minima and maxima. Row observations are not assumed to be independent. Replicate-level summaries are only produced as independent units when the user explicitly supplies a replicate column and declares `replicate_kind=independent`. Hypothesis tests and confidence intervals are not included in this first implementation.

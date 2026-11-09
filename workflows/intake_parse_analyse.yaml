@@ -50,6 +50,12 @@ steps:
     model_required: false
     trigger: battery_cycling_data_with_explicit_column_and_mode_mapping
     outputs: [segment_endpoints, cycle_metrics, battery_metrics_report]
+  - id: descriptive_statistics
+    implementation: script
+    command: da-describe
+    model_required: false
+    trigger: user_requested_descriptive_statistics_or_registered_analysis_plan
+    outputs: [descriptive_statistics, statistics_summary]
   - id: build_evidence_package
     implementation: script
     command: da-evidence

@@ -61,16 +61,24 @@
     {
       "operation_id": "statistics.descriptive",
       "family": "statistics",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
-        "numeric_observations",
-        "grouping"
+        "normalized_table",
+        "explicit_value_columns",
+        "explicit_group_columns",
+        "optional_replicate_mapping"
       ],
       "outputs": [
-        "summary_statistics"
+        "observation_level_descriptive_statistics",
+        "optional_independent_replicate_statistics",
+        "statistics_summary"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "notes": [
+        "Rows are not assumed to be independent replicates",
+        "Independent replicate means are calculated only after explicit user declaration"
+      ]
     },
     {
       "operation_id": "statistics.inference",
