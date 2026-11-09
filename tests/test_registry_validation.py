@@ -37,3 +37,16 @@ def test_registry_schema_files_are_valid_json():
         schema = json.loads((root / name).read_text(encoding="utf-8"))
         assert schema["$schema"].endswith("2020-12/schema")
         assert schema["type"] == "object"
+
+
+def test_non_object_registry_root_is_reported_without_crashing(tmp_path: Path):
+    (tmp_path / "formats.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "readers.json").write_text(
+        json.dumps({"registry_version": "1.0.0", "readers": []}), encoding="utf-8"
+    )
+    (tmp_path / "operations.json").write_text(
+        json.dumps({"registry_version": "1.0.0", "operations": []}), encoding="utf-8"
+    )
+    result = validate_registry_directory(tmp_path)
+    assert result["valid"] is False
+    assert any("root must be a JSON object" in error for error in result["errors"])
