@@ -46,34 +46,81 @@ steps:
     policy: explicit_operations_only_no_silent_transforms
   - id: battery_cycle_metrics
     implementation: script
+    handler_id: analysis.run
+    operation_id: battery.cycle_metrics
     command: da-battery-metrics
     model_required: false
     trigger: battery_cycling_data_with_explicit_column_and_mode_mapping
     outputs: [segment_endpoints, cycle_metrics, battery_metrics_report]
   - id: descriptive_statistics
     implementation: script
+    handler_id: analysis.run
+    operation_id: statistics.descriptive
     command: da-describe
     model_required: false
     trigger: user_requested_descriptive_statistics_or_registered_analysis_plan
     outputs: [descriptive_statistics, statistics_summary]
-  - id: xrd_parse_and_peaks
+  - id: xrd_parse
     implementation: script
-    command: da-xrd
+    handler_id: adapter.parse
+    adapter_id: stdlib.xrd-1d
     model_required: false
-    trigger: detected_xrdml_xy_or_supported_vendor_xrd_binary
-    outputs: [normalized_scan_csv, scan_metadata, xrd_peak_report]
-  - id: xas_parse_and_normalize
+    trigger: detected_xrdml_or_generic_xy
+    outputs: [scan_csv_files, xrd_scan_metadata]
+  - id: xrd_peak_profile
     implementation: script
-    command: da-xas
+    handler_id: analysis.run
+    operation_id: xrd.profile
+    depends_on: [xrd_parse]
     model_required: false
-    trigger: xdi_spectrum_with_explicit_normalization_windows
-    outputs: [spectrum_csv, xdi_metadata, xanes_normalized_csv, xanes_normalization_report]
-  - id: eis_parse_metrics_and_fit
+    trigger: user_selected_peak_thresholds_and_optional_explicit_wavelength_axis_kind
+    outputs: [xrd_peak_table, xrd_peak_report]
+  - id: xas_parse_xdi
     implementation: script
-    command: da-eis
+    handler_id: adapter.parse
+    adapter_id: stdlib.xdi
+    model_required: false
+    trigger: detected_xdi_spectrum
+    outputs: [spectrum_csv, xdi_metadata]
+  - id: xas_normalize
+    implementation: script
+    handler_id: analysis.run
+    operation_id: xas.xanes_normalization
+    depends_on: [xas_parse_xdi]
+    model_required: false
+    trigger: user_supplied_energy_mu_columns_and_pre_post_edge_windows_and_edge_reference
+    outputs: [xanes_normalized_csv, xanes_normalization_report]
+  - id: eis_parse
+    implementation: script
+    handler_id: adapter.parse
+    adapter_id: stdlib.eis-table
     model_required: false
     trigger: detected_eis_table_with_explicit_column_units_and_sign_convention
-    outputs: [canonical_eis_spectrum, eis_parse_report, eis_metrics, optional_user_selected_circuit_fit]
+    outputs: [canonical_eis_spectrum, eis_parse_report]
+  - id: eis_screening_metrics
+    implementation: script
+    handler_id: analysis.run
+    operation_id: eis.screening_metrics
+    depends_on: [eis_parse]
+    model_required: false
+    trigger: user_selected_eis_screening_metrics
+    outputs: [eis_metrics]
+  - id: eis_plot
+    implementation: script
+    handler_id: analysis.run
+    operation_id: eis.plot
+    depends_on: [eis_parse]
+    model_required: false
+    trigger: user_requested_nyquist_bode_plots
+    outputs: [nyquist_png, bode_png, plot_report]
+  - id: eis_equivalent_circuit_fit
+    implementation: script
+    handler_id: analysis.run
+    operation_id: eis.equivalent_circuit_fit
+    depends_on: [eis_parse]
+    model_required: false
+    trigger: user_explicitly_selected_supported_circuit_and_initial_guesses
+    outputs: [fitted_parameters, residuals, fit_report]
   - id: cross_modal_link
     implementation: script
     command: da-crossmodal
