@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .inventory import detect_format
+from .inventory import _load_registry, detect_format
 
 SOURCE_CLASSES = {
     "instrument_raw", "instrument_export", "author_processed", "computational_output",
@@ -123,6 +123,8 @@ def register_inputs(
     artifact_dir = root / "registry" / "artifacts"
     event_path = root / "registry" / "events" / "events.jsonl"
     existing_hashes = _load_existing_hashes(artifact_dir)
+    registry_path = Path(__file__).resolve().parents[2] / "registries" / "formats.json"
+    format_registry = _load_registry(registry_path) if registry_path.is_file() else {}
     records = []
     failures = []
 
@@ -145,7 +147,7 @@ def register_inputs(
                 raise FileExistsError(destination)
             temporary.replace(destination)
             duplicate_of = existing_hashes.get(copied_hash)
-            detected = detect_format(original)
+            detected = detect_format(original, registry=format_registry)
             record = {
                 "schema_version": "1.0.0",
                 "artifact_id": artifact_id,

@@ -34,6 +34,10 @@ The registry spans tabular data, diffraction, spectroscopy, electrochemistry, th
 
 See:
 - .agents/skills/scientific-data-analysis/SKILL.md
+- docs/openreadout.md
+- schemas/observation.schema.json
+- schemas/decision.schema.json
+- workflows/intake_parse_analyse.yaml
 - docs/parsing_strategy.md
 - docs/analysis_policy.md
 - docs/architecture.md
@@ -82,7 +86,7 @@ research_project/
 
 ## Status boundary
 
-The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter and a content-addressed cache. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
+The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper and a content-addressed cache. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
 
 ## License
 

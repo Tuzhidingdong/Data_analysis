@@ -60,7 +60,10 @@
         "rigaku_ras",
         "rigaku_rasx"
       ],
-      "notes": "Reuse through a no-shell subprocess wrapper; preserve exit code, warnings and per-file status."
+      "notes": "Optional external executable; wrapper uses shell-free subprocess with JSON/JSONL and preserves exit status. Wrapper tests do not validate instrument format decoding.",
+      "wrapper_status": "implemented_optional_cli_wrapper",
+      "wrapper_path": "src/data_analysis/openreadout.py",
+      "validation_status": "wrapper_unit_tests_only_reader_formats_not_sample_validated"
     },
     {
       "reader_id": "quantized",

@@ -77,9 +77,16 @@ Maintain separate but linked records for:
 - Analysis run: an operation applied to specific input artifacts/datasets with parameters and outputs.
 - Decision: human-approved quality, eligibility, grouping, exclusion or use decisions.
 
-Do not flatten all entities into one giant table if that destroys sample, run, replicate, axis or provenance relationships. Use stable IDs and explicit links. Preserve original labels alongside normalized labels.
+Do not flatten all entities into one giant table if that destroys sample, run, replicate, axis or provenance relationships. Use stable IDs and explicit links. Preserve original labels alongside normalized labels. Keep observations, analysis runs and decisions as separate records. The observation schema carries exact source locators; the decision schema records author or pre-approved-rule authority and is append-only.
 
 For spectra and trajectories, store arrays in files suitable for numerical access, with metadata and source locators in JSON/JSONL. Do not serialize huge arrays into chat messages or oversized JSON records.
+
+### Tabular import safeguards
+
+- Preserve source cell strings and original units in the parsed table.
+- Do not infer decimal-comma convention solely from a delimiter. Report the pattern as a candidate and require explicit confirmation before converting it for numeric calculations.
+- Detect header presence conservatively and report uncertainty. Do not invent column labels as if they came from the source.
+- Record all irregular row widths and do not silently shift columns or discard overflow cells.
 
 ## 6. Deterministic data analysis
 
