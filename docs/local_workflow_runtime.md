@@ -64,17 +64,26 @@ The Python API accepts explicitly supplied handlers. A handler receives a `TaskC
 
     from data_analysis.core.workflow import WorkflowEngine, WorkflowTask
 
+    def parse_input(context, config):
+        value = {"metadata": {"row_count": 10}}
+        (context.output_dir / "parse.json").write_text(
+            '{"metadata": {"row_count": 10}}', encoding="utf-8"
+        )
+        return value
+
     def summarize(context, config):
         previous = context.dependencies["parse"]
         value = previous["metadata"]["row_count"]
         (context.output_dir / "summary.txt").write_text(str(value), encoding="utf-8")
         return {"row_count": value}
 
-    engine = WorkflowEngine("./research_project", {"summarize": summarize})
+    engine = WorkflowEngine(
+        "./research_project", {"parse-input": parse_input, "summarize": summarize}
+    )
     tasks = [
         WorkflowTask(
             task_id="parse",
-            handler_id="some.explicit.handler",
+            handler_id="parse-input",
             config={"source": "data/original_received/input.csv"},
         ),
         WorkflowTask(
