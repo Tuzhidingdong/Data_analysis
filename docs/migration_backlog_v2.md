@@ -26,6 +26,8 @@ Migrate by compatibility layers, not by replacing working scientific code. Every
 
 Priority: **P0**. No scientific algorithm replacement in this phase.
 
+**Progress (2026-11-09):** the first additive contract skeleton, three registry JSON Schema documents, standard-library structural registry validator, CLI entry point and CI validation step have been committed. Remaining work: execute tests in a runner-backed environment, decide whether to add full JSON Schema runtime validation to the dev extra, and wrap the first existing adapter behind the contracts.
+
 Create a small core/contracts (or equivalent) with versioned, typed structures:
 
 1. AdapterDescriptor: id, version, supported format IDs/variants, dependency requirements, capabilities, validation assurance and limitations.
