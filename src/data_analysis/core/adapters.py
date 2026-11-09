@@ -20,15 +20,25 @@ _BUILTIN_DESCRIPTORS = {
         "data_analysis.adapters.xrd",
         "XrdAdapter",
     ),
+    "stdlib.xdi": (
+        "data_analysis.adapters.xas",
+        "XasAdapter",
+    ),
+    "stdlib.eis-table": (
+        "data_analysis.adapters.eis",
+        "EisAdapter",
+    ),
 }
 
 
 def list_adapter_descriptors() -> tuple[AdapterDescriptor, ...]:
     """Return descriptors for known built-ins without constructing adapters."""
+    from data_analysis.adapters.eis import EisAdapter
     from data_analysis.adapters.tabular import TabularAdapter
+    from data_analysis.adapters.xas import XasAdapter
     from data_analysis.adapters.xrd import XrdAdapter
 
-    return (TabularAdapter.descriptor, XrdAdapter.descriptor)
+    return (TabularAdapter.descriptor, XrdAdapter.descriptor, XasAdapter.descriptor, EisAdapter.descriptor)
 
 
 def get_adapter(adapter_id: str) -> Any:
@@ -46,6 +56,14 @@ def get_adapter(adapter_id: str) -> Any:
         from data_analysis.adapters.xrd import XrdAdapter
 
         return XrdAdapter()
+    if module_name == "data_analysis.adapters.xas" and class_name == "XasAdapter":
+        from data_analysis.adapters.xas import XasAdapter
+
+        return XasAdapter()
+    if module_name == "data_analysis.adapters.eis" and class_name == "EisAdapter":
+        from data_analysis.adapters.eis import EisAdapter
+
+        return EisAdapter()
     raise RuntimeError(f"invalid built-in adapter registration for {adapter_id!r}")
 
 
