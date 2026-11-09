@@ -12,13 +12,13 @@ from data_analysis.core.workflow import TaskContext, WorkflowEngine, WorkflowTas
 
 WORKFLOW_CLI_VERSION = "1.1.0"
 ANALYSIS_OPERATION_VERSIONS = {
-    "xrd.peaks": "0.1.0",
+    "xrd.profile": "0.1.0",
     "xas.xanes_normalization": "0.1.0",
     "eis.screening_metrics": "0.1.0",
     "eis.plot": "0.1.0",
-    "eis.fit_randles": "0.1.0",
+    "eis.equivalent_circuit_fit": "0.1.0",
     "battery.cycle_metrics": "0.1.0",
-    "statistics.describe": "0.1.0",
+    "statistics.descriptive": "0.1.0",
 }
 
 
@@ -126,7 +126,7 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
     source_artifact_id = config.get("source_artifact_id")
 
     # The allowlist is intentionally explicit: workflow JSON cannot import arbitrary code.
-    if operation_id == "xrd.peaks":
+    if operation_id == "xrd.profile":
         from data_analysis.xrd import analyze_xrd_peaks
 
         report = analyze_xrd_peaks(source_path, output_dir, **parameters)
@@ -146,7 +146,7 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
         if parameters:
             raise ValueError("eis.plot takes no extra parameters")
         report = plot_eis(source_path, output_dir)
-    elif operation_id == "eis.fit_randles":
+    elif operation_id == "eis.equivalent_circuit_fit":
         from data_analysis.eis import fit_randles
 
         report = fit_randles(source_path, output_dir, **parameters)
@@ -156,7 +156,7 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
         report = analyze_battery_steps(
             source_path, output_dir, source_artifact_id=source_artifact_id, **parameters
         )
-    elif operation_id == "statistics.describe":
+    elif operation_id == "statistics.descriptive":
         from data_analysis.statistics import summarize_table
 
         report = summarize_table(
@@ -164,8 +164,8 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
         )
     else:
         supported = (
-            "xrd.peaks", "xas.xanes_normalization", "eis.screening_metrics",
-            "eis.plot", "eis.fit_randles", "battery.cycle_metrics", "statistics.describe",
+            "xrd.profile", "xas.xanes_normalization", "eis.screening_metrics",
+            "eis.plot", "eis.equivalent_circuit_fit", "battery.cycle_metrics", "statistics.descriptive",
         )
         raise KeyError(f"unknown analysis operation {operation_id!r}; supported: {', '.join(supported)}")
 
