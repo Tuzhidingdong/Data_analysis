@@ -117,7 +117,9 @@ Every numerical method must disclose assumptions, selected ranges, units, missin
 
 ## 7. LLM scientific synthesis
 
-Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset, battery, grouped-statistics, XRD peak, XANES edge and EIS summaries into a compact evidence JSON. It reads parser/analysis summary files, not raw numerical arrays; battery-cycle evidence is sampled and summarized with a bounded number of cycle points and statistic groups. Then build or enrich the evidence package with:
+For cross-modal comparison, use da-crossmodal only when the researcher provides a study manifest that explicitly maps each report to sample_id, condition_id and (where available) replicate_id. The linker associates compact XRD, XANES, EIS, battery and descriptive-statistics reports; it does not infer identity from filenames or numerical similarity. Missing replicate IDs remain unaligned. Feed the resulting cross_modal_evidence.json into da-evidence with --cross-modal-json. Interpret associations as evidence organization, not causality or statistical correlation. See docs/cross_modal_analysis.md.
+
+Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset, battery, grouped-statistics, XRD peak, XANES edge EIS and explicit cross-modal evidence summaries into a compact evidence JSON. It reads parser/analysis summary files, not raw numerical arrays; battery-cycle evidence is sampled and summarized with a bounded number of cycle points and statistic groups. Then build or enrich the evidence package with:
 - Task question and scientific context supplied by the user.
 - Dataset, sample, condition and replicate definitions.
 - Key statistics and comparison tables.

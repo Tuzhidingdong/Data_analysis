@@ -74,12 +74,18 @@ steps:
     model_required: false
     trigger: detected_eis_table_with_explicit_column_units_and_sign_convention
     outputs: [canonical_eis_spectrum, eis_parse_report, eis_metrics, optional_user_selected_circuit_fit]
+  - id: cross_modal_link
+    implementation: script
+    command: da-crossmodal
+    model_required: false
+    trigger: user_supplied_study_manifest_with_explicit_sample_condition_mapping
+    outputs: [cross_modal_evidence_json]
   - id: build_evidence_package
     implementation: script
     command: da-evidence
     model_required: false
     outputs: [compact_evidence_package]
-    may_include: [dataset_json, battery_json, statistics_json, xrd_json, xanes_json, eis_json]
+    may_include: [dataset_json, battery_json, statistics_json, xrd_json, xanes_json, eis_json, cross_modal_json]
   - id: scientific_synthesis
     implementation: agent
     model_required: conditional

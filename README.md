@@ -132,3 +132,44 @@ da-eis fit --input ./research_project/data/derived/eis/eis_spectrum.csv --output
 ```
 
 For generic data without recognizable headers, provide explicit column indices and the imaginary-component sign convention. Fit topology and initial values are always supplied by the researcher. See docs/eis_analysis.md.
+
+
+## Cross-modal evidence linking
+
+Cross-modal linking uses an author-supplied manifest. Each record must provide a report path, modality, sample ID and condition ID. A replicate ID is optional but, when supplied, is matched strictly. Missing replicate IDs are never treated as matched independent replicates.
+
+Example manifest:
+
+```json
+{
+  "schema_version": "1.0.0",
+  "study_id": "zinc-cell-study",
+  "records": [
+    {
+      "record_id": "sample1-xrd",
+      "modality": "xrd",
+      "report_path": "reports/sample1_xrd_peak_report.json",
+      "sample_id": "S1",
+      "condition_id": "cycled",
+      "replicate_id": "R1"
+    },
+    {
+      "record_id": "sample1-xanes",
+      "modality": "xanes",
+      "report_path": "reports/sample1_xanes_normalization.json",
+      "sample_id": "S1",
+      "condition_id": "cycled",
+      "replicate_id": "R1"
+    }
+  ]
+}
+```
+
+Run the deterministic linker, then optionally pass its compact result into the general evidence package:
+
+```bash
+da-crossmodal --manifest ./research_project/metadata/study_manifest.json --output ./research_project/results/cross_modal_evidence.json
+da-evidence --cross-modal-json ./research_project/results/cross_modal_evidence.json --question "Compare cross-modal evidence across conditions" --output ./research_project/results/cross_modal_package.json
+```
+
+The linker does not infer identities from filenames, does not correlate unmatched replicates and does not make causal claims. See docs/cross_modal_analysis.md.

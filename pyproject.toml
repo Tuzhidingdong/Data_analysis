@@ -28,6 +28,7 @@ da-describe = "data_analysis.statistics:main"
 da-xrd = "data_analysis.xrd:main"
 da-xas = "data_analysis.xas:main"
 da-eis = "data_analysis.eis:main"
+da-crossmodal = "data_analysis.crossmodal:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
