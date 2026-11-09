@@ -105,3 +105,32 @@ def test_workflow_spec_requires_known_handler(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="handler_id"):
         load_workflow_spec(spec)
+
+
+def test_workflow_spec_fingerprint_version_includes_adapter_and_operation_versions(tmp_path: Path):
+    from data_analysis.core.workflow_cli import load_workflow_spec
+
+    spec = tmp_path / "workflow.json"
+    spec.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "workflow_id": "version-test",
+                "tasks": [
+                    {
+                        "task_id": "stats",
+                        "handler_id": "analysis.run",
+                        "config": {
+                            "operation_id": "statistics.describe",
+                            "source": "data/original_received/results.csv",
+                            "parameters": {"value_columns": ["value"]},
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    _, tasks = load_workflow_spec(spec)
+    assert "workflow-cli@1.1.0" in tasks[0].handler_version
+    assert "statistics.describe@0.1.0" in tasks[0].handler_version
