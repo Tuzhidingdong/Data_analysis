@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis.evidence import build_evidence_package
+
+def _summary(path: Path, dataset_id: str, source_hash: str):
+    path.write_text(json.dumps({
+        "dataset_id": dataset_id,
+        "source_path": "/private/project/input.csv",
+        "source_sha256": source_hash,
+        "row_count": 4,
+        "delimiter": ",",
+        "has_header": True,
+        "columns": [
+            {"name": "potential_V", "non_empty": 4, "missing_count": 0, "numeric_fraction": 1.0,
+             "numeric_candidate": True, "minimum": 0.1, "maximum": 0.4, "mean": 0.25, "sample_std": 0.1}
+        ],
+        "warnings": []
+    }), encoding="utf-8")
+
+def test_evidence_package_omits_raw_rows_and_keeps_source_hash(tmp_path: Path):
+    summary = tmp_path / "dataset.json"
+    _summary(summary, "DS-1", "a" * 64)
+    package = build_evidence_package([summary], question="Compare the trend")
+    assert package["dataset_count"] == 1
+    dataset = package["datasets"][0]
+    assert dataset["source_sha256"] == "a" * 64
+    assert dataset["columns"][0]["mean"] == 0.25
+    assert "rows" not in dataset
+    assert "table.csv" not in json.dumps(package)
+
+def test_evidence_package_limits_columns_and_is_stably_identified(tmp_path: Path):
+    summary = tmp_path / "dataset.json"
+    _summary(summary, "DS-2", "b" * 64)
+    payload = json.loads(summary.read_text(encoding="utf-8"))
+    payload["columns"] = payload["columns"] * 5
+    summary.write_text(json.dumps(payload), encoding="utf-8")
+    first = build_evidence_package([summary], question="Q", max_columns_per_dataset=2)
+    second = build_evidence_package([summary], question="Q", max_columns_per_dataset=2)
+    assert first["evidence_package_id"] == second["evidence_package_id"]
+    assert first["datasets"][0]["column_count"] == 5
+    assert first["datasets"][0]["omitted_column_count"] == 3
+    assert len(first["datasets"][0]["columns"]) == 2
+
+def test_evidence_package_rejects_missing_or_invalid_summary(tmp_path: Path):
+    with pytest.raises(ValueError):
+        build_evidence_package([])
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError):
+        build_evidence_package([invalid])
