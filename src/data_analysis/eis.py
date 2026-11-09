@@ -82,7 +82,7 @@ def parse_eis(
     z_real_column: str | int | None = None,
     z_imag_column: str | int | None = None,
     delimiter: str | None = None, has_header: bool | None = None, skip_rows: int = 0,
-    frequency_unit: str = "Hz", impedance_unit: str = "ohm",
+    frequency_unit: str = "Hz", impedance_unit: str = "auto",
     imaginary_convention: str = "auto", source_artifact_id: str | None = None,
 ) -> dict[str, Any]:
     """Parse a headed EIS table or a headerless numeric table with explicit indices.
@@ -97,6 +97,9 @@ def parse_eis(
         raise ValueError("skip_rows cannot be negative")
     if frequency_unit not in _FREQUENCY_FACTORS:
         raise ValueError("frequency_unit must be Hz, kHz or mHz")
+    impedance_factors = {"ohm": 1.0, "kohm": 1e3, "mohm": 1e-3, "uohm": 1e-6}
+    if impedance_unit not in {"auto", *impedance_factors}:
+        raise ValueError("impedance_unit must be auto, ohm, kohm, mohm or uohm")
     if imaginary_convention not in {"auto", "imaginary", "negative_imaginary"}:
         raise ValueError("imaginary_convention must be auto, imaginary or negative_imaginary")
 
@@ -149,6 +152,20 @@ def parse_eis(
         raise ValueError("frequency, real and imaginary columns must be distinct")
 
     source_imag_label = labels[im_index] if is_header else ""
+    selected_impedance_unit = impedance_unit
+    if selected_impedance_unit == "auto":
+        unit_labels = " ".join([labels[re_index], labels[im_index]]).casefold()
+        if "kohm" in unit_labels or "k\u03a9" in unit_labels:
+            selected_impedance_unit = "kohm"
+        elif "mohm" in unit_labels or "m\u03a9" in unit_labels:
+            selected_impedance_unit = "mohm"
+        elif "uohm" in unit_labels or "\u03bc\u03a9" in unit_labels or "\u00b5\u03a9" in unit_labels:
+            selected_impedance_unit = "uohm"
+        elif "ohm" in unit_labels or "\u03a9" in unit_labels:
+            selected_impedance_unit = "ohm"
+        else:
+            raise ValueError("impedance unit is not declared in headers; provide impedance_unit explicitly")
+    impedance_factor = impedance_factors[selected_impedance_unit]
     if imaginary_convention == "auto":
         if not is_header:
             raise ValueError("headerless EIS data requires an explicit imaginary_convention")
@@ -170,12 +187,13 @@ def parse_eis(
         selected = [tokens[f_index], tokens[re_index], tokens[im_index]]
         if not all(_is_number(item) for item in selected):
             if data_started:
-                trailing_non_data_count += 1
+                trailing_non_data_count = len(data_records) - data_records.index((line_number, line))
+                break
             continue
         data_started = True
         frequency = float(selected[0]) * _FREQUENCY_FACTORS[frequency_unit]
-        z_real = float(selected[1])
-        z_imag = float(selected[2]) * sign_factor
+        z_real = float(selected[1]) * impedance_factor
+        z_imag = float(selected[2]) * sign_factor * impedance_factor
         if frequency <= 0:
             raise ValueError(f"frequency at source line {line_number} must be positive")
         rows.append({
@@ -216,7 +234,8 @@ def parse_eis(
             "z_imag": {"index": im_index, "label": labels[im_index]},
         },
         "frequency_unit_input": frequency_unit, "frequency_unit_canonical": "Hz",
-        "impedance_unit": impedance_unit, "imaginary_convention_input": convention_used,
+        "impedance_unit_input": selected_impedance_unit, "impedance_unit_canonical": "ohm",
+        "imaginary_convention_input": convention_used,
         "point_count": len(rows), "frequency_min_hz": min(frequencies), "frequency_max_hz": max(frequencies),
         "unique_frequency_count": unique_frequencies,
         "duplicate_frequency_count": len(frequencies) - unique_frequencies,
@@ -426,7 +445,7 @@ def main() -> int:
     parse.add_argument("--delimiter", choices=["tab", "comma", "semicolon", "whitespace"])
     parse.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
     parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["Hz", "kHz", "mHz"], default="Hz")
-    parse.add_argument("--impedance-unit", default="ohm")
+    parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm"], default="auto")
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")
     metrics.add_argument("--input", required=True, type=Path); metrics.add_argument("--output-dir", required=True, type=Path)
