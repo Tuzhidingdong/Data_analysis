@@ -31,6 +31,7 @@ da-eis = "data_analysis.eis:main"
 da-crossmodal = "data_analysis.crossmodal:main"
 da-validate-registries = "data_analysis.core.registry:main"
 da-list-adapters = "data_analysis.core.adapters:main"
+da-run-workflow = "data_analysis.core.workflow_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
