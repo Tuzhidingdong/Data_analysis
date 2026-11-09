@@ -1,0 +1,219 @@
+"""Deterministic inventory and conservative identification of research files."""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA_VERSION = "1.0.0"
+DEFAULT_IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache"}
+SIGNATURES = (
+    (b"%PDF-", "pdf_document"),
+    (b"CPYUA", "origin_opju"),
+    (b"CPYA", "origin_opj"),
+    (b"\x89HDF\r\n\x1a\n", "hdf5"),
+    (b"RAW1.01", "bruker_xrd_raw"),
+    (b"RAW4.00", "bruker_xrd_raw"),
+    (b"II*\x00", "tiff_image"),
+    (b"MM\x00*", "tiff_image"),
+    (b"PK\x03\x04", "zip_container_candidate"),
+)
+
+def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Hash a file with bounded memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def _load_registry(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("formats"), list):
+        raise ValueError(f"invalid format registry: {path}")
+    return payload
+
+def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Return a candidate format and confidence; never infer from an ambiguous suffix."""
+    registry = registry or {}
+    if header is None:
+        with path.open("rb") as stream:
+            header = stream.read(8192)
+    suffix = path.suffix.lower()
+    for magic, format_id in SIGNATURES:
+        if header.startswith(magic):
+            return {"format_id": format_id, "confidence": "content_signature", "method": "magic_bytes", "notes": []}
+
+    text_head = header.decode("utf-8-sig", errors="replace").lstrip()
+    if text_head.startswith("# XDI/"):
+        return {"format_id": "xdi", "confidence": "content_signature", "method": "text_header", "notes": []}
+    if "##JCAMP-DX=" in text_head or text_head.startswith("##TITLE="):
+        return {"format_id": "jcamp_dx", "confidence": "content_signature", "method": "text_header", "notes": []}
+
+    candidate = None
+    notes: list[str] = []
+    if suffix == ".xrdml":
+        candidate, notes = "panalytical_xrdml", ["XML structure must be validated"]
+    elif suffix == ".brml" and header.startswith(b"PK"):
+        candidate, notes = "bruker_brml", ["Container members must be validated"]
+    elif suffix == ".rasx" and header.startswith(b"PK"):
+        candidate, notes = "rigaku_rasx", ["Container members must be validated"]
+    elif suffix in {".xlsx", ".xlsm"} and header.startswith(b"PK"):
+        candidate = "excel_workbook"
+    elif suffix in {".h5", ".hdf5", ".nxs"}:
+        candidate, notes = "hdf5", ["HDF5/NeXus modality requires metadata inspection"]
+    elif suffix in {".csv", ".tsv", ".txt", ".dat", ".xy", ".xye"}:
+        candidate, notes = "delimited_text", ["Inspect delimiter, encoding, header, decimal convention and units"]
+    elif suffix == ".wdf":
+        candidate, notes = "renishaw_wdf", ["Validate WDF version and reader assurance"]
+    elif suffix in {".wip", ".wid"}:
+        candidate, notes = "witec_project", ["Validate project/data version and sidecars"]
+    elif suffix in {".opj", ".opju"}:
+        candidate, notes = "origin_opj" if suffix == ".opj" else "origin_opju", ["Expected Origin signature was not confirmed"]
+    elif suffix == ".raw":
+        return {"format_id": "ambiguous_raw", "confidence": "ambiguous", "method": "extension_only", "notes": ["RAW is used by unrelated instrument formats; require content/context"]}
+    elif suffix == ".spc":
+        return {"format_id": "galactic_spc", "confidence": "ambiguous", "method": "extension_only", "notes": ["Resolve spectroscopy/EPR variant from content and context"]}
+    elif suffix == ".prj":
+        return {"format_id": "athena_project_candidate", "confidence": "ambiguous", "method": "extension_only", "notes": ["PRJ is generic; confirm Athena content"]}
+    elif suffix in {".0", ".1", ".2", ".3"}:
+        return {"format_id": "numeric_extension_ambiguous", "confidence": "ambiguous", "method": "extension_only", "notes": ["Could be Bruker OPUS or unrelated file family"]}
+    elif suffix in {".tif", ".tiff"}:
+        candidate = "tiff_image"
+    elif suffix == ".pdf":
+        candidate = "pdf_document"
+    elif suffix in {".json", ".jsonl", ".ndjson"}:
+        candidate = "json_records"
+    elif suffix == ".xml":
+        candidate = "xml_records"
+    elif suffix in {".cif", ".mcif"}:
+        candidate = "cif"
+    elif suffix in {".xyz", ".extxyz"}:
+        candidate = "xyz"
+    elif suffix in {".mpt", ".dta"}:
+        notes = ["Vendor and version signature still required"]
+        candidate = "biologic_mpt" if suffix == ".mpt" else "gamry_dta"
+
+    if candidate:
+        registered = {entry.get("format_id"): entry for entry in registry.get("formats", [])}
+        status = registered.get(candidate, {}).get("adapter_status", "unregistered")
+        confidence = "extension_and_container" if notes and header.startswith(b"PK") else "extension_candidate"
+        return {"format_id": candidate, "confidence": confidence, "method": "extension_or_container", "adapter_status": status, "notes": notes}
+
+    return {"format_id": "unknown", "confidence": "unknown", "method": "none", "notes": ["No registered signature or safe extension candidate"]}
+
+def inventory_directory(
+    root: str | Path,
+    *,
+    registry_path: str | Path | None = None,
+    hash_files: bool = True,
+    ignored_dirs: Iterable[str] = DEFAULT_IGNORED_DIRS,
+    exclude_globs: Iterable[str] = (),
+    exclude_paths: Iterable[str | Path] = (),
+) -> list[dict[str, Any]]:
+    """Inventory recursively without following symlinks or modifying inputs."""
+    base = Path(root).expanduser().resolve()
+    if not base.is_dir():
+        raise NotADirectoryError(f"inventory root is not a directory: {base}")
+    registry = _load_registry(Path(registry_path)) if registry_path else {}
+    ignored = set(ignored_dirs)
+    patterns = tuple(exclude_globs)
+    excluded = {Path(p).expanduser().resolve() for p in exclude_paths}
+    records: list[dict[str, Any]] = []
+
+    for current, dirnames, filenames in os.walk(base, topdown=True, followlinks=False):
+        current_path = Path(current)
+        dirnames[:] = sorted(n for n in dirnames if n not in ignored and not (current_path / n).is_symlink())
+        for name in sorted(filenames):
+            path = current_path / name
+            relative = path.relative_to(base).as_posix()
+            if path.resolve(strict=False) in excluded or any(fnmatch.fnmatch(relative, p) for p in patterns):
+                continue
+            if path.is_symlink():
+                records.append({"schema_version": SCHEMA_VERSION, "artifact_id": None, "relative_path": relative,
+                                "kind": "symlink", "size_bytes": None, "sha256": None,
+                                "format": {"format_id": "not_read", "confidence": "not_applicable", "method": "symlink", "notes": ["Target not followed"]},
+                                "status": "SYMLINK_NOT_FOLLOWED"})
+                continue
+            try:
+                stat = path.stat()
+                if not path.is_file():
+                    continue
+                with path.open("rb") as stream:
+                    header = stream.read(8192)
+                fmt = detect_format(path, header, registry)
+                digest = sha256_file(path) if hash_files else None
+                records.append({"schema_version": SCHEMA_VERSION,
+                                "artifact_id": f"ART-{digest[:16]}" if digest else None,
+                                "relative_path": relative, "kind": "file", "size_bytes": stat.st_size,
+                                "modified_time": stat.st_mtime, "sha256": digest, "format": fmt,
+                                "status": "HASHED" if hash_files else "INVENTORIED"})
+            except OSError as exc:
+                records.append({"schema_version": SCHEMA_VERSION, "artifact_id": None, "relative_path": relative,
+                                "kind": "file", "size_bytes": None, "sha256": None,
+                                "format": {"format_id": "unknown", "confidence": "unknown", "method": "read_error", "notes": [str(exc)]},
+                                "status": "READ_ERROR"})
+
+    by_hash: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for record in records:
+        if record.get("sha256"):
+            by_hash[record["sha256"]].append(record)
+    for digest, group in by_hash.items():
+        if len(group) > 1:
+            canonical = sorted(group, key=lambda item: item["relative_path"])[0]
+            for duplicate in group:
+                duplicate["exact_duplicate_group"] = digest
+                duplicate["canonical_relative_path"] = canonical["relative_path"]
+
+    return sorted(records, key=lambda item: item["relative_path"])
+
+def write_jsonl(records: Iterable[dict[str, Any]], output: str | Path) -> Path:
+    target = Path(output).expanduser()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    with temporary.open("w", encoding="utf-8", newline="\n") as stream:
+        for record in records:
+            stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    temporary.replace(target)
+    return target
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--registry", type=Path, default=Path(__file__).resolve().parents[2] / "registries" / "formats.json")
+    parser.add_argument("--no-hash", action="store_true")
+    parser.add_argument("--exclude-dir", action="append", default=[])
+    parser.add_argument("--exclude-glob", action="append", default=[])
+    args = parser.parse_args()
+    root = args.root.expanduser().resolve()
+    output = args.output.expanduser().resolve()
+    try:
+        rel = output.relative_to(root)
+    except ValueError:
+        rel = None
+    if rel and any(part.lower() in {"raw", "original_received"} for part in rel.parts[:-1]):
+        parser.error("inventory output must not be written inside an original/raw directory")
+    if output.exists():
+        parser.error("refusing to overwrite an existing file; choose a new output path")
+    records = inventory_directory(root, registry_path=args.registry, hash_files=not args.no_hash,
+                                  ignored_dirs=DEFAULT_IGNORED_DIRS.union(args.exclude_dir),
+                                  exclude_globs=args.exclude_glob, exclude_paths=[output])
+    write_jsonl(records, output)
+    summary = {"root": str(root), "output": str(output), "files": len(records),
+               "hashed": sum(x["status"] == "HASHED" for x in records),
+               "ambiguous": sum(x.get("format", {}).get("confidence") == "ambiguous" for x in records),
+               "unknown": sum(x.get("format", {}).get("confidence") == "unknown" for x in records),
+               "read_errors": sum(x["status"] == "READ_ERROR" for x in records)}
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 1 if summary["read_errors"] else 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

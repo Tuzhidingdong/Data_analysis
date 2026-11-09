@@ -1,0 +1,141 @@
+---
+name: scientific-data-analysis
+description: Script-first intake, parsing, standardization, quality control and analysis of researcher-supplied experimental, computational and machine-learning data, with LLM-based scientific synthesis only after deterministic extraction.
+---
+
+# Scientific Data Analysis
+
+Use this Skill when a researcher asks to organize, parse, inspect, clean, compare, analyse, visualize or summarize experimental results, computational outputs, simulation trajectories or machine-learning results.
+
+This Skill is a data engineering and scientific analysis system. It is not a manuscript-writing agent and it must not autonomously perform research that the user has not performed.
+
+## 1. Default operating model
+
+**Scripts parse. Scripts calculate. LLMs reason over compact evidence.**
+
+Before using an LLM, ask whether the work can be performed by a deterministic script or an existing reader. If yes, use the script. LLM use is justified mainly for semantic mapping that cannot be safely inferred by code, cross-result scientific interpretation, explanation of contradictions, and planning an analysis that requires scientific judgment.
+
+Do not send full files, large arrays, full spectra, trajectories, microscopy pixels or repetitive calculation logs to an LLM. Send concise metadata, calculated summaries, selected source-linked ranges and explicit warnings.
+
+## 2. Scope and supported data families
+
+Consult registries/formats.json before routing. The intended coverage includes:
+
+- General tables and records: CSV, TSV, delimited text, Excel, JSON, JSONL, XML, YAML, HDF5/NeXus, NetCDF and database exports.
+- Diffraction and scattering: powder XRD, single-crystal/reciprocal-space data, instrument exports, diffraction images and total-scattering/PDF data.
+- Spectroscopy: FTIR/IR, Raman, UV-Vis/fluorescence, XPS, XANES/EXAFS/XAFS, NMR, EPR, mass spectrometry and related JCAMP/VAMAS formats.
+- Electrochemistry and batteries: CV, LSV, GCD, EIS, chronoamperometry/chronopotentiometry, cycling, rate capability, coulombic efficiency and capacity-retention tables.
+- Thermal analysis: TGA, DTG, DSC, STA and coupled gas-analysis exports.
+- Microscopy and imaging: optical, SEM, TEM, STEM, AFM, EDS/EDX, EBSD, tomography, hyperspectral maps and calibrated image-derived measurements.
+- Computational chemistry and materials: CP2K, VASP, Quantum ESPRESSO, ORCA, Gaussian, xTB, ASE/pymatgen structures, DFT outputs, charge/spin/density grids and calculated spectra.
+- Molecular simulation: LAMMPS, GROMACS, CP2K AIMD, XYZ, PDB, CIF, POSCAR/CONTCAR, DCD, XTC, TRR, NetCDF and H5MD trajectories.
+- Machine learning: training/evaluation logs, metrics, predictions, model metadata, checkpoints and structured outputs from MACE, DeepMD and other user-run workflows.
+- Documents and archives: method files, instrument reports, PDFs and supplementary tables when specifically requested. Page rendering/OCR is optional and task-scoped, never a mandatory step for every analysis.
+
+A registry entry may be planned or candidate only. Do not claim an adapter is implemented, installed, complete or validated unless the registry and test evidence support that status.
+
+## 3. Intake and preservation
+
+1. Confirm the active project root and task scope. Do not scan unrelated directories.
+2. Inventory recursively and compute SHA-256 in bounded memory. Do not follow symlinks by default.
+3. Preserve all supplied files in original_received. Keep the original relative path, filename, size, receipt context, hash, file family and sidecar relationships.
+4. Use source class separately from custody class. A previously processed author file is still original_as_received by this Skill.
+5. Record exact duplicates by hash, but retain every source location and record. Same filename or similar numeric values are not proof of duplication.
+6. Never modify source files. Write parser outputs and every later transformation into derived.
+7. Do not infer sample, batch, experimental condition or independent replicate from a path or filename without confirmation.
+
+Required independent states:
+- parse_status: not_attempted, parsed, partial, failed, unsupported, ambiguous.
+- quality_status: not_assessed, acceptable, acceptable_with_caveat, suspect, failed_qc, unreadable.
+- analysis_eligibility: not_assessed, eligible, eligible_with_caveat, ineligible, pending_author_decision.
+- use_status: undecided, candidate, used, not_used, pending_author_decision.
+
+## 4. Format detection and reader routing
+
+1. Check content signatures before extension hints. Read only a bounded header for initial identification.
+2. Compare candidates with registries/formats.json. Ambiguous extensions such as RAW, SPC, DAT, PRJ and numeric suffixes must not be treated as proof.
+3. Check registries/readers.json for reader status, supported capability, optional dependency and validation state.
+4. Prefer standard library or already-installed specialist tools. Batch compatible files through one process where supported.
+5. Never install Origin. Origin project readers remain optional; request a vendor-neutral export if no validated route is available.
+6. Use a vendor-neutral CSV/TSV/JCAMP/XDI/MZML/OME-TIFF or other appropriate export when proprietary decoding is unavailable.
+7. Preserve the reader's return code, warnings, detected variant, assurance level, undecoded fields, calibration state and metadata gaps.
+8. Do not reverse-engineer a proprietary binary format from an extension or a few bytes. Parser development needs known-good reference files and a comparison export.
+9. Route files with sidecars as a family when the format requires it. Never split or discard companion metadata silently.
+
+Use machine-readable stop statuses: UNSUPPORTED_FORMAT, AMBIGUOUS_FORMAT, CORRUPT_INPUT, INSUFFICIENT_METADATA and AUTHOR_DECISION_REQUIRED.
+
+## 5. Standardized data model
+
+Maintain separate but linked records for:
+
+- Artifact: one received or generated file, its custody, hash, format, path and provenance.
+- Dataset: one logical collection of measurements; it can span many files.
+- Sample: a physical or computational sample, with explicit aliases.
+- Experiment/run: a measurement or calculation execution.
+- Condition: controlled variables and their values/units.
+- Observation: an individual measurement, spectrum, image-derived value, calculated property or trajectory frame/series point.
+- Analysis run: an operation applied to specific input artifacts/datasets with parameters and outputs.
+- Decision: human-approved quality, eligibility, grouping, exclusion or use decisions.
+
+Do not flatten all entities into one giant table if that destroys sample, run, replicate, axis or provenance relationships. Use stable IDs and explicit links. Preserve original labels alongside normalized labels.
+
+For spectra and trajectories, store arrays in files suitable for numerical access, with metadata and source locators in JSON/JSONL. Do not serialize huge arrays into chat messages or oversized JSON records.
+
+## 6. Deterministic data analysis
+
+Use scripts and validated numerical libraries for:
+- Schema, dimensions, range and missingness checks.
+- Unit parsing and conversion, while preserving the supplied unit and conversion provenance.
+- Replicate grouping only when independence and sample identity are known.
+- Descriptive statistics, confidence intervals, tests, regression and uncertainty propagation.
+- Baseline correction, smoothing, denoising, peak detection/deconvolution and integration.
+- XRD peak/profile calculations, spectral comparisons, electrochemical calculations and battery metrics.
+- Molecular geometry, trajectory observables, RDF/MSD, energy/force summaries and model metric aggregation.
+- Image calibration and measurement, only when scale and acquisition metadata are available.
+- Plotting and table export with exact input IDs and analysis parameters.
+
+Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering, peak fitting or unit conversion merely because a method is common. Record each operation as a named analysis step. Keep pre- and post-operation data separately.
+
+Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable.
+
+## 7. LLM scientific synthesis
+
+Only after deterministic extraction/analysis, build a compact evidence package containing:
+- Task question and scientific context supplied by the user.
+- Dataset, sample, condition and replicate definitions.
+- Key statistics and comparison tables.
+- Selected values/ranges with source artifact IDs and source locators.
+- Analysis methods, parameters, units and software versions.
+- QC warnings, missing metadata, excluded items and unresolved decisions.
+- Links to generated tables/figures and provenance records.
+
+Ask the model to distinguish:
+1. Direct observation.
+2. Script-derived numerical result.
+3. Interpretation supported by those results.
+4. Alternative explanations or uncertainty.
+5. Hypothesis or proposed next analysis.
+
+Never ask an LLM to recreate numerical calculations from a large pasted array when code can calculate them. The LLM must not invent a measurement, instrument setting, sample identity, unit, statistical significance or mechanism.
+
+## 8. Cache and incremental updates
+
+Use a content-addressed cache key composed of source SHA-256, reader/adapter ID and version, parser configuration and schema version. A cache hit is valid only when every output still exists and its hash matches. Re-run only changed or invalidated inputs. A cache hit does not validate the science.
+
+## 9. Deliverables
+
+A completed task should report:
+- Scope and files processed.
+- Parse coverage: complete, partial, unsupported and ambiguous.
+- Dataset/sample/condition/replicate mapping, including unresolved links.
+- QC observations and author decisions still required.
+- Analysis methods and key numeric results.
+- Derived files and provenance references.
+- Scientific interpretation with uncertainty, when requested.
+- What was not processed and why.
+
+Do not force a manuscript draft or full project report when the user asked for one table, one dataset or one analysis.
+
+## 10. Optional deep inspection
+
+PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
