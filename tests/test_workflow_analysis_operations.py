@@ -217,5 +217,7 @@ def test_analysis_handler_rejects_undeclared_dependency_source(tmp_path: Path):
         "bad-dependency-source",
     )
     # A task cannot consume an output from a task it has not declared as a dependency.
-    result = run_workflow_spec(project, spec, "bad-source-01")
-    assert result["tasks"]["bad"]["state"] == "failed"
+    import pytest
+
+    with pytest.raises(ValueError, match="also be listed in depends_on"):
+        run_workflow_spec(project, spec, "bad-source-01")
