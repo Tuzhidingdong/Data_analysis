@@ -110,3 +110,51 @@ def test_battery_evidence_sampling_is_bounded(tmp_path: Path):
     assert report["cycle_count"] == 1000
     assert report["selected_cycles"][0]["cycle_id"] == "1"
     assert report["selected_cycles"][-1]["cycle_id"] == "1000"
+
+def _statistics_report(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "ST-ABC",
+        "operation_id": "statistics.descriptive",
+        "source_sha256": "e" * 64,
+        "input_row_count": 6,
+        "group_count": 2,
+        "groups": [
+            {"condition":"A","variables":[
+                {"variable":"capacity","unit":"mAh","observation_level":{"n_numeric":3,"mean":10,"sample_std":1,"standard_error":0.577,"missing_count":0,"invalid_count":0},
+                 "replicate_column":"replicate","replicate_kind":"independent","replicate_id_count":3,
+                 "independence_assessed":True,"statistical_unit":"independent_replicate_mean",
+                 "independent_replicate_summary":{"n_numeric":3,"mean":10,"sample_std":1,"standard_error":0.577}}
+            ]},
+            {"condition":"B","variables":[
+                {"variable":"capacity","unit":"mAh","observation_level":{"n_numeric":3,"mean":8,"sample_std":1,"standard_error":0.577,"missing_count":0,"invalid_count":0},
+                 "replicate_column":None,"replicate_kind":None,"replicate_id_count":0,
+                 "independence_assessed":False,"statistical_unit":"row_observation",
+                 "independent_replicate_summary":None}
+            ]}
+        ],
+        "warnings":["independence requires author input"]
+    }), encoding="utf-8")
+
+def test_evidence_package_includes_grouped_statistics_and_replicate_semantics(tmp_path: Path):
+    report = tmp_path / "statistics_summary.json"
+    _statistics_report(report)
+    package = build_evidence_package(statistics_reports=[report], question="Compare conditions")
+    assert package["statistics_report_count"] == 1
+    summary = package["statistics_reports"][0]
+    assert summary["group_count"] == 2
+    assert summary["groups"][0]["variables"][0]["independence_assessed"] is True
+    assert summary["groups"][1]["variables"][0]["independent_replicate_summary"] is None
+
+def test_statistics_evidence_sampling_is_bounded(tmp_path: Path):
+    report = tmp_path / "statistics_summary.json"
+    _statistics_report(report)
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    payload["groups"] = [
+        {"group":str(i),"variables":[]} for i in range(1000)
+    ]
+    payload["group_count"] = 1000
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    package = build_evidence_package(statistics_reports=[report], max_groups_per_statistics_report=10)
+    compact = package["statistics_reports"][0]
+    assert len(compact["groups"]) == 10
+    assert compact["omitted_group_count"] == 990

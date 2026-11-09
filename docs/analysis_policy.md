@@ -86,3 +86,7 @@ Use da-evidence with --battery-json to package compact cycle trends. It reports 
 ## 7. General descriptive statistics adapter
 
 The `statistics.descriptive` operation is implemented as `da-describe`. It performs streaming grouped summaries using Welford's algorithm and reports counts, missing/invalid values, means, sample standard deviations, standard errors, minima and maxima. Row observations are not assumed to be independent. Replicate-level summaries are only produced as independent units when the user explicitly supplies a replicate column and declares `replicate_kind=independent`. Hypothesis tests and confidence intervals are not included in this first implementation.
+
+## 8. Evidence packaging for descriptive statistics
+
+The evidence package can include `statistics_summary.json` using `da-evidence --statistics-json`. It carries group labels, observation-level descriptive statistics and the explicit replicate classification. Large row-level tables are omitted and group sampling is bounded. The model must not convert row counts into independent sample sizes when the input report marks replicate identity unknown or technical.

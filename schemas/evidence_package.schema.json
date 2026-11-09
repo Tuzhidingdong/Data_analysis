@@ -10,6 +10,8 @@
     "datasets",
     "battery_report_count",
     "battery_reports",
+    "statistics_report_count",
+    "statistics_reports",
     "interpretation_rules",
     "omission_policy"
   ],
@@ -246,6 +248,74 @@
         },
         "additionalProperties": true
       }
+    },
+    "statistics_report_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statistics_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "source_sha256",
+          "summary_sha256",
+          "group_count",
+          "groups"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "const": "statistics.descriptive"
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "input_row_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "group_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "omitted_group_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
@@ -262,6 +332,13 @@
         {
           "properties": {
             "battery_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "statistics_report_count": {
               "minimum": 1
             }
           }

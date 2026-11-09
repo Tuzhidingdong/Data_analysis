@@ -98,24 +98,74 @@ def _load_battery_evidence(path: Path, max_cycles: int = 40) -> dict[str, Any]:
         ],
     }
 
+def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {"analysis_run_id", "operation_id", "source_sha256", "groups"}
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported descriptive-statistics report: {path}")
+    if report.get("operation_id") != "statistics.descriptive":
+        raise ValueError(f"unsupported statistics operation report: {path}")
+    groups = report["groups"]
+    selected_indices = list(range(len(groups)))
+    if len(selected_indices) > max_groups:
+        selected_indices = sorted({round(i * (len(groups) - 1) / (max_groups - 1)) for i in range(max_groups)}) if max_groups > 1 else [0]
+    compact_groups = []
+    for index in selected_indices:
+        group = groups[index]
+        labels = {key: value for key, value in group.items() if key != "variables"}
+        variables = []
+        for item in group.get("variables", []):
+            variables.append({
+                "variable": item.get("variable"),
+                "unit": item.get("unit"),
+                "observation_level": item.get("observation_level"),
+                "replicate_column": item.get("replicate_column"),
+                "replicate_kind": item.get("replicate_kind"),
+                "replicate_id_count": item.get("replicate_id_count"),
+                "independence_assessed": item.get("independence_assessed", False),
+                "statistical_unit": item.get("statistical_unit"),
+                "independent_replicate_summary": item.get("independent_replicate_summary"),
+            })
+        compact_groups.append({**labels, "variables": variables})
+    return {
+        "analysis_run_id": report["analysis_run_id"],
+        "operation_id": report["operation_id"],
+        "source_artifact_ids": report.get("source_artifact_ids", []),
+        "source_sha256": report["source_sha256"],
+        "summary_sha256": _sha256_file(path),
+        "input_row_count": report.get("input_row_count"),
+        "group_count": report.get("group_count", len(groups)),
+        "omitted_group_count": max(0, len(groups) - len(compact_groups)),
+        "groups": compact_groups,
+        "warnings": report.get("warnings", []),
+        "notes": [
+            "Observation-level statistics describe rows and are not automatically independent replicates.",
+            "Independent replicate summaries appear only when the analysis report records an explicit independent-replicate declaration.",
+            "Raw observations are not included in this evidence package.",
+        ],
+    }
+
 def build_evidence_package(
     dataset_summaries: Sequence[str | Path] = (),
     *,
     battery_reports: Sequence[str | Path] = (),
+    statistics_reports: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
     max_cycles_per_battery_report: int = 40,
+    max_groups_per_statistics_report: int = 100,
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
-    if not dataset_summaries and not battery_reports:
-        raise ValueError("at least one dataset summary or battery report is required")
-    if max_cycles_per_battery_report < 1:
-        raise ValueError("max_cycles_per_battery_report must be positive")
+    if not dataset_summaries and not battery_reports and not statistics_reports:
+        raise ValueError("provide at least one dataset, battery or statistics report")
+    if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1:
+        raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
         raise ValueError("max_columns_per_dataset must be positive")
 
     datasets: list[dict[str, Any]] = []
     compact_battery_reports: list[dict[str, Any]] = []
+    compact_statistics_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -154,16 +204,21 @@ def build_evidence_package(
     for supplied in battery_reports:
         path = Path(supplied).expanduser().resolve()
         compact_battery_reports.append(_load_battery_evidence(path, max_cycles_per_battery_report))
+    for supplied in statistics_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_statistics_reports.append(_load_statistics_evidence(path, max_groups_per_statistics_report))
 
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports]),
-        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports]),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
+        "statistics_analysis_ids": sorted(item["analysis_run_id"] for item in compact_statistics_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
         "max_cycles_per_battery_report": max_cycles_per_battery_report,
+        "max_groups_per_statistics_report": max_groups_per_statistics_report,
     }
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {
@@ -175,6 +230,8 @@ def build_evidence_package(
         "datasets": datasets,
         "battery_report_count": len(compact_battery_reports),
         "battery_reports": compact_battery_reports,
+        "statistics_report_count": len(compact_statistics_reports),
+        "statistics_reports": compact_statistics_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -190,19 +247,24 @@ def main() -> int:
                         help="parser-generated dataset.json; may be repeated")
     parser.add_argument("--battery-json", action="append", default=[], type=Path,
                         help="da-battery-metrics battery_metrics.json; may be repeated")
+    parser.add_argument("--statistics-json", action="append", default=[], type=Path,
+                        help="da-describe statistics_summary.json; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
     parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
+    parser.add_argument("--max-groups-per-statistics-report", type=int, default=100)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not args.dataset_json and not args.battery_json:
-        parser.error("provide at least one --dataset-json or --battery-json")
+    if not args.dataset_json and not args.battery_json and not args.statistics_json:
+        parser.error("provide at least one --dataset-json, --battery-json or --statistics-json")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
+        statistics_reports=args.statistics_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
         max_cycles_per_battery_report=args.max_cycles_per_battery_report,
+        max_groups_per_statistics_report=args.max_groups_per_statistics_report,
     )
     output = args.output.expanduser().resolve()
     if output.exists():
