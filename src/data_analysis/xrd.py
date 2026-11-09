@@ -372,22 +372,32 @@ def analyze_xrd_peaks(
     source: str | Path,
     output_dir: str | Path,
     *,
-    x_column: int = 0,
-    y_column: int = 1,
+    x_column: int | str = 0,
+    y_column: int | str = 1,
     delimiter: str | None = None,
+    has_header: bool | None = None,
     min_height: float | None = None,
     min_prominence: float = 0.0,
     min_distance_points: int = 1,
     prominence_window_points: int = 20,
     wavelength_angstrom: float | None = None,
+    x_axis_kind: str = "unknown",
 ) -> dict[str, Any]:
-    """Detect simple local maxima without smoothing or global background subtraction."""
+    """Detect pointwise local maxima without smoothing or global background subtraction."""
     path = Path(source).expanduser().resolve()
     if min_prominence < 0 or min_distance_points < 1 or prominence_window_points < 1:
         raise ValueError("prominence must be >=0 and point windows/distances must be positive")
     if wavelength_angstrom is not None and not (math.isfinite(wavelength_angstrom) and wavelength_angstrom > 0):
         raise ValueError("wavelength_angstrom must be finite and positive")
-    parsed = parse_xy(path, delimiter=delimiter, has_header=True, x_column=x_column, y_column=y_column)
+    if x_axis_kind not in {"unknown", "two_theta", "other"}:
+        raise ValueError("x_axis_kind must be unknown, two_theta or other")
+    if x_axis_kind == "two_theta" and wavelength_angstrom is not None and wavelength_angstrom <= 0:
+        raise ValueError("wavelength_angstrom must be positive for d-spacing")
+
+    parsed = parse_xy(
+        path, delimiter=delimiter, has_header=has_header,
+        x_column=x_column, y_column=y_column,
+    )
     x, y = parsed["x_values"], parsed["y_values"]
     candidates = []
     for index in range(1, len(y) - 1):
@@ -397,13 +407,13 @@ def analyze_xrd_peaks(
         hi = min(len(y), index + prominence_window_points + 1)
         left_min_index = min(range(lo, index + 1), key=lambda j: y[j])
         right_min_index = min(range(index, hi), key=lambda j: y[j])
-        base = max(y[left_min_index], y[right_min_index])
-        prominence = y[index] - base
+        baseline = max(y[left_min_index], y[right_min_index])
+        prominence = y[index] - baseline
         if min_height is not None and y[index] < min_height:
             continue
         if prominence < min_prominence or prominence <= 0:
             continue
-        half_level = base + prominence / 2.0
+        half_level = baseline + prominence / 2.0
         left_cross = None
         for j in range(index - 1, lo - 1, -1):
             if y[j] <= half_level <= y[j + 1]:
@@ -414,29 +424,33 @@ def analyze_xrd_peaks(
             if y[j] >= half_level >= y[j + 1]:
                 right_cross = _interp_crossing(x[j], y[j], x[j + 1], y[j + 1], half_level)
                 break
-        fwhm = right_cross - left_cross if left_cross is not None and right_cross is not None else None
+        fwhm_x = right_cross - left_cross if left_cross is not None and right_cross is not None else None
 
-        # Integrate the positive signal above a constant local trough baseline
-        # between interpolated half-prominence crossings (a screening metric).
-        area = None
+        # Screening integral above the local trough baseline between half-height crossings.
+        area_x = None
         if left_cross is not None and right_cross is not None:
-            segment_x = [left_cross] + [x[j] for j in range(index - 1, index + 2) if left_cross < x[j] < right_cross] + [right_cross]
-            segment_y = [half_level] + [max(base, y[j]) for j in range(index - 1, index + 2) if left_cross < x[j] < right_cross] + [half_level]
-            area = sum((segment_x[k + 1] - segment_x[k]) *
-                       ((segment_y[k] - base) + (segment_y[k + 1] - base)) / 2.0
-                       for k in range(len(segment_x) - 1))
-        two_theta = x[index]
+            interior = [j for j in range(len(x)) if left_cross < x[j] < right_cross]
+            segment_x = [left_cross] + [x[j] for j in interior] + [right_cross]
+            segment_y = [half_level] + [max(baseline, y[j]) for j in interior] + [half_level]
+            area_x = sum(
+                (segment_x[k + 1] - segment_x[k])
+                * ((segment_y[k] - baseline) + (segment_y[k + 1] - baseline)) / 2.0
+                for k in range(len(segment_x) - 1)
+            )
+
+        x_position = x[index]
         d_spacing = None
-        if wavelength_angstrom is not None and 0 < two_theta < 180:
-            d_spacing = wavelength_angstrom / (2.0 * math.sin(math.radians(two_theta / 2.0)))
+        if x_axis_kind == "two_theta" and wavelength_angstrom is not None and 0 < x_position < 180:
+            d_spacing = wavelength_angstrom / (2.0 * math.sin(math.radians(x_position / 2.0)))
         candidates.append({
             "point_index": index,
-            "two_theta": two_theta,
+            "x_position": x_position,
+            "x_axis_kind": x_axis_kind,
             "intensity": y[index],
-            "local_baseline": base,
+            "local_baseline": baseline,
             "prominence": prominence,
-            "fwhm_degree": fwhm,
-            "half_prominence_area_intensity_degree": area,
+            "fwhm_x": fwhm_x,
+            "half_prominence_area_intensity_x": area_x,
             "d_spacing_angstrom": d_spacing,
             "left_half_height_position": left_cross,
             "right_half_height_position": right_cross,
@@ -446,25 +460,36 @@ def analyze_xrd_peaks(
     for peak in sorted(candidates, key=lambda item: item["intensity"], reverse=True):
         if all(abs(peak["point_index"] - kept["point_index"]) >= min_distance_points for kept in selected):
             selected.append(peak)
-    selected.sort(key=lambda item: item["two_theta"])
+    selected.sort(key=lambda item: item["x_position"])
     output = _safe_output(output_dir, path)
     peak_csv = output / "xrd_peaks.csv"
     fields = list(selected[0].keys()) if selected else [
-        "point_index", "two_theta", "intensity", "local_baseline", "prominence",
-        "fwhm_degree", "half_prominence_area_intensity_degree", "d_spacing_angstrom",
+        "point_index", "x_position", "x_axis_kind", "intensity", "local_baseline", "prominence",
+        "fwhm_x", "half_prominence_area_intensity_x", "d_spacing_angstrom",
         "left_half_height_position", "right_half_height_position"
     ]
     with peak_csv.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(selected)
+    config = {
+        "min_height": min_height,
+        "min_prominence": min_prominence,
+        "min_distance_points": min_distance_points,
+        "prominence_window_points": prominence_window_points,
+        "wavelength_angstrom": wavelength_angstrom,
+        "x_axis_kind": x_axis_kind,
+        "has_header": has_header,
+        "x_column": x_column,
+        "y_column": y_column,
+        "smoothing": "none",
+        "global_background_subtraction": "none",
+    }
     report = {
         "schema_version": "1.0.0",
         "analysis_run_id": "XRD-" + hashlib.sha256(
-            json.dumps({"source_sha256": parsed["source_sha256"], "min_height": min_height,
-                        "min_prominence": min_prominence, "min_distance_points": min_distance_points,
-                        "prominence_window_points": prominence_window_points,
-                        "wavelength_angstrom": wavelength_angstrom}, sort_keys=True).encode()
+            json.dumps({"source_sha256": parsed["source_sha256"], "configuration": config},
+                       sort_keys=True, default=str).encode()
         ).hexdigest()[:16],
         "operation_id": "xrd.profile",
         "operation_version": "0.1.0",
@@ -472,13 +497,7 @@ def analyze_xrd_peaks(
         "source_path": str(path),
         "point_count": len(x),
         "peak_count": len(selected),
-        "configuration": {
-            "min_height": min_height, "min_prominence": min_prominence,
-            "min_distance_points": min_distance_points,
-            "prominence_window_points": prominence_window_points,
-            "wavelength_angstrom": wavelength_angstrom,
-            "smoothing": "none", "global_background_subtraction": "none",
-        },
+        "configuration": config,
         "peaks": selected,
         "peak_table_path": "xrd_peaks.csv",
         "output_hashes": {"xrd_peaks.csv": _sha256(peak_csv)},
@@ -486,12 +505,14 @@ def analyze_xrd_peaks(
             "Peak detection uses raw pointwise local maxima; noise can create false peaks.",
             "Prominence and FWHM use a local trough baseline, not a fitted diffraction background.",
             "Peak areas are screening integrals over half-prominence width, not whole-profile integrated intensities.",
-            "d-spacing assumes the x-axis is 2theta in degrees and the supplied wavelength is appropriate.",
+            "d-spacing is calculated only when x_axis_kind is explicitly two_theta and a wavelength is supplied.",
         ],
         "limitations": ["No phase identification, Rietveld refinement, crystallite-size estimation or strain analysis."],
         "status": "completed",
     }
-    (output / "xrd_peak_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output / "xrd_peak_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return report
 
 def _parse_range(value: str) -> tuple[float, float]:
@@ -516,6 +537,8 @@ def main() -> int:
     peaks.add_argument("--input", required=True, type=Path)
     peaks.add_argument("--output-dir", required=True, type=Path)
     peaks.add_argument("--delimiter", choices=[",", ";", "\t"])
+    peaks.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
+    peaks.add_argument("--x-axis-kind", choices=["unknown", "two_theta", "other"], default="unknown")
     peaks.add_argument("--min-height", type=float)
     peaks.add_argument("--min-prominence", type=float, default=0.0)
     peaks.add_argument("--min-distance-points", type=int, default=1)
@@ -537,10 +560,12 @@ def main() -> int:
         return 0
     result = analyze_xrd_peaks(
         args.input, args.output_dir, delimiter=args.delimiter,
+        has_header=None if args.has_header == "auto" else args.has_header == "yes",
         min_height=args.min_height, min_prominence=args.min_prominence,
         min_distance_points=args.min_distance_points,
         prominence_window_points=args.prominence_window_points,
         wavelength_angstrom=args.wavelength_angstrom,
+        x_axis_kind=args.x_axis_kind,
     )
     print(json.dumps({"peak_count": result["peak_count"], "analysis_run_id": result["analysis_run_id"]}, ensure_ascii=False))
     return 0

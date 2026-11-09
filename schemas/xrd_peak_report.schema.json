@@ -77,19 +77,19 @@
           "prominence": {
             "type": "number"
           },
-          "fwhm_degree": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
           "d_spacing_angstrom": {
             "type": [
               "number",
               "null"
             ]
           },
-          "half_prominence_area_intensity_degree": {
+          "fwhm_x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "half_prominence_area_intensity_x": {
             "type": [
               "number",
               "null"

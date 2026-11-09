@@ -78,8 +78,8 @@ def test_peak_detection_and_bragg_d_spacing(tmp_path: Path):
                                x_axis_kind="two_theta")
     assert report["peak_count"] == 1
     peak = report["peaks"][0]
-    assert peak["two_theta"] == pytest.approx(15.0, abs=0.06)
-    assert peak["fwhm_degree"] == pytest.approx(0.424, rel=0.2)
+    assert peak["x_position"] == pytest.approx(15.0, abs=0.06)
+    assert peak["fwhm_x"] == pytest.approx(0.424, rel=0.2)
     assert peak["d_spacing_angstrom"] == pytest.approx(5.91, rel=0.02)
 
 def test_peak_detection_does_not_write_inside_original_received(tmp_path: Path):
