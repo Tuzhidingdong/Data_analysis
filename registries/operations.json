@@ -439,6 +439,26 @@
         "No automatic circuit selection",
         "Only Randles RC and Randles CPE are supported initially"
       ]
+    },
+    {
+      "operation_id": "eis.plot",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum"
+      ],
+      "outputs": [
+        "nyquist_png",
+        "bode_png",
+        "plot_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Nyquist displays -Im(Z) without modifying source values",
+        "Bode display order is increasing frequency",
+        "No fitted overlay or correction is applied"
+      ]
     }
   ]
 }

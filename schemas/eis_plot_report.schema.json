@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EIS Nyquist and Bode plot report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "source_sha256",
+    "point_count",
+    "plot_files",
+    "output_hashes",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "analysis_run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "eis.plot"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "point_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "plot_files": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "nyquist.png",
+          "bode.png"
+        ]
+      }
+    },
+    "output_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "const": "completed"
+    }
+  },
+  "additionalProperties": true
+}
