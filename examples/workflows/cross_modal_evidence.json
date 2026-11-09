@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "workflow_id": "cross-modal-study-evidence",
+  "description": "Link existing XRD, XANES and EIS analysis reports using explicitly declared sample, condition and replicate identifiers.",
+  "tasks": [
+    {
+      "task_id": "link-study-modalities",
+      "handler_id": "analysis.run",
+      "config": {
+        "operation_id": "evidence.cross_modal_link",
+        "source": "manifests/study_manifest.json"
+      }
+    },
+    {
+      "task_id": "compact-evidence",
+      "handler_id": "analysis.run",
+      "depends_on": ["link-study-modalities"],
+      "config": {
+        "operation_id": "evidence.package",
+        "question": "Compare the linked experimental evidence while distinguishing association from causality.",
+        "reports": {
+          "cross_modal_reports": [
+            {
+              "task_id": "link-study-modalities",
+              "relative_path": "cross_modal_evidence.json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
