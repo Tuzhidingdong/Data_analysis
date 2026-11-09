@@ -51,6 +51,8 @@ See:
 - docs/parsing_strategy.md
 - docs/analysis_policy.md
 - docs/architecture.md
+- docs/architecture_redesign_v2.md (proposed target architecture; design only)
+- docs/external_ecosystem_evaluation_v2.md (third-party integration shortlist and due-diligence gates)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
