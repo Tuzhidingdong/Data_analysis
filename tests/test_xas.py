@@ -83,3 +83,28 @@ def test_xanes_requires_explicit_edge_reference(tmp_path: Path):
     with pytest.raises(ValueError, match="edge_energy or edge_search_range"):
         normalize_xanes(source, tmp_path / "out", energy_column="energy", mu_column="mu",
                         pre_edge_range=(1, 2), post_edge_range=(5, 6))
+
+def test_xanes_keV_input_is_converted_to_eV_before_fitting(tmp_path: Path):
+    source = tmp_path / "spectrum_keV.csv"
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["energy", "mu"])
+        for i in range(101):
+            energy_ev = 7000 + i
+            mu = 0.001 * (energy_ev - 7000) + 1.0 / (1.0 + math.exp(-(energy_ev - 7050) / 2.0))
+            writer.writerow([energy_ev / 1000.0, mu])
+    report = normalize_xanes(
+        source, tmp_path / "normalized",
+        energy_column="energy", mu_column="mu",
+        pre_edge_range=(7005, 7020), post_edge_range=(7080, 7095),
+        edge_search_range=(7040, 7060), energy_unit="keV",
+    )
+    assert report["input_energy_unit"] == "keV"
+    assert report["analysis_energy_unit"] == "eV"
+    assert report["edge_energy_eV"] == pytest.approx(7050, abs=1)
+
+def test_xdi_rejects_inconsistent_column_counts(tmp_path: Path):
+    source = tmp_path / "bad.xdi"
+    source.write_text("# XDI/1.0\n# Column.1: energy eV\n# Column.2: mu\n#///\n#---\n# energy mu\n7000 1\n7001 2 3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="expected"):
+        parse_xdi(source)
