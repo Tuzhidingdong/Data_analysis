@@ -132,7 +132,7 @@ def test_workflow_spec_fingerprint_version_includes_adapter_and_operation_versio
         encoding="utf-8",
     )
     _, tasks = load_workflow_spec(spec)
-    assert "workflow-cli@1.1.0" in tasks[0].handler_version
+    assert "workflow-cli@1.2.0" in tasks[0].handler_version
     assert "statistics.descriptive@0.1.0" in tasks[0].handler_version
 
 
