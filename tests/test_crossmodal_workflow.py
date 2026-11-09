@@ -65,3 +65,19 @@ def test_cross_modal_link_runs_as_a_workflow_operation(tmp_path: Path):
     assert report["groups"][0]["modalities_present"] == ["xanes", "xrd"]
     assert report["groups"][0]["replicate_alignment_asserted"] is True
     assert report["operation_id"] == "evidence.cross_modal_link"
+    original_report_hash = report["groups"][0]["records"][0]["report_sha256"]
+
+    # A report change must invalidate the cross-modal task even when the manifest is unchanged.
+    xrd_path = reports / "xrd.json"
+    changed_xrd = json.loads(xrd_path.read_text(encoding="utf-8"))
+    changed_xrd["peaks"][0]["intensity"] = 125.0
+    xrd_path.write_text(json.dumps(changed_xrd), encoding="utf-8")
+    resumed = run_workflow_spec(project, workflow, "cross-modal-001", resume=True)
+    assert resumed["summary"]["status"] == "succeeded"
+    refreshed = json.loads(report_path.read_text(encoding="utf-8"))
+    refreshed_hash = next(
+        item["report_sha256"]
+        for item in refreshed["groups"][0]["records"]
+        if item["record_id"] == "xrd-1"
+    )
+    assert refreshed_hash != original_report_hash
