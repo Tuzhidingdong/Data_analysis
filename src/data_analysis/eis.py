@@ -82,7 +82,7 @@ def parse_eis(
     z_real_column: str | int | None = None,
     z_imag_column: str | int | None = None,
     delimiter: str | None = None, has_header: bool | None = None, skip_rows: int = 0,
-    frequency_unit: str = "Hz", impedance_unit: str = "auto",
+    frequency_unit: str = "auto", impedance_unit: str = "auto",
     imaginary_convention: str = "auto", source_artifact_id: str | None = None,
 ) -> dict[str, Any]:
     """Parse a headed EIS table or a headerless numeric table with explicit indices.
@@ -95,8 +95,8 @@ def parse_eis(
         raise FileNotFoundError(path)
     if skip_rows < 0:
         raise ValueError("skip_rows cannot be negative")
-    if frequency_unit not in _FREQUENCY_FACTORS:
-        raise ValueError("frequency_unit must be Hz, kHz or mHz")
+    if frequency_unit not in {"auto", *_FREQUENCY_FACTORS}:
+        raise ValueError("frequency_unit must be auto, Hz, kHz or mHz")
     impedance_factors = {"ohm": 1.0, "kohm": 1e3, "mohm": 1e-3, "uohm": 1e-6, "megohm": 1e6}
     if impedance_unit not in {"auto", *impedance_factors}:
         raise ValueError("impedance_unit must be auto, ohm, kohm, mohm, uohm or megohm")
@@ -151,6 +151,20 @@ def parse_eis(
     if len({f_index, re_index, im_index}) != 3:
         raise ValueError("frequency, real and imaginary columns must be distinct")
 
+    selected_frequency_unit = frequency_unit
+    if selected_frequency_unit == "auto":
+        if not is_header:
+            raise ValueError("headerless EIS data requires an explicit frequency_unit")
+        frequency_label = labels[f_index]
+        if "kHz" in frequency_label:
+            selected_frequency_unit = "kHz"
+        elif "mHz" in frequency_label:
+            selected_frequency_unit = "mHz"
+        elif "Hz" in frequency_label or "hz" in frequency_label:
+            selected_frequency_unit = "Hz"
+        else:
+            raise ValueError("frequency unit is not declared in headers; provide frequency_unit explicitly")
+
     source_imag_label = labels[im_index] if is_header else ""
     selected_impedance_unit = impedance_unit
     if selected_impedance_unit == "auto":
@@ -193,7 +207,7 @@ def parse_eis(
                 break
             continue
         data_started = True
-        frequency = float(selected[0]) * _FREQUENCY_FACTORS[frequency_unit]
+        frequency = float(selected[0]) * _FREQUENCY_FACTORS[selected_frequency_unit]
         z_real = float(selected[1]) * impedance_factor
         z_imag = float(selected[2]) * sign_factor * impedance_factor
         if frequency <= 0:
@@ -235,7 +249,7 @@ def parse_eis(
             "z_real": {"index": re_index, "label": labels[re_index]},
             "z_imag": {"index": im_index, "label": labels[im_index]},
         },
-        "frequency_unit_input": frequency_unit, "frequency_unit_canonical": "Hz",
+        "frequency_unit_input": selected_frequency_unit, "frequency_unit_canonical": "Hz",
         "impedance_unit_input": selected_impedance_unit, "impedance_unit_canonical": "ohm",
         "imaginary_convention_input": convention_used,
         "point_count": len(rows), "frequency_min_hz": min(frequencies), "frequency_max_hz": max(frequencies),
@@ -536,7 +550,7 @@ def main() -> int:
     parse.add_argument("--frequency-column"); parse.add_argument("--z-real-column"); parse.add_argument("--z-imag-column")
     parse.add_argument("--delimiter", choices=["tab", "comma", "semicolon", "whitespace"])
     parse.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
-    parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["Hz", "kHz", "mHz"], default="Hz")
+    parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["auto", "Hz", "kHz", "mHz"], default="auto")
     parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm", "megohm"], default="auto")
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")

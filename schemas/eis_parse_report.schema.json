@@ -40,7 +40,12 @@
       ]
     },
     "frequency_unit_input": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "Hz",
+        "kHz",
+        "mHz"
+      ]
     },
     "frequency_unit_canonical": {
       "const": "Hz"

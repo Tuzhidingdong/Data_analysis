@@ -39,7 +39,7 @@ def test_headerless_input_requires_explicit_mapping_and_sign(tmp_path: Path):
     with pytest.raises(ValueError, match="explicit imaginary_convention"):
         parse_eis(source, tmp_path / "out", has_header=False, frequency_column=0, z_real_column=1, z_imag_column=2)
     result = parse_eis(source, tmp_path / "out2", has_header=False, frequency_column=0,
-                       z_real_column=1, z_imag_column=2, imaginary_convention="negative_imaginary")
+                       z_real_column=1, z_imag_column=2, imaginary_convention="negative_imaginary", frequency_unit="Hz")
     assert result["point_count"] == 3
 
 def test_parser_rejects_nonpositive_frequency_and_nonempty_output(tmp_path: Path):
@@ -117,3 +117,20 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
     assert report["plot_files"] == ["nyquist.png", "bode.png"]
     assert (tmp_path / "plots" / "nyquist.png").is_file()
     assert (tmp_path / "plots" / "bode.png").is_file()
+
+def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
+    source = tmp_path / "kilohertz.csv"
+    _write_xy(source, [(100, 1, -0.1), (10, 2, -0.2), (1, 3, -0.3)],
+              header=("Freq/kHz", "Re(Z)/Ohm", "Im(Z)/Ohm"))
+    report = parse_eis(source, tmp_path / "parsed")
+    assert report["frequency_unit_input"] == "kHz"
+    assert report["frequency_max_hz"] == pytest.approx(100000)
+
+def test_frequency_without_unit_label_requires_explicit_unit(tmp_path: Path):
+    source = tmp_path / "no_frequency_unit.csv"
+    _write_xy(source, [(100, 1, -0.1), (10, 2, -0.2), (1, 3, -0.3)],
+              header=("Frequency", "Re(Z)/Ohm", "Im(Z)/Ohm"))
+    with pytest.raises(ValueError, match="frequency unit is not declared"):
+        parse_eis(source, tmp_path / "bad")
+    report = parse_eis(source, tmp_path / "good", frequency_unit="Hz")
+    assert report["frequency_unit_input"] == "Hz"
