@@ -56,14 +56,13 @@ def _position_values(position_element: ET.Element, point_count: int) -> list[flo
     if common is not None:
         value = float(common)
         return [value] * point_count
-    list_nodes = _children(position_element, "listPositions")
-    if list_nodes:
-        listed = list_nodes[0]
-        values = _floats(listed.text)
-        if len(values) != point_count:
-            nested = [node.text.strip() for node in listed.iter()
-                      if node is not listed and node.text and node.text.strip()]
-            values = _floats(" ".join(nested))
+    listed = _first_text(position_element, ["listPositions"])
+    if listed is not None:
+        values = _floats(listed)
+        if len(values) == 1 and point_count > 1:
+            # Some schema variants wrap every point in a repeated child element.
+            nested = [x.text.strip() for x in _children(position_element, "pos") if x.text and x.text.strip()]
+            values = _floats(" ".join(nested)) if nested else values
         if len(values) != point_count:
             raise ValueError(f"XRDML listPositions has {len(values)} values, expected {point_count}")
         return values
@@ -305,84 +304,6 @@ def _safe_output(output_dir: str | Path, source: Path) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     return output
 
-def _parse_openreadout_xrd(path: Path) -> dict[str, Any]:
-    """Read a vendor XRD file through the optional OpenReadout CLI wrapper."""
-    from .openreadout import run_openreadout
-
-    info_result = run_openreadout(path, action="info")
-    if not info_result["ok"]:
-        raise RuntimeError(f"OpenReadout info failed: {info_result.get('stderr') or info_result.get('payload')}")
-    envelope = info_result.get("payload") or {}
-    data = envelope.get("data")
-    if not isinstance(data, dict):
-        raise ValueError("OpenReadout info JSON has no data object")
-    trace_infos = data.get("traces")
-    if not isinstance(trace_infos, list) or not trace_infos:
-        raise ValueError("OpenReadout did not expose XRD scans as traces for this file")
-    scans = []
-    for trace_index, trace_info in enumerate(trace_infos):
-        trace_result = run_openreadout(
-            path, action="trace",
-            extra_args=["--trace", str(trace_index), "--max-samples", "100000"],
-            timeout_seconds=600,
-        )
-        if not trace_result["ok"]:
-            raise RuntimeError(f"OpenReadout trace {trace_index} failed: {trace_result.get('stderr') or trace_result.get('payload')}")
-        trace_data = (trace_result.get("payload") or {}).get("data")
-        if not isinstance(trace_data, dict):
-            raise ValueError(f"OpenReadout trace {trace_index} has no data object")
-        if trace_data.get("truncated") or trace_data.get("sample_count") != trace_data.get("sweep_sample_count"):
-            raise ValueError(f"OpenReadout trace {trace_index} is truncated; refusing partial scan as complete")
-        axis = trace_data.get("axis")
-        if not isinstance(axis, dict) or axis.get("irregular"):
-            raise ValueError(f"OpenReadout trace {trace_index} has no regular numeric axis")
-        first, step = axis.get("first"), axis.get("step")
-        if not isinstance(first, (int, float)) or not isinstance(step, (int, float)) or step == 0:
-            raise ValueError(f"OpenReadout trace {trace_index} has incomplete axis calibration")
-        channels = trace_data.get("channels")
-        if not isinstance(channels, list) or not channels:
-            raise ValueError(f"OpenReadout trace {trace_index} has no signal channels")
-        preferred = next((item for item in channels if str(item.get("name", "")).casefold() in {"intensity", "counts", "cps"}), channels[0])
-        values = preferred.get("samples")
-        count = trace_data.get("sample_count")
-        if not isinstance(values, list) or len(values) != count:
-            raise ValueError(f"OpenReadout trace {trace_index} returned inconsistent sample count")
-        axis_values = [float(first) + i * float(step) for i in range(count)]
-        scans.append({
-            "measurement_index": 1,
-            "scan_index": trace_index + 1,
-            "axis_name": (axis.get("quantity") or "unknown"),
-            "axis_values": axis_values,
-            "signal_name": preferred.get("name") or "intensity",
-            "signal_values": [float(value) for value in values],
-            "attenuation_corrected_values": None,
-            "wavelength_angstrom": None,
-            "other_axes": {},
-            "metadata": {
-                "reader": "OpenReadout",
-                "reader_version": ((envelope.get("tool") or {}).get("version")),
-                "reader_assurance": data.get("assurance"),
-                "channel_unit": preferred.get("unit"),
-                "axis_unit": axis.get("unit"),
-                "trace_metadata": trace_info,
-            },
-        })
-    return {
-        "schema_version": "1.0.0",
-        "format_id": "openreadout_xrd",
-        "source_path": str(path),
-        "source_sha256": _sha256(path),
-        "scan_count": len(scans),
-        "scans": scans,
-        "reader_assurance": data.get("assurance"),
-        "warnings": data.get("notes", []),
-        "limitations": [
-            "The scan was returned through the optional OpenReadout reader.",
-            "Only complete, regular-axis traces of up to 100000 samples are accepted by this adapter.",
-            "Reader assurance and calibration status must be reviewed before scientific use.",
-        ],
-    }
-
 def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str | None = None,
                    has_header: bool | None = None, x_column: int | str = 0, y_column: int | str = 1,
                    skip_rows: int = 0) -> dict[str, Any]:
@@ -390,15 +311,6 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
     output = _safe_output(output_dir, source)
     if source.suffix.casefold() == ".xrdml":
         parsed = parse_xrdml(source)
-        scans = parsed["scans"]
-        report_meta = {key: value for key, value in parsed.items() if key != "scans"}
-    elif source.suffix.casefold() in {".raw", ".brml", ".ras", ".rasx"}:
-        if source.suffix.casefold() == ".raw":
-            with source.open("rb") as stream:
-                signature = stream.read(7)
-            if signature not in {b"RAW1.01", b"RAW4.00"}:
-                raise ValueError("ambiguous or unsupported .raw variant; expected Bruker RAW1.01 or RAW4.00 signature")
-        parsed = _parse_openreadout_xrd(source)
         scans = parsed["scans"]
         report_meta = {key: value for key, value in parsed.items() if key != "scans"}
     else:
@@ -457,23 +369,25 @@ def analyze_xrd_peaks(
     source: str | Path,
     output_dir: str | Path,
     *,
-    x_column: int | str = 0,
-    y_column: int | str = 1,
+    x_column: int = 0,
+    y_column: int = 1,
     delimiter: str | None = None,
-    has_header: bool | None = None,
     min_height: float | None = None,
     min_prominence: float = 0.0,
     min_distance_points: int = 1,
     prominence_window_points: int = 20,
     wavelength_angstrom: float | None = None,
+    x_axis_kind: str = "unknown",
 ) -> dict[str, Any]:
     """Detect simple local maxima without smoothing or global background subtraction."""
     path = Path(source).expanduser().resolve()
     if min_prominence < 0 or min_distance_points < 1 or prominence_window_points < 1:
         raise ValueError("prominence must be >=0 and point windows/distances must be positive")
+    if x_axis_kind not in {"unknown", "two_theta", "other"}:
+        raise ValueError("x_axis_kind must be unknown, two_theta or other")
     if wavelength_angstrom is not None and not (math.isfinite(wavelength_angstrom) and wavelength_angstrom > 0):
         raise ValueError("wavelength_angstrom must be finite and positive")
-    parsed = parse_xy(path, delimiter=delimiter, has_header=has_header, x_column=x_column, y_column=y_column)
+    parsed = parse_xy(path, delimiter=delimiter, has_header=True, x_column=x_column, y_column=y_column)
     x, y = parsed["x_values"], parsed["y_values"]
     candidates = []
     for index in range(1, len(y) - 1):
@@ -506,19 +420,19 @@ def analyze_xrd_peaks(
         # between interpolated half-prominence crossings (a screening metric).
         area = None
         if left_cross is not None and right_cross is not None:
-            interior = [j for j in range(len(x)) if left_cross < x[j] < right_cross]
-            segment_x = [left_cross] + [x[j] for j in interior] + [right_cross]
-            segment_y = [half_level] + [max(base, y[j]) for j in interior] + [half_level]
+            segment_x = [left_cross] + [x[j] for j in range(index - 1, index + 2) if left_cross < x[j] < right_cross] + [right_cross]
+            segment_y = [half_level] + [max(base, y[j]) for j in range(index - 1, index + 2) if left_cross < x[j] < right_cross] + [half_level]
             area = sum((segment_x[k + 1] - segment_x[k]) *
                        ((segment_y[k] - base) + (segment_y[k + 1] - base)) / 2.0
                        for k in range(len(segment_x) - 1))
-        two_theta = x[index]
+        x_position = x[index]
         d_spacing = None
-        if wavelength_angstrom is not None and 0 < two_theta < 180:
-            d_spacing = wavelength_angstrom / (2.0 * math.sin(math.radians(two_theta / 2.0)))
+        if x_axis_kind == "two_theta" and wavelength_angstrom is not None and 0 < x_position < 180:
+            d_spacing = wavelength_angstrom / (2.0 * math.sin(math.radians(x_position / 2.0)))
         candidates.append({
             "point_index": index,
-            "two_theta": two_theta,
+            "x_position": x_position,
+            "x_axis_kind": x_axis_kind,
             "intensity": y[index],
             "local_baseline": base,
             "prominence": prominence,
@@ -533,11 +447,11 @@ def analyze_xrd_peaks(
     for peak in sorted(candidates, key=lambda item: item["intensity"], reverse=True):
         if all(abs(peak["point_index"] - kept["point_index"]) >= min_distance_points for kept in selected):
             selected.append(peak)
-    selected.sort(key=lambda item: item["two_theta"])
+    selected.sort(key=lambda item: item["x_position"])
     output = _safe_output(output_dir, path)
     peak_csv = output / "xrd_peaks.csv"
     fields = list(selected[0].keys()) if selected else [
-        "point_index", "two_theta", "intensity", "local_baseline", "prominence",
+        "point_index", "x_position", "x_axis_kind", "intensity", "local_baseline", "prominence",
         "fwhm_degree", "half_prominence_area_intensity_degree", "d_spacing_angstrom",
         "left_half_height_position", "right_half_height_position"
     ]
@@ -551,7 +465,8 @@ def analyze_xrd_peaks(
             json.dumps({"source_sha256": parsed["source_sha256"], "min_height": min_height,
                         "min_prominence": min_prominence, "min_distance_points": min_distance_points,
                         "prominence_window_points": prominence_window_points,
-                        "wavelength_angstrom": wavelength_angstrom}, sort_keys=True).encode()
+                        "wavelength_angstrom": wavelength_angstrom,
+                        "x_axis_kind": x_axis_kind}, sort_keys=True).encode()
         ).hexdigest()[:16],
         "operation_id": "xrd.profile",
         "operation_version": "0.1.0",
@@ -564,6 +479,7 @@ def analyze_xrd_peaks(
             "min_distance_points": min_distance_points,
             "prominence_window_points": prominence_window_points,
             "wavelength_angstrom": wavelength_angstrom,
+            "x_axis_kind": x_axis_kind,
             "smoothing": "none", "global_background_subtraction": "none",
         },
         "peaks": selected,
@@ -573,7 +489,7 @@ def analyze_xrd_peaks(
             "Peak detection uses raw pointwise local maxima; noise can create false peaks.",
             "Prominence and FWHM use a local trough baseline, not a fitted diffraction background.",
             "Peak areas are screening integrals over half-prominence width, not whole-profile integrated intensities.",
-            "d-spacing assumes the x-axis is 2theta in degrees and the supplied wavelength is appropriate.",
+            "d-spacing is calculated only when x_axis_kind='two_theta' is explicitly declared and the supplied wavelength is appropriate.",
         ],
         "limitations": ["No phase identification, Rietveld refinement, crystallite-size estimation or strain analysis."],
         "status": "completed",
@@ -603,12 +519,12 @@ def main() -> int:
     peaks.add_argument("--input", required=True, type=Path)
     peaks.add_argument("--output-dir", required=True, type=Path)
     peaks.add_argument("--delimiter", choices=[",", ";", "\t"])
-    peaks.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
     peaks.add_argument("--min-height", type=float)
     peaks.add_argument("--min-prominence", type=float, default=0.0)
     peaks.add_argument("--min-distance-points", type=int, default=1)
     peaks.add_argument("--prominence-window-points", type=int, default=20)
     peaks.add_argument("--wavelength-angstrom", type=float)
+    peaks.add_argument("--x-axis-kind", choices=["unknown", "two_theta", "other"], default="unknown")
 
     args = parser.parse_args()
     if args.command == "parse":
@@ -625,11 +541,11 @@ def main() -> int:
         return 0
     result = analyze_xrd_peaks(
         args.input, args.output_dir, delimiter=args.delimiter,
-        has_header=None if args.has_header == "auto" else args.has_header == "yes",
         min_height=args.min_height, min_prominence=args.min_prominence,
         min_distance_points=args.min_distance_points,
         prominence_window_points=args.prominence_window_points,
         wavelength_angstrom=args.wavelength_angstrom,
+        x_axis_kind=args.x_axis_kind,
     )
     print(json.dumps({"peak_count": result["peak_count"], "analysis_run_id": result["analysis_run_id"]}, ensure_ascii=False))
     return 0

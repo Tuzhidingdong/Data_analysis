@@ -174,10 +174,18 @@ def normalize_xanes(
     post_edge_range: tuple[float, float],
     edge_search_range: tuple[float, float] | None = None,
     edge_energy: float | None = None,
+    energy_unit: str = "eV",
     minimum_edge_step: float = 1e-12,
 ) -> dict[str, Any]:
-    """Apply linear pre/post-edge edge-jump normalization with explicit windows."""
+    """Apply linear pre/post-edge edge-jump normalization with explicit windows.
+
+    Fitting ranges and edge_energy are always specified in eV. Input values
+    are converted from energy_unit to eV before fits and output.
+    """
     source_path = Path(source).expanduser().resolve()
+    if energy_unit not in {"eV", "keV"}:
+        raise ValueError("energy_unit must be eV or keV")
+    energy_factor = 1000.0 if energy_unit == "keV" else 1.0
     if not source_path.is_file():
         raise FileNotFoundError(source_path)
     if edge_energy is None and edge_search_range is None:
@@ -204,7 +212,7 @@ def normalize_xanes(
                 raise ValueError(f"invalid numeric value at CSV row {row_index}") from exc
             if not math.isfinite(e) or not math.isfinite(value):
                 raise ValueError(f"non-finite energy or mu at CSV row {row_index}")
-            energy.append(e)
+            energy.append(e * energy_factor)
             mu.append(value)
     if len(energy) < 6:
         raise ValueError("at least six XANES points are required")
@@ -239,7 +247,7 @@ def normalize_xanes(
 
     normalized = [(value - _fit_value(pre_fit, e)) / edge_step for e, value in zip(energy, mu)]
     source_hash_after = _sha256(source_path)
-    if source_hash != source_hash_after:
+    if source_hash_before := source_hash != source_hash_after:
         raise RuntimeError("source file changed during XANES normalization")
 
     output = _safe_output(output_dir, source_path)
@@ -262,6 +270,8 @@ def normalize_xanes(
         "source_path": str(source_path),
         "point_count": len(energy),
         "energy_column": energy_column,
+        "input_energy_unit": energy_unit,
+        "analysis_energy_unit": "eV",
         "mu_column": mu_column,
         "edge_energy_eV": edge_energy_used,
         "edge_energy_method": edge_method,
@@ -313,6 +323,7 @@ def main() -> int:
     norm.add_argument("--post-edge-range", required=True, type=_range)
     norm.add_argument("--edge-search-range", type=_range)
     norm.add_argument("--edge-energy", type=float)
+    norm.add_argument("--energy-unit", choices=["eV", "keV"], default="eV")
 
     args = parser.parse_args()
     if args.command == "parse":
@@ -324,6 +335,7 @@ def main() -> int:
         energy_column=args.energy_column, mu_column=args.mu_column,
         pre_edge_range=args.pre_edge_range, post_edge_range=args.post_edge_range,
         edge_search_range=args.edge_search_range, edge_energy=args.edge_energy,
+        energy_unit=args.energy_unit,
     )
     print(json.dumps({"edge_energy_eV": report["edge_energy_eV"], "edge_step": report["edge_step"],
                       "analysis_run_id": report["analysis_run_id"]}, ensure_ascii=False))
