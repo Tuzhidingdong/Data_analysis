@@ -70,3 +70,14 @@ def test_irregular_rows_keep_one_header_and_preserve_overflow(tmp_path: Path):
     assert len(rows) == 4
     assert rows[2] == ["3", "4", "5"]
     assert rows[3] == ["6", "", ""]
+
+def test_parser_refuses_output_inside_original_received(tmp_path: Path):
+    source = tmp_path / "source.csv"
+    source.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    output = tmp_path / "original_received" / "derived"
+    try:
+        parse_delimited_table(source, output)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected refusal to write derived data under original_received")

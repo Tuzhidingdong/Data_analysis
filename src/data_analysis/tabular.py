@@ -103,6 +103,8 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
         raise FileNotFoundError(source_path)
     if output_path == source_path or output_path == source_path.parent:
         raise ValueError("output directory must be separate from the source file and its immediate parent")
+    if any(part.lower() in {"raw", "original_received"} for part in output_path.parts):
+        raise ValueError("derived output must not be written inside a raw/original_received directory")
     if output_path.exists() and any(output_path.iterdir()):
         raise FileExistsError(f"output directory is not empty: {output_path}")
     output_path.mkdir(parents=True, exist_ok=True)

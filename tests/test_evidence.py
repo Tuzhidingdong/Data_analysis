@@ -53,3 +53,13 @@ def test_evidence_package_rejects_missing_or_invalid_summary(tmp_path: Path):
     invalid.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError):
         build_evidence_package([invalid])
+
+def test_evidence_package_id_changes_when_summary_content_changes(tmp_path: Path):
+    summary = tmp_path / "dataset.json"
+    _summary(summary, "DS-3", "c" * 64)
+    first = build_evidence_package([summary], question="Q")
+    payload = json.loads(summary.read_text(encoding="utf-8"))
+    payload["columns"][0]["mean"] = 999
+    summary.write_text(json.dumps(payload), encoding="utf-8")
+    second = build_evidence_package([summary], question="Q")
+    assert first["evidence_package_id"] != second["evidence_package_id"]

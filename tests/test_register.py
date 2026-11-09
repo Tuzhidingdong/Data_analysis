@@ -46,3 +46,17 @@ def test_register_refuses_generated_storage_as_input(tmp_path: Path):
         pass
     else:
         raise AssertionError("expected refusal for generated data as intake")
+
+def test_register_refuses_to_reingest_original_received_tree(tmp_path: Path):
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    (incoming / "file.csv").write_text("x,y\\n1,2\\n", encoding="utf-8")
+    register_inputs(project, incoming)
+    received = project / "data" / "original_received"
+    try:
+        register_inputs(project, received)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected refusal to re-ingest original_received")

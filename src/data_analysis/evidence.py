@@ -16,6 +16,13 @@ SUMMARY_FIELDS = (
 def _canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
 def _load_summary(path: Path) -> dict[str, Any]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("columns"), list):
@@ -52,6 +59,7 @@ def build_evidence_package(
             "dataset_id": summary["dataset_id"],
             "source_artifact_ids": summary.get("source_artifact_ids", []),
             "source_sha256": summary["source_sha256"],
+            "summary_sha256": _sha256_file(path),
             "source_name": Path(summary.get("source_path", "")).name or None,
             "row_count": summary.get("row_count"),
             "delimiter": summary.get("delimiter"),
@@ -75,6 +83,7 @@ def build_evidence_package(
         "schema_version": "1.0.0",
         "question": question,
         "source_hashes": sorted(source_hashes),
+        "summary_hashes": sorted(item["summary_sha256"] for item in datasets),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "max_columns_per_dataset": max_columns_per_dataset,
     }
