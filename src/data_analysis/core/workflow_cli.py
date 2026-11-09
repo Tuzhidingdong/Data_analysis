@@ -10,6 +10,18 @@ from data_analysis.core.adapters import get_adapter
 from data_analysis.core.workflow import TaskContext, WorkflowEngine, WorkflowTask
 
 
+WORKFLOW_CLI_VERSION = "1.1.0"
+ANALYSIS_OPERATION_VERSIONS = {
+    "xrd.peaks": "0.1.0",
+    "xas.xanes_normalization": "0.1.0",
+    "eis.screening_metrics": "0.1.0",
+    "eis.plot": "0.1.0",
+    "eis.fit_randles": "0.1.0",
+    "battery.cycle_metrics": "0.1.0",
+    "statistics.describe": "0.1.0",
+}
+
+
 def _adapter_parse(context: TaskContext, config: dict[str, Any]) -> dict[str, Any]:
     adapter_id = config.get("adapter_id")
     source_value = config.get("source")
@@ -199,6 +211,8 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
             operation_id = config.get("operation_id")
             if not isinstance(operation_id, str) or not operation_id.strip():
                 raise ValueError(f"workflow tasks[{index}] analysis.run requires operation_id")
+            if operation_id not in ANALYSIS_OPERATION_VERSIONS:
+                raise ValueError(f"workflow tasks[{index}] has unknown analysis operation: {operation_id!r}")
             if bool(source) == bool(source_from):
                 raise ValueError(f"workflow tasks[{index}] requires exactly one of source or source_from")
             if source is not None and (not isinstance(source, str) or not source.strip() or Path(source).is_absolute()):
@@ -218,11 +232,22 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
         depends_on = item.get("depends_on", [])
         if not isinstance(depends_on, list) or not all(isinstance(x, str) for x in depends_on):
             raise ValueError(f"workflow tasks[{index}] depends_on must be an array of strings")
+        requested_handler_version = item.get("handler_version", "1.0.0")
+        if not isinstance(requested_handler_version, str) or not requested_handler_version.strip():
+            raise ValueError(f"workflow tasks[{index}] handler_version must be a non-empty string")
+        if handler_id == "adapter.parse":
+            adapter = get_adapter(config["adapter_id"])
+            runtime_component = f"{config['adapter_id']}@{adapter.descriptor.adapter_version}"
+        else:
+            runtime_component = f"{config['operation_id']}@{ANALYSIS_OPERATION_VERSIONS[config['operation_id']]}"
+        effective_handler_version = (
+            f"workflow-cli@{WORKFLOW_CLI_VERSION}|{requested_handler_version}|{runtime_component}"
+        )
         tasks.append(
             WorkflowTask(
                 task_id=task_id,
                 handler_id=handler_id,
-                handler_version=item.get("handler_version", "1.0.0"),
+                handler_version=effective_handler_version,
                 depends_on=tuple(depends_on),
                 input_files=tuple(input_files),
                 config=config,
