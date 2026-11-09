@@ -1,0 +1,270 @@
+{
+  "registry_version": "1.0.0",
+  "policy": "Operation registry is separate from reader registry. Every executed operation must record version, parameters, inputs, outputs, units and assumptions.",
+  "operations": [
+    {
+      "operation_id": "table.profile",
+      "family": "generic",
+      "status": "implemented",
+      "inputs": [
+        "delimited_table"
+      ],
+      "outputs": [
+        "column_profile",
+        "dataset_summary"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "table.validate",
+      "family": "generic",
+      "status": "planned",
+      "inputs": [
+        "dataset"
+      ],
+      "outputs": [
+        "validation_report"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "table.units",
+      "family": "generic",
+      "status": "planned",
+      "inputs": [
+        "dataset",
+        "unit_map"
+      ],
+      "outputs": [
+        "converted_dataset",
+        "conversion_record"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "statistics.descriptive",
+      "family": "statistics",
+      "status": "planned",
+      "inputs": [
+        "numeric_observations",
+        "grouping"
+      ],
+      "outputs": [
+        "summary_statistics"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "statistics.inference",
+      "family": "statistics",
+      "status": "planned",
+      "inputs": [
+        "observations",
+        "study_design"
+      ],
+      "outputs": [
+        "test_results",
+        "effect_sizes",
+        "uncertainty"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "spectra.baseline",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum"
+      ],
+      "outputs": [
+        "corrected_spectrum"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "spectra.peaks",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum",
+        "peak_config"
+      ],
+      "outputs": [
+        "peak_table"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "spectra.fit",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum",
+        "fit_model"
+      ],
+      "outputs": [
+        "fit_parameters",
+        "residuals",
+        "fit_report"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "xrd.profile",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "xrd_scan"
+      ],
+      "outputs": [
+        "peak_table",
+        "profile_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "electrochem.metrics",
+      "family": "electrochemistry",
+      "status": "planned",
+      "inputs": [
+        "electrochemical_run"
+      ],
+      "outputs": [
+        "cycle_metrics",
+        "capacity_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "eis.fit",
+      "family": "electrochemistry",
+      "status": "planned",
+      "inputs": [
+        "impedance_spectrum",
+        "equivalent_circuit"
+      ],
+      "outputs": [
+        "fit_parameters",
+        "residuals"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "thermal.metrics",
+      "family": "thermal",
+      "status": "planned",
+      "inputs": [
+        "thermal_run"
+      ],
+      "outputs": [
+        "onset",
+        "mass_loss",
+        "enthalpy_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "image.calibrate",
+      "family": "microscopy",
+      "status": "planned",
+      "inputs": [
+        "image",
+        "calibration"
+      ],
+      "outputs": [
+        "calibrated_image",
+        "calibration_record"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "image.morphometry",
+      "family": "microscopy",
+      "status": "planned",
+      "inputs": [
+        "calibrated_image",
+        "segmentation_config"
+      ],
+      "outputs": [
+        "object_measurements"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "md.rdf",
+      "family": "molecular_dynamics",
+      "status": "planned",
+      "inputs": [
+        "trajectory",
+        "topology",
+        "selection"
+      ],
+      "outputs": [
+        "rdf_curve"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "md.msd",
+      "family": "molecular_dynamics",
+      "status": "planned",
+      "inputs": [
+        "trajectory",
+        "topology",
+        "selection"
+      ],
+      "outputs": [
+        "msd_curve",
+        "diffusion_estimate"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "ml.metrics",
+      "family": "machine_learning",
+      "status": "planned",
+      "inputs": [
+        "predictions",
+        "references",
+        "data_split"
+      ],
+      "outputs": [
+        "mae",
+        "rmse",
+        "r2",
+        "residual_summary"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "synthesis.patterns",
+      "family": "scientific_synthesis",
+      "status": "planned",
+      "inputs": [
+        "evidence_package"
+      ],
+      "outputs": [
+        "interpretation_report"
+      ],
+      "deterministic": false,
+      "model_required": true
+    }
+  ]
+}

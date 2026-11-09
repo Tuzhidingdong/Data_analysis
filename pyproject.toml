@@ -19,6 +19,7 @@ microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
 
 [project.scripts]
 da-inventory = "data_analysis.inventory:main"
+da-register = "data_analysis.register:main"
 da-tabular = "data_analysis.tabular:main"
 
 [tool.setuptools.packages.find]

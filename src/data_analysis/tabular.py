@@ -79,7 +79,7 @@ def _table_view(path: Path, encoding: str | None, delimiter: str):
         second = next(reader, None)
         if first is None:
             raise ValueError("no tabular data rows found after preamble")
-        decimal_comma_hint = delimiter in {";", "\\t"}
+        decimal_comma_hint = delimiter in {";", "\t"}
         first_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in first)
         second_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in second) if second is not None else 0
         has_header = bool(second) and first_numeric < max(1, len(first) // 2) and second_numeric >= max(1, len(second) // 2)

@@ -2,70 +2,75 @@
 
 A script-first scientific data ingestion, structuring, quality-control and analysis framework.
 
-The project is designed to work with researcher-supplied experimental, computational and machine-learning data. It is independent of manuscript generation: it prepares trustworthy, traceable data and analysis outputs that can later be consumed by a scientist or by scientific-paper-agent.
+The project is designed for researcher-supplied experimental, computational and machine-learning data. It is independent of manuscript generation: it prepares trustworthy, traceable data and analysis outputs that can later be consumed by a scientist or by scientific-paper-agent.
 
 ## Core principles
 
-1. **Scripts before LLMs.** File discovery, hashing, format identification, decoding, table extraction, unit conversion, numerical calculations, statistics, signal processing, fitting and plotting are deterministic operations whenever a suitable programmatic route exists.
-2. **LLM for scientific reasoning.** Models receive compact, source-linked evidence packages and help compare results, identify patterns, formulate interpretations and explain uncertainty. They do not fabricate missing values or silently replace numerical computation.
-3. **Preserve originals.** Source files are immutable. Every parse, conversion, cleaning operation and analysis writes a new derived artifact with provenance.
-4. **Conservative parsing.** An extension is a hint, not proof. Ambiguous formats stop for clarification or a vendor-neutral export rather than guessed binary decoding.
-5. **Traceable conclusions.** Every reported result links to input artifacts, selected observations, method, parameters, software versions and generated outputs.
-6. **Upgradeable by design.** Formats, readers, analysis operations and schemas are registered independently. Optional dependencies and specialist adapters are loaded only when needed.
-7. **No silent scientific decisions.** Readability, data quality, analysis eligibility and scientific interpretation are independent states.
+1. **Scripts before LLMs.** Inventory, hashing, parsing, conversion, numerical calculations, statistics, signal processing, fitting and plotting are deterministic operations whenever a reliable programmatic route exists.
+2. **LLM for scientific reasoning.** Models receive compact, source-linked evidence packages and help compare results, identify patterns, formulate interpretations and explain uncertainty. They do not replace numerical computation.
+3. **Preserve originals.** Source files are immutable. Every parse, conversion, cleaning operation and analysis writes a separate derived artifact with provenance.
+4. **Conservative parsing.** Extensions are hints, not proof. Ambiguous formats stop for clarification or a neutral export rather than guessed binary decoding.
+5. **Traceable conclusions.** Results link to input artifacts, selected observations, methods, parameters, software versions and generated outputs.
+6. **Upgradeable by design.** Formats, readers, analysis operations and schemas are registered independently. Optional dependencies are loaded only when needed.
+7. **No silent scientific decisions.** Parse status, quality, analysis eligibility and scientific use are independent states.
 
 ## Execution model
 
 | Layer | Primary implementation | Responsibility |
 |---|---|---|
-| Intake and inventory | Python / filesystem tools | File listing, hashes, sidecars, duplicate hints, safe path handling |
-| Format detection | Signatures + registry rules | Conservative format candidates and confidence |
+| Intake and inventory | Python / filesystem tools | Immutable copies, file listing, hashes, sidecars and duplicate relationships |
+| Format detection | Signatures + registry | Conservative candidates, confidence and ambiguity |
 | Parsing | Specialist CLI / Python readers | Decode data and metadata into structured outputs |
-| Standardization | Python | Units, axes, sample/condition/replicate links, canonical datasets |
+| Standardization | Python | Units, axes, samples, conditions, replicates and canonical datasets |
 | QC and numerical analysis | Python / validated libraries | Deterministic checks, calculations, fitting, statistics and plots |
-| Scientific synthesis | LLM, when useful | Pattern interpretation, cross-condition comparison, uncertainty and follow-up questions |
+| Scientific synthesis | LLM, when useful | Pattern interpretation, cross-condition comparison and uncertainty |
 | Evidence and provenance | JSON/JSONL + content hashes | Immutable records, analysis lineage and source locators |
 
-A parser or analysis operation must not call an LLM unless it has a clearly documented semantic task that cannot be performed reliably by code. Large arrays are not copied into model prompts.
+Large arrays, trajectories, spectra and image pixels are not copied into model prompts.
 
-## Format coverage strategy
+## Format coverage
 
-The registry is deliberately broad and distinguishes existing candidate routes from planned/unvalidated adapters. It includes general tabular data, spectroscopy, diffraction, microscopy, electrochemistry, thermal analysis, scientific imaging, structure/trajectory data, computational chemistry and molecular simulation, and machine-learning outputs. A registry entry is not a claim that a reader is installed or validated.
+The registry spans tabular data, diffraction, spectroscopy, electrochemistry, thermal analysis, microscopy, scientific imaging, structures, computational chemistry, molecular dynamics and ML outputs. Candidate and planned adapters are clearly distinguished from implemented/tested ones.
 
 See:
 - .agents/skills/scientific-data-analysis/SKILL.md
 - docs/parsing_strategy.md
+- docs/analysis_policy.md
 - docs/architecture.md
+- docs/provenance.md
 - registries/formats.json
 - registries/readers.json
+- registries/operations.json
 
 ## Quick start
 
-The initial foundation uses Python's standard library and has no mandatory third-party runtime dependencies.
+The core currently uses Python's standard library; optional readers are not installed automatically.
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m data_analysis.inventory --root ./research_project --output ./research_project/metadata/inventory.jsonl
-python -m data_analysis.tabular --input ./research_project/example.csv --output-dir ./research_project/derived/example
+da-register --project-root ./research_project --input ./incoming --source-class instrument_export
+da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
+da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
 pytest
 ```
 
-The inventory command does not modify input files. The tabular adapter is a conservative generic reader, not a substitute for vendor-specific readers.
+Equivalent module entry points are available with python -m data_analysis.register, data_analysis.inventory and data_analysis.tabular.
 
-## Project data layout
+## Project workspace layout
 
-Keep this reusable framework repository separate from private research data. A project workspace should use a structure such as:
+Keep research data outside this reusable framework repository.
 
 ```text
 research_project/
   data/
     original_received/     # immutable supplied bytes
-    derived/               # parser outputs, normalized tables and analysis files
+    derived/               # parser and analysis outputs
   registry/
-    artifacts/             # artifact metadata
-    datasets/              # dataset/sample/measurement relationships
-    decisions/             # quality and inclusion decisions
-    analyses/              # analysis-run records
+    artifacts/             # one immutable metadata record per received artifact
+    events/                # append-only intake events
+    datasets/
+    decisions/
+    analyses/
   results/
     tables/
     figures/
@@ -75,11 +80,9 @@ research_project/
     cache/
 ```
 
-Do not commit experimental datasets, confidential manuscripts, credentials or project-private information to this framework repository.
+## Status boundary
 
-## Status and validation boundary
-
-This repository begins with the reusable Skill, data contracts, format/reader registries, deterministic inventory and generic delimited-table adapter. Many specialist formats are registered as candidates or planned routes; they must be sample-validated against trusted exports before being promoted to validated. Optional readers are not installed automatically. The project must report unsupported formats, partial decoding and unresolved metadata explicitly.
+The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter and a content-addressed cache. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
 
 ## License
 
