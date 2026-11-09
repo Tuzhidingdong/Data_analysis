@@ -113,7 +113,7 @@ def test_refuses_output_under_raw_source_and_bad_units(tmp_path: Path):
 
 def test_extra_table_fields_fail_instead_of_being_dropped(tmp_path: Path):
     source = tmp_path / "extra.csv"
-    source.write_text("cycle,mode,capacity\\n1,Charge,20,unexpected\\n", encoding="utf-8")
+    source.write_text("cycle,mode,capacity\n1,Charge,20,unexpected\n", encoding="utf-8")
     with pytest.raises(ValueError, match="unassigned extra fields"):
         analyze_battery_steps(
             source, tmp_path / "out",

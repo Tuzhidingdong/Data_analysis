@@ -52,7 +52,7 @@ def test_refuse_nonempty_output_directory(tmp_path: Path):
 
 def test_decimal_comma_is_not_silently_applied(tmp_path: Path):
     source = tmp_path / "table.txt"
-    source.write_text("Voltage;Current\\n1,2;0,5\\n2,4;0,8\\n", encoding="utf-8")
+    source.write_text("Voltage;Current\n1,2;0,5\n2,4;0,8\n", encoding="utf-8")
     result = parse_delimited_table(source, tmp_path / "out")
     assert result["decimal_comma_candidate"] is True
     assert result["decimal_comma_applied"] is False
@@ -73,7 +73,7 @@ def test_irregular_rows_keep_one_header_and_preserve_overflow(tmp_path: Path):
 
 def test_parser_refuses_output_inside_original_received(tmp_path: Path):
     source = tmp_path / "source.csv"
-    source.write_text("x,y\\n1,2\\n", encoding="utf-8")
+    source.write_text("x,y\n1,2\n", encoding="utf-8")
     output = tmp_path / "original_received" / "derived"
     try:
         parse_delimited_table(source, output)

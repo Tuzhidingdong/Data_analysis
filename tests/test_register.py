@@ -51,7 +51,7 @@ def test_register_refuses_to_reingest_original_received_tree(tmp_path: Path):
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
     incoming.mkdir()
-    (incoming / "file.csv").write_text("x,y\\n1,2\\n", encoding="utf-8")
+    (incoming / "file.csv").write_text("x,y\n1,2\n", encoding="utf-8")
     register_inputs(project, incoming)
     received = project / "data" / "original_received"
     try:
