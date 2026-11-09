@@ -72,8 +72,9 @@ Use an `analysis.run` task after parsing, or point it directly at a project-rela
 | `eis.equivalent_circuit_fit` | `fit_randles` | Explicit circuit, initial guesses and weighting; optional `.[eis]` dependencies |
 | `battery.cycle_metrics` | `analyze_battery_steps` | Cycle/mode/capacity mappings, charge/discharge labels and capacity unit |
 | `statistics.descriptive` | `summarize_table` | Value columns and any grouping/replicate semantics |
+| `evidence.package` | `build_evidence_package` | Explicit report references from declared upstream tasks; optional question and sampling limits |
 
-No operation is chosen automatically. The allowlist is enforced in Python; workflow JSON cannot import an arbitrary module or function. EIS fitting still requires the exact supported circuit and explicit initial guesses. Statistical independence is never inferred: use `replicate_kind: "independent"` only when that is scientifically justified.
+No operation is chosen automatically. The allowlist is enforced in Python; workflow JSON cannot import an arbitrary module or function. EIS fitting still requires the exact supported circuit and explicit initial guesses. Statistical independence is never inferred: use `replicate_kind: "independent"` only when that is scientifically justified. Evidence packaging consumes only explicitly referenced upstream reports, verifies their file hashes, and omits raw rows and large arrays.
 
 ### Example: EIS parsing followed by screening metrics
 
@@ -105,6 +106,34 @@ No operation is chosen automatically. The allowlist is enforced in Python; workf
     }
 
 This pattern also applies to `scan_001.csv` from `stdlib.xrd-1d` and `spectrum.csv` from `stdlib.xdi`. The relative output name is resolved only within a declared dependency; it cannot reach into an unrelated task's output.
+
+
+### Example: build a compact evidence package
+
+Add an evidence task after the analysis tasks, declaring every report-producing task as a dependency:
+
+    {
+      "task_id": "evidence",
+      "handler_id": "analysis.run",
+      "depends_on": ["eis-metrics", "xrd-peaks", "xanes-normalize"],
+      "config": {
+        "operation_id": "evidence.package",
+        "question": "Compare the electrochemical and structural evidence.",
+        "reports": {
+          "eis_reports": [
+            {"task_id": "eis-metrics", "relative_path": "eis_metrics.json"}
+          ],
+          "xrd_reports": [
+            {"task_id": "xrd-peaks", "relative_path": "xrd_peak_report.json"}
+          ],
+          "xanes_reports": [
+            {"task_id": "xanes-normalize", "relative_path": "xanes_normalization.json"}
+          ]
+        }
+      }
+    }
+
+The result is written as `evidence_package.json` in the evidence task's derived output directory. The package records the exact upstream report references and hashes and stays compact enough for a downstream reasoning agent.
 
 ## Python API for custom deterministic handlers
 
@@ -147,7 +176,7 @@ Custom handlers must be supplied by the application; the runner does not dynamic
 
 ## Current limits
 
-- JSON CLI v1 runs the built-in parser adapters and the seven analysis operations listed above. The operation allowlist and versions are checked into `registries/operations.json` and must stay synchronized with the runtime.
+- JSON CLI v1 runs the built-in parser adapters and the eight analysis operations listed above. The operation allowlist and versions are checked into `registries/operations.json` and must stay synchronized with the runtime.
 - The general Python engine supports custom handlers and dependency result passing.
 - The task state record is the durable execution record. The state directory is local to the project and should be included in project backup/versioning as appropriate.
 - Resume is execution reuse, not scientific approval. A reused result retains its original assurance and warnings.
