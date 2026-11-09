@@ -67,8 +67,15 @@
                 "minLength": 1
               },
               "operation_id": {
-                "type": "string",
-                "minLength": 1
+                "enum": [
+                  "xrd.profile",
+                  "xas.xanes_normalization",
+                  "eis.screening_metrics",
+                  "eis.plot",
+                  "eis.equivalent_circuit_fit",
+                  "battery.cycle_metrics",
+                  "statistics.descriptive"
+                ]
               },
               "source": {
                 "type": "string",
