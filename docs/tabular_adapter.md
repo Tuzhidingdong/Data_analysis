@@ -13,6 +13,12 @@ The first existing parser is now exposed through the shared adapter contracts. T
 - Capability: parse_delimited_table and streaming_numeric_summary
 - Assurance: unverified (synthetic unit tests only; no vendor/reference sample validation)
 
+List the registered built-ins after installation:
+
+    da-list-adapters
+
+The registry currently contains this one adapter. Selection is by exact adapter ID; there is no extension-based automatic selection or third-party plugin discovery yet.
+
 Use it from Python:
 
     from data_analysis.adapters import TabularAdapter
