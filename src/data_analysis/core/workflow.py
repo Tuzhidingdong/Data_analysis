@@ -62,6 +62,8 @@ class WorkflowTask:
             raise ValueError(f"task {self.task_id!r} has duplicate dependencies")
         if not isinstance(self.allow_partial_dependencies, bool):
             raise ValueError("allow_partial_dependencies must be boolean")
+        if not isinstance(self.config, Mapping):
+            raise ValueError("config must be a mapping")
         _canonical(dict(self.config))
 
 
@@ -292,10 +294,11 @@ class WorkflowEngine:
 
             attempts = list(previous.get("attempts", []))
             attempt_number = len(attempts) + 1
-            output_dir = (
-                self.derived_dir / run_id / task.task_id
-                / f"{fingerprint[:12]}" / f"attempt-{attempt_number:03d}"
-            )
+            output_parent = self.derived_dir / run_id / task.task_id / fingerprint[:12]
+            output_dir = output_parent / f"attempt-{attempt_number:03d}"
+            while output_dir.exists():
+                attempt_number += 1
+                output_dir = output_parent / f"attempt-{attempt_number:03d}"
             output_dir.mkdir(parents=True, exist_ok=False)
             started = _now()
             try:
@@ -314,7 +317,11 @@ class WorkflowEngine:
                     if not isinstance(returned, dict)
                     else returned.get("status")
                 )
-                state = "partial" if returned_status == "partial" else "succeeded"
+                state = (
+                    "partial" if returned_status == "partial"
+                    else "failed" if returned_status in {"failed", "unsupported", "ambiguous"}
+                    else "succeeded"
+                )
                 task_result = TaskResult(
                     task_id=task.task_id,
                     state=state,
@@ -351,20 +358,29 @@ class WorkflowEngine:
                     "output_dir": output_dir.relative_to(self.project_root).as_posix(),
                 }
                 attempts.append(attempt)
+                try:
+                    failed_outputs = self._collect_outputs(output_dir)
+                    output_diagnostic = None
+                except Exception as output_exc:
+                    failed_outputs = []
+                    output_diagnostic = f"{type(output_exc).__name__}: {output_exc}"
+                failure = {"exception_type": type(exc).__name__, "message": str(exc)}
+                if output_diagnostic:
+                    failure["output_collection_error"] = output_diagnostic
                 task_result = TaskResult(
                     task_id=task.task_id,
                     state="failed",
                     started_at=started,
                     finished_at=finished,
                     exit_code=1,
-                    failure={"exception_type": type(exc).__name__, "message": str(exc)},
+                    failure=failure,
                 )
                 task_records[task.task_id] = {
                     "fingerprint": fingerprint,
                     "state": "failed",
                     "attempts": attempts,
                     "result": None,
-                    "outputs": self._collect_outputs(output_dir),
+                    "outputs": failed_outputs,
                     "task_result": to_dict(task_result),
                     "reused": False,
                 }
