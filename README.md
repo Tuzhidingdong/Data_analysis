@@ -55,6 +55,7 @@ See:
 - docs/external_ecosystem_evaluation_v2.md (third-party integration shortlist and due-diligence gates)
 - docs/current_module_inventory_v2.md (static inventory of current modules, schemas, registries and validation status)
 - docs/migration_backlog_v2.md (staged, compatibility-first migration plan)
+- docs/contracts_and_registry_validation.md (M1 shared contracts and registry validation)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
@@ -81,6 +82,7 @@ da-xrd peaks --input ./research_project/data/derived/xrd/scan_001.csv --output-d
 da-xas parse --input ./research_project/data/original_received/Fe_K.xdi --output-dir ./research_project/data/derived/xas
 da-xas normalize --input ./research_project/data/derived/xas/spectrum.csv --output-dir ./research_project/results/xanes --pre-edge-range 7080,7110 --post-edge-range 7200,7250 --edge-search-range 7140,7180
 da-evidence --xrd-json ./research_project/results/xrd_peaks/xrd_peak_report.json --xanes-json ./research_project/results/xanes/xanes_normalization.json --question "Compare diffraction and XANES changes" --output ./research_project/results/spectroscopy_evidence.json
+python -m data_analysis.core.registry
 pytest
 ```
 
