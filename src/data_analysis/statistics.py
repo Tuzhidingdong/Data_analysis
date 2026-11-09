@@ -109,6 +109,15 @@ def summarize_table(
     requested = list(group_columns) + list(value_columns) + ([replicate_column] if replicate_column else [])
     if len(requested) != len(set(requested)):
         raise ValueError("group, value and replicate columns must be distinct")
+    reserved_output_names = {
+        "row_count", "variable", "unit", "n_observations", "observation_mean",
+        "observation_sample_std", "observation_standard_error", "minimum", "maximum",
+        "missing_count", "invalid_count", "replicate_kind", "replicate_id_count",
+        "independent_replicate_n", "independent_replicate_mean",
+        "independent_replicate_sample_std", "independent_replicate_standard_error",
+    }
+    if set(group_columns) & reserved_output_names:
+        raise ValueError(f"group columns collide with reserved output fields: {sorted(set(group_columns) & reserved_output_names)}")
     source_hash_before = _sha256(source_path)
     sep = _delimiter(source_path, delimiter)
     groups: OrderedDict[tuple[str, ...], dict[str, Any]] = OrderedDict()
@@ -134,11 +143,13 @@ def summarize_table(
                 group_missing_rows += 1
             group = groups.setdefault(group_values, {
                 "row_count": 0,
+                "missing_replicate_row_count": 0,
                 "variables": {name: {"observations": _new_state(), "replicates": OrderedDict()} for name in value_columns},
             })
             group["row_count"] += 1
             replicate_id = (row.get(replicate_column) or "").strip() if replicate_column else ""
             if replicate_column and not replicate_id:
+                group["missing_replicate_row_count"] += 1
                 replicate_id = "__MISSING_REPLICATE__"
 
             for variable in value_columns:
@@ -188,7 +199,7 @@ def summarize_table(
                 "replicate_column": replicate_column,
                 "replicate_kind": replicate_kind if replicate_column else None,
                 "replicate_id_count": len(rep_states),
-                "missing_replicate_id_count": 1 if "__MISSING_REPLICATE__" in rep_states else 0,
+                "missing_replicate_row_count": group["missing_replicate_row_count"],
                 "independent_replicate_summary": replicate_stats,
                 "statistical_unit": "independent_replicate_mean" if replicate_stats is not None else "row_observation",
                 "independence_assessed": replicate_kind == "independent",

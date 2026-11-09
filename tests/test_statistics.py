@@ -92,3 +92,25 @@ def test_refuses_extra_fields_and_raw_output_path(tmp_path: Path):
     _write(source, [{"value":"1"}])
     with pytest.raises(ValueError):
         summarize_table(source, tmp_path / "original_received" / "out", value_columns=["value"])
+
+def test_missing_replicate_rows_are_counted_and_reserved_group_names_rejected(tmp_path: Path):
+    source = tmp_path / "replicates.csv"
+    _write(source, [
+        {"replicate":"","value":"1"},
+        {"replicate":"","value":"2"},
+        {"replicate":"r1","value":"3"},
+    ])
+    report = summarize_table(source, tmp_path / "out",
+                             value_columns=["value"], replicate_column="replicate",
+                             replicate_kind="independent")
+    item = report["groups"][0]["variables"][0]
+    assert item["missing_replicate_row_count"] == 2
+    with pytest.raises(ValueError, match="reserved output fields"):
+        summarize_table(source, tmp_path / "reserved",
+                        value_columns=["value"], group_columns=["row_count"])
+
+def test_grouped_statistics_rejects_unit_mapping_for_unknown_value_columns(tmp_path: Path):
+    source = tmp_path / "unit.csv"
+    _write(source, [{"value":"1"}])
+    with pytest.raises(ValueError, match="units must map"):
+        summarize_table(source, tmp_path / "out", value_columns=["value"], units={"other":"mAh"})
