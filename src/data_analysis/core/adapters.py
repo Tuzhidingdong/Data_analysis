@@ -4,6 +4,8 @@ Third-party discovery and automatic adapter selection are intentionally absent.
 """
 from __future__ import annotations
 
+import argparse
+import json
 from typing import Any
 
 from data_analysis.core.contracts import AdapterDescriptor, CapabilityCheck
@@ -42,3 +44,17 @@ def check_adapter_capability(adapter_id: str) -> CapabilityCheck:
     """Check a selected adapter's declared runtime requirements."""
     adapter = get_adapter(adapter_id)
     return adapter.check_capability()
+
+
+def main() -> int:
+    """Print the explicitly registered built-in adapter descriptors."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.parse_args()
+    from data_analysis.core.contracts import to_dict
+
+    print(json.dumps([to_dict(item) for item in list_adapter_descriptors()], ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
