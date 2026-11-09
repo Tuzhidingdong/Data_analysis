@@ -59,6 +59,7 @@ See:
 - docs/tabular_adapter.md (delimited-table adapter)
 - docs/xrd_adapter.md (1D XRDML and generic XY adapter)
 - docs/builtin_adapters.md (current built-in adapter coverage and scientific boundaries)
+- docs/local_workflow_runtime.md (local sequential DAG execution and resume)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
@@ -72,6 +73,8 @@ The core currently uses Python's standard library; optional readers are not inst
 python -m pip install -e ".[dev]"
 da-list-adapters
 da-validate-registries
+# Run a user-authored JSON workflow for explicit parser tasks:
+da-run-workflow --project-root ./research_project --workflow-json ./workflow.json --run-id intake-001
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
