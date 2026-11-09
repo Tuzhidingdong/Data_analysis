@@ -98,6 +98,8 @@ For 1D XRD, use da-xrd parse for XRDML/XY and the optional OpenReadout route for
 
 For XAS, use da-xas parse for XDI and da-xas normalize with explicit pre-edge/post-edge fitting windows and an explicit edge reference or derivative search window. Windows and edge reference are specified in eV; declare --energy-unit keV when importing keV. Preserve raw spectra and normalization settings. No automatic Athena project or EXAFS fitting is implied. See docs/xas_analysis.md.
 
+For EIS tables, use da-eis parse to standardize frequency, real impedance and signed imaginary impedance into a canonical spectrum. Gamry DTA text tables are supported when their EIS object header and columns are recognized. Keep source order and duplicate frequencies. Unit and -Im(Z)/Im(Z) conventions must be explicit or stated by the header. Use da-eis metrics for measured Nyquist/Bode screening endpoints and the most-negative-imaginary frequency. Equivalent-circuit fitting is optional and requires the user to choose randles_rc or randles_cpe and supply initial guesses; never select a circuit automatically. Kramers-Kronig validation and proprietary binary import are not implemented. See docs/eis_analysis.md.
+
 Use scripts and validated numerical libraries for:
 - Schema, dimensions, range and missingness checks.
 - Unit parsing and conversion, while preserving the supplied unit and conversion provenance.
@@ -115,7 +117,7 @@ Every numerical method must disclose assumptions, selected ranges, units, missin
 
 ## 7. LLM scientific synthesis
 
-Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset, battery, grouped-statistics, XRD peak and XANES edge summaries into a compact evidence JSON. It reads parser/analysis summary files, not raw numerical arrays; battery-cycle evidence is sampled and summarized with a bounded number of cycle points and statistic groups. Then build or enrich the evidence package with:
+Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset, battery, grouped-statistics, XRD peak, XANES edge and EIS summaries into a compact evidence JSON. It reads parser/analysis summary files, not raw numerical arrays; battery-cycle evidence is sampled and summarized with a bounded number of cycle points and statistic groups. Then build or enrich the evidence package with:
 - Task question and scientific context supplied by the user.
 - Dataset, sample, condition and replicate definitions.
 - Key statistics and comparison tables.

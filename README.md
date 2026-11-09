@@ -113,3 +113,22 @@ The initial foundation includes the Skill, architecture and policy documentation
 ## License
 
 No license has been selected. Until one is added, default copyright rules apply.
+
+
+## EIS analysis
+
+Install the optional fitting dependencies only when equivalent-circuit fitting is needed:
+
+```bash
+python -m pip install -e ".[eis]"
+```
+
+Parse a Gamry DTA or generic EIS export, calculate screening metrics and explicitly fit a selected Randles model:
+
+```bash
+da-eis parse --input sample.DTA --output-dir ./research_project/data/derived/eis
+da-eis metrics --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_metrics
+da-eis fit --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_fit --circuit randles_rc --initial-guess-json ./research_project/metadata/randles_initial_guess.json
+```
+
+For generic data without recognizable headers, provide explicit column indices and the imaginary-component sign convention. Fit topology and initial values are always supplied by the researcher. See docs/eis_analysis.md.
