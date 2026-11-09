@@ -45,6 +45,122 @@ def _adapter_parse(context: TaskContext, config: dict[str, Any]) -> dict[str, An
     return to_dict(result)
 
 
+
+def _resolve_task_source(context: TaskContext, config: dict[str, Any]) -> Path:
+    source = config.get("source")
+    source_from = config.get("source_from")
+    if bool(source) == bool(source_from):
+        raise ValueError("task config requires exactly one of source or source_from")
+    if source is not None:
+        if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
+            raise ValueError("source must be a non-empty project-relative path")
+        candidate = (context.project_root / source).resolve()
+        try:
+            candidate.relative_to(context.project_root)
+        except ValueError as exc:
+            raise ValueError("source escapes project root") from exc
+    else:
+        if not isinstance(source_from, dict) or set(source_from) != {"task_id", "relative_path"}:
+            raise ValueError("source_from must contain exactly task_id and relative_path")
+        dependency_id = source_from["task_id"]
+        relative_path = source_from["relative_path"]
+        if not isinstance(dependency_id, str) or not isinstance(relative_path, str):
+            raise ValueError("source_from task_id and relative_path must be strings")
+        if dependency_id not in context.dependency_outputs:
+            raise ValueError(f"source_from task {dependency_id!r} is not a declared dependency")
+        matches = [
+            item for item in context.dependency_outputs[dependency_id]
+            if item["relative_path"] == relative_path
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"source_from expected one output {relative_path!r} from {dependency_id!r}; "
+                f"found {len(matches)}"
+            )
+        candidate = (context.project_root / matches[0]["path"]).resolve()
+        if _sha256_file(candidate) != matches[0]["sha256"]:
+            raise RuntimeError("dependency output hash changed before downstream analysis")
+    try:
+        candidate.relative_to(context.project_root)
+    except ValueError as exc:
+        raise ValueError("task source escapes project root") from exc
+    if not candidate.is_file():
+        raise FileNotFoundError(candidate)
+    return candidate
+
+
+def _sha256_file(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any]:
+    operation_id = config.get("operation_id")
+    if not isinstance(operation_id, str) or not operation_id.strip():
+        raise ValueError("analysis.run config requires operation_id")
+    parameters = config.get("parameters", {})
+    if not isinstance(parameters, dict):
+        raise ValueError("analysis.run parameters must be a JSON object")
+    reserved = {"source", "output_dir", "source_artifact_id"}
+    if reserved & set(parameters):
+        raise ValueError(f"analysis parameters may not override reserved fields: {sorted(reserved & set(parameters))}")
+    source_path = _resolve_task_source(context, config)
+    output_dir = context.output_dir
+    source_artifact_id = config.get("source_artifact_id")
+
+    # The allowlist is intentionally explicit: workflow JSON cannot import arbitrary code.
+    if operation_id == "xrd.peaks":
+        from data_analysis.xrd import analyze_xrd_peaks
+
+        report = analyze_xrd_peaks(source_path, output_dir, **parameters)
+    elif operation_id == "xas.xanes_normalization":
+        from data_analysis.xas import normalize_xanes
+
+        report = normalize_xanes(source_path, output_dir, **parameters)
+    elif operation_id == "eis.screening_metrics":
+        from data_analysis.eis import analyze_eis
+
+        if parameters:
+            raise ValueError("eis.screening_metrics takes no extra parameters")
+        report = analyze_eis(source_path, output_dir)
+    elif operation_id == "eis.plot":
+        from data_analysis.eis import plot_eis
+
+        if parameters:
+            raise ValueError("eis.plot takes no extra parameters")
+        report = plot_eis(source_path, output_dir)
+    elif operation_id == "eis.fit_randles":
+        from data_analysis.eis import fit_randles
+
+        report = fit_randles(source_path, output_dir, **parameters)
+    elif operation_id == "battery.cycle_metrics":
+        from data_analysis.battery import analyze_battery_steps
+
+        report = analyze_battery_steps(
+            source_path, output_dir, source_artifact_id=source_artifact_id, **parameters
+        )
+    elif operation_id == "statistics.describe":
+        from data_analysis.statistics import summarize_table
+
+        report = summarize_table(
+            source_path, output_dir, source_artifact_id=source_artifact_id, **parameters
+        )
+    else:
+        supported = (
+            "xrd.peaks", "xas.xanes_normalization", "eis.screening_metrics",
+            "eis.plot", "eis.fit_randles", "battery.cycle_metrics", "statistics.describe",
+        )
+        raise KeyError(f"unknown analysis operation {operation_id!r}; supported: {', '.join(supported)}")
+
+    if not isinstance(report, dict):
+        raise TypeError(f"analysis operation {operation_id!r} did not return a JSON report")
+    return report
+
 def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
     spec_path = Path(path).expanduser().resolve()
     document = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -65,20 +181,39 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
             raise ValueError(f"workflow tasks[{index}] must be an object")
         task_id = item.get("task_id")
         handler_id = item.get("handler_id")
-        if handler_id != "adapter.parse":
+        if handler_id not in {"adapter.parse", "analysis.run"}:
             raise ValueError(
-                f"workflow tasks[{index}] handler_id must be 'adapter.parse' in this runtime version"
+                f"workflow tasks[{index}] handler_id must be one of adapter.parse, analysis.run"
             )
         config = item.get("config", {})
         if not isinstance(config, dict):
             raise ValueError(f"workflow tasks[{index}] config must be an object")
         source = config.get("source")
-        if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
-            raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
+        source_from = config.get("source_from")
+        if handler_id == "adapter.parse":
+            if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
+                raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
+            if "source_from" in config:
+                raise ValueError("adapter.parse currently reads project-relative source files")
+        else:
+            operation_id = config.get("operation_id")
+            if not isinstance(operation_id, str) or not operation_id.strip():
+                raise ValueError(f"workflow tasks[{index}] analysis.run requires operation_id")
+            if bool(source) == bool(source_from):
+                raise ValueError(f"workflow tasks[{index}] requires exactly one of source or source_from")
+            if source is not None and (not isinstance(source, str) or not source.strip() or Path(source).is_absolute()):
+                raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
+            if source_from is not None and (
+                not isinstance(source_from, dict)
+                or set(source_from) != {"task_id", "relative_path"}
+                or not all(isinstance(source_from.get(key), str) and source_from[key].strip()
+                           for key in ("task_id", "relative_path"))
+            ):
+                raise ValueError(f"workflow tasks[{index}] source_from requires task_id and relative_path")
         input_files = item.get("input_files", [])
         if not isinstance(input_files, list) or not all(isinstance(x, str) for x in input_files):
             raise ValueError(f"workflow tasks[{index}] input_files must be an array of strings")
-        if source not in input_files:
+        if isinstance(source, str) and source not in input_files:
             input_files = [*input_files, source]
         depends_on = item.get("depends_on", [])
         if not isinstance(depends_on, list) or not all(isinstance(x, str) for x in depends_on):
@@ -107,7 +242,7 @@ def run_workflow_spec(
     workflow_id, tasks = load_workflow_spec(workflow_json)
     engine = WorkflowEngine(
         project_root,
-        handlers={"adapter.parse": _adapter_parse},
+        handlers={"adapter.parse": _adapter_parse, "analysis.run": _analysis_run},
     )
     return engine.execute(workflow_id, run_id, tasks, resume=resume)
 
