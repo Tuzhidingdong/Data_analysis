@@ -158,3 +158,49 @@ def test_statistics_evidence_sampling_is_bounded(tmp_path: Path):
     compact = package["statistics_reports"][0]
     assert len(compact["groups"]) == 10
     assert compact["omitted_group_count"] == 990
+
+def _xrd_report(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "XRD-ABC", "operation_id": "xrd.profile",
+        "source_sha256": "f" * 64, "point_count": 1000, "peak_count": 3,
+        "configuration": {"x_axis_kind": "two_theta", "wavelength_angstrom": 1.5406},
+        "peaks": [
+            {"x_position": 10.0, "x_axis_kind": "two_theta", "intensity": 5.0, "d_spacing_angstrom": 8.8},
+            {"x_position": 20.0, "x_axis_kind": "two_theta", "intensity": 50.0, "d_spacing_angstrom": 4.4},
+            {"x_position": 30.0, "x_axis_kind": "two_theta", "intensity": 10.0, "d_spacing_angstrom": 2.9}
+        ],
+        "warnings": ["screening only"], "limitations": ["no phase identification"]
+    }), encoding="utf-8")
+
+def _xanes_report(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "XAS-ABC", "operation_id": "xas.xanes_normalization",
+        "source_sha256": "9" * 64, "point_count": 1000,
+        "edge_energy_eV": 9659.5, "edge_energy_method": "maximum_central_first_derivative_in_user_window",
+        "edge_search_range_eV": [9640, 9670], "edge_step": 2.5,
+        "pre_edge_range_eV": [9600, 9630], "post_edge_range_eV": [9700, 9740],
+        "input_energy_unit": "eV", "warnings": ["window choice matters"],
+        "limitations": ["not EXAFS analysis"]
+    }), encoding="utf-8")
+
+def test_evidence_package_includes_bounded_xrd_peaks_and_xanes_edge_summary(tmp_path: Path):
+    xrd = tmp_path / "xrd_peak_report.json"
+    xanes = tmp_path / "xanes_normalization.json"
+    _xrd_report(xrd)
+    _xanes_report(xanes)
+    package = build_evidence_package(xrd_reports=[xrd], xanes_reports=[xanes], question="Compare structures")
+    assert package["xrd_report_count"] == 1
+    assert package["xanes_report_count"] == 1
+    assert package["xrd_reports"][0]["selected_peaks"][0]["intensity"] == 50.0
+    assert package["xanes_reports"][0]["edge_energy_eV"] == 9659.5
+
+def test_xrd_evidence_peak_sampling_is_bounded(tmp_path: Path):
+    xrd = tmp_path / "xrd_peak_report.json"
+    _xrd_report(xrd)
+    report = json.loads(xrd.read_text(encoding="utf-8"))
+    report["peaks"] = [{"x_position":i,"intensity":float(i)} for i in range(1000)]
+    report["peak_count"] = 1000
+    xrd.write_text(json.dumps(report), encoding="utf-8")
+    package = build_evidence_package(xrd_reports=[xrd], max_peaks_per_xrd_report=12)
+    assert len(package["xrd_reports"][0]["selected_peaks"]) == 12
+    assert package["xrd_reports"][0]["omitted_peak_count"] == 988

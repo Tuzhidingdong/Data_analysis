@@ -145,20 +145,83 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
         ],
     }
 
+def _load_xrd_evidence(path: Path, max_peaks: int = 80) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {"analysis_run_id", "operation_id", "source_sha256", "peaks", "configuration"}
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported XRD peak report: {path}")
+    if report.get("operation_id") != "xrd.profile":
+        raise ValueError(f"unsupported XRD operation report: {path}")
+    peaks = report["peaks"]
+    selected = sorted(peaks, key=lambda item: item.get("intensity", 0), reverse=True)[:max_peaks]
+    return {
+        "analysis_run_id": report["analysis_run_id"],
+        "operation_id": report["operation_id"],
+        "source_sha256": report["source_sha256"],
+        "summary_sha256": _sha256_file(path),
+        "point_count": report.get("point_count"),
+        "peak_count": report.get("peak_count", len(peaks)),
+        "selected_peaks": selected,
+        "omitted_peak_count": max(0, len(peaks) - len(selected)),
+        "configuration": report["configuration"],
+        "warnings": report.get("warnings", []),
+        "limitations": report.get("limitations", []),
+        "notes": [
+            "Peak positions and metrics come from deterministic pointwise local-maximum screening.",
+            "No phase identification or Rietveld refinement is implied.",
+            "d-spacing is included only when the analysis explicitly declared a 2theta axis and wavelength.",
+        ],
+    }
+
+def _load_xanes_evidence(path: Path) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {"analysis_run_id", "operation_id", "source_sha256", "edge_energy_eV", "edge_step",
+                "pre_edge_range_eV", "post_edge_range_eV"}
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported XANES normalization report: {path}")
+    if report.get("operation_id") != "xas.xanes_normalization":
+        raise ValueError(f"unsupported XAS operation report: {path}")
+    return {
+        "analysis_run_id": report["analysis_run_id"],
+        "operation_id": report["operation_id"],
+        "source_sha256": report["source_sha256"],
+        "summary_sha256": _sha256_file(path),
+        "point_count": report.get("point_count"),
+        "edge_energy_eV": report["edge_energy_eV"],
+        "edge_energy_method": report.get("edge_energy_method"),
+        "edge_search_range_eV": report.get("edge_search_range_eV"),
+        "edge_step": report["edge_step"],
+        "pre_edge_range_eV": report["pre_edge_range_eV"],
+        "post_edge_range_eV": report["post_edge_range_eV"],
+        "pre_edge_fit_linear": report.get("pre_edge_fit_linear"),
+        "post_edge_fit_linear": report.get("post_edge_fit_linear"),
+        "input_energy_unit": report.get("input_energy_unit", "eV"),
+        "warnings": report.get("warnings", []),
+        "limitations": report.get("limitations", []),
+        "notes": [
+            "Edge-jump normalization depends on the chosen fitting windows and linear fit model.",
+            "Derivative-maximum edge estimates can be noise-sensitive because no smoothing is applied.",
+            "Compare spectra only after checking energy calibration and consistent analysis windows.",
+        ],
+    }
+
 def build_evidence_package(
     dataset_summaries: Sequence[str | Path] = (),
     *,
     battery_reports: Sequence[str | Path] = (),
     statistics_reports: Sequence[str | Path] = (),
+    xrd_reports: Sequence[str | Path] = (),
+    xanes_reports: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
     max_cycles_per_battery_report: int = 40,
     max_groups_per_statistics_report: int = 100,
+    max_peaks_per_xrd_report: int = 80,
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
-    if not dataset_summaries and not battery_reports and not statistics_reports:
-        raise ValueError("provide at least one dataset, battery or statistics report")
-    if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1:
+    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports:
+        raise ValueError("provide at least one dataset, battery, statistics, XRD or XANES report")
+    if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1 or max_peaks_per_xrd_report < 1:
         raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
         raise ValueError("max_columns_per_dataset must be positive")
@@ -166,6 +229,8 @@ def build_evidence_package(
     datasets: list[dict[str, Any]] = []
     compact_battery_reports: list[dict[str, Any]] = []
     compact_statistics_reports: list[dict[str, Any]] = []
+    compact_xrd_reports: list[dict[str, Any]] = []
+    compact_xanes_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -207,18 +272,27 @@ def build_evidence_package(
     for supplied in statistics_reports:
         path = Path(supplied).expanduser().resolve()
         compact_statistics_reports.append(_load_statistics_evidence(path, max_groups_per_statistics_report))
+    for supplied in xrd_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_xrd_reports.append(_load_xrd_evidence(path, max_peaks_per_xrd_report))
+    for supplied in xanes_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_xanes_reports.append(_load_xanes_evidence(path))
 
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports]),
-        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports]),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
         "statistics_analysis_ids": sorted(item["analysis_run_id"] for item in compact_statistics_reports),
+        "xrd_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xrd_reports),
+        "xanes_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xanes_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
         "max_cycles_per_battery_report": max_cycles_per_battery_report,
         "max_groups_per_statistics_report": max_groups_per_statistics_report,
+        "max_peaks_per_xrd_report": max_peaks_per_xrd_report,
     }
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {
@@ -232,6 +306,10 @@ def build_evidence_package(
         "battery_reports": compact_battery_reports,
         "statistics_report_count": len(compact_statistics_reports),
         "statistics_reports": compact_statistics_reports,
+        "xrd_report_count": len(compact_xrd_reports),
+        "xrd_reports": compact_xrd_reports,
+        "xanes_report_count": len(compact_xanes_reports),
+        "xanes_reports": compact_xanes_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -249,22 +327,30 @@ def main() -> int:
                         help="da-battery-metrics battery_metrics.json; may be repeated")
     parser.add_argument("--statistics-json", action="append", default=[], type=Path,
                         help="da-describe statistics_summary.json; may be repeated")
+    parser.add_argument("--xrd-json", action="append", default=[], type=Path,
+                        help="da-xrd peaks xrd_peak_report.json; may be repeated")
+    parser.add_argument("--xanes-json", action="append", default=[], type=Path,
+                        help="da-xas normalize xanes_normalization.json; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
     parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
     parser.add_argument("--max-groups-per-statistics-report", type=int, default=100)
+    parser.add_argument("--max-peaks-per-xrd-report", type=int, default=80)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not args.dataset_json and not args.battery_json and not args.statistics_json:
-        parser.error("provide at least one --dataset-json, --battery-json or --statistics-json")
+    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json]):
+        parser.error("provide at least one data, battery, statistics, XRD or XANES report")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
         statistics_reports=args.statistics_json,
+        xrd_reports=args.xrd_json,
+        xanes_reports=args.xanes_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
         max_cycles_per_battery_report=args.max_cycles_per_battery_report,
         max_groups_per_statistics_report=args.max_groups_per_statistics_report,
+        max_peaks_per_xrd_report=args.max_peaks_per_xrd_report,
     )
     output = args.output.expanduser().resolve()
     if output.exists():
