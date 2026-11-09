@@ -165,10 +165,10 @@ def build_cross_modal_evidence(manifest_path: str | Path) -> dict[str, Any]:
         "study_id": study_id,
         "manifest_sha256": manifest_hash,
         "report_sha256s": sorted(source_report_hashes),
-        "group_keys": sorted([
-            [item["sample_id"], item["condition_id"], item["replicate_id"]]
-            for item in linked_groups
-        ]),
+        "group_keys": sorted(
+            [[item["sample_id"], item["condition_id"], item["replicate_id"]] for item in linked_groups],
+            key=lambda item: (item[0], item[1], item[2] or ""),
+        ),
     }
     cross_modal_id = "XMOD-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {

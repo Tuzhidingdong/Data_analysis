@@ -19,7 +19,9 @@
     "xanes_report_count",
     "xanes_reports",
     "eis_report_count",
-    "eis_reports"
+    "eis_reports",
+    "cross_modal_report_count",
+    "cross_modal_reports"
   ],
   "properties": {
     "schema_version": {
@@ -497,6 +499,89 @@
         },
         "additionalProperties": true
       }
+    },
+    "cross_modal_report_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cross_modal_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "cross_modal_evidence_id",
+          "operation_id",
+          "study_id",
+          "manifest_sha256",
+          "summary_sha256",
+          "record_count",
+          "group_count",
+          "matched_group_count",
+          "groups"
+        ],
+        "properties": {
+          "cross_modal_evidence_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "const": "evidence.cross_modal_link"
+          },
+          "study_id": {
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "record_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "group_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "matched_group_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unmatched_group_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "omitted_group_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "modality_counts": {
+            "type": "object"
+          },
+          "link_policy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
@@ -541,6 +626,13 @@
         {
           "properties": {
             "eis_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "cross_modal_report_count": {
               "minimum": 1
             }
           }
