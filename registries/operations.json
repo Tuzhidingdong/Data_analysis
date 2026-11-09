@@ -78,7 +78,10 @@
       "notes": [
         "Rows are not assumed to be independent replicates",
         "Independent replicate means are calculated only after explicit user declaration"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "statistics.inference",
@@ -156,7 +159,10 @@
       "notes": [
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "electrochem.metrics",
@@ -321,7 +327,10 @@
       "assumptions": [
         "Cumulative capacity at last source-order row of each segment",
         "Segments are summed only after explicit user declaration"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "xrd.parse",
@@ -378,7 +387,10 @@
         "Linear pre/post-edge fits",
         "Windows and E0 are explicit",
         "Input energy unit must be declared"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "eis.parse",
@@ -415,7 +427,10 @@
       "notes": [
         "Reports measured endpoints only",
         "No intercept extrapolation or Kramers-Kronig validation"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "eis.equivalent_circuit_fit",
@@ -438,7 +453,10 @@
         "Requires optional SciPy dependency",
         "No automatic circuit selection",
         "Only Randles RC and Randles CPE are supported initially"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     },
     {
       "operation_id": "eis.plot",
@@ -458,7 +476,10 @@
         "Nyquist displays -Im(Z) without modifying source values",
         "Bode display order is increasing frequency",
         "No fitted overlay or correction is applied"
-      ]
+      ],
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_path_or_dependency_output"
     }
   ]
 }
