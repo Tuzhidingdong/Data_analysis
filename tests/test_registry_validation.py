@@ -10,7 +10,7 @@ def test_repository_registries_pass_structural_validation():
     root = Path(__file__).resolve().parents[1] / "registries"
     result = validate_registry_directory(root)
     assert result["valid"], result["errors"]
-    assert result["counts"] == {"formats": 58, "readers": 38, "operations": 27}
+    assert result["counts"] == {"formats": 58, "readers": 38, "operations": 28}
     # External candidates and capability labels are warnings, not fatal errors.
     assert result["warnings"]
 
