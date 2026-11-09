@@ -17,7 +17,7 @@ List the registered built-ins after installation:
 
     da-list-adapters
 
-The registry currently contains this one adapter. Selection is by exact adapter ID; there is no extension-based automatic selection or third-party plugin discovery yet.
+The registry lists the delimited-table and 1D XRD adapters. Selection is by exact adapter ID; there is no extension-based automatic selection or third-party plugin discovery yet.
 
 Use it from Python:
 
