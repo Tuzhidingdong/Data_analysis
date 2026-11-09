@@ -60,7 +60,9 @@ See:
 - docs/xrd_adapter.md (1D XRDML and generic XY adapter)
 - docs/builtin_adapters.md (current built-in adapter coverage and scientific boundaries)
 - docs/local_workflow_runtime.md (local sequential DAG execution and resume)
+- docs/cross_modal_workflow.md (cross-modal linking as an explicit workflow operation)
 - examples/workflows/eis_parse_metrics_evidence.json (runnable EIS parse → metrics → evidence workflow)
+- examples/workflows/cross_modal_evidence.json (cross-modal manifest → linked evidence → compact evidence package)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
