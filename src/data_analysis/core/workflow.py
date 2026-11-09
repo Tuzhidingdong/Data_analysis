@@ -80,6 +80,7 @@ class TaskContext:
     task_id: str
     output_dir: Path
     dependencies: Mapping[str, Any]
+    dependency_outputs: Mapping[str, tuple[Mapping[str, str], ...]] = field(default_factory=dict)
 
 
 class WorkflowEngine:
@@ -308,12 +309,34 @@ class WorkflowEngine:
             output_dir.mkdir(parents=True, exist_ok=False)
             started = _now()
             try:
+                dependency_output_records: dict[str, tuple[Mapping[str, str], ...]] = {}
+                for dependency in task.depends_on:
+                    dependency_record = task_records[dependency]
+                    output_dir_value = (
+                        dependency_record.get("attempts", [])[-1].get("output_dir")
+                        if dependency_record.get("attempts") else None
+                    )
+                    relative_root = Path(output_dir_value) if output_dir_value else None
+                    items = []
+                    for output in dependency_record.get("outputs", []):
+                        output_path = Path(output["path"])
+                        relative_output = (
+                            output_path.relative_to(relative_root).as_posix()
+                            if relative_root is not None else output_path.name
+                        )
+                        items.append({
+                            "path": output_path.as_posix(),
+                            "relative_path": relative_output,
+                            "sha256": output["sha256"],
+                        })
+                    dependency_output_records[dependency] = tuple(items)
                 context = TaskContext(
                     project_root=self.project_root,
                     run_id=run_id,
                     task_id=task.task_id,
                     output_dir=output_dir,
                     dependencies={key: result_values.get(key) for key in task.depends_on},
+                    dependency_outputs=dependency_output_records,
                 )
                 returned = self.handlers[task.handler_id](context, task.config)
                 result_payload = _json_value(returned)
