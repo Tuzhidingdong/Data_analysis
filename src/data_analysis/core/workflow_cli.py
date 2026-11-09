@@ -149,6 +149,13 @@ def _evidence_package(context: TaskContext, config: dict[str, Any]) -> dict[str,
     parameters = config.get("parameters", {})
     if not isinstance(parameters, dict):
         raise ValueError("evidence.package parameters must be a JSON object")
+    allowed_parameters = {
+        "max_columns_per_dataset", "max_cycles_per_battery_report",
+        "max_groups_per_statistics_report", "max_peaks_per_xrd_report",
+    }
+    unknown_parameters = set(parameters) - allowed_parameters
+    if unknown_parameters:
+        raise ValueError(f"unsupported evidence.package parameters: {sorted(unknown_parameters)}")
     question = config.get("question")
     if question is not None and not isinstance(question, str):
         raise ValueError("evidence.package question must be a string when supplied")
