@@ -21,6 +21,7 @@ microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
 da-inventory = "data_analysis.inventory:main"
 da-register = "data_analysis.register:main"
 da-tabular = "data_analysis.tabular:main"
+da-evidence = "data_analysis.evidence:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

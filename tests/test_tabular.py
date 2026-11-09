@@ -9,8 +9,9 @@ from data_analysis.tabular import parse_delimited_table
 def test_parse_csv_with_header_and_numeric_summary(tmp_path: Path):
     source = tmp_path / "data.csv"
     source.write_text("potential_V,current_mA\n1.0,0.2\n2.0,0.4\n", encoding="utf-8")
-    result = parse_delimited_table(source, tmp_path / "derived")
+    result = parse_delimited_table(source, tmp_path / "derived", source_artifact_id="ART-ABC")
     assert result["row_count"] == 2
+    assert result["source_artifact_ids"] == ["ART-ABC"]
     assert result["has_header"] is True
     assert result["columns"][0]["numeric_candidate"] is True
     assert result["columns"][1]["maximum"] == 0.4
@@ -56,3 +57,16 @@ def test_decimal_comma_is_not_silently_applied(tmp_path: Path):
     assert result["decimal_comma_candidate"] is True
     assert result["decimal_comma_applied"] is False
     assert result["columns"][0]["maximum"] is None
+
+def test_irregular_rows_keep_one_header_and_preserve_overflow(tmp_path: Path):
+    source = tmp_path / "irregular.csv"
+    source.write_text("x,y\n1,2\n3,4,5\n6\n", encoding="utf-8")
+    result = parse_delimited_table(source, tmp_path / "out")
+    assert result["row_count"] == 3
+    assert result["irregular_row_count"] == 2
+    with (tmp_path / "out" / "table.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[0] == ["x", "y", "extra_column_1"]
+    assert len(rows) == 4
+    assert rows[2] == ["3", "4", "5"]
+    assert rows[3] == ["6", "", ""]

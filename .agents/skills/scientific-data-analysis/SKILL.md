@@ -103,11 +103,11 @@ Use scripts and validated numerical libraries for:
 
 Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering, peak fitting or unit conversion merely because a method is common. Record each operation as a named analysis step. Keep pre- and post-operation data separately.
 
-Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable.
+Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable. The generic tabular reader accepts --source-artifact-id to preserve registry linkage in its dataset summary.
 
 ## 7. LLM scientific synthesis
 
-Only after deterministic extraction/analysis, build a compact evidence package containing:
+Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py) to package dataset summaries into a compact evidence JSON. It reads parser summary files, not raw numerical arrays. Then build or enrich the evidence package with:
 - Task question and scientific context supplied by the user.
 - Dataset, sample, condition and replicate definitions.
 - Key statistics and comparison tables.

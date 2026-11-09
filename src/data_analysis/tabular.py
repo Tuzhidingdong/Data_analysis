@@ -96,7 +96,7 @@ def _table_view(path: Path, encoding: str | None, delimiter: str, decimal_comma:
     finally:
         stream.close()
 
-def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encoding: str | None = None, decimal_comma: bool = False) -> dict:
+def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encoding: str | None = None, decimal_comma: bool = False, source_artifact_id: str | None = None) -> dict:
     source_path = Path(source).expanduser().resolve()
     output_path = Path(output_dir).expanduser().resolve()
     if not source_path.is_file():
@@ -189,6 +189,7 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
     summary = {
         "schema_version": "1.0.0",
         "dataset_id": "DS-" + source_hash_before[:16],
+        "source_artifact_ids": [source_artifact_id] if source_artifact_id else [],
         "source_path": str(source_path),
         "source_sha256": source_hash_before,
         "delimiter": delimiter,
@@ -214,8 +215,11 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--encoding")
     parser.add_argument("--decimal-comma", action="store_true", help="explicitly interpret comma decimals in semicolon/tab-delimited data")
+    parser.add_argument("--source-artifact-id", help="registered source artifact ID for provenance")
     args = parser.parse_args()
-    result = parse_delimited_table(args.input, args.output_dir, encoding=args.encoding, decimal_comma=args.decimal_comma)
+    result = parse_delimited_table(args.input, args.output_dir, encoding=args.encoding,
+                                   decimal_comma=args.decimal_comma,
+                                   source_artifact_id=args.source_artifact_id)
     print(json.dumps({k: result[k] for k in ["dataset_id", "row_count", "delimiter", "has_header", "irregular_row_count", "warnings"]}, ensure_ascii=False, indent=2))
     return 1 if result["irregular_row_count"] else 0
 

@@ -46,6 +46,7 @@ steps:
     policy: explicit_operations_only_no_silent_transforms
   - id: build_evidence_package
     implementation: script
+    command: da-evidence
     model_required: false
     outputs: [compact_evidence_package]
   - id: scientific_synthesis
