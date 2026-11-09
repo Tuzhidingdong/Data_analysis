@@ -19,7 +19,7 @@ No parallel scheduling, distributed queue, database server or implicit retries a
 
 ## Run a parser workflow
 
-The CLI currently accepts a JSON workflow spec and supports the explicit `adapter.parse` handler for built-in parsers. The existing YAML file remains a human/agent workflow blueprint; it is not silently interpreted as executable configuration.
+The CLI accepts a JSON workflow spec and supports two explicit handlers: `adapter.parse` for built-in parsers and `analysis.run` for the allowlisted scientific operations below. The existing YAML file remains a human/agent workflow blueprint; it is not silently interpreted as executable configuration.
 
 Example `parse_batch.json`:
 
@@ -57,6 +57,54 @@ Resume the same run:
     da-run-workflow --project-root ./research_project --workflow-json ./parse_batch.json --run-id intake-001 --resume
 
 The input source is automatically included in the task fingerprint. Additional `input_files` may be supplied per task when sidecar files or other inputs affect parsing.
+
+
+## Explicit analysis operation allowlist
+
+Use an `analysis.run` task after parsing, or point it directly at a project-relative source file. A downstream task can select an exact output from an upstream task using `source_from`; the workflow engine checks the dependency output hash before using it.
+
+| Operation ID | Function | Required user decisions |
+|---|---|---|
+| `xrd.peaks` | `analyze_xrd_peaks` | Peak thresholds; wavelength and `x_axis_kind` when d-spacing is requested |
+| `xas.xanes_normalization` | `normalize_xanes` | Energy/mu columns; pre/post-edge windows; explicit edge energy or search window |
+| `eis.screening_metrics` | `analyze_eis` | Canonical EIS spectrum input |
+| `eis.plot` | `plot_eis` | Canonical EIS spectrum; optional `.[eis]` dependencies |
+| `eis.fit_randles` | `fit_randles` | Explicit circuit, initial guesses and weighting; optional `.[eis]` dependencies |
+| `battery.cycle_metrics` | `analyze_battery_steps` | Cycle/mode/capacity mappings, charge/discharge labels and capacity unit |
+| `statistics.describe` | `summarize_table` | Value columns and any grouping/replicate semantics |
+
+No operation is chosen automatically. The allowlist is enforced in Python; workflow JSON cannot import an arbitrary module or function. EIS fitting still requires the exact supported circuit and explicit initial guesses. Statistical independence is never inferred: use `replicate_kind: "independent"` only when that is scientifically justified.
+
+### Example: EIS parsing followed by screening metrics
+
+    {
+      "schema_version": "1.0.0",
+      "workflow_id": "eis-screen",
+      "tasks": [
+        {
+          "task_id": "parse-eis",
+          "handler_id": "adapter.parse",
+          "config": {
+            "adapter_id": "stdlib.eis-table",
+            "source": "data/original_received/eis_01.csv"
+          }
+        },
+        {
+          "task_id": "eis-metrics",
+          "handler_id": "analysis.run",
+          "depends_on": ["parse-eis"],
+          "config": {
+            "operation_id": "eis.screening_metrics",
+            "source_from": {
+              "task_id": "parse-eis",
+              "relative_path": "eis_spectrum.csv"
+            }
+          }
+        }
+      ]
+    }
+
+This pattern also applies to `scan_001.csv` from `stdlib.xrd-1d` and `spectrum.csv` from `stdlib.xdi`. The relative output name is resolved only within a declared dependency; it cannot reach into an unrelated task's output.
 
 ## Python API for custom deterministic handlers
 
