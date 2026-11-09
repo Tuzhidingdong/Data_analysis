@@ -121,7 +121,7 @@ def test_workflow_spec_fingerprint_version_includes_adapter_and_operation_versio
                         "task_id": "stats",
                         "handler_id": "analysis.run",
                         "config": {
-                            "operation_id": "statistics.describe",
+                            "operation_id": "statistics.descriptive",
                             "source": "data/original_received/results.csv",
                             "parameters": {"value_columns": ["value"]},
                         },
@@ -133,4 +133,4 @@ def test_workflow_spec_fingerprint_version_includes_adapter_and_operation_versio
     )
     _, tasks = load_workflow_spec(spec)
     assert "workflow-cli@1.1.0" in tasks[0].handler_version
-    assert "statistics.describe@0.1.0" in tasks[0].handler_version
+    assert "statistics.descriptive@0.1.0" in tasks[0].handler_version
