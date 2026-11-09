@@ -51,6 +51,11 @@ def test_eis_parse_then_metrics_uses_verified_dependency_output(tmp_path: Path):
     assert result["tasks"]["metrics"]["result"]["point_count"] == 4
     assert result["tasks"]["metrics"]["task"]["handler_id"] == "analysis.run"
     assert result["tasks"]["metrics"]["task"]["config"]["operation_id"] == "eis.screening_metrics"
+    parse_output = next(
+        item for item in result["tasks"]["parse-eis"]["outputs"]
+        if item["path"].endswith("/eis_spectrum.csv")
+    )
+    assert result["tasks"]["metrics"]["result"]["source_sha256"] == parse_output["sha256"]
     assert any(item["path"].endswith("eis_metrics.json") for item in result["tasks"]["metrics"]["outputs"])
 
 
