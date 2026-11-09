@@ -58,6 +58,7 @@ See:
 - docs/contracts_and_registry_validation.md (M1 shared contracts and registry validation)
 - docs/tabular_adapter.md (delimited-table adapter)
 - docs/xrd_adapter.md (1D XRDML and generic XY adapter)
+- docs/builtin_adapters.md (current built-in adapter coverage and scientific boundaries)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
