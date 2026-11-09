@@ -30,6 +30,7 @@ da-xas = "data_analysis.xas:main"
 da-eis = "data_analysis.eis:main"
 da-crossmodal = "data_analysis.crossmodal:main"
 da-validate-registries = "data_analysis.core.registry:main"
+da-list-adapters = "data_analysis.core.adapters:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
