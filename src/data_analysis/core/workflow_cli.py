@@ -412,11 +412,47 @@ def run_workflow_spec(
     resume: bool = False,
 ) -> dict[str, Any]:
     workflow_id, tasks = load_workflow_spec(workflow_json)
+    root = Path(project_root).expanduser().resolve()
+    # Include every manifest-referenced report in the task fingerprint. Otherwise
+    # a changed report could incorrectly reuse a prior cross-modal result.
+    expanded_tasks: list[WorkflowTask] = []
+    for task in tasks:
+        if task.handler_id == "analysis.run" and task.config.get("operation_id") == "evidence.cross_modal_link":
+            manifest_rel = task.config["source"]
+            manifest_path = (root / manifest_rel).resolve()
+            try:
+                manifest_path.relative_to(root)
+            except ValueError as exc:
+                raise ValueError("cross-modal manifest escapes project root") from exc
+            manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+            records = manifest_doc.get("records") if isinstance(manifest_doc, dict) else None
+            if not isinstance(records, list):
+                raise ValueError("cross-modal manifest must contain a records array")
+            report_inputs = []
+            for index, item in enumerate(records):
+                if not isinstance(item, dict) or not isinstance(item.get("report_path"), str):
+                    raise ValueError(f"cross-modal manifest records[{index}] requires report_path")
+                report_path = (manifest_path.parent / item["report_path"]).resolve()
+                try:
+                    report_path.relative_to(root)
+                except ValueError as exc:
+                    raise ValueError("cross-modal report path escapes project root") from exc
+                report_inputs.append(report_path.relative_to(root).as_posix())
+            task = WorkflowTask(
+                task_id=task.task_id,
+                handler_id=task.handler_id,
+                handler_version=task.handler_version,
+                depends_on=task.depends_on,
+                input_files=tuple(dict.fromkeys((*task.input_files, *report_inputs))),
+                config=task.config,
+                allow_partial_dependencies=task.allow_partial_dependencies,
+            )
+        expanded_tasks.append(task)
     engine = WorkflowEngine(
-        project_root,
+        root,
         handlers={"adapter.parse": _adapter_parse, "analysis.run": _analysis_run},
     )
-    return engine.execute(workflow_id, run_id, tasks, resume=resume)
+    return engine.execute(workflow_id, run_id, expanded_tasks, resume=resume)
 
 
 def main() -> int:
