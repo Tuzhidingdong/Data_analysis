@@ -56,11 +56,24 @@ steps:
     model_required: false
     trigger: user_requested_descriptive_statistics_or_registered_analysis_plan
     outputs: [descriptive_statistics, statistics_summary]
+  - id: xrd_parse_and_peaks
+    implementation: script
+    command: da-xrd
+    model_required: false
+    trigger: detected_xrdml_xy_or_supported_vendor_xrd_binary
+    outputs: [normalized_scan_csv, scan_metadata, xrd_peak_report]
+  - id: xas_parse_and_normalize
+    implementation: script
+    command: da-xas
+    model_required: false
+    trigger: xdi_spectrum_with_explicit_normalization_windows
+    outputs: [spectrum_csv, xdi_metadata, xanes_normalized_csv, xanes_normalization_report]
   - id: build_evidence_package
     implementation: script
     command: da-evidence
     model_required: false
     outputs: [compact_evidence_package]
+    may_include: [dataset_json, battery_json, statistics_json, xrd_json, xanes_json]
   - id: scientific_synthesis
     implementation: agent
     model_required: conditional

@@ -35,7 +35,14 @@ The registry spans tabular data, diffraction, spectroscopy, electrochemistry, th
 See:
 - .agents/skills/scientific-data-analysis/SKILL.md
 - docs/openreadout.md
-- docs/battery_analysis.md\n- docs/xrd_analysis.md\n- docs/xas_analysis.md\n- schemas/xrd_scans.schema.json\n- schemas/xrd_peak_report.schema.json\n- schemas/xanes_normalization.schema.json\n- docs/statistics.md\n- schemas/statistics_summary.schema.json
+- docs/battery_analysis.md
+- docs/xrd_analysis.md
+- docs/xas_analysis.md
+- schemas/xrd_scans.schema.json
+- schemas/xrd_peak_report.schema.json
+- schemas/xanes_normalization.schema.json
+- docs/statistics.md
+- schemas/statistics_summary.schema.json
 - schemas/battery_metrics.schema.json
 - schemas/observation.schema.json
 - schemas/decision.schema.json
@@ -58,8 +65,17 @@ python -m pip install -e ".[dev]"
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
-da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json\n# Or package battery cycle summaries without embedding the full cycle table:\nda-evidence --battery-json ./research_project/results/battery_metrics/battery_metrics.json --question "Summarize capacity retention and efficiency" --output ./research_project/results/battery_evidence.json\n# Or package grouped statistics, preserving the declared replicate semantics:\nda-evidence --statistics-json ./research_project/results/statistics/statistics_summary.json --question "Compare condition groups" --output ./research_project/results/statistics_evidence.json
-da-battery-metrics --input ./research_project/data/derived/cycling/table.csv --output-dir ./research_project/results/battery_metrics --cycle-column Cycle --mode-column Mode --capacity-column Capacity --capacity-unit mAh --charge-labels "Charge,CC Charge" --discharge-labels "Discharge,CC Discharge"\nda-describe --input ./research_project/data/derived/measurements/table.csv --output-dir ./research_project/results/statistics --value-columns "capacity,conductivity" --group-columns "condition,temperature"\nda-xrd parse --input ./research_project/data/original_received/sample.xrdml --output-dir ./research_project/data/derived/xrd\nda-xrd peaks --input ./research_project/data/derived/xrd/scan_001.csv --output-dir ./research_project/results/xrd_peaks --min-prominence 10 --x-axis-kind two_theta --wavelength-angstrom 1.5406\nda-xas parse --input ./research_project/data/original_received/Fe_K.xdi --output-dir ./research_project/data/derived/xas\nda-xas normalize --input ./research_project/data/derived/xas/spectrum.csv --output-dir ./research_project/results/xanes --pre-edge-range 7080,7110 --post-edge-range 7200,7250 --edge-search-range 7140,7180
+da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json
+# Or package battery cycle summaries without embedding the full cycle table:
+da-evidence --battery-json ./research_project/results/battery_metrics/battery_metrics.json --question "Summarize capacity retention and efficiency" --output ./research_project/results/battery_evidence.json
+# Or package grouped statistics, preserving the declared replicate semantics:
+da-evidence --statistics-json ./research_project/results/statistics/statistics_summary.json --question "Compare condition groups" --output ./research_project/results/statistics_evidence.json
+da-battery-metrics --input ./research_project/data/derived/cycling/table.csv --output-dir ./research_project/results/battery_metrics --cycle-column Cycle --mode-column Mode --capacity-column Capacity --capacity-unit mAh --charge-labels "Charge,CC Charge" --discharge-labels "Discharge,CC Discharge"
+da-describe --input ./research_project/data/derived/measurements/table.csv --output-dir ./research_project/results/statistics --value-columns "capacity,conductivity" --group-columns "condition,temperature"
+da-xrd parse --input ./research_project/data/original_received/sample.xrdml --output-dir ./research_project/data/derived/xrd
+da-xrd peaks --input ./research_project/data/derived/xrd/scan_001.csv --output-dir ./research_project/results/xrd_peaks --min-prominence 10 --x-axis-kind two_theta --wavelength-angstrom 1.5406
+da-xas parse --input ./research_project/data/original_received/Fe_K.xdi --output-dir ./research_project/data/derived/xas
+da-xas normalize --input ./research_project/data/derived/xas/spectrum.csv --output-dir ./research_project/results/xanes --pre-edge-range 7080,7110 --post-edge-range 7200,7250 --edge-search-range 7140,7180
 pytest
 ```
 
