@@ -261,6 +261,14 @@ class WorkflowEngine:
             fingerprint = hashlib.sha256(_canonical(fingerprint_payload).encode("utf-8")).hexdigest()
             fingerprint_by_id[task.task_id] = fingerprint
             previous = task_records.get(task.task_id, {})
+            task_spec_record = {
+                "task_id": task.task_id,
+                "handler_id": task.handler_id,
+                "handler_version": task.handler_version,
+                "depends_on": list(task.depends_on),
+                "input_files": list(task.input_files),
+                "config": dict(task.config),
+            }
             dependency_states = [task_records[item]["state"] for item in task.depends_on]
             blocked = any(state in {"failed", "skipped", "cancelled", "stale"} for state in dependency_states)
             partial_blocked = (
@@ -275,6 +283,7 @@ class WorkflowEngine:
                              "dependency_states": dict(zip(task.depends_on, dependency_states))},
                 )
                 task_records[task.task_id] = {
+                    "task": task_spec_record,
                     "fingerprint": fingerprint,
                     "state": "skipped",
                     "attempts": previous.get("attempts", []),
@@ -293,6 +302,7 @@ class WorkflowEngine:
                 and self._outputs_valid(previous.get("outputs", []))
             ):
                 reused = dict(previous)
+                reused["task"] = task_spec_record
                 reused["reused"] = True
                 task_records[task.task_id] = reused
                 result_values[task.task_id] = previous.get("result")
@@ -373,6 +383,7 @@ class WorkflowEngine:
                 }
                 attempts.append(attempt)
                 task_records[task.task_id] = {
+                    "task": task_spec_record,
                     "fingerprint": fingerprint,
                     "state": state,
                     "attempts": attempts,
@@ -410,6 +421,7 @@ class WorkflowEngine:
                     failure=failure,
                 )
                 task_records[task.task_id] = {
+                    "task": task_spec_record,
                     "fingerprint": fingerprint,
                     "state": "failed",
                     "attempts": attempts,
