@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aequoai.com/schemas/format_registry.schema.json",
+  "title": "Format registry",
+  "type": "object",
+  "required": [
+    "registry_version",
+    "formats"
+  ],
+  "properties": {
+    "registry_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "status_legend": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "format_id",
+          "family",
+          "adapter_status"
+        ],
+        "properties": {
+          "format_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detection": {
+            "type": "string"
+          },
+          "reader_candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "adapter_status": {
+            "enum": [
+              "implemented",
+              "candidate",
+              "planned"
+            ]
+          },
+          "validation": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "inherited_from": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
