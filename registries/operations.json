@@ -175,17 +175,25 @@
     {
       "operation_id": "eis.fit",
       "family": "electrochemistry",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
-        "impedance_spectrum",
-        "equivalent_circuit"
+        "canonical_eis_spectrum",
+        "user_selected_randles_rc_or_cpe_topology",
+        "user_initial_parameter_values"
       ],
       "outputs": [
-        "fit_parameters",
-        "residuals"
+        "fitted_parameters",
+        "predicted_impedance",
+        "residuals",
+        "fit_diagnostics"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "notes": [
+        "Initial implementation is restricted to explicit Randles RC and Randles CPE circuits",
+        "No automatic topology selection",
+        "Optional SciPy dependency"
+      ]
     },
     {
       "operation_id": "thermal.metrics",

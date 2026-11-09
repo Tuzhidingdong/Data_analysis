@@ -469,12 +469,13 @@
         ".DTA",
         ".dta"
       ],
-      "detection": "Gamry header and technique records.",
+      "detection": "Tab-delimited Gamry DTA text with an EIS data-object header containing frequency, real impedance and imaginary or negative-imaginary columns. Extension alone is not sufficient.",
       "reader_candidates": [
+        "stdlib-eis-table",
         "galvani"
       ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
+      "adapter_status": "implemented",
+      "validation": "synthetic Gamry-like fixture only; no actual instrument-supplied DTA sample validated; non-EIS DTA techniques are not claimed"
     },
     {
       "format_id": "autolab_export",

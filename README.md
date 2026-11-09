@@ -108,7 +108,7 @@ research_project/
 
 ## Status boundary
 
-The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache, a compact evidence-package generator (including bounded battery-cycle and grouped-statistics summaries) and deterministic battery cycling, grouped descriptive-statistics, XRD and XANES adapters. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
+The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache, a compact evidence-package generator (including bounded battery-cycle and grouped-statistics summaries) and deterministic battery cycling, grouped descriptive-statistics, XRD, XANES and EIS adapters, plus explicit manifest-based cross-modal evidence linking. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
 
 ## License
 
@@ -127,7 +127,7 @@ Parse a Gamry DTA or generic EIS export, calculate screening metrics and explici
 
 ```bash
 da-eis parse --input sample.DTA --output-dir ./research_project/data/derived/eis
-da-eis metrics --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_metrics
+da-eis metrics --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_metrics\nda-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_plots
 da-eis fit --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/eis_fit --circuit randles_rc --initial-guess-json ./research_project/metadata/randles_initial_guess.json
 ```
 
