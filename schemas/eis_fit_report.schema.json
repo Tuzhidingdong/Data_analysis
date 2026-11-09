@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Explicit EIS equivalent-circuit fit",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "source_sha256",
+    "circuit",
+    "initial_guess",
+    "fitted_parameters",
+    "weighting",
+    "success",
+    "rmse_complex_ohm",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "analysis_run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "eis.equivalent_circuit_fit"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "circuit": {
+      "enum": [
+        "randles_rc",
+        "randles_cpe"
+      ]
+    },
+    "initial_guess": {
+      "type": "object"
+    },
+    "fitted_parameters": {
+      "type": "object"
+    },
+    "parameter_standard_errors_approximate": {
+      "type": "object"
+    },
+    "weighting": {
+      "enum": [
+        "uniform",
+        "modulus"
+      ]
+    },
+    "success": {
+      "type": "boolean"
+    },
+    "rmse_complex_ohm": {
+      "type": "number",
+      "minimum": 0
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

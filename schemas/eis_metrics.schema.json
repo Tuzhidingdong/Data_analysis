@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EIS screening metrics",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "source_sha256",
+    "point_count",
+    "frequency_min_hz",
+    "frequency_max_hz",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "analysis_run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "eis.screening_metrics"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "point_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "frequency_min_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "frequency_max_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "high_frequency_point": {
+      "type": "object"
+    },
+    "low_frequency_point": {
+      "type": "object"
+    },
+    "most_negative_imaginary_point": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "phase_degree_range": {
+      "type": "object"
+    },
+    "modulus_ohm_range": {
+      "type": "object"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

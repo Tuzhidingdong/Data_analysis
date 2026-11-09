@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Explicitly linked cross-modal scientific evidence",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "cross_modal_evidence_id",
+    "operation_id",
+    "study_id",
+    "manifest_sha256",
+    "record_count",
+    "group_count",
+    "matched_group_count",
+    "groups",
+    "source_report_sha256s",
+    "link_policy",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "cross_modal_evidence_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "evidence.cross_modal_link"
+    },
+    "study_id": {
+      "type": "string"
+    },
+    "manifest_path": {
+      "type": "string"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "record_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "group_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "matched_group_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unmatched_group_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modality_counts": {
+      "type": "object"
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "sample_id",
+          "condition_id",
+          "replicate_alignment_asserted",
+          "modalities_present",
+          "cross_modal_match",
+          "records"
+        ]
+      }
+    },
+    "source_report_sha256s": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{64}$"
+      }
+    },
+    "link_policy": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "interpretation_prompt_guidance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "const": "completed"
+    }
+  },
+  "additionalProperties": true
+}
