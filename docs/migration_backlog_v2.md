@@ -94,6 +94,8 @@ Rules:
 
 Priority: **P1**, only after M1 task contracts.
 
+**Progress (2026-11-09):** a sequential local DAG engine and JSON CLI v1 are implemented. The engine validates dependencies/cycles, persists task states and attempt history, hashes inputs/outputs, supports resume and downstream invalidation, blocks partial dependencies by default, and confines paths to the project root. The CLI executes explicit built-in parser adapter tasks; the Python API accepts explicit custom handlers. Parallel execution and analysis-operation handlers are intentionally deferred.
+
 - Validate a directed acyclic graph before execution.
 - Define task states: pending, ready, running, succeeded, partial, failed, skipped, cancelled, stale.
 - Persist task input/output references, config, versions, timestamps and exit diagnostics.
