@@ -73,7 +73,7 @@ def test_xrd_parse_then_peak_analysis_uses_selected_scan(tmp_path: Path):
                 "source": "data/original_received/xrd.xy",
             }),
             _task("peaks", "analysis.run", {
-                "operation_id": "xrd.peaks",
+                "operation_id": "xrd.profile",
                 "source_from": {"task_id": "parse-xrd", "relative_path": "scan_001.csv"},
                 "parameters": {
                     "min_prominence": 5,
@@ -178,7 +178,7 @@ def test_grouped_statistics_operation_is_explicitly_configured(tmp_path: Path):
         spec,
         [
             _task("statistics", "analysis.run", {
-                "operation_id": "statistics.describe",
+                "operation_id": "statistics.descriptive",
                 "source": "data/original_received/results.csv",
                 "parameters": {
                     "value_columns": ["value"],
