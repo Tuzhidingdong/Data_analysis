@@ -59,6 +59,12 @@ Resume the same run:
 The input source is automatically included in the task fingerprint. Additional `input_files` may be supplied per task when sidecar files or other inputs affect parsing.
 
 
+Run the checked-in EIS example after placing an EIS export at `data/original_received/eis_export.csv`:
+
+    da-run-workflow --project-root ./research_project --workflow-json ./examples/workflows/eis_parse_metrics_evidence.json --run-id eis-screen-001
+
+The sample expects frequency, real impedance and imaginary impedance columns with units declared in their headers. Edit the JSON parameters or provide a neutral export when the source format does not meet that mapping.
+
 ## Explicit analysis operation allowlist
 
 Use an `analysis.run` task after parsing, or point it directly at a project-relative source file. A downstream task can select an exact output from an upstream task using `source_from`; the workflow engine checks the dependency output hash before using it.
