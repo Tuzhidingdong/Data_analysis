@@ -14,7 +14,10 @@
       ],
       "deterministic": true,
       "model_required": false,
-      "description": "Build a compact source-linked summary package; raw numeric rows and arrays are excluded."
+      "description": "Build a compact source-linked summary package; raw numeric rows and arrays are excluded.",
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "multiple_declared_dependency_outputs"
     },
     {
       "operation_id": "table.profile",
