@@ -76,3 +76,9 @@ Provide only the fields needed for reasoning:
 - references to exact output files and source locators.
 
 Ask for observations, interpretation, alternative explanations, uncertainty and next analysis as separate sections. Any numerical values in the LLM summary must come from the evidence package, not model recalculation.
+
+## 6. Battery-cycle first adapter
+
+The current battery.cycle_metrics implementation accepts normalized step/segment tables with explicit cycle/mode/capacity mapping. Capacity is taken from the final source-order record per segment. If multiple segments are present, their endpoints are summed only after an explicit additive-segment declaration. Current-time integration and automatic step classification are not implemented.
+
+Use da-evidence with --battery-json to package compact cycle trends. It reports first/last complete-cycle discharge capacity, capacity retention relative to the first complete cycle, efficiency summary statistics and a bounded deterministic sample of cycles. Do not send the full cycle table to an LLM by default.

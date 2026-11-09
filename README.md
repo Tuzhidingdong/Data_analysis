@@ -58,7 +58,7 @@ python -m pip install -e ".[dev]"
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
-da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json
+da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json\n# Or package battery cycle summaries without embedding the full cycle table:\nda-evidence --battery-json ./research_project/results/battery_metrics/battery_metrics.json --question "Summarize capacity retention and efficiency" --output ./research_project/results/battery_evidence.json
 da-battery-metrics --input ./research_project/data/derived/cycling/table.csv --output-dir ./research_project/results/battery_metrics --cycle-column Cycle --mode-column Mode --capacity-column Capacity --capacity-unit mAh --charge-labels "Charge,CC Charge" --discharge-labels "Discharge,CC Discharge"
 pytest
 ```
@@ -91,7 +91,7 @@ research_project/
 
 ## Status boundary
 
-The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache, a compact evidence-package generator and a deterministic battery cycling metrics adapter for normalized step/segment tables. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
+The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache, a compact evidence-package generator (including bounded battery-cycle trend summaries) and a deterministic battery cycling metrics adapter for normalized step/segment tables. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
 
 ## License
 

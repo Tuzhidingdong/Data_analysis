@@ -63,3 +63,50 @@ def test_evidence_package_id_changes_when_summary_content_changes(tmp_path: Path
     summary.write_text(json.dumps(payload), encoding="utf-8")
     second = build_evidence_package([summary], question="Q")
     assert first["evidence_package_id"] != second["evidence_package_id"]
+
+def _battery_report(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "BA-ABC",
+        "operation_id": "battery.cycle_metrics",
+        "source_sha256": "d" * 64,
+        "cycle_count": 3,
+        "complete_cycle_count": 3,
+        "incomplete_cycle_count": 0,
+        "cycle_metrics": [
+            {"cycle_id":"1","status":"complete","discharge_capacity_mAh":100,"coulombic_efficiency_percent":99.0,"quality_flags":[]},
+            {"cycle_id":"2","status":"complete","discharge_capacity_mAh":95,"coulombic_efficiency_percent":98.0,"quality_flags":[]},
+            {"cycle_id":"3","status":"complete","discharge_capacity_mAh":90,"coulombic_efficiency_percent":97.0,"quality_flags":[]}
+        ],
+        "warnings": [],
+        "limitations": ["sample test"]
+    }), encoding="utf-8")
+
+def test_evidence_package_includes_compact_battery_trends(tmp_path: Path):
+    battery = tmp_path / "battery_metrics.json"
+    _battery_report(battery)
+    package = build_evidence_package(battery_reports=[battery], question="Compare cycle stability")
+    assert package["dataset_count"] == 0
+    assert package["battery_report_count"] == 1
+    report = package["battery_reports"][0]
+    assert report["capacity_retention_percent_last_vs_first"] == 90.0
+    assert report["coulombic_efficiency_summary_percent"]["mean"] == pytest.approx(98.0)
+    assert len(report["selected_cycles"]) == 3
+    assert "cycle_metrics" not in report
+
+def test_battery_evidence_sampling_is_bounded(tmp_path: Path):
+    battery = tmp_path / "battery_metrics.json"
+    _battery_report(battery)
+    payload = json.loads(battery.read_text(encoding="utf-8"))
+    payload["cycle_metrics"] = [
+        {"cycle_id":str(i+1),"status":"complete","discharge_capacity_mAh":100-i*0.1,
+         "coulombic_efficiency_percent":99.0,"quality_flags":[]} for i in range(1000)
+    ]
+    payload["cycle_count"] = 1000
+    payload["complete_cycle_count"] = 1000
+    battery.write_text(json.dumps(payload), encoding="utf-8")
+    package = build_evidence_package(battery_reports=[battery], max_cycles_per_battery_report=12)
+    report = package["battery_reports"][0]
+    assert len(report["selected_cycles"]) == 12
+    assert report["cycle_count"] == 1000
+    assert report["selected_cycles"][0]["cycle_id"] == "1"
+    assert report["selected_cycles"][-1]["cycle_id"] == "1000"

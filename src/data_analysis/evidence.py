@@ -31,19 +31,91 @@ def _load_summary(path: Path) -> dict[str, Any]:
         raise ValueError(f"dataset summary lacks stable identity/hash: {path}")
     return payload
 
+def _load_battery_evidence(path: Path, max_cycles: int = 40) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {"analysis_run_id", "operation_id", "source_sha256", "cycle_metrics"}
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported battery metrics report: {path}")
+    if report.get("operation_id") != "battery.cycle_metrics":
+        raise ValueError(f"unsupported battery operation report: {path}")
+    metrics = report["cycle_metrics"]
+    complete = [x for x in metrics if x.get("status") == "complete"]
+    discharge = [x for x in complete if isinstance(x.get("discharge_capacity_mAh"), (int, float))]
+    efficiency = [x for x in complete if isinstance(x.get("coulombic_efficiency_percent"), (int, float))]
+    discharge_values = [float(x["discharge_capacity_mAh"]) for x in discharge]
+    ce_values = [float(x["coulombic_efficiency_percent"]) for x in efficiency]
+    first_capacity = discharge_values[0] if discharge_values else None
+    last_capacity = discharge_values[-1] if discharge_values else None
+    retention = (last_capacity / first_capacity * 100.0) if first_capacity not in (None, 0) and last_capacity is not None else None
+    selected_indices = list(range(len(complete)))
+    if len(selected_indices) > max_cycles:
+        selected_indices = sorted({round(i * (len(complete) - 1) / (max_cycles - 1)) for i in range(max_cycles)}) if max_cycles > 1 else [0]
+    selected = []
+    for index in selected_indices:
+        item = complete[index]
+        cap = item.get("discharge_capacity_mAh")
+        selected.append({
+            "cycle_id": item.get("cycle_id"),
+            "discharge_capacity_mAh": cap,
+            "capacity_retention_percent": (float(cap) / first_capacity * 100.0) if isinstance(cap, (int, float)) and first_capacity not in (None, 0) else None,
+            "coulombic_efficiency_percent": item.get("coulombic_efficiency_percent"),
+            "energy_efficiency_percent": item.get("energy_efficiency_percent"),
+            "quality_flags": item.get("quality_flags", []),
+        })
+    sorted_ce = sorted(ce_values)
+    median_ce = None
+    if sorted_ce:
+        middle = len(sorted_ce) // 2
+        median_ce = sorted_ce[middle] if len(sorted_ce) % 2 else (sorted_ce[middle - 1] + sorted_ce[middle]) / 2
+    return {
+        "analysis_run_id": report["analysis_run_id"],
+        "operation_id": report["operation_id"],
+        "source_artifact_ids": report.get("source_artifact_ids", []),
+        "source_sha256": report["source_sha256"],
+        "summary_sha256": _sha256_file(path),
+        "cycle_count": report.get("cycle_count", len(metrics)),
+        "complete_cycle_count": report.get("complete_cycle_count", len(complete)),
+        "incomplete_cycle_count": report.get("incomplete_cycle_count", 0),
+        "capacity_unit": "mAh",
+        "energy_unit": "mWh",
+        "first_complete_discharge_capacity_mAh": first_capacity,
+        "last_complete_discharge_capacity_mAh": last_capacity,
+        "capacity_retention_percent_last_vs_first": retention,
+        "coulombic_efficiency_summary_percent": {
+            "count": len(ce_values),
+            "mean": sum(ce_values) / len(ce_values) if ce_values else None,
+            "median": median_ce,
+            "minimum": min(ce_values) if ce_values else None,
+            "maximum": max(ce_values) if ce_values else None,
+        },
+        "selected_cycles": selected,
+        "warnings": report.get("warnings", []),
+        "limitations": report.get("limitations", []),
+        "notes": [
+            "Cycle sampling is deterministic and only supports compact trend inspection.",
+            "Capacity retention uses the first complete cycle as denominator; verify that this is the intended baseline for the study.",
+            "This summary does not establish cell-to-cell reproducibility or independent replicate count.",
+        ],
+    }
+
 def build_evidence_package(
-    dataset_summaries: Sequence[str | Path],
+    dataset_summaries: Sequence[str | Path] = (),
     *,
+    battery_reports: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
+    max_cycles_per_battery_report: int = 40,
 ) -> dict[str, Any]:
-    """Create a compact evidence package containing summaries, never raw rows."""
-    if not dataset_summaries:
-        raise ValueError("at least one dataset summary is required")
+    """Create compact source-linked evidence; large raw arrays and rows are excluded."""
+    if not dataset_summaries and not battery_reports:
+        raise ValueError("at least one dataset summary or battery report is required")
+    if max_cycles_per_battery_report < 1:
+        raise ValueError("max_cycles_per_battery_report must be positive")
     if max_columns_per_dataset < 1:
         raise ValueError("max_columns_per_dataset must be positive")
 
     datasets: list[dict[str, Any]] = []
+    compact_battery_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -79,13 +151,19 @@ def build_evidence_package(
             ],
         })
 
+    for supplied in battery_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_battery_reports.append(_load_battery_evidence(path, max_cycles_per_battery_report))
+
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes),
-        "summary_hashes": sorted(item["summary_sha256"] for item in datasets),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
+        "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
+        "max_cycles_per_battery_report": max_cycles_per_battery_report,
     }
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {
@@ -95,6 +173,8 @@ def build_evidence_package(
         "question": question,
         "dataset_count": len(datasets),
         "datasets": datasets,
+        "battery_report_count": len(compact_battery_reports),
+        "battery_reports": compact_battery_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -106,16 +186,23 @@ def build_evidence_package(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset-json", action="append", required=True, type=Path,
+    parser.add_argument("--dataset-json", action="append", default=[], type=Path,
                         help="parser-generated dataset.json; may be repeated")
+    parser.add_argument("--battery-json", action="append", default=[], type=Path,
+                        help="da-battery-metrics battery_metrics.json; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
+    parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    if not args.dataset_json and not args.battery_json:
+        parser.error("provide at least one --dataset-json or --battery-json")
     package = build_evidence_package(
         args.dataset_json,
+        battery_reports=args.battery_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
+        max_cycles_per_battery_report=args.max_cycles_per_battery_report,
     )
     output = args.output.expanduser().resolve()
     if output.exists():

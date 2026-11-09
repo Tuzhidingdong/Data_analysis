@@ -109,7 +109,7 @@ Every numerical method must disclose assumptions, selected ranges, units, missin
 
 ## 7. LLM scientific synthesis
 
-Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset summaries into a compact evidence JSON. It reads parser summary files, not raw numerical arrays. Then build or enrich the evidence package with:
+Only after deterministic extraction/analysis, use da-evidence (src/data_analysis/evidence.py), validated against schemas/evidence_package.schema.json, to package dataset and battery metrics summaries into a compact evidence JSON. It reads parser/analysis summary files, not raw numerical arrays; battery-cycle evidence is sampled and summarized with a bounded number of cycle points. Then build or enrich the evidence package with:
 - Task question and scientific context supplied by the user.
 - Dataset, sample, condition and replicate definitions.
 - Key statistics and comparison tables.

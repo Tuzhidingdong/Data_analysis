@@ -8,6 +8,8 @@
     "evidence_package_id",
     "dataset_count",
     "datasets",
+    "battery_report_count",
+    "battery_reports",
     "interpretation_rules",
     "omission_policy"
   ],
@@ -30,7 +32,7 @@
     },
     "dataset_count": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 0
     },
     "datasets": {
       "type": "array",
@@ -151,7 +153,120 @@
     },
     "omission_policy": {
       "type": "string"
+    },
+    "battery_report_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "battery_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "source_sha256",
+          "summary_sha256",
+          "cycle_count",
+          "selected_cycles",
+          "capacity_retention_percent_last_vs_first"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "const": "battery.cycle_metrics"
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "cycle_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "complete_cycle_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "incomplete_cycle_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_complete_discharge_capacity_mAh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "last_complete_discharge_capacity_mAh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "capacity_retention_percent_last_vs_first": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "coulombic_efficiency_summary_percent": {
+            "type": "object"
+          },
+          "selected_cycles": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "properties": {
+            "dataset_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "battery_report_count": {
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
 }
