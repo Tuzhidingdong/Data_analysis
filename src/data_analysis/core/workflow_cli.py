@@ -122,8 +122,13 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
     if reserved & set(parameters):
         raise ValueError(f"analysis parameters may not override reserved fields: {sorted(reserved & set(parameters))}")
     source_path = _resolve_task_source(context, config)
+    source_hash_before = _sha256_file(source_path)
     output_dir = context.output_dir
     source_artifact_id = config.get("source_artifact_id")
+    if source_artifact_id is not None and (
+        not isinstance(source_artifact_id, str) or not source_artifact_id.strip()
+    ):
+        raise ValueError("source_artifact_id must be a non-empty string when supplied")
 
     # The allowlist is intentionally explicit: workflow JSON cannot import arbitrary code.
     if operation_id == "xrd.profile":
@@ -171,9 +176,15 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
 
     if not isinstance(report, dict):
         raise TypeError(f"analysis operation {operation_id!r} did not return a JSON report")
+    source_hash_after = _sha256_file(source_path)
+    if source_hash_before != source_hash_after:
+        raise RuntimeError("analysis source changed during operation execution")
+    report_source_hash = report.get("source_sha256")
+    if report_source_hash is not None and report_source_hash != source_hash_before:
+        raise RuntimeError("analysis report source hash does not match the selected input")
     report.setdefault("operation_id", operation_id)
     report.setdefault("operation_version", ANALYSIS_OPERATION_VERSIONS[operation_id])
-    report.setdefault("source_sha256", _sha256_file(source_path))
+    report.setdefault("source_sha256", source_hash_before)
     if source_artifact_id is not None:
         report.setdefault("source_artifact_id", source_artifact_id)
     return report
