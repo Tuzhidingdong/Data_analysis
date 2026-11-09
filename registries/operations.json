@@ -483,6 +483,24 @@
       "workflow_handler_id": "analysis.run",
       "workflow_operation_version": "0.1.0",
       "workflow_source_mode": "project_path_or_dependency_output"
+    },
+    {
+      "operation_id": "evidence.cross_modal_link",
+      "family": "provenance",
+      "status": "implemented",
+      "inputs": [
+        "explicit_sample_condition_replicate_manifest",
+        "source_linked_analysis_reports"
+      ],
+      "outputs": [
+        "cross_modal_evidence_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "description": "Link source-linked modality reports only by explicitly declared sample, condition and replicate identifiers; does not infer causality or replicate alignment.",
+      "workflow_handler_id": "analysis.run",
+      "workflow_operation_version": "0.1.0",
+      "workflow_source_mode": "project_relative_manifest"
     }
   ]
 }
