@@ -10,7 +10,7 @@ from data_analysis.core.adapters import get_adapter
 from data_analysis.core.workflow import TaskContext, WorkflowEngine, WorkflowTask
 
 
-WORKFLOW_CLI_VERSION = "1.1.0"
+WORKFLOW_CLI_VERSION = "1.2.0"
 ANALYSIS_OPERATION_VERSIONS = {
     "xrd.profile": "0.1.0",
     "xas.xanes_normalization": "0.1.0",
