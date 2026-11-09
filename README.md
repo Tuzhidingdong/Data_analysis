@@ -37,6 +37,7 @@ See:
 - docs/openreadout.md
 - schemas/observation.schema.json
 - schemas/decision.schema.json
+- schemas/evidence_package.schema.json
 - workflows/intake_parse_analyse.yaml
 - docs/parsing_strategy.md
 - docs/analysis_policy.md

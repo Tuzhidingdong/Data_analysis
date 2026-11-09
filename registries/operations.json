@@ -3,6 +3,20 @@
   "policy": "Operation registry is separate from reader registry. Every executed operation must record version, parameters, inputs, outputs, units and assumptions.",
   "operations": [
     {
+      "operation_id": "evidence.package",
+      "family": "provenance",
+      "status": "implemented",
+      "inputs": [
+        "parser_dataset_summaries"
+      ],
+      "outputs": [
+        "compact_evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "description": "Build a compact source-linked summary package; raw numeric rows and arrays are excluded."
+    },
+    {
       "operation_id": "table.profile",
       "family": "generic",
       "status": "implemented",
