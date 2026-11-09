@@ -204,3 +204,25 @@ def test_xrd_evidence_peak_sampling_is_bounded(tmp_path: Path):
     package = build_evidence_package(xrd_reports=[xrd], max_peaks_per_xrd_report=12)
     assert len(package["xrd_reports"][0]["selected_peaks"]) == 12
     assert package["xrd_reports"][0]["omitted_peak_count"] == 988
+
+def _eis_report(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "EIS-ABC", "operation_id": "eis.screening_metrics",
+        "source_sha256": "a" * 64, "point_count": 20,
+        "frequency_min_hz": 0.1, "frequency_max_hz": 100000,
+        "high_frequency_point": {"frequency_hz": 100000, "z_real_ohm": 4.0, "z_imag_ohm": -0.1},
+        "low_frequency_point": {"frequency_hz": 0.1, "z_real_ohm": 20.0, "z_imag_ohm": -1.0},
+        "most_negative_imaginary_point": {"frequency_hz": 100, "characteristic_time_constant_s": 0.00159},
+        "phase_degree_range": {"minimum": -50, "maximum": 0},
+        "modulus_ohm_range": {"minimum": 4, "maximum": 21},
+        "warnings": ["screening only"]
+    }), encoding="utf-8")
+
+def test_evidence_package_includes_compact_eis_metrics(tmp_path: Path):
+    report = tmp_path / "eis_metrics.json"
+    _eis_report(report)
+    package = build_evidence_package(eis_reports=[report], question="Compare impedance response")
+    assert package["eis_report_count"] == 1
+    item = package["eis_reports"][0]
+    assert item["operation_id"] == "eis.screening_metrics"
+    assert item["most_negative_imaginary_point"]["frequency_hz"] == 100

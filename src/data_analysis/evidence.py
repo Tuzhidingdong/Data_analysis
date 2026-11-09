@@ -205,6 +205,40 @@ def _load_xanes_evidence(path: Path) -> dict[str, Any]:
         ],
     }
 
+def _load_eis_evidence(path: Path) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    operation = report.get("operation_id") if isinstance(report, dict) else None
+    if operation == "eis.screening_metrics":
+        required = {"analysis_run_id", "source_sha256", "point_count", "frequency_min_hz", "frequency_max_hz"}
+        if not required.issubset(report):
+            raise ValueError(f"incomplete EIS screening metrics report: {path}")
+        return {
+            "analysis_run_id": report["analysis_run_id"], "operation_id": operation,
+            "source_sha256": report["source_sha256"], "summary_sha256": _sha256_file(path),
+            "point_count": report["point_count"], "frequency_min_hz": report["frequency_min_hz"],
+            "frequency_max_hz": report["frequency_max_hz"],
+            "high_frequency_point": report.get("high_frequency_point"),
+            "low_frequency_point": report.get("low_frequency_point"),
+            "most_negative_imaginary_point": report.get("most_negative_imaginary_point"),
+            "phase_degree_range": report.get("phase_degree_range"),
+            "modulus_ohm_range": report.get("modulus_ohm_range"),
+            "warnings": report.get("warnings", []),
+        }
+    if operation == "eis.equivalent_circuit_fit":
+        required = {"analysis_run_id", "source_sha256", "circuit", "fitted_parameters", "rmse_complex_ohm"}
+        if not required.issubset(report):
+            raise ValueError(f"incomplete EIS fit report: {path}")
+        return {
+            "analysis_run_id": report["analysis_run_id"], "operation_id": operation,
+            "source_sha256": report["source_sha256"], "summary_sha256": _sha256_file(path),
+            "circuit": report["circuit"], "circuit_equation": report.get("circuit_equation"),
+            "fitted_parameters": report["fitted_parameters"],
+            "parameter_standard_errors_approximate": report.get("parameter_standard_errors_approximate"),
+            "weighting": report.get("weighting"), "success": report.get("success"),
+            "rmse_complex_ohm": report["rmse_complex_ohm"], "warnings": report.get("warnings", []),
+        }
+    raise ValueError(f"unsupported EIS report operation: {operation!r}")
+
 def build_evidence_package(
     dataset_summaries: Sequence[str | Path] = (),
     *,
@@ -212,6 +246,7 @@ def build_evidence_package(
     statistics_reports: Sequence[str | Path] = (),
     xrd_reports: Sequence[str | Path] = (),
     xanes_reports: Sequence[str | Path] = (),
+    eis_reports: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
     max_cycles_per_battery_report: int = 40,
@@ -219,8 +254,8 @@ def build_evidence_package(
     max_peaks_per_xrd_report: int = 80,
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
-    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports:
-        raise ValueError("provide at least one dataset, battery, statistics, XRD or XANES report")
+    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports:
+        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES or EIS report")
     if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1 or max_peaks_per_xrd_report < 1:
         raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
@@ -231,6 +266,7 @@ def build_evidence_package(
     compact_statistics_reports: list[dict[str, Any]] = []
     compact_xrd_reports: list[dict[str, Any]] = []
     compact_xanes_reports: list[dict[str, Any]] = []
+    compact_eis_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -278,17 +314,21 @@ def build_evidence_package(
     for supplied in xanes_reports:
         path = Path(supplied).expanduser().resolve()
         compact_xanes_reports.append(_load_xanes_evidence(path))
+    for supplied in eis_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_eis_reports.append(_load_eis_evidence(path))
 
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports]),
-        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports]),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
         "statistics_analysis_ids": sorted(item["analysis_run_id"] for item in compact_statistics_reports),
         "xrd_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xrd_reports),
         "xanes_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xanes_reports),
+        "eis_analysis_ids": sorted(item["analysis_run_id"] for item in compact_eis_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
         "max_cycles_per_battery_report": max_cycles_per_battery_report,
         "max_groups_per_statistics_report": max_groups_per_statistics_report,
@@ -310,6 +350,8 @@ def build_evidence_package(
         "xrd_reports": compact_xrd_reports,
         "xanes_report_count": len(compact_xanes_reports),
         "xanes_reports": compact_xanes_reports,
+        "eis_report_count": len(compact_eis_reports),
+        "eis_reports": compact_eis_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -331,6 +373,8 @@ def main() -> int:
                         help="da-xrd peaks xrd_peak_report.json; may be repeated")
     parser.add_argument("--xanes-json", action="append", default=[], type=Path,
                         help="da-xas normalize xanes_normalization.json; may be repeated")
+    parser.add_argument("--eis-json", action="append", default=[], type=Path,
+                        help="da-eis metrics or fit report JSON; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
     parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
@@ -338,14 +382,15 @@ def main() -> int:
     parser.add_argument("--max-peaks-per-xrd-report", type=int, default=80)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json]):
-        parser.error("provide at least one data, battery, statistics, XRD or XANES report")
+    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json]):
+        parser.error("provide at least one data, battery, statistics, XRD, XANES or EIS report")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
         statistics_reports=args.statistics_json,
         xrd_reports=args.xrd_json,
         xanes_reports=args.xanes_json,
+        eis_reports=args.eis_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
         max_cycles_per_battery_report=args.max_cycles_per_battery_report,
