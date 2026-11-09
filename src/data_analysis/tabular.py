@@ -79,8 +79,9 @@ def _table_view(path: Path, encoding: str | None, delimiter: str):
         second = next(reader, None)
         if first is None:
             raise ValueError("no tabular data rows found after preamble")
-        first_numeric = sum(_decimal_value(x) is not None for x in first)
-        second_numeric = sum(_decimal_value(x) is not None for x in second) if second is not None else 0
+        decimal_comma_hint = delimiter in {";", "\\t"}
+        first_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in first)
+        second_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in second) if second is not None else 0
         has_header = bool(second) and first_numeric < max(1, len(first) // 2) and second_numeric >= max(1, len(second) // 2)
         if has_header:
             headers = [str(x).strip() or f"column_{i+1}" for i, x in enumerate(first)]
@@ -115,6 +116,7 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
     # First streaming pass determines maximum row width; it does not retain table rows.
     row_count = 0
     max_width = 0
+    irregular_row_count = 0
     irregular_rows = []
     with _table_view(source_path, encoding, delimiter) as view:
         preamble, headers, has_header, decimal_comma, rows = view
@@ -122,8 +124,10 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
         for row in rows:
             row_count += 1
             max_width = max(max_width, len(row))
-            if len(row) != len(headers) and len(irregular_rows) < 50:
-                irregular_rows.append({"row_number": row_count, "expected_columns": len(headers), "actual_columns": len(row)})
+            if len(row) != len(headers):
+                irregular_row_count += 1
+                if len(irregular_rows) < 50:
+                    irregular_rows.append({"row_number": row_count, "expected_columns": len(headers), "actual_columns": len(row)})
     if row_count == 0:
         raise ValueError("table contains a header but no data rows")
 
@@ -191,7 +195,7 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
         "has_header": has_header,
         "columns": stats,
         "row_count": row_count,
-        "irregular_row_count": sum(1 for item in stats for _ in [] ) if False else len(irregular_rows),
+        "irregular_row_count": irregular_row_count,
         "irregular_rows_sample": irregular_rows,
         "preamble_path": "preamble.txt" if preamble else None,
         "normalized_table_path": "table.csv",
