@@ -56,6 +56,7 @@ See:
 - docs/current_module_inventory_v2.md (static inventory of current modules, schemas, registries and validation status)
 - docs/migration_backlog_v2.md (staged, compatibility-first migration plan)
 - docs/contracts_and_registry_validation.md (M1 shared contracts and registry validation)
+- docs/tabular_adapter.md (first built-in adapter and compatibility boundary)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
