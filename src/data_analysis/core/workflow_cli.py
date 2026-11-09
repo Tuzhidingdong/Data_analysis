@@ -20,6 +20,7 @@ ANALYSIS_OPERATION_VERSIONS = {
     "battery.cycle_metrics": "0.1.0",
     "statistics.descriptive": "0.1.0",
     "evidence.package": "0.1.0",
+    "evidence.cross_modal_link": "0.1.0",
 }
 
 
@@ -195,6 +196,25 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
         if "source" in config or "source_from" in config:
             raise ValueError("evidence.package uses reports references, not source/source_from")
         return _evidence_package(context, config)
+    if operation_id == "evidence.cross_modal_link":
+        if "source_from" in config:
+            raise ValueError("evidence.cross_modal_link currently requires a project-relative manifest path")
+        manifest_path = config.get("source")
+        if not isinstance(manifest_path, str) or not manifest_path.strip() or Path(manifest_path).is_absolute():
+            raise ValueError("evidence.cross_modal_link requires a project-relative source manifest")
+        resolved_manifest = (context.project_root / manifest_path).resolve()
+        try:
+            resolved_manifest.relative_to(context.project_root)
+        except ValueError as exc:
+            raise ValueError("cross-modal manifest escapes project root") from exc
+        if not resolved_manifest.is_file():
+            raise FileNotFoundError(resolved_manifest)
+        from data_analysis.crossmodal import build_cross_modal_evidence
+        result = build_cross_modal_evidence(resolved_manifest)
+        result["operation_version"] = ANALYSIS_OPERATION_VERSIONS[operation_id]
+        target = context.output_dir / "cross_modal_evidence.json"
+        target.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+        return result
     source_path = _resolve_task_source(context, config)
     source_hash_before = _sha256_file(source_path)
     output_dir = context.output_dir
@@ -311,6 +331,11 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
                     raise ValueError("evidence.package uses reports references, not source/source_from")
                 if not isinstance(config.get("reports"), dict) or not config["reports"]:
                     raise ValueError(f"workflow tasks[{index}] evidence.package requires reports")
+            elif operation_id == "evidence.cross_modal_link":
+                if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
+                    raise ValueError(f"workflow tasks[{index}] evidence.cross_modal_link requires project-relative source manifest")
+                if source_from is not None:
+                    raise ValueError("evidence.cross_modal_link currently requires a project-relative manifest path")
             else:
                 if bool(source) == bool(source_from):
                     raise ValueError(f"workflow tasks[{index}] requires exactly one of source or source_from")
