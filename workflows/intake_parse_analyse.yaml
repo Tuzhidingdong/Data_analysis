@@ -44,6 +44,12 @@ steps:
     registry: registries/operations.json
     model_required: false
     policy: explicit_operations_only_no_silent_transforms
+  - id: battery_cycle_metrics
+    implementation: script
+    command: da-battery-metrics
+    model_required: false
+    trigger: battery_cycling_data_with_explicit_column_and_mode_mapping
+    outputs: [segment_endpoints, cycle_metrics, battery_metrics_report]
   - id: build_evidence_package
     implementation: script
     command: da-evidence

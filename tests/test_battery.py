@@ -110,3 +110,13 @@ def test_refuses_output_under_raw_source_and_bad_units(tmp_path: Path):
         analyze_battery_steps(source, tmp_path / "original_received" / "out", **kwargs)
     with pytest.raises(ValueError):
         analyze_battery_steps(source, tmp_path / "out", **{**kwargs,"capacity_unit":"kAh"})
+
+def test_extra_table_fields_fail_instead_of_being_dropped(tmp_path: Path):
+    source = tmp_path / "extra.csv"
+    source.write_text("cycle,mode,capacity\\n1,Charge,20,unexpected\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unassigned extra fields"):
+        analyze_battery_steps(
+            source, tmp_path / "out",
+            cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+            charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh",
+        )

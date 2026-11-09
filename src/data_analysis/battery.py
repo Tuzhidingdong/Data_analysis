@@ -136,6 +136,8 @@ def analyze_battery_steps(
                 raise ValueError(f"empty cycle ID at source row {row_number}")
             if not mode_raw:
                 raise ValueError(f"empty mode label at source row {row_number}")
+            if None in row:
+                raise ValueError(f"row {row_number} contains unassigned extra fields; fix the table width before battery analysis")
             if cycle not in cycle_order:
                 cycle_order[cycle] = len(cycle_order)
             mode = _normalise_label(mode_raw)
@@ -235,13 +237,15 @@ def analyze_battery_steps(
         discharge_energy = None
         energy_efficiency = None
         if energy_column:
-            if charge_bucket and charge_bucket["invalid_energy_segments"] == 0 and charge_bucket["energy_values"]:
+            charge_energy_invalid = bool(charge_bucket and charge_bucket["invalid_energy_segments"])
+            discharge_energy_invalid = bool(discharge_bucket and discharge_bucket["invalid_energy_segments"])
+            if charge_bucket and not charge_energy_invalid and charge_bucket["energy_values"]:
                 charge_energy = sum(charge_bucket["energy_values"])
-            if discharge_bucket and discharge_bucket["invalid_energy_segments"] == 0 and discharge_bucket["energy_values"]:
+            if discharge_bucket and not discharge_energy_invalid and discharge_bucket["energy_values"]:
                 discharge_energy = sum(discharge_bucket["energy_values"])
             if charge_energy is not None and discharge_energy is not None and charge_energy > 0:
                 energy_efficiency = discharge_energy / charge_energy * 100.0
-            elif charge_energy is not None or discharge_energy is not None:
+            else:
                 flags.append("INCOMPLETE_ENERGY_DATA")
 
         cycle_metrics.append({
@@ -327,6 +331,10 @@ def analyze_battery_steps(
         "cycle_metrics": cycle_metrics,
         "segment_endpoints_path": "segment_endpoints.csv",
         "cycle_metrics_path": "cycle_metrics.csv",
+        "output_hashes": {
+            "segment_endpoints.csv": _sha256(segment_csv),
+            "cycle_metrics.csv": _sha256(cycle_csv),
+        },
         "warnings": warnings,
         "limitations": [
             "Input must already be a correctly parsed delimited table with one row per recorded step/time point.",

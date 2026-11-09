@@ -35,6 +35,8 @@ The registry spans tabular data, diffraction, spectroscopy, electrochemistry, th
 See:
 - .agents/skills/scientific-data-analysis/SKILL.md
 - docs/openreadout.md
+- docs/battery_analysis.md
+- schemas/battery_metrics.schema.json
 - schemas/observation.schema.json
 - schemas/decision.schema.json
 - schemas/evidence_package.schema.json
@@ -57,6 +59,7 @@ da-register --project-root ./research_project --input ./incoming --source-class 
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
 da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json
+da-battery-metrics --input ./research_project/data/derived/cycling/table.csv --output-dir ./research_project/results/battery_metrics --cycle-column Cycle --mode-column Mode --capacity-column Capacity --capacity-unit mAh --charge-labels "Charge,CC Charge" --discharge-labels "Discharge,CC Discharge"
 pytest
 ```
 
@@ -88,7 +91,7 @@ research_project/
 
 ## Status boundary
 
-The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache and a compact evidence-package generator. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
+The initial foundation includes the Skill, architecture and policy documentation, broad format/reader/operation registries, JSON Schemas for artifacts/datasets/observations/analysis runs/decisions, deterministic inventory, immutable intake registration, a streaming generic delimited-table adapter, a shell-free optional OpenReadout wrapper, a content-addressed cache, a compact evidence-package generator and a deterministic battery cycling metrics adapter for normalized step/segment tables. Specialist formats are mostly candidates or planned routes and require representative fixture validation before they can be called supported. No actual researcher dataset has been bundled or tested in this framework repository.
 
 ## License
 

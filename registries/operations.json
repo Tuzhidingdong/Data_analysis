@@ -279,6 +279,28 @@
       ],
       "deterministic": false,
       "model_required": true
+    },
+    {
+      "operation_id": "battery.cycle_metrics",
+      "family": "battery_testing",
+      "status": "implemented",
+      "inputs": [
+        "normalized_step_table",
+        "explicit_column_map",
+        "explicit_mode_labels",
+        "capacity_unit"
+      ],
+      "outputs": [
+        "segment_endpoints",
+        "cycle_metrics",
+        "battery_metrics_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "assumptions": [
+        "Cumulative capacity at last source-order row of each segment",
+        "Segments are summed only after explicit user declaration"
+      ]
     }
   ]
 }
