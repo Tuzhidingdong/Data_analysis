@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aequoai.com/schemas/reader_registry.schema.json",
+  "title": "Reader registry",
+  "type": "object",
+  "required": [
+    "registry_version",
+    "readers"
+  ],
+  "properties": {
+    "registry_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "policy": {
+      "type": "string"
+    },
+    "readers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "reader_id",
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "reader_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "implemented",
+              "candidate",
+              "available_with_python"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "wrapper_status": {
+            "type": "string"
+          },
+          "wrapper_path": {
+            "type": "string"
+          },
+          "validation_status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
