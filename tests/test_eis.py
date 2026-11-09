@@ -84,3 +84,23 @@ def test_randles_fit_rejects_automatic_or_unknown_circuit(tmp_path: Path):
     with pytest.raises(ValueError, match="supported explicit circuits"):
         fit_randles(tmp_path / "missing.csv", tmp_path / "fit", circuit="auto",
                     initial_guess={"Rs": 1, "Rct": 1, "Cdl": 1})
+
+def test_impedance_units_are_explicitly_converted_to_ohm(tmp_path: Path):
+    source = tmp_path / "milliohm.csv"
+    _write_xy(source, [(100, 1000, -200), (10, 2000, -400), (1, 3000, -600)],
+              header=("Freq/Hz", "Re(Z)/mOhm", "Im(Z)/mOhm"))
+    report = parse_eis(source, tmp_path / "parsed")
+    assert report["impedance_unit_input"] == "mohm"
+    with (tmp_path / "parsed" / "eis_spectrum.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert float(rows[0]["z_real_ohm"]) == pytest.approx(1.0)
+    assert float(rows[0]["z_imag_ohm"]) == pytest.approx(-0.2)
+
+def test_generic_eis_without_impedance_units_requires_user_declaration(tmp_path: Path):
+    source = tmp_path / "unitless.csv"
+    _write_xy(source, [(100, 1, -1), (10, 2, -2), (1, 3, -3)],
+              header=("Freq/Hz", "Re(Z)", "Im(Z)"))
+    with pytest.raises(ValueError, match="impedance unit is not declared"):
+        parse_eis(source, tmp_path / "bad")
+    report = parse_eis(source, tmp_path / "good", impedance_unit="ohm")
+    assert report["impedance_unit_input"] == "ohm"

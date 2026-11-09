@@ -97,9 +97,9 @@ def parse_eis(
         raise ValueError("skip_rows cannot be negative")
     if frequency_unit not in _FREQUENCY_FACTORS:
         raise ValueError("frequency_unit must be Hz, kHz or mHz")
-    impedance_factors = {"ohm": 1.0, "kohm": 1e3, "mohm": 1e-3, "uohm": 1e-6}
+    impedance_factors = {"ohm": 1.0, "kohm": 1e3, "mohm": 1e-3, "uohm": 1e-6, "megohm": 1e6}
     if impedance_unit not in {"auto", *impedance_factors}:
-        raise ValueError("impedance_unit must be auto, ohm, kohm, mohm or uohm")
+        raise ValueError("impedance_unit must be auto, ohm, kohm, mohm, uohm or megohm")
     if imaginary_convention not in {"auto", "imaginary", "negative_imaginary"}:
         raise ValueError("imaginary_convention must be auto, imaginary or negative_imaginary")
 
@@ -154,14 +154,16 @@ def parse_eis(
     source_imag_label = labels[im_index] if is_header else ""
     selected_impedance_unit = impedance_unit
     if selected_impedance_unit == "auto":
-        unit_labels = " ".join([labels[re_index], labels[im_index]]).casefold()
-        if "kohm" in unit_labels or "k\u03a9" in unit_labels:
+        raw_unit_labels = " ".join([labels[re_index], labels[im_index]])
+        if re.search(r"(?<![A-Za-z])M(?:Ohm|\u03a9)", raw_unit_labels):
+            selected_impedance_unit = "megohm"
+        elif re.search(r"(?<![A-Za-z])k(?:Ohm|\u03a9)", raw_unit_labels, re.IGNORECASE):
             selected_impedance_unit = "kohm"
-        elif "mohm" in unit_labels or "m\u03a9" in unit_labels:
+        elif re.search(r"(?<![A-Za-z])m(?:Ohm|\u03a9)", raw_unit_labels):
             selected_impedance_unit = "mohm"
-        elif "uohm" in unit_labels or "\u03bc\u03a9" in unit_labels or "\u00b5\u03a9" in unit_labels:
+        elif re.search(r"(?<![A-Za-z])(?:uOhm|\u00b5Ohm|\u03bcOhm|u\u03a9|\u00b5\u03a9|\u03bc\u03a9)", raw_unit_labels, re.IGNORECASE):
             selected_impedance_unit = "uohm"
-        elif "ohm" in unit_labels or "\u03a9" in unit_labels:
+        elif re.search(r"(?:Ohm|ohm|\u03a9)", raw_unit_labels):
             selected_impedance_unit = "ohm"
         else:
             raise ValueError("impedance unit is not declared in headers; provide impedance_unit explicitly")
@@ -445,7 +447,7 @@ def main() -> int:
     parse.add_argument("--delimiter", choices=["tab", "comma", "semicolon", "whitespace"])
     parse.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
     parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["Hz", "kHz", "mHz"], default="Hz")
-    parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm"], default="auto")
+    parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm", "megohm"], default="auto")
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")
     metrics.add_argument("--input", required=True, type=Path); metrics.add_argument("--output-dir", required=True, type=Path)
