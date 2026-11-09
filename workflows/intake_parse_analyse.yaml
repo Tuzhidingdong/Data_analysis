@@ -129,8 +129,12 @@ steps:
     outputs: [cross_modal_evidence_json]
   - id: build_evidence_package
     implementation: script
+    handler_id: analysis.run
+    operation_id: evidence.package
     command: da-evidence
     model_required: false
+    trigger: user_requested_or_registered_evidence_bundle_from_explicit_upstream_reports
+    dependency_inputs: explicit_task_id_and_relative_output_path_references
     outputs: [compact_evidence_package]
     may_include: [dataset_json, battery_json, statistics_json, xrd_json, xanes_json, eis_json, cross_modal_json]
   - id: scientific_synthesis
