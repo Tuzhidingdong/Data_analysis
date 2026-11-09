@@ -183,3 +183,18 @@ Keep the first slice dependency-light and additive. Do not move or rewrite the m
 - Whether third-party CLI adapters beyond OpenReadout are acceptable.
 
 These are explicit gates, not reasons to block the contract skeleton.
+
+
+## M4 — Cross-modal evidence in the workflow runtime
+
+**Status (2026-11-09): first vertical slice implemented; runtime verification pending.**
+
+- [x] Expose `evidence.cross_modal_link` as an explicit `analysis.run` workflow operation.
+- [x] Keep the manifest researcher-authored and require explicit sample, condition and optional replicate IDs.
+- [x] Preserve manifest-relative report paths and the existing path-containment checks.
+- [x] Emit the linked evidence report as a declared task output so downstream `evidence.package` can consume it.
+- [x] Register the operation and add a runnable example plus an end-to-end workflow test.
+- [ ] Execute the new end-to-end test and full test suite in a runner-backed environment.
+- [ ] Validate one real study manifest against reports generated from actual instrument exports.
+
+**Scope boundary:** this slice links existing reports; it does not generate manifests by guessing sample identity, perform cross-sample statistics, or claim causality. Dynamic manifest generation and multi-sample fan-out remain later capabilities, not prerequisites for using the current workflow.
