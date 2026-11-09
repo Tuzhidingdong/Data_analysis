@@ -74,7 +74,8 @@
                   "eis.plot",
                   "eis.equivalent_circuit_fit",
                   "battery.cycle_metrics",
-                  "statistics.descriptive"
+                  "statistics.descriptive",
+                  "evidence.package"
                 ]
               },
               "source": {
@@ -107,6 +108,170 @@
               },
               "parameters": {
                 "type": "object"
+              },
+              "question": {
+                "type": "string"
+              },
+              "reports": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "dataset_summaries": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "battery_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "statistics_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "xrd_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "xanes_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "eis_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "cross_modal_reports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "task_id",
+                        "relative_path"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "task_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "relative_path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": true,
@@ -117,8 +282,22 @@
                   "source"
                 ],
                 "not": {
-                  "required": [
-                    "operation_id"
+                  "anyOf": [
+                    {
+                      "required": [
+                        "operation_id"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "source_from"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "reports"
+                      ]
+                    }
                   ]
                 }
               },
@@ -147,7 +326,32 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "not": {
+                  "required": [
+                    "reports"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "operation_id",
+                  "reports"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "source"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "source_from"
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }
