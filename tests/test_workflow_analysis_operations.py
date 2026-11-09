@@ -228,3 +228,49 @@ def test_analysis_handler_rejects_undeclared_dependency_source(tmp_path: Path):
 
     with pytest.raises(ValueError, match="also be listed in depends_on"):
         run_workflow_spec(project, spec, "bad-source-01")
+
+
+def test_analysis_reports_are_compacted_into_evidence_package(tmp_path: Path):
+    project = tmp_path / "project"
+    source = project / "data" / "original_received" / "eis.csv"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "Freq/Hz,Re(Z)/Ohm,Im(Z)/Ohm\n1000,5,-1\n100,8,-5\n10,12,-2\n1,14,-0.2\n",
+        encoding="utf-8",
+    )
+    spec = tmp_path / "workflow.json"
+    _write_spec(
+        spec,
+        [
+            _task("parse-eis", "adapter.parse", {
+                "adapter_id": "stdlib.eis-table",
+                "source": "data/original_received/eis.csv",
+            }),
+            _task("metrics", "analysis.run", {
+                "operation_id": "eis.screening_metrics",
+                "source_from": {"task_id": "parse-eis", "relative_path": "eis_spectrum.csv"},
+            }, ["parse-eis"]),
+            _task("evidence", "analysis.run", {
+                "operation_id": "evidence.package",
+                "question": "Summarize the measured EIS screening features.",
+                "reports": {
+                    "eis_reports": [
+                        {"task_id": "metrics", "relative_path": "eis_metrics.json"}
+                    ]
+                },
+            }, ["metrics"]),
+        ],
+        "eis-evidence-package",
+    )
+    result = run_workflow_spec(project, spec, "eis-evidence-01")
+    assert result["summary"]["status"] == "succeeded"
+    package = result["tasks"]["evidence"]["result"]
+    assert package["operation_id"] == "evidence.package"
+    assert package["eis_report_count"] == 1
+    assert package["eis_reports"][0]["operation_id"] == "eis.screening_metrics"
+    assert package["source_report_refs"][0]["relative_path"] == "eis_metrics.json"
+    package_output = next(
+        item for item in result["tasks"]["evidence"]["outputs"]
+        if item["path"].endswith("/evidence_package.json")
+    )
+    assert (project / package_output["path"]).is_file()
