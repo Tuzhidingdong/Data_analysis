@@ -98,7 +98,8 @@ def validate_registry_directory(directory: str | Path) -> dict[str, Any]:
             errors.append(f"{filename}: {exc}")
             continue
         errors.extend(validate_registry_document(kind, document))
-        loaded[kind] = document
+        if isinstance(document, dict):
+            loaded[kind] = document
 
     warnings: list[str] = []
     format_items = loaded.get("formats", {}).get("formats", [])
