@@ -19,6 +19,7 @@ ANALYSIS_OPERATION_VERSIONS = {
     "eis.equivalent_circuit_fit": "0.1.0",
     "battery.cycle_metrics": "0.1.0",
     "statistics.descriptive": "0.1.0",
+    "evidence.package": "0.1.0",
 }
 
 
@@ -58,6 +59,31 @@ def _adapter_parse(context: TaskContext, config: dict[str, Any]) -> dict[str, An
 
 
 
+def _resolve_dependency_output(
+    context: TaskContext, dependency_id: str, relative_path: str
+) -> Path:
+    if dependency_id not in context.dependency_outputs:
+        raise ValueError(f"task {dependency_id!r} is not a declared dependency")
+    matches = [
+        item for item in context.dependency_outputs[dependency_id]
+        if item["relative_path"] == relative_path
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            f"expected one output {relative_path!r} from {dependency_id!r}; found {len(matches)}"
+        )
+    candidate = (context.project_root / matches[0]["path"]).resolve()
+    try:
+        candidate.relative_to(context.project_root)
+    except ValueError as exc:
+        raise ValueError("dependency output escapes project root") from exc
+    if not candidate.is_file():
+        raise FileNotFoundError(candidate)
+    if _sha256_file(candidate) != matches[0]["sha256"]:
+        raise RuntimeError("dependency output hash changed before downstream operation")
+    return candidate
+
+
 def _resolve_task_source(context: TaskContext, config: dict[str, Any]) -> Path:
     source = config.get("source")
     source_from = config.get("source_from")
@@ -67,10 +93,6 @@ def _resolve_task_source(context: TaskContext, config: dict[str, Any]) -> Path:
         if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
             raise ValueError("source must be a non-empty project-relative path")
         candidate = (context.project_root / source).resolve()
-        try:
-            candidate.relative_to(context.project_root)
-        except ValueError as exc:
-            raise ValueError("source escapes project root") from exc
     else:
         if not isinstance(source_from, dict) or set(source_from) != {"task_id", "relative_path"}:
             raise ValueError("source_from must contain exactly task_id and relative_path")
@@ -78,20 +100,7 @@ def _resolve_task_source(context: TaskContext, config: dict[str, Any]) -> Path:
         relative_path = source_from["relative_path"]
         if not isinstance(dependency_id, str) or not isinstance(relative_path, str):
             raise ValueError("source_from task_id and relative_path must be strings")
-        if dependency_id not in context.dependency_outputs:
-            raise ValueError(f"source_from task {dependency_id!r} is not a declared dependency")
-        matches = [
-            item for item in context.dependency_outputs[dependency_id]
-            if item["relative_path"] == relative_path
-        ]
-        if len(matches) != 1:
-            raise ValueError(
-                f"source_from expected one output {relative_path!r} from {dependency_id!r}; "
-                f"found {len(matches)}"
-            )
-        candidate = (context.project_root / matches[0]["path"]).resolve()
-        if _sha256_file(candidate) != matches[0]["sha256"]:
-            raise RuntimeError("dependency output hash changed before downstream analysis")
+        return _resolve_dependency_output(context, dependency_id, relative_path)
     try:
         candidate.relative_to(context.project_root)
     except ValueError as exc:
@@ -99,6 +108,60 @@ def _resolve_task_source(context: TaskContext, config: dict[str, Any]) -> Path:
     if not candidate.is_file():
         raise FileNotFoundError(candidate)
     return candidate
+
+
+def _evidence_package(context: TaskContext, config: dict[str, Any]) -> dict[str, Any]:
+    from data_analysis.evidence import build_evidence_package
+
+    allowed_categories = {
+        "dataset_summaries", "battery_reports", "statistics_reports", "xrd_reports",
+        "xanes_reports", "eis_reports", "cross_modal_reports",
+    }
+    references = config.get("reports")
+    if not isinstance(references, dict) or not references:
+        raise ValueError("evidence.package requires a non-empty reports mapping")
+    unknown = set(references) - allowed_categories
+    if unknown:
+        raise ValueError(f"unsupported evidence report categories: {sorted(unknown)}")
+    resolved: dict[str, list[Path]] = {}
+    source_report_refs = []
+    for category, items in references.items():
+        if not isinstance(items, list) or not items:
+            raise ValueError(f"evidence report category {category!r} must be a non-empty array")
+        resolved_items = []
+        for item in items:
+            if not isinstance(item, dict) or set(item) != {"task_id", "relative_path"}:
+                raise ValueError(
+                    f"evidence report references require task_id and relative_path in {category!r}"
+                )
+            dependency_id, relative_path = item["task_id"], item["relative_path"]
+            if not isinstance(dependency_id, str) or not isinstance(relative_path, str):
+                raise ValueError("evidence report reference fields must be strings")
+            report_path = _resolve_dependency_output(context, dependency_id, relative_path)
+            resolved_items.append(report_path)
+            source_report_refs.append({
+                "category": category,
+                "task_id": dependency_id,
+                "relative_path": relative_path,
+                "sha256": _sha256_file(report_path),
+            })
+        resolved[category] = resolved_items
+    parameters = config.get("parameters", {})
+    if not isinstance(parameters, dict):
+        raise ValueError("evidence.package parameters must be a JSON object")
+    question = config.get("question")
+    if question is not None and not isinstance(question, str):
+        raise ValueError("evidence.package question must be a string when supplied")
+    package = build_evidence_package(question=question, **resolved, **parameters)
+    package["operation_id"] = "evidence.package"
+    package["operation_version"] = ANALYSIS_OPERATION_VERSIONS["evidence.package"]
+    package["source_report_refs"] = source_report_refs
+    target = context.output_dir / "evidence_package.json"
+    target.write_text(
+        json.dumps(package, ensure_ascii=False, indent=2, allow_nan=False) + "\\n",
+        encoding="utf-8",
+    )
+    return package
 
 
 def _sha256_file(path: Path) -> str:
@@ -121,6 +184,10 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
     reserved = {"source", "output_dir", "source_artifact_id"}
     if reserved & set(parameters):
         raise ValueError(f"analysis parameters may not override reserved fields: {sorted(reserved & set(parameters))}")
+    if operation_id == "evidence.package":
+        if "source" in config or "source_from" in config:
+            raise ValueError("evidence.package uses reports references, not source/source_from")
+        return _evidence_package(context, config)
     source_path = _resolve_task_source(context, config)
     source_hash_before = _sha256_file(source_path)
     output_dir = context.output_dir
@@ -232,17 +299,23 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
                 raise ValueError(f"workflow tasks[{index}] analysis.run requires operation_id")
             if operation_id not in ANALYSIS_OPERATION_VERSIONS:
                 raise ValueError(f"workflow tasks[{index}] has unknown analysis operation: {operation_id!r}")
-            if bool(source) == bool(source_from):
-                raise ValueError(f"workflow tasks[{index}] requires exactly one of source or source_from")
-            if source is not None and (not isinstance(source, str) or not source.strip() or Path(source).is_absolute()):
-                raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
-            if source_from is not None and (
-                not isinstance(source_from, dict)
-                or set(source_from) != {"task_id", "relative_path"}
-                or not all(isinstance(source_from.get(key), str) and source_from[key].strip()
-                           for key in ("task_id", "relative_path"))
-            ):
-                raise ValueError(f"workflow tasks[{index}] source_from requires task_id and relative_path")
+            if operation_id == "evidence.package":
+                if source is not None or source_from is not None:
+                    raise ValueError("evidence.package uses reports references, not source/source_from")
+                if not isinstance(config.get("reports"), dict) or not config["reports"]:
+                    raise ValueError(f"workflow tasks[{index}] evidence.package requires reports")
+            else:
+                if bool(source) == bool(source_from):
+                    raise ValueError(f"workflow tasks[{index}] requires exactly one of source or source_from")
+                if source is not None and (not isinstance(source, str) or not source.strip() or Path(source).is_absolute()):
+                    raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
+                if source_from is not None and (
+                    not isinstance(source_from, dict)
+                    or set(source_from) != {"task_id", "relative_path"}
+                    or not all(isinstance(source_from.get(key), str) and source_from[key].strip()
+                               for key in ("task_id", "relative_path"))
+                ):
+                    raise ValueError(f"workflow tasks[{index}] source_from requires task_id and relative_path")
         input_files = item.get("input_files", [])
         if not isinstance(input_files, list) or not all(isinstance(x, str) for x in input_files):
             raise ValueError(f"workflow tasks[{index}] input_files must be an array of strings")
@@ -255,6 +328,25 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
             raise ValueError(
                 f"workflow tasks[{index}] source_from task must also be listed in depends_on"
             )
+        if handler_id == "analysis.run" and config.get("operation_id") == "evidence.package":
+            for category, references_for_category in config["reports"].items():
+                if category not in {
+                    "dataset_summaries", "battery_reports", "statistics_reports", "xrd_reports",
+                    "xanes_reports", "eis_reports", "cross_modal_reports",
+                }:
+                    raise ValueError(f"workflow tasks[{index}] has unsupported evidence category: {category!r}")
+                if not isinstance(references_for_category, list) or not references_for_category:
+                    raise ValueError(f"workflow tasks[{index}] evidence category {category!r} must be non-empty")
+                for reference in references_for_category:
+                    if (
+                        not isinstance(reference, dict)
+                        or set(reference) != {"task_id", "relative_path"}
+                        or not all(isinstance(reference.get(key), str) and reference[key].strip()
+                                   for key in ("task_id", "relative_path"))
+                    ):
+                        raise ValueError(f"workflow tasks[{index}] evidence references must contain task_id and relative_path")
+                    if reference["task_id"] not in depends_on:
+                        raise ValueError(f"workflow tasks[{index}] evidence source task must also be listed in depends_on")
         requested_handler_version = item.get("handler_version", "1.0.0")
         if not isinstance(requested_handler_version, str) or not requested_handler_version.strip():
             raise ValueError(f"workflow tasks[{index}] handler_version must be a non-empty string")
