@@ -9,11 +9,15 @@ from data_analysis.core.adapters import (
 )
 from data_analysis.adapters.tabular import TabularAdapter
 from data_analysis.adapters.xrd import XrdAdapter
+from data_analysis.adapters.xas import XasAdapter
+from data_analysis.adapters.eis import EisAdapter
 
 
 def test_builtin_adapter_is_listed_without_automatic_selection():
     descriptors = list_adapter_descriptors()
-    assert [item.adapter_id for item in descriptors] == ["stdlib.delimited-table", "stdlib.xrd-1d"]
+    assert [item.adapter_id for item in descriptors] == [
+        "stdlib.delimited-table", "stdlib.xrd-1d", "stdlib.xdi", "stdlib.eis-table"
+    ]
 
 
 def test_builtin_adapter_is_selected_by_exact_id():
@@ -34,3 +38,11 @@ def test_capability_check_is_explicit():
 def test_xrd_adapter_is_selected_by_exact_id():
     adapter = get_adapter("stdlib.xrd-1d")
     assert isinstance(adapter, XrdAdapter)
+
+
+def test_xas_adapter_is_selected_by_exact_id():
+    assert isinstance(get_adapter("stdlib.xdi"), XasAdapter)
+
+
+def test_eis_adapter_is_selected_by_exact_id():
+    assert isinstance(get_adapter("stdlib.eis-table"), EisAdapter)
