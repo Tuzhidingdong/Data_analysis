@@ -14,18 +14,19 @@ from typing import Iterator
 
 NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 
-def _open_text(path: Path, encoding: str | None = None):
+def _detect_encoding(path: Path, encoding: str | None = None) -> str:
     if encoding:
-        return path.open("r", encoding=encoding, newline="")
+        return encoding
     with path.open("rb") as stream:
         prefix = stream.read(4)
     if prefix.startswith(b"\xef\xbb\xbf"):
-        chosen = "utf-8-sig"
-    elif prefix.startswith((b"\xff\xfe", b"\xfe\xff")):
-        chosen = "utf-16"
-    else:
-        chosen = "utf-8"
-    return path.open("r", encoding=chosen, errors="strict", newline="")
+        return "utf-8-sig"
+    if prefix.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    return "utf-8"
+
+def _open_text(path: Path, encoding: str | None = None):
+    return path.open("r", encoding=_detect_encoding(path, encoding), errors="strict", newline="")
 
 def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
     digest = hashlib.sha256()
@@ -69,7 +70,7 @@ def _split_preamble(lines: Iterator[str]):
     return preamble, iter(())
 
 @contextmanager
-def _table_view(path: Path, encoding: str | None, delimiter: str):
+def _table_view(path: Path, encoding: str | None, delimiter: str, decimal_comma: bool):
     """Open a table and expose a lazy data-row iterator while the stream stays open."""
     stream = _open_text(path, encoding)
     try:
@@ -79,9 +80,10 @@ def _table_view(path: Path, encoding: str | None, delimiter: str):
         second = next(reader, None)
         if first is None:
             raise ValueError("no tabular data rows found after preamble")
-        decimal_comma_hint = delimiter in {";", "\t"}
-        first_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in first)
-        second_numeric = sum(_decimal_value(x, decimal_comma_hint) is not None for x in second) if second is not None else 0
+        candidate_row = second if second is not None else first
+        decimal_comma_candidate = delimiter in {";", "\t"} and any("," in str(x) for x in candidate_row)
+        first_numeric = sum(_decimal_value(x, decimal_comma_candidate) is not None for x in first)
+        second_numeric = sum(_decimal_value(x, decimal_comma_candidate) is not None for x in second) if second is not None else 0
         has_header = bool(second) and first_numeric < max(1, len(first) // 2) and second_numeric >= max(1, len(second) // 2)
         if has_header:
             headers = [str(x).strip() or f"column_{i+1}" for i, x in enumerate(first)]
@@ -89,12 +91,12 @@ def _table_view(path: Path, encoding: str | None, delimiter: str):
         else:
             headers = [f"column_{i+1}" for i in range(len(first))]
             initial_rows = (first, second) if second is not None else (first,)
-        decimal_comma = delimiter in {";", "\t"} and any("," in str(x) for x in initial_rows[0]) if initial_rows else False
-        yield preamble, headers, has_header, decimal_comma, chain(initial_rows, reader)
+        decimal_comma_used = decimal_comma and decimal_comma_candidate
+        yield preamble, headers, has_header, decimal_comma_used, decimal_comma_candidate, chain(initial_rows, reader)
     finally:
         stream.close()
 
-def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encoding: str | None = None) -> dict:
+def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encoding: str | None = None, decimal_comma: bool = False) -> dict:
     source_path = Path(source).expanduser().resolve()
     output_path = Path(output_dir).expanduser().resolve()
     if not source_path.is_file():
@@ -118,8 +120,8 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
     max_width = 0
     irregular_row_count = 0
     irregular_rows = []
-    with _table_view(source_path, encoding, delimiter) as view:
-        preamble, headers, has_header, decimal_comma, rows = view
+    with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+        preamble, headers, has_header, decimal_comma_used, decimal_comma_candidate, rows = view
         max_width = len(headers)
         for row in rows:
             row_count += 1
@@ -140,8 +142,8 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
 
     # Second streaming pass writes the canonical CSV and calculates bounded-memory summaries.
     written_rows = 0
-    with _table_view(source_path, encoding, delimiter) as view:
-        preamble2, headers2, has_header2, decimal_comma2, rows = view
+    with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+        preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
         if headers2 != headers or has_header2 != has_header:
             raise RuntimeError("source structure changed between parsing passes")
         with normalized_file.open("w", encoding="utf-8", newline="") as target:
@@ -157,7 +159,7 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
                     item = stats[index]
                     if value.strip():
                         item["non_empty"] += 1
-                        number = _decimal_value(value, decimal_comma)
+                        number = _decimal_value(value, decimal_comma_used)
                         if number is not None:
                             item["numeric_count"] += 1
                             if item["minimum"] is None or number < item["minimum"]:
@@ -190,8 +192,9 @@ def parse_delimited_table(source: str | Path, output_dir: str | Path, *, encodin
         "source_path": str(source_path),
         "source_sha256": source_hash_before,
         "delimiter": delimiter,
-        "encoding": encoding or "detected_utf8_or_utf16",
-        "decimal_comma_candidate": decimal_comma,
+        "encoding": _detect_encoding(source_path, encoding),
+        "decimal_comma_candidate": decimal_comma_candidate,
+        "decimal_comma_applied": decimal_comma_used,
         "has_header": has_header,
         "columns": stats,
         "row_count": row_count,
@@ -210,8 +213,9 @@ def main() -> int:
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--encoding")
+    parser.add_argument("--decimal-comma", action="store_true", help="explicitly interpret comma decimals in semicolon/tab-delimited data")
     args = parser.parse_args()
-    result = parse_delimited_table(args.input, args.output_dir, encoding=args.encoding)
+    result = parse_delimited_table(args.input, args.output_dir, encoding=args.encoding, decimal_comma=args.decimal_comma)
     print(json.dumps({k: result[k] for k in ["dataset_id", "row_count", "delimiter", "has_header", "irregular_row_count", "warnings"]}, ensure_ascii=False, indent=2))
     return 1 if result["irregular_row_count"] else 0
 

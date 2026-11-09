@@ -17,6 +17,9 @@ def test_register_preserves_exact_source_bytes(tmp_path: Path):
     record = json.loads(record_path.read_text(encoding="utf-8"))
     stored = project / record["stored_relative_path"]
     assert stored.read_bytes() == source.read_bytes()
+    assert not (stored.parent / "batch_manifest.json").exists()
+    assert record["format_id"] == "delimited_text"
+    assert len(list((project / "registry" / "batches").glob("*.json"))) == 1
     assert record["custody_class"] == "original_as_received"
     assert record["parse_status"] == "not_attempted"
     assert record["quality_status"] == "not_assessed"

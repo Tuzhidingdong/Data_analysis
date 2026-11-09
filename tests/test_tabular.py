@@ -19,9 +19,10 @@ def test_parse_csv_with_header_and_numeric_summary(tmp_path: Path):
 def test_parse_semicolon_decimal_comma_and_preamble(tmp_path: Path):
     source = tmp_path / "table.txt"
     source.write_text("# instrument note\nVoltage;Current\n1,2;0,5\n2,4;0,8\n", encoding="utf-8")
-    result = parse_delimited_table(source, tmp_path / "out")
+    result = parse_delimited_table(source, tmp_path / "out", decimal_comma=True)
     assert result["delimiter"] == ";"
     assert result["decimal_comma_candidate"] is True
+    assert result["decimal_comma_applied"] is True
     assert result["columns"][0]["maximum"] == 2.4
     assert (tmp_path / "out" / "preamble.txt").exists()
 
@@ -47,3 +48,11 @@ def test_refuse_nonempty_output_directory(tmp_path: Path):
         pass
     else:
         raise AssertionError("expected FileExistsError")
+
+def test_decimal_comma_is_not_silently_applied(tmp_path: Path):
+    source = tmp_path / "table.txt"
+    source.write_text("Voltage;Current\\n1,2;0,5\\n2,4;0,8\\n", encoding="utf-8")
+    result = parse_delimited_table(source, tmp_path / "out")
+    assert result["decimal_comma_candidate"] is True
+    assert result["decimal_comma_applied"] is False
+    assert result["columns"][0]["maximum"] is None

@@ -21,7 +21,6 @@ SIGNATURES = (
     (b"RAW4.00", "bruker_xrd_raw"),
     (b"II*\x00", "tiff_image"),
     (b"MM\x00*", "tiff_image"),
-    (b"PK\x03\x04", "zip_container_candidate"),
 )
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -67,6 +66,8 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
         candidate, notes = "rigaku_rasx", ["Container members must be validated"]
     elif suffix in {".xlsx", ".xlsm"} and header.startswith(b"PK"):
         candidate = "excel_workbook"
+    elif suffix == ".zip" and header.startswith(b"PK"):
+        candidate = "zip_archive"
     elif suffix in {".h5", ".hdf5", ".nxs"}:
         candidate, notes = "hdf5", ["HDF5/NeXus modality requires metadata inspection"]
     elif suffix in {".csv", ".tsv", ".txt", ".dat", ".xy", ".xye"}:
@@ -89,6 +90,8 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
         candidate = "tiff_image"
     elif suffix == ".pdf":
         candidate = "pdf_document"
+    elif suffix == ".xls" and header.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        candidate = "legacy_excel"
     elif suffix in {".json", ".jsonl", ".ndjson"}:
         candidate = "json_records"
     elif suffix == ".xml":

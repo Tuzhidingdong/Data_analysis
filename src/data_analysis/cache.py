@@ -80,6 +80,8 @@ class ExtractionCache:
         status: str = "completed",
         assurance: str = "not_assessed",
     ) -> dict:
+        if len(source_sha256) != 64 or any(c not in "0123456789abcdef" for c in source_sha256.lower()):
+            raise ValueError("source_sha256 must be a 64-character hexadecimal SHA-256")
         outputs = []
         for supplied in output_paths:
             path = Path(supplied)

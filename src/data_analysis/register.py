@@ -9,7 +9,8 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+
+from .inventory import detect_format
 
 SOURCE_CLASSES = {
     "instrument_raw", "instrument_export", "author_processed", "computational_output",
@@ -144,6 +145,7 @@ def register_inputs(
                 raise FileExistsError(destination)
             temporary.replace(destination)
             duplicate_of = existing_hashes.get(copied_hash)
+            detected = detect_format(original)
             record = {
                 "schema_version": "1.0.0",
                 "artifact_id": artifact_id,
@@ -155,6 +157,8 @@ def register_inputs(
                 "stored_relative_path": destination.relative_to(root).as_posix(),
                 "size_bytes": destination.stat().st_size,
                 "sha256": copied_hash,
+                "format": detected,
+                "format_id": detected.get("format_id"),
                 "receipt_time": now.isoformat(),
                 "received_from": received_from,
                 "exact_duplicate_of": duplicate_of,
@@ -192,7 +196,7 @@ def register_inputs(
         "failures": failures,
         "artifact_ids": [record["artifact_id"] for record in records],
     }
-    _write_json_new(batch_root / "batch_manifest.json", manifest)
+    _write_json_new(root / "registry" / "batches" / f"{batch_id}.json", manifest)
     return manifest
 
 def main() -> int:
