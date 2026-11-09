@@ -24,7 +24,7 @@ def _now() -> str:
 
 
 def _canonical(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def _sha256(path: Path) -> str:
@@ -56,6 +56,12 @@ class WorkflowTask:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
+        if not _RUN_ID.fullmatch(self.task_id):
+            raise ValueError("task_id must use safe filename characters (letters, digits, dot, underscore, hyphen)")
+        if not all(isinstance(item, str) and item.strip() for item in self.depends_on):
+            raise ValueError("depends_on entries must be non-empty strings")
+        if not all(isinstance(item, str) and item.strip() for item in self.input_files):
+            raise ValueError("input_files entries must be non-empty strings")
         if self.task_id in self.depends_on:
             raise ValueError(f"task {self.task_id!r} cannot depend on itself")
         if len(set(self.depends_on)) != len(self.depends_on):
