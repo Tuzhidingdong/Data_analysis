@@ -371,6 +371,66 @@
         "Windows and E0 are explicit",
         "Input energy unit must be declared"
       ]
+    },
+    {
+      "operation_id": "eis.parse",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "gamry_dta_or_generic_eis_text_table",
+        "explicit_or_header_mapped_columns",
+        "unit_and_imaginary_sign_convention"
+      ],
+      "outputs": [
+        "canonical_eis_spectrum",
+        "eis_parse_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Frequency order and duplicate values are preserved",
+        "Im(Z) and -Im(Z) source conventions are normalized with provenance"
+      ]
+    },
+    {
+      "operation_id": "eis.screening_metrics",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum"
+      ],
+      "outputs": [
+        "nyquist_bode_screening_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Reports measured endpoints only",
+        "No intercept extrapolation or Kramers-Kronig validation"
+      ]
+    },
+    {
+      "operation_id": "eis.equivalent_circuit_fit",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum",
+        "user_selected_randles_rc_or_cpe_topology",
+        "user_initial_parameter_values"
+      ],
+      "outputs": [
+        "fitted_parameters",
+        "predicted_impedance",
+        "residuals",
+        "fit_diagnostics"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Requires optional SciPy dependency",
+        "No automatic circuit selection",
+        "Only Randles RC and Randles CPE are supported initially"
+      ]
     }
   ]
 }

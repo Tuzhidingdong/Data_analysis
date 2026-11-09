@@ -879,6 +879,23 @@
       ],
       "adapter_status": "implemented",
       "validation": "synthetic_fixture_tests_only; headed and headerless text fixtures covered"
+    },
+    {
+      "format_id": "generic_eis_table",
+      "family": "electrochemistry",
+      "extensions": [
+        ".csv",
+        ".tsv",
+        ".txt",
+        ".xy",
+        ".dat"
+      ],
+      "detection": "Delimited or whitespace EIS data table with frequency, real impedance and imaginary component; explicit column mapping is supported.",
+      "reader_candidates": [
+        "stdlib-eis-table"
+      ],
+      "adapter_status": "implemented",
+      "validation": "synthetic fixtures only; real instrument exports require sample comparison"
     }
   ]
 }

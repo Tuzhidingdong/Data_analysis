@@ -465,6 +465,25 @@
         "No Athena project parsing or EXAFS background removal/Fourier analysis",
         "Synthetic fixtures only"
       ]
+    },
+    {
+      "reader_id": "stdlib-eis-table",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "gamry_dta",
+        "generic_eis_table"
+      ],
+      "capabilities": [
+        "Delimited/whitespace EIS table parsing",
+        "Frequency and complex impedance normalization",
+        "Gamry-like tabular data-object detection"
+      ],
+      "limits": [
+        "No proprietary binary decoding",
+        "No area normalization or Kramers-Kronig validation",
+        "Actual instrument sample validation pending"
+      ]
     }
   ]
 }
