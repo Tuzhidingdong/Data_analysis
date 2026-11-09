@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/statistics_summary.schema.json",
+  "title": "Descriptive statistics summary",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "source_sha256",
+    "input_row_count",
+    "group_count",
+    "groups",
+    "configuration",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "analysis_run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "statistics.descriptive"
+    },
+    "operation_version": {
+      "type": "string"
+    },
+    "source_artifact_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "input_row_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "group_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "group_missing_rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "configuration": {
+      "type": "object"
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    }
+  },
+  "additionalProperties": true
+}
