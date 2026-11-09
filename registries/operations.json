@@ -142,16 +142,21 @@
     {
       "operation_id": "xrd.profile",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
-        "xrd_scan"
+        "normalized_xy_scan",
+        "peak_screening_parameters"
       ],
       "outputs": [
         "peak_table",
-        "profile_metrics"
+        "xrd_peak_report"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "notes": [
+        "No smoothing or global background subtraction",
+        "d-spacing requires explicit two_theta declaration and wavelength"
+      ]
     },
     {
       "operation_id": "electrochem.metrics",
@@ -308,6 +313,63 @@
       "assumptions": [
         "Cumulative capacity at last source-order row of each segment",
         "Segments are summed only after explicit user declaration"
+      ]
+    },
+    {
+      "operation_id": "xrd.parse",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "xrdml_or_xy_or_optional_vendor_binary"
+      ],
+      "outputs": [
+        "normalized_scan_csv",
+        "scan_metadata"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Vendor binary route uses optional OpenReadout",
+        "Only complete regular-axis XRD traces are accepted"
+      ]
+    },
+    {
+      "operation_id": "xas.parse_xdi",
+      "family": "xas",
+      "status": "implemented",
+      "inputs": [
+        "xdi_text_file"
+      ],
+      "outputs": [
+        "spectrum_csv",
+        "xdi_metadata"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Metadata preserved",
+        "Synthetic fixtures only"
+      ]
+    },
+    {
+      "operation_id": "xas.xanes_normalization",
+      "family": "xas",
+      "status": "implemented",
+      "inputs": [
+        "energy_mu_table",
+        "explicit_pre_post_windows",
+        "explicit_edge_reference_or_search_window"
+      ],
+      "outputs": [
+        "normalized_xanes_csv",
+        "normalization_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Linear pre/post-edge fits",
+        "Windows and E0 are explicit",
+        "Input energy unit must be declared"
       ]
     }
   ]

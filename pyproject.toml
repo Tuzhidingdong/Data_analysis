@@ -24,6 +24,8 @@ da-tabular = "data_analysis.tabular:main"
 da-evidence = "data_analysis.evidence:main"
 da-battery-metrics = "data_analysis.battery:main"
 da-describe = "data_analysis.statistics:main"
+da-xrd = "data_analysis.xrd:main"
+da-xas = "data_analysis.xas:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

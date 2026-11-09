@@ -60,10 +60,10 @@
         "rigaku_ras",
         "rigaku_rasx"
       ],
-      "notes": "Optional external executable; wrapper uses shell-free subprocess with JSON/JSONL and preserves exit status. Wrapper tests do not validate instrument format decoding.",
+      "notes": "Optional external executable. Wrapper tests validate process integration only. XRD adapter uses info + complete trace reads for supported variants; vendor-format decoding still requires representative sample validation.",
       "wrapper_status": "implemented_optional_cli_wrapper",
       "wrapper_path": "src/data_analysis/openreadout.py",
-      "validation_status": "wrapper_unit_tests_only_reader_formats_not_sample_validated"
+      "validation_status": "wrapper_unit_tests_only; XRD CLI route tested with synthetic mock; vendor format sample validation pending"
     },
     {
       "reader_id": "quantized",
@@ -418,6 +418,53 @@
         "morphometry"
       ],
       "notes": "Only use when calibration and image provenance are known."
+    },
+    {
+      "reader_id": "stdlib-xrdml",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "panalytical_xrdml"
+      ],
+      "capabilities": [
+        "XRDML XML 1D scan axis and intensity/count extraction"
+      ],
+      "limits": [
+        "No 2D area-detector frames",
+        "Counts with divergence correction are refused",
+        "Synthetic fixtures only"
+      ]
+    },
+    {
+      "reader_id": "stdlib-xrd-xy",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "generic_xrd_xy"
+      ],
+      "capabilities": [
+        "Generic XY text parsing",
+        "Conservative local peak screening"
+      ],
+      "limits": [
+        "No automatic background subtraction, smoothing, phase identification or Rietveld fitting"
+      ]
+    },
+    {
+      "reader_id": "stdlib-xdi",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "xdi"
+      ],
+      "capabilities": [
+        "XDI metadata/header/column parsing",
+        "Linear pre/post-edge XANES normalization"
+      ],
+      "limits": [
+        "No Athena project parsing or EXAFS background removal/Fourier analysis",
+        "Synthetic fixtures only"
+      ]
     }
   ]
 }

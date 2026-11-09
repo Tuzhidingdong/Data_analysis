@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/xrd_peak_report.schema.json",
+  "title": "XRD local-peak screening report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "source_sha256",
+    "point_count",
+    "peak_count",
+    "configuration",
+    "peaks",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "analysis_run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "xrd.profile"
+    },
+    "operation_version": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "point_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "peak_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "configuration": {
+      "type": "object"
+    },
+    "peaks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "point_index",
+          "x_position",
+          "x_axis_kind",
+          "intensity",
+          "prominence"
+        ],
+        "properties": {
+          "point_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "x_position": {
+            "type": "number"
+          },
+          "x_axis_kind": {
+            "enum": [
+              "unknown",
+              "two_theta",
+              "other"
+            ]
+          },
+          "intensity": {
+            "type": "number"
+          },
+          "local_baseline": {
+            "type": "number"
+          },
+          "prominence": {
+            "type": "number"
+          },
+          "fwhm_degree": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "d_spacing_angstrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "half_prominence_area_intensity_degree": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

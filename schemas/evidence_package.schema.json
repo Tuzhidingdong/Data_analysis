@@ -13,7 +13,11 @@
     "statistics_report_count",
     "statistics_reports",
     "interpretation_rules",
-    "omission_policy"
+    "omission_policy",
+    "xrd_report_count",
+    "xrd_reports",
+    "xanes_report_count",
+    "xanes_reports"
   ],
   "properties": {
     "schema_version": {
@@ -316,6 +320,120 @@
         },
         "additionalProperties": true
       }
+    },
+    "xrd_report_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "xanes_report_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "xrd_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "source_sha256",
+          "summary_sha256",
+          "peak_count",
+          "selected_peaks"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "const": "xrd.profile"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "point_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "peak_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "omitted_peak_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "selected_peaks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "xanes_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "source_sha256",
+          "summary_sha256",
+          "edge_energy_eV",
+          "edge_step"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "const": "xas.xanes_normalization"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "edge_energy_eV": {
+            "type": "number"
+          },
+          "edge_step": {
+            "type": "number"
+          },
+          "pre_edge_range_eV": {
+            "type": "array"
+          },
+          "post_edge_range_eV": {
+            "type": "array"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
@@ -339,6 +457,20 @@
         {
           "properties": {
             "statistics_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "xrd_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "xanes_report_count": {
               "minimum": 1
             }
           }

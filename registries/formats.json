@@ -265,11 +265,12 @@
       ],
       "detection": "XML content plus XRDML measurement tags/schema.",
       "reader_candidates": [
+        "stdlib-xrdml",
         "openreadout"
       ],
-      "adapter_status": "candidate",
+      "adapter_status": "implemented",
       "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
+      "validation": "synthetic_fixture_tests_only; no vendor-supplied sample has been validated"
     },
     {
       "format_id": "bruker_xrd_raw",
@@ -337,11 +338,12 @@
       ],
       "detection": "XDI text header.",
       "reader_candidates": [
+        "stdlib-xdi",
         "xraylarch"
       ],
-      "adapter_status": "candidate",
+      "adapter_status": "implemented",
       "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
+      "validation": "synthetic_fixture_tests_only; no beamline sample has been validated"
     },
     {
       "format_id": "athena_project",
@@ -859,6 +861,24 @@
       "adapter_status": "candidate",
       "validation": "not_sample_validated",
       "notes": "Page rendering/OCR is opt-in and only used when text extraction is insufficient."
+    },
+    {
+      "format_id": "generic_xrd_xy",
+      "family": "xrd",
+      "extensions": [
+        ".xy",
+        ".xye",
+        ".uxd",
+        ".txt",
+        ".dat",
+        ".csv"
+      ],
+      "detection": "Numeric 1D diffraction export. Header/column/axis mapping may need explicit input; extension is only a hint.",
+      "reader_candidates": [
+        "stdlib-xrd-xy"
+      ],
+      "adapter_status": "implemented",
+      "validation": "synthetic_fixture_tests_only; headed and headerless text fixtures covered"
     }
   ]
 }
