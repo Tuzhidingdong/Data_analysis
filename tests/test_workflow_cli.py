@@ -134,3 +134,16 @@ def test_workflow_spec_fingerprint_version_includes_adapter_and_operation_versio
     _, tasks = load_workflow_spec(spec)
     assert "workflow-cli@1.1.0" in tasks[0].handler_version
     assert "statistics.descriptive@0.1.0" in tasks[0].handler_version
+
+
+def test_workflow_analysis_allowlist_matches_operations_registry():
+    from data_analysis.core.workflow_cli import ANALYSIS_OPERATION_VERSIONS
+
+    root = Path(__file__).resolve().parents[1]
+    registry = json.loads((root / "registries" / "operations.json").read_text(encoding="utf-8"))
+    executable = {
+        item["operation_id"]: item["workflow_operation_version"]
+        for item in registry["operations"]
+        if item.get("workflow_handler_id") == "analysis.run"
+    }
+    assert executable == ANALYSIS_OPERATION_VERSIONS
