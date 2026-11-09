@@ -94,7 +94,7 @@ Rules:
 
 Priority: **P1**, only after M1 task contracts.
 
-**Progress (2026-11-09):** a sequential local DAG engine and JSON CLI v1 are implemented. The engine validates dependencies/cycles, persists task states and attempt history, hashes inputs/outputs, supports resume and downstream invalidation, blocks partial dependencies by default, and confines paths to the project root. The CLI executes explicit built-in parser adapter tasks; the Python API accepts explicit custom handlers. Parallel execution and analysis-operation handlers are intentionally deferred.
+**Progress (2026-11-09):** a sequential local DAG engine and JSON CLI are implemented. The engine validates dependencies/cycles, persists task specifications and attempt history, hashes inputs/outputs, supports resume and downstream invalidation, blocks partial dependencies by default, verifies source immutability, and confines paths to the project root. The CLI executes four explicit parser adapters, seven registered scientific analysis operations (XRD profile, XANES normalization, EIS metrics/plots/explicit Randles fitting, battery cycle metrics and descriptive statistics), and a compact evidence-package terminal operation. Dependency outputs can be selected by exact task ID + relative file path with hash verification. Operation IDs/versions are synchronized with `registries/operations.json`; an EIS parse → metrics → evidence example is checked in. End-to-end tests cover EIS, XRD, XAS, battery, statistics and evidence packaging. CI execution is still blocked before any job step by the repository runner allocation failure; tests must not be reported as passing until a runner executes them. Parallel execution remains intentionally deferred.
 
 - Validate a directed acyclic graph before execution.
 - Define task states: pending, ready, running, succeeded, partial, failed, skipped, cancelled, stale.
@@ -107,7 +107,7 @@ Priority: **P1**, only after M1 task contracts.
 - Keep JSON/JSONL and file artifacts portable and inspectable.
 - No distributed scheduler or network service in v1.
 
-**Exit gate:** a small intake → parse → operation → evidence DAG can resume after interruption and correctly invalidate a changed input without rerunning unrelated tasks.
+**Exit gate:** implementation and EIS end-to-end example are in place; pending runner-backed tests, then a real sample-data execution demonstrating resume and downstream invalidation.
 
 ## M5 — EIS pilot integration
 
