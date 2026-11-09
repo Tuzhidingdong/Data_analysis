@@ -56,7 +56,8 @@ See:
 - docs/current_module_inventory_v2.md (static inventory of current modules, schemas, registries and validation status)
 - docs/migration_backlog_v2.md (staged, compatibility-first migration plan)
 - docs/contracts_and_registry_validation.md (M1 shared contracts and registry validation)
-- docs/tabular_adapter.md (first built-in adapter and compatibility boundary)
+- docs/tabular_adapter.md (delimited-table adapter)
+- docs/xrd_adapter.md (1D XRDML and generic XY adapter)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
@@ -68,6 +69,8 @@ The core currently uses Python's standard library; optional readers are not inst
 
 ```bash
 python -m pip install -e ".[dev]"
+da-list-adapters
+da-validate-registries
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
