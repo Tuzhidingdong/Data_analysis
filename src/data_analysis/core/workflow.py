@@ -322,18 +322,23 @@ class WorkflowEngine:
                     else "failed" if returned_status in {"failed", "unsupported", "ambiguous"}
                     else "succeeded"
                 )
+                finished = _now()
                 task_result = TaskResult(
                     task_id=task.task_id,
                     state=state,
                     started_at=started,
-                    finished_at=_now(),
-                    exit_code=0,
+                    finished_at=finished,
+                    exit_code=1 if state == "failed" else 0,
                     result_refs=tuple(item["path"] for item in outputs),
+                    failure=(
+                        {"handler_returned_status": returned_status}
+                        if state == "failed" else None
+                    ),
                 )
                 attempt = {
                     "attempt": attempt_number,
                     "started_at": started,
-                    "finished_at": task_result.finished_at,
+                    "finished_at": finished,
                     "state": state,
                     "output_dir": output_dir.relative_to(self.project_root).as_posix(),
                 }
