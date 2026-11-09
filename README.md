@@ -53,6 +53,8 @@ See:
 - docs/architecture.md
 - docs/architecture_redesign_v2.md (proposed target architecture; design only)
 - docs/external_ecosystem_evaluation_v2.md (third-party integration shortlist and due-diligence gates)
+- docs/current_module_inventory_v2.md (static inventory of current modules, schemas, registries and validation status)
+- docs/migration_backlog_v2.md (staged, compatibility-first migration plan)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
