@@ -165,7 +165,7 @@ def _evidence_package(context: TaskContext, config: dict[str, Any]) -> dict[str,
     package["source_report_refs"] = source_report_refs
     target = context.output_dir / "evidence_package.json"
     target.write_text(
-        json.dumps(package, ensure_ascii=False, indent=2, allow_nan=False) + "\\n",
+        json.dumps(package, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     return package
