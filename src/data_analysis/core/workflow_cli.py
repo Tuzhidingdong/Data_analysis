@@ -171,6 +171,11 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
 
     if not isinstance(report, dict):
         raise TypeError(f"analysis operation {operation_id!r} did not return a JSON report")
+    report.setdefault("operation_id", operation_id)
+    report.setdefault("operation_version", ANALYSIS_OPERATION_VERSIONS[operation_id])
+    report.setdefault("source_sha256", _sha256_file(source_path))
+    if source_artifact_id is not None:
+        report.setdefault("source_artifact_id", source_artifact_id)
     return report
 
 def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
@@ -203,6 +208,9 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
         source = config.get("source")
         source_from = config.get("source_from")
         if handler_id == "adapter.parse":
+            adapter_id = config.get("adapter_id")
+            if not isinstance(adapter_id, str) or not adapter_id.strip():
+                raise ValueError(f"workflow tasks[{index}] adapter.parse requires adapter_id")
             if not isinstance(source, str) or not source.strip() or Path(source).is_absolute():
                 raise ValueError(f"workflow tasks[{index}] config.source must be project-relative")
             if "source_from" in config:
@@ -230,8 +238,12 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
         if isinstance(source, str) and source not in input_files:
             input_files = [*input_files, source]
         depends_on = item.get("depends_on", [])
-        if not isinstance(depends_on, list) or not all(isinstance(x, str) for x in depends_on):
-            raise ValueError(f"workflow tasks[{index}] depends_on must be an array of strings")
+        if not isinstance(depends_on, list) or not all(isinstance(x, str) and x.strip() for x in depends_on):
+            raise ValueError(f"workflow tasks[{index}] depends_on must be an array of non-empty strings")
+        if source_from is not None and source_from["task_id"] not in depends_on:
+            raise ValueError(
+                f"workflow tasks[{index}] source_from task must also be listed in depends_on"
+            )
         requested_handler_version = item.get("handler_version", "1.0.0")
         if not isinstance(requested_handler_version, str) or not requested_handler_version.strip():
             raise ValueError(f"workflow tasks[{index}] handler_version must be a non-empty string")
