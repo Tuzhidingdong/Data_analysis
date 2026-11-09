@@ -1,0 +1,64 @@
+workflow_id: intake_parse_analyse
+schema_version: "1.0.0"
+description: >
+  Deterministic scientific data intake and analysis with optional LLM synthesis.
+steps:
+  - id: resolve_scope
+    implementation: agent
+    model_required: true
+    purpose: Resolve the user-selected project root and requested scope only.
+  - id: inventory
+    implementation: script
+    command: da-inventory
+    model_required: false
+    outputs: [inventory.jsonl]
+  - id: register_sources
+    implementation: script
+    command: da-register
+    model_required: false
+    outputs: [artifact_records, intake_events]
+  - id: identify_format
+    implementation: script
+    registry: registries/formats.json
+    model_required: false
+    failure_states: [AMBIGUOUS_FORMAT, UNSUPPORTED_FORMAT]
+  - id: select_reader
+    implementation: registry_router
+    registry: registries/readers.json
+    model_required: false
+    policy: prefer_installed_validated_reader
+  - id: parse
+    implementation: script
+    model_required: false
+    requirements:
+      - preserve_source_bytes
+      - record_return_code_and_warnings
+      - write_only_to_derived
+      - emit_source_locators
+  - id: validate_structure
+    implementation: script
+    model_required: false
+    outputs: [parse_report, schema_validation]
+  - id: numerical_analysis
+    implementation: script
+    registry: registries/operations.json
+    model_required: false
+    policy: explicit_operations_only_no_silent_transforms
+  - id: build_evidence_package
+    implementation: script
+    model_required: false
+    outputs: [compact_evidence_package]
+  - id: scientific_synthesis
+    implementation: agent
+    model_required: conditional
+    trigger: user_requested_or_semantic_interpretation_materially_useful
+    inputs: [compact_evidence_package]
+    requirements:
+      - distinguish_observation_calculation_and_interpretation
+      - cite_artifact_ids_and_source_locators
+      - state_uncertainty_and_alternative_explanations
+      - never_recalculate_large_arrays_in_prompt
+  - id: deliver
+    implementation: agent
+    model_required: true
+    outputs: [task_report, derived_artifact_index]

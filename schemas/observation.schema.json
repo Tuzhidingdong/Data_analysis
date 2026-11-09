@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/observation.schema.json",
+  "title": "Scientific observation",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "observation_id",
+    "dataset_id",
+    "observation_type",
+    "variable",
+    "value_status",
+    "source_artifact_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "observation_id": {
+      "type": "string"
+    },
+    "dataset_id": {
+      "type": "string"
+    },
+    "sample_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "experiment_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "condition_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "replicate_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observation_type": {
+      "enum": [
+        "measured",
+        "calculated",
+        "image_derived",
+        "model_prediction",
+        "simulation",
+        "reference",
+        "unknown"
+      ]
+    },
+    "variable": {
+      "type": "string"
+    },
+    "value_status": {
+      "enum": [
+        "observed",
+        "below_detection",
+        "not_measured",
+        "missing",
+        "censored",
+        "parse_failed",
+        "unknown"
+      ]
+    },
+    "value": {
+      "type": [
+        "number",
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    },
+    "value_numeric": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "unit_original": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unit_normalized": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uncertainty": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "uncertainty_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "axis_values": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "source_artifact_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "source_locator": {
+      "type": "object",
+      "description": "Exact source location: row/column, workbook/sheet/cell, spectrum/scan, image/ROI, frame/timestep or byte/line range."
+    },
+    "derived_from_observation_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "analysis_run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quality_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}
