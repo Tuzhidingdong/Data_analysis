@@ -147,7 +147,7 @@ Custom handlers must be supplied by the application; the runner does not dynamic
 
 ## Current limits
 
-- JSON CLI v1 invokes built-in parser adapters only; analysis-operation handlers will be added as real supported operations are wrapped.
+- JSON CLI v1 runs the built-in parser adapters and the seven analysis operations listed above. The operation allowlist and versions are checked into `registries/operations.json` and must stay synchronized with the runtime.
 - The general Python engine supports custom handlers and dependency result passing.
 - The task state record is the durable execution record. The state directory is local to the project and should be included in project backup/versioning as appropriate.
 - Resume is execution reuse, not scientific approval. A reused result retains its original assurance and warnings.
