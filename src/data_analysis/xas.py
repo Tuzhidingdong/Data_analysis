@@ -247,7 +247,7 @@ def normalize_xanes(
 
     normalized = [(value - _fit_value(pre_fit, e)) / edge_step for e, value in zip(energy, mu)]
     source_hash_after = _sha256(source_path)
-    if source_hash_before := source_hash != source_hash_after:
+    if source_hash != source_hash_after:
         raise RuntimeError("source file changed during XANES normalization")
 
     output = _safe_output(output_dir, source_path)
