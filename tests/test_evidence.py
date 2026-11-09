@@ -226,3 +226,46 @@ def test_evidence_package_includes_compact_eis_metrics(tmp_path: Path):
     item = package["eis_reports"][0]
     assert item["operation_id"] == "eis.screening_metrics"
     assert item["most_negative_imaginary_point"]["frequency_hz"] == 100
+
+def _cross_modal_report(path: Path):
+    path.write_text(json.dumps({
+        "cross_modal_evidence_id":"XMOD-ABC","operation_id":"evidence.cross_modal_link",
+        "study_id":"study-1","manifest_sha256":"b"*64,
+        "source_report_sha256s":["c"*64,"d"*64],"record_count":4,"group_count":3,
+        "matched_group_count":2,"unmatched_group_count":1,
+        "modality_counts":{"xrd":1,"xanes":1,"eis":2},
+        "groups":[
+            {"sample_id":"S1","condition_id":"cycled","replicate_id":"R1","cross_modal_match":True,
+             "modalities_present":["xanes","xrd"],"records":[]},
+            {"sample_id":"S1","condition_id":"cycled","replicate_id":"R2","cross_modal_match":False,
+             "modalities_present":["eis"],"records":[]},
+            {"sample_id":"S2","condition_id":"pristine","replicate_id":None,"cross_modal_match":True,
+             "modalities_present":["eis","xrd"],"records":[]}
+        ],
+        "link_policy":["link only by explicit IDs"],
+        "interpretation_prompt_guidance":["do not infer causality"]
+    }), encoding="utf-8")
+
+def test_evidence_package_includes_cross_modal_links_and_bounded_groups(tmp_path: Path):
+    report = tmp_path / "cross_modal_evidence.json"
+    _cross_modal_report(report)
+    package = build_evidence_package(cross_modal_reports=[report])
+    assert package["cross_modal_report_count"] == 1
+    item = package["cross_modal_reports"][0]
+    assert item["matched_group_count"] == 2
+    assert item["omitted_group_count"] == 0
+    assert "a" * 64 not in item["source_hashes"]
+
+def test_cross_modal_evidence_group_sampling_is_bounded(tmp_path: Path):
+    report = tmp_path / "cross_modal_evidence.json"
+    _cross_modal_report(report)
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    payload["groups"] = [{"sample_id":str(i),"condition_id":"A","cross_modal_match":i%2==0} for i in range(200)]
+    payload["group_count"] = 200
+    payload["matched_group_count"] = 100
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    package = build_evidence_package(cross_modal_reports=[report])
+    compact = package["cross_modal_reports"][0]
+    assert len(compact["groups"]) == 60
+    assert compact["omitted_group_count"] == 140
+    assert all(item["cross_modal_match"] for item in compact["groups"])

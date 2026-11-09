@@ -239,6 +239,37 @@ def _load_eis_evidence(path: Path) -> dict[str, Any]:
         }
     raise ValueError(f"unsupported EIS report operation: {operation!r}")
 
+def _load_cross_modal_evidence(path: Path, max_groups: int = 60) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {"cross_modal_evidence_id", "operation_id", "study_id", "manifest_sha256",
+                "record_count", "group_count", "matched_group_count", "groups"}
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported cross-modal evidence report: {path}")
+    if report.get("operation_id") != "evidence.cross_modal_link":
+        raise ValueError(f"unsupported cross-modal operation report: {path}")
+    groups = report["groups"]
+    matched = [item for item in groups if item.get("cross_modal_match")]
+    unmatched = [item for item in groups if not item.get("cross_modal_match")]
+    selected = (matched + unmatched)[:max_groups]
+    source_hashes = [report["manifest_sha256"]] + list(report.get("source_report_sha256s", []))
+    return {
+        "cross_modal_evidence_id": report["cross_modal_evidence_id"],
+        "operation_id": report["operation_id"],
+        "study_id": report["study_id"],
+        "manifest_sha256": report["manifest_sha256"],
+        "summary_sha256": _sha256_file(path),
+        "source_hashes": sorted(set(source_hashes)),
+        "record_count": report["record_count"],
+        "group_count": report["group_count"],
+        "matched_group_count": report["matched_group_count"],
+        "unmatched_group_count": report.get("unmatched_group_count", 0),
+        "omitted_group_count": max(0, len(groups) - len(selected)),
+        "modality_counts": report.get("modality_counts", {}),
+        "groups": selected,
+        "link_policy": report.get("link_policy", []),
+        "interpretation_prompt_guidance": report.get("interpretation_prompt_guidance", []),
+    }
+
 def build_evidence_package(
     dataset_summaries: Sequence[str | Path] = (),
     *,
@@ -247,6 +278,7 @@ def build_evidence_package(
     xrd_reports: Sequence[str | Path] = (),
     xanes_reports: Sequence[str | Path] = (),
     eis_reports: Sequence[str | Path] = (),
+    cross_modal_reports: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
     max_cycles_per_battery_report: int = 40,
@@ -254,8 +286,8 @@ def build_evidence_package(
     max_peaks_per_xrd_report: int = 80,
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
-    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports:
-        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES or EIS report")
+    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports and not cross_modal_reports:
+        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES, EIS or cross-modal report")
     if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1 or max_peaks_per_xrd_report < 1:
         raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
@@ -267,6 +299,7 @@ def build_evidence_package(
     compact_xrd_reports: list[dict[str, Any]] = []
     compact_xanes_reports: list[dict[str, Any]] = []
     compact_eis_reports: list[dict[str, Any]] = []
+    compact_cross_modal_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -317,18 +350,22 @@ def build_evidence_package(
     for supplied in eis_reports:
         path = Path(supplied).expanduser().resolve()
         compact_eis_reports.append(_load_eis_evidence(path))
+    for supplied in cross_modal_reports:
+        path = Path(supplied).expanduser().resolve()
+        compact_cross_modal_reports.append(_load_cross_modal_evidence(path))
 
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports]),
-        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports]),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports] + [source_hash for item in compact_cross_modal_reports for source_hash in item["source_hashes"]]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports] + [item["summary_sha256"] for item in compact_cross_modal_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
         "statistics_analysis_ids": sorted(item["analysis_run_id"] for item in compact_statistics_reports),
         "xrd_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xrd_reports),
         "xanes_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xanes_reports),
         "eis_analysis_ids": sorted(item["analysis_run_id"] for item in compact_eis_reports),
+        "cross_modal_evidence_ids": sorted(item["cross_modal_evidence_id"] for item in compact_cross_modal_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
         "max_cycles_per_battery_report": max_cycles_per_battery_report,
         "max_groups_per_statistics_report": max_groups_per_statistics_report,
@@ -352,6 +389,8 @@ def build_evidence_package(
         "xanes_reports": compact_xanes_reports,
         "eis_report_count": len(compact_eis_reports),
         "eis_reports": compact_eis_reports,
+        "cross_modal_report_count": len(compact_cross_modal_reports),
+        "cross_modal_reports": compact_cross_modal_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -375,6 +414,8 @@ def main() -> int:
                         help="da-xas normalize xanes_normalization.json; may be repeated")
     parser.add_argument("--eis-json", action="append", default=[], type=Path,
                         help="da-eis metrics or fit report JSON; may be repeated")
+    parser.add_argument("--cross-modal-json", action="append", default=[], type=Path,
+                        help="da-crossmodal cross_modal_evidence.json; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
     parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
@@ -382,8 +423,8 @@ def main() -> int:
     parser.add_argument("--max-peaks-per-xrd-report", type=int, default=80)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json]):
-        parser.error("provide at least one data, battery, statistics, XRD, XANES or EIS report")
+    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json, args.cross_modal_json]):
+        parser.error("provide at least one data, battery, statistics, XRD, XANES, EIS or cross-modal report")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
@@ -391,6 +432,7 @@ def main() -> int:
         xrd_reports=args.xrd_json,
         xanes_reports=args.xanes_json,
         eis_reports=args.eis_json,
+        cross_modal_reports=args.cross_modal_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
         max_cycles_per_battery_report=args.max_cycles_per_battery_report,
