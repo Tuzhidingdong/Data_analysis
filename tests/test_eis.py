@@ -104,3 +104,16 @@ def test_generic_eis_without_impedance_units_requires_user_declaration(tmp_path:
         parse_eis(source, tmp_path / "bad")
     report = parse_eis(source, tmp_path / "good", impedance_unit="ohm")
     assert report["impedance_unit_input"] == "ohm"
+
+def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
+    pytest.importorskip("matplotlib")
+    from data_analysis.eis import plot_eis
+    source = tmp_path / "canonical.csv"
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
+        writer.writerows([(1000, 5, -1), (100, 8, -5), (10, 12, -2)])
+    report = plot_eis(source, tmp_path / "plots")
+    assert report["plot_files"] == ["nyquist.png", "bode.png"]
+    assert (tmp_path / "plots" / "nyquist.png").is_file()
+    assert (tmp_path / "plots" / "bode.png").is_file()

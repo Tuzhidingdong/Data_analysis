@@ -315,6 +315,96 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
     (output / "eis_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return metrics
 
+def plot_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
+    """Create Nyquist and Bode plots from a canonical EIS spectrum."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError as exc:
+        raise RuntimeError("EIS plotting requires matplotlib; install it with pip install .[eis]") from exc
+
+    path = Path(source).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    frequencies: list[float] = []
+    z_real: list[float] = []
+    z_imag: list[float] = []
+    modulus: list[float] = []
+    phase: list[float] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("plot input must be canonical eis_spectrum.csv")
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                f = float(row["frequency_hz"])
+                re_value = float(row["z_real_ohm"])
+                im_value = float(row["z_imag_ohm"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"invalid EIS value at CSV line {line_number}") from exc
+            if not all(math.isfinite(v) for v in (f, re_value, im_value)) or f <= 0:
+                raise ValueError(f"invalid frequency or impedance at CSV line {line_number}")
+            frequencies.append(f)
+            z_real.append(re_value)
+            z_imag.append(im_value)
+            modulus.append(math.hypot(re_value, im_value))
+            phase.append(math.degrees(math.atan2(im_value, re_value)))
+    if len(frequencies) < 3:
+        raise ValueError("at least three EIS points are required for plotting")
+    output = _safe_output(output_dir, path)
+    order = sorted(range(len(frequencies)), key=lambda i: frequencies[i])
+
+    nyquist_path = output / "nyquist.png"
+    fig, ax = plt.subplots(figsize=(5.2, 4.2), constrained_layout=True)
+    ax.plot(z_real, [-value for value in z_imag], marker="o", markersize=3, linewidth=1)
+    ax.set_xlabel("Z' (ohm)")
+    ax.set_ylabel("-Z'' (ohm)")
+    ax.set_title("Nyquist plot")
+    ax.grid(True, alpha=0.25)
+    ax.set_aspect("equal", adjustable="datalim")
+    fig.savefig(nyquist_path, dpi=300)
+    plt.close(fig)
+
+    bode_path = output / "bode.png"
+    fig, (ax_mag, ax_phase) = plt.subplots(2, 1, figsize=(5.2, 6.0), sharex=True, constrained_layout=True)
+    ax_mag.loglog([frequencies[i] for i in order], [modulus[i] for i in order], marker="o", markersize=3, linewidth=1)
+    ax_mag.set_ylabel("|Z| (ohm)")
+    ax_mag.set_title("Bode plot")
+    ax_mag.grid(True, which="both", alpha=0.25)
+    ax_phase.semilogx([frequencies[i] for i in order], [phase[i] for i in order], marker="o", markersize=3, linewidth=1)
+    ax_phase.set_xlabel("Frequency (Hz)")
+    ax_phase.set_ylabel("Phase (degree)")
+    ax_phase.grid(True, which="both", alpha=0.25)
+    fig.savefig(bode_path, dpi=300)
+    plt.close(fig)
+
+    report = {
+        "schema_version": "1.0.0",
+        "analysis_run_id": "EISPLOT-" + hashlib.sha256(json.dumps({
+            "source_sha256": _sha256(path), "operation_id": "eis.plot"
+        }, sort_keys=True).encode()).hexdigest()[:16],
+        "operation_id": "eis.plot",
+        "source_sha256": _sha256(path),
+        "point_count": len(frequencies),
+        "plot_files": ["nyquist.png", "bode.png"],
+        "output_hashes": {
+            "nyquist.png": _sha256(nyquist_path),
+            "bode.png": _sha256(bode_path),
+        },
+        "warnings": [
+            "Nyquist ordinate is plotted as -Im(Z); source values remain unchanged in the canonical CSV.",
+            "Bode data are ordered by increasing frequency for display; the source CSV acquisition order is untouched.",
+            "Plots are screening visualizations without background/inductance correction or fitted-model overlays.",
+        ],
+        "status": "completed",
+    }
+    (output / "eis_plot_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return report
+
 def fit_randles(
     source: str | Path, output_dir: str | Path, *, circuit: str,
     initial_guess: dict[str, float], weighting: str = "uniform",
@@ -451,6 +541,8 @@ def main() -> int:
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")
     metrics.add_argument("--input", required=True, type=Path); metrics.add_argument("--output-dir", required=True, type=Path)
+    plot = sub.add_parser("plot", help="create Nyquist and Bode plots")
+    plot.add_argument("--input", required=True, type=Path); plot.add_argument("--output-dir", required=True, type=Path)
     fit = sub.add_parser("fit", help="fit an explicitly selected Randles circuit")
     fit.add_argument("--input", required=True, type=Path); fit.add_argument("--output-dir", required=True, type=Path)
     fit.add_argument("--circuit", choices=["randles_rc", "randles_cpe"], required=True)
@@ -468,6 +560,10 @@ def main() -> int:
     if args.command == "metrics":
         result = analyze_eis(args.input, args.output_dir)
         print(json.dumps({"analysis_run_id": result["analysis_run_id"], "point_count": result["point_count"]}, ensure_ascii=False))
+        return 0
+    if args.command == "plot":
+        result = plot_eis(args.input, args.output_dir)
+        print(json.dumps({"analysis_run_id": result["analysis_run_id"], "plot_files": result["plot_files"]}, ensure_ascii=False))
         return 0
     guess = json.loads(args.initial_guess_json.read_text(encoding="utf-8"))
     if not isinstance(guess, dict):

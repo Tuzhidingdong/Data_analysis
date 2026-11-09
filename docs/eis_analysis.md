@@ -25,7 +25,7 @@ da-eis parse --input sample.xy --output-dir derived/eis --has-header no \\
 
 ## Screening metrics
 
-The script reports measured highest- and lowest-frequency points, frequency range, impedance modulus and phase ranges, and the frequency of the most-negative imaginary impedance. The associated time constant is a simple single-peak screening estimate tau = 1/(2 pi f_peak). These are not extrapolated high-/low-frequency intercepts and do not prove a unique relaxation process.
+The script reports measured highest- and lowest-frequency points, frequency range, impedance modulus and phase ranges, and the frequency of the most-negative imaginary impedance. The plot command creates a Nyquist image and a two-panel Bode magnitude/phase image (PNG, 300 dpi). The associated time constant is a simple single-peak screening estimate tau = 1/(2 pi f_peak). These are not extrapolated high-/low-frequency intercepts and do not prove a unique relaxation process.
 
 No Kramers-Kronig validation, inductance correction, cable compensation, outlier rejection, smoothing or equivalent-circuit selection is performed.
 
