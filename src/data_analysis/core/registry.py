@@ -101,22 +101,29 @@ def validate_registry_directory(directory: str | Path) -> dict[str, Any]:
         loaded[kind] = document
 
     warnings: list[str] = []
-    if "formats" in loaded and "readers" in loaded:
-        reader_ids = {item["reader_id"] for item in loaded["readers"]["readers"]
+    format_items = loaded.get("formats", {}).get("formats", [])
+    reader_items = loaded.get("readers", {}).get("readers", [])
+    if isinstance(format_items, list) and isinstance(reader_items, list):
+        reader_ids = {item["reader_id"] for item in reader_items
                       if isinstance(item, dict) and isinstance(item.get("reader_id"), str)}
-        for item in loaded["formats"]["formats"]:
+        for item in format_items:
             if not isinstance(item, dict):
                 continue
-            for reader_id in item.get("reader_candidates", []):
+            candidates = item.get("reader_candidates", [])
+            if not isinstance(candidates, list):
+                continue
+            for reader_id in candidates:
                 if reader_id not in reader_ids:
                     warnings.append(f"format {item.get('format_id')}: external/unregistered reader candidate {reader_id}")
-    if "readers" in loaded and "formats" in loaded:
-        format_ids = {item["format_id"] for item in loaded["formats"]["formats"]
+        format_ids = {item["format_id"] for item in format_items
                       if isinstance(item, dict) and isinstance(item.get("format_id"), str)}
-        for item in loaded["readers"]["readers"]:
+        for item in reader_items:
             if not isinstance(item, dict):
                 continue
-            for format_id in item.get("formats", []):
+            capabilities = item.get("formats", [])
+            if not isinstance(capabilities, list):
+                continue
+            for format_id in capabilities:
                 if format_id not in format_ids:
                     warnings.append(f"reader {item.get('reader_id')}: format label/capability not a registry format ID: {format_id}")
     return {
