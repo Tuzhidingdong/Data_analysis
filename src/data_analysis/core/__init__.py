@@ -16,3 +16,7 @@ __all__ = [
     "check_adapter_capability", "get_adapter", "list_adapter_descriptors",
     "OperationDescriptor", "OutputArtifact", "ParseResult", "TaskResult",
 ]
+
+from .workflow import TaskContext, WorkflowEngine, WorkflowTask
+
+__all__ += ["TaskContext", "WorkflowEngine", "WorkflowTask"]
