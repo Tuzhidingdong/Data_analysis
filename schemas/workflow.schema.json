@@ -34,7 +34,10 @@
             "minLength": 1
           },
           "handler_id": {
-            "const": "adapter.parse"
+            "enum": [
+              "adapter.parse",
+              "analysis.run"
+            ]
           },
           "handler_version": {
             "type": "string",
@@ -58,18 +61,36 @@
           },
           "config": {
             "type": "object",
-            "required": [
-              "adapter_id",
-              "source"
-            ],
             "properties": {
               "adapter_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operation_id": {
                 "type": "string",
                 "minLength": 1
               },
               "source": {
                 "type": "string",
                 "minLength": 1
+              },
+              "source_from": {
+                "type": "object",
+                "required": [
+                  "task_id",
+                  "relative_path"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "task_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "relative_path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
               },
               "source_artifact_id": {
                 "type": [
@@ -81,7 +102,47 @@
                 "type": "object"
               }
             },
-            "additionalProperties": true
+            "additionalProperties": true,
+            "oneOf": [
+              {
+                "required": [
+                  "adapter_id",
+                  "source"
+                ],
+                "not": {
+                  "required": [
+                    "operation_id"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "operation_id"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "source"
+                    ],
+                    "not": {
+                      "required": [
+                        "source_from"
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "source_from"
+                    ],
+                    "not": {
+                      "required": [
+                        "source"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
           }
         },
         "additionalProperties": true
