@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0.0",
+  "workflow_id": "eis-parse-screen-and-evidence",
+  "description": "Parse one EIS export, calculate screening metrics, and build a compact evidence package.",
+  "tasks": [
+    {
+      "task_id": "parse-eis",
+      "handler_id": "adapter.parse",
+      "config": {
+        "adapter_id": "stdlib.eis-table",
+        "source": "data/original_received/eis_export.csv"
+      }
+    },
+    {
+      "task_id": "eis-metrics",
+      "handler_id": "analysis.run",
+      "depends_on": [
+        "parse-eis"
+      ],
+      "config": {
+        "operation_id": "eis.screening_metrics",
+        "source_from": {
+          "task_id": "parse-eis",
+          "relative_path": "eis_spectrum.csv"
+        }
+      }
+    },
+    {
+      "task_id": "evidence",
+      "handler_id": "analysis.run",
+      "depends_on": [
+        "eis-metrics"
+      ],
+      "config": {
+        "operation_id": "evidence.package",
+        "question": "Summarize the measured EIS screening features and their limitations.",
+        "reports": {
+          "eis_reports": [
+            {
+              "task_id": "eis-metrics",
+              "relative_path": "eis_metrics.json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
