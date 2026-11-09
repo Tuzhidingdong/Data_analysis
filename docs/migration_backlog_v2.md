@@ -26,7 +26,7 @@ Migrate by compatibility layers, not by replacing working scientific code. Every
 
 Priority: **P0**. No scientific algorithm replacement in this phase.
 
-**Progress (2026-11-09):** the first additive contract skeleton, three registry JSON Schema documents, standard-library structural registry validator, CLI entry point and CI validation step have been committed. Remaining work: execute tests in a runner-backed environment, decide whether to add full JSON Schema runtime validation to the dev extra, and wrap the first existing adapter behind the contracts.
+**Progress (2026-11-09):** the first additive contract skeleton, three registry JSON Schema documents, standard-library structural registry validator, CLI entry point and CI validation step have been committed. The delimited-table parser is now wrapped by `TabularAdapter` with source/output hashes, parser metadata and explicit warnings. A parity test compares adapter outputs with the legacy parser. Remaining work: execute tests in a runner-backed environment, decide whether to add full JSON Schema runtime validation to the dev extra, and extend the same facade to one modality parser after the tabular parity test is executed.
 
 Create a small core/contracts (or equivalent) with versioned, typed structures:
 
