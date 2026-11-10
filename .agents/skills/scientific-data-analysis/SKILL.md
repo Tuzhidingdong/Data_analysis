@@ -185,3 +185,20 @@ statistics → evidence-package workflow. One missing capacity value is
 intentional: the batch is expected to complete while flagging `DEMO-02` for
 review. Treat this as a software-path demonstration, not scientific data or
 evidence of measurement validity.
+
+
+## Generate sample batches from explicit metadata
+
+When the user has populated `metadata/sample_manifest.csv`, prefer
+`da-build-batch` over manually copying sample objects. Supply the
+researcher-authored workflow JSON and a deliberate batch ID. Use `--set
+KEY=VALUE` only for shared defaults; manifest values for the same variable
+take precedence. Custom manifest columns become variables under their exact
+column names.
+
+Never infer sample IDs, condition IDs, replicate IDs or file-to-sample
+relationships from filenames, folder proximity or file order. The builder
+validates required placeholders, task DAGs and project-relative file paths,
+but it does not select scientific columns, units, fitting parameters or
+replicate semantics. Ask the researcher or leave those fields explicitly
+unfilled rather than guessing.
