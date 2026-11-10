@@ -536,14 +536,14 @@ def apply_confirmed_mappings(
         raise ValueError("output manifest must not overwrite the source manifest or mapping report")
     if any(part.lower() in {"raw", "original_received"} for part in output_relative.parts[:-1]):
         raise ValueError("output manifest cannot be written inside the original data tree")
-    if output_path.exists() and not overwrite:
+    if (output_path.exists() or output_path.is_symlink()) and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing output manifest: {output_path}")
     audit_path = output_path.with_suffix(output_path.suffix + ".mapping_audit.json")
     if audit_path in {source_path, report_path, output_path}:
         raise ValueError(
             "mapping audit sidecar must not overwrite the source manifest, report or output"
         )
-    if audit_path.exists() and not overwrite:
+    if (audit_path.exists() or audit_path.is_symlink()) and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing mapping audit: {audit_path}")
 
     confirmations_csv_path = None
