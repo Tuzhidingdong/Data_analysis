@@ -67,11 +67,11 @@ def test_initialized_project_runs_starter_batch_end_to_end(tmp_path: Path):
 
     source = project / "data/original_received/S1.csv"
     source.write_text(
-        "condition,capacity_mAh\\n"
-        "pristine,100.0\\n"
-        "pristine,101.0\\n"
-        "cycled,92.0\\n"
-        "cycled,91.0\\n",
+        "condition,capacity_mAh\n"
+        "pristine,100.0\n"
+        "pristine,101.0\n"
+        "cycled,92.0\n"
+        "cycled,91.0\n",
         encoding="utf-8",
     )
 
@@ -86,7 +86,7 @@ def test_initialized_project_runs_starter_batch_end_to_end(tmp_path: Path):
             "group_column": "condition",
         },
     }]
-    batch_path.write_text(json.dumps(batch, indent=2) + "\\n", encoding="utf-8")
+    batch_path.write_text(json.dumps(batch, indent=2) + "\n", encoding="utf-8")
 
     result = run_batch_document(project, batch, "initializer-integration")
 
