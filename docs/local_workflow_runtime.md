@@ -186,3 +186,12 @@ Custom handlers must be supplied by the application; the runner does not dynamic
 - The general Python engine supports custom handlers and dependency result passing.
 - The task state record is the durable execution record. The state directory is local to the project and should be included in project backup/versioning as appropriate.
 - Resume is execution reuse, not scientific approval. A reused result retains its original assurance and warnings.
+
+
+## Run one workflow across many samples
+
+When the same task graph applies to a sample series, use `da-run-batch` with one
+batch manifest rather than duplicating workflow JSON by hand. Each sample is
+executed in its own workflow run; failures are isolated, and the batch summary
+aggregates task statuses and warnings. See `docs/batch_processing.md` and
+`examples/batches/tabular_sample_batch.json`.
