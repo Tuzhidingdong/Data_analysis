@@ -33,6 +33,7 @@ da-validate-registries = "data_analysis.core.registry:main"
 da-list-adapters = "data_analysis.core.adapters:main"
 da-run-workflow = "data_analysis.core.workflow_cli:main"
 da-run-batch = "data_analysis.core.batch_cli:main"
+da-init-project = "data_analysis.core.project:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
