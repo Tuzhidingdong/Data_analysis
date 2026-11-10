@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0.0",
+  "batch_id": "replace-with-study-id",
+  "description": "One explicit multimodal workflow per sample: XRD, XANES, EIS, battery metrics, descriptive statistics and compact evidence.",
+  "workflow": {
+    "schema_version": "1.0.0",
+    "workflow_id": "multimodal-sample-analysis",
+    "tasks": [
+      {
+        "task_id": "parse-xrd",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.xrd-1d",
+          "source": "${sample.xrd_file}",
+          "source_artifact_id": "${sample_id}-XRD"
+        }
+      },
+      {
+        "task_id": "xrd-peaks",
+        "handler_id": "analysis.run",
+        "depends_on": ["parse-xrd"],
+        "config": {
+          "operation_id": "xrd.profile",
+          "source_from": {
+            "task_id": "parse-xrd",
+            "relative_path": "scan_001.csv"
+          },
+          "parameters": {
+            "min_prominence": "${sample.xrd_min_prominence}",
+            "x_axis_kind": "unknown"
+          }
+        }
+      },
+      {
+        "task_id": "parse-xas",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.xdi",
+          "source": "${sample.xdi_file}",
+          "source_artifact_id": "${sample_id}-XAS"
+        }
+      },
+      {
+        "task_id": "xanes-normalization",
+        "handler_id": "analysis.run",
+        "depends_on": ["parse-xas"],
+        "config": {
+          "operation_id": "xas.xanes_normalization",
+          "source_from": {
+            "task_id": "parse-xas",
+            "relative_path": "spectrum.csv"
+          },
+          "parameters": {
+            "energy_column": "${sample.xas_energy_column}",
+            "mu_column": "${sample.xas_mu_column}",
+            "pre_edge_range": [7100.0, 7110.0],
+            "post_edge_range": [7140.0, 7160.0],
+            "edge_search_range": [7110.0, 7140.0],
+            "energy_unit": "eV"
+          }
+        }
+      },
+      {
+        "task_id": "parse-eis",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.eis-table",
+          "source": "${sample.eis_file}",
+          "source_artifact_id": "${sample_id}-EIS",
+          "parameters": {
+            "frequency_column": "${sample.eis_frequency_column}",
+            "z_real_column": "${sample.eis_z_real_column}",
+            "z_imag_column": "${sample.eis_z_imag_column}",
+            "frequency_unit": "${sample.eis_frequency_unit}",
+            "impedance_unit": "${sample.eis_impedance_unit}",
+            "imaginary_convention": "${sample.eis_imaginary_convention}"
+          }
+        }
+      },
+      {
+        "task_id": "eis-metrics",
+        "handler_id": "analysis.run",
+        "depends_on": ["parse-eis"],
+        "config": {
+          "operation_id": "eis.screening_metrics",
+          "source_from": {
+            "task_id": "parse-eis",
+            "relative_path": "eis_spectrum.csv"
+          }
+        }
+      },
+      {
+        "task_id": "battery-metrics",
+        "handler_id": "analysis.run",
+        "config": {
+          "operation_id": "battery.cycle_metrics",
+          "source": "${sample.battery_steps_file}",
+          "source_artifact_id": "${sample_id}-BATTERY",
+          "parameters": {
+            "cycle_column": "${sample.battery_cycle_column}",
+            "mode_column": "${sample.battery_mode_column}",
+            "capacity_column": "${sample.battery_capacity_column}",
+            "charge_labels": ["${sample.battery_charge_label}"],
+            "discharge_labels": ["${sample.battery_discharge_label}"],
+            "capacity_unit": "${sample.battery_capacity_unit}"
+          }
+        }
+      },
+      {
+        "task_id": "parse-measurements",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.delimited-table",
+          "source": "${sample.measurement_table}",
+          "source_artifact_id": "${sample_id}-MEASUREMENTS"
+        }
+      },
+      {
+        "task_id": "descriptive-statistics",
+        "handler_id": "analysis.run",
+        "depends_on": ["parse-measurements"],
+        "config": {
+          "operation_id": "statistics.descriptive",
+          "source_from": {
+            "task_id": "parse-measurements",
+            "relative_path": "table.csv"
+          },
+          "parameters": {
+            "value_columns": ["${sample.measurement_value_column}"],
+            "group_columns": ["${sample.condition_column}"]
+          }
+        }
+      },
+      {
+        "task_id": "evidence-package",
+        "handler_id": "analysis.run",
+        "depends_on": [
+          "xrd-peaks",
+          "xanes-normalization",
+          "eis-metrics",
+          "battery-metrics",
+          "descriptive-statistics"
+        ],
+        "config": {
+          "operation_id": "evidence.package",
+          "question": "Summarize structural, spectroscopic, electrochemical, cycling and measurement-table evidence for this sample. Distinguish observations, derived results and limitations.",
+          "reports": {
+            "battery_reports": [
+              {"task_id": "battery-metrics", "relative_path": "battery_metrics.json"}
+            ],
+            "statistics_reports": [
+              {"task_id": "descriptive-statistics", "relative_path": "statistics_summary.json"}
+            ],
+            "xrd_reports": [
+              {"task_id": "xrd-peaks", "relative_path": "xrd_peak_report.json"}
+            ],
+            "xanes_reports": [
+              {"task_id": "xanes-normalization", "relative_path": "xanes_normalization.json"}
+            ],
+            "eis_reports": [
+              {"task_id": "eis-metrics", "relative_path": "eis_metrics.json"}
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "samples": [
+    {
+      "sample_id": "REPLACE_WITH_SAMPLE_ID",
+      "variables": {
+        "xrd_file": "data/original_received/REPLACE_WITH_XRD_FILE.xrdml",
+        "xrd_min_prominence": 10.0,
+        "xdi_file": "data/original_received/REPLACE_WITH_XAS_FILE.xdi",
+        "xas_energy_column": "energy",
+        "xas_mu_column": "mu",
+        "eis_file": "data/original_received/REPLACE_WITH_EIS_FILE.csv",
+        "eis_frequency_column": "Frequency",
+        "eis_z_real_column": "Zreal",
+        "eis_z_imag_column": "Zimag",
+        "eis_frequency_unit": "Hz",
+        "eis_impedance_unit": "ohm",
+        "eis_imaginary_convention": "im_z",
+        "battery_steps_file": "data/original_received/REPLACE_WITH_BATTERY_STEPS.csv",
+        "battery_cycle_column": "Cycle",
+        "battery_mode_column": "Mode",
+        "battery_capacity_column": "Capacity",
+        "battery_charge_label": "Charge",
+        "battery_discharge_label": "Discharge",
+        "battery_capacity_unit": "mAh",
+        "measurement_table": "data/original_received/REPLACE_WITH_MEASUREMENTS.csv",
+        "measurement_value_column": "value",
+        "condition_column": "condition"
+      }
+    }
+  ]
+}
