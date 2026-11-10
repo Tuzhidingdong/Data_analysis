@@ -40,3 +40,23 @@ workflows, one known missing-value finding, and `DEMO-02` in
 The rows are illustrative observations only. Replace the synthetic files and
 column mappings with researcher-reviewed inputs before using this workflow for
 real experimental data.
+
+
+## Generate the batch from the sample manifest
+
+The same project can exercise the new manifest builder instead of using the
+prewritten batch JSON:
+
+```bash
+da-build-batch --project-root ./synthetic_demo_project \
+  --workflow-json ./workflows/demo_batch.json \
+  --batch-id demo-from-manifest \
+  --output-json ./workflows/demo_from_manifest.json
+
+da-run-batch --project-root ./synthetic_demo_project \
+  --batch-json ./workflows/demo_from_manifest.json \
+  --run-id demo-from-manifest
+```
+
+The builder uses the IDs and source paths from the included manifest. It does
+not derive IDs from the DEMO filenames.
