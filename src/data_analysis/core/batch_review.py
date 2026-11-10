@@ -107,11 +107,22 @@ def _review_record(
             state_load_error = f"{type(exc).__name__}: {exc}"
     else:
         state_load_error = "workflow state path is not available"
+    output_integrity_issue_count = sum(
+        not item.get("exists", False)
+        or bool(item.get("inspection_error"))
+        or (
+            item.get("hash_verified") is True
+            and item.get("hash_matches") is False
+        )
+        for item in task_outputs
+    )
+    attention = attention or bool(state_load_error) or output_integrity_issue_count > 0
     return {
         "sample_id": str(sample.get("sample_id", "")),
         "status": str(status),
         "attention_required": attention,
         "issue_count": issue_count,
+        "output_integrity_issue_count": output_integrity_issue_count,
         "warning_count": warning_count,
         "task_failure_count": task_failure_count,
         "findings": findings if isinstance(findings, list) else [],
@@ -141,14 +152,15 @@ def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], sou
         "",
         "## Sample overview",
         "",
-        "| Sample | Status | Review required | QC issues | Warnings | Task failures |",
-        "|---|---|---:|---:|---:|---:|",
+        "| Sample | Status | Review required | QC issues | Output integrity | Warnings | Task failures |",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
     for item in records:
         lines.append(
             f"| {item['sample_id']} | {item['status']} | "
             f"{'yes' if item['attention_required'] else 'no'} | "
-            f"{item['issue_count']} | {item['warning_count']} | {item['task_failure_count']} |"
+            f"{item['issue_count']} | {item['output_integrity_issue_count']} | "
+            f"{item['warning_count']} | {item['task_failure_count']} |"
         )
     lines.extend(["", "## Generated outputs", ""])
     output_count = 0
@@ -301,6 +313,7 @@ def build_batch_review(
             "status",
             "attention_required",
             "issue_count",
+            "output_integrity_issue_count",
             "warning_count",
             "task_failure_count",
             "findings_json",
@@ -320,6 +333,7 @@ def build_batch_review(
                     "status": item["status"],
                     "attention_required": item["attention_required"],
                     "issue_count": item["issue_count"],
+                    "output_integrity_issue_count": item["output_integrity_issue_count"],
                     "warning_count": item["warning_count"],
                     "task_failure_count": item["task_failure_count"],
                     "findings_json": json.dumps(item["findings"], ensure_ascii=False),
