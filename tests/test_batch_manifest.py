@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -230,3 +231,22 @@ def test_manifest_builder_checks_declared_custom_path_columns(tmp_path: Path):
             batch_id="custom-path-escape",
             path_columns=("xrd_source",),
         )
+
+
+def test_multimodal_manifest_template_covers_every_workflow_variable():
+    root = Path(__file__).resolve().parents[1]
+    workflow = json.loads(
+        (root / "examples/batches/multimodal_sample_batch.json").read_text(encoding="utf-8")
+    )
+    manifest_path = root / "examples/batches/multimodal_sample_manifest_template.csv"
+    with manifest_path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        headers = set(reader.fieldnames or [])
+        rows = list(reader)
+
+    serialized = json.dumps(workflow["workflow"], ensure_ascii=False)
+    variables = set(re.findall(r"\$\{sample\.([A-Za-z_][A-Za-z0-9_]*)\}", serialized))
+    assert variables <= headers
+    assert len(rows) == 1
+    assert rows[0]["sample_id"] == "REPLACE_WITH_SAMPLE_ID"
+    assert rows[0]["measurement_table"].endswith("REPLACE_WITH_MEASUREMENTS.csv")
