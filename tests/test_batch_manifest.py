@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from data_analysis.core.batch import run_batch_document
+from data_analysis.core.batch_manifest import build_batch_document, build_batch_file
+
+
+def _copy_demo(tmp_path: Path) -> Path:
+    source = Path(__file__).resolve().parents[1] / "examples" / "synthetic_demo_project"
+    target = tmp_path / "demo"
+    shutil.copytree(source, target)
+    return target
+
+
+def test_manifest_builder_uses_explicit_rows_and_runs_batch(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    document = build_batch_document(
+        project,
+        "workflows/demo_batch.json",
+        batch_id="manifest-built-demo",
+    )
+
+    assert [sample["sample_id"] for sample in document["samples"]] == [
+        "DEMO-01", "DEMO-02", "DEMO-03"
+    ]
+    assert document["samples"][0]["variables"]["source_file"] == (
+        "data/original_received/DEMO-01.csv"
+    )
+    assert document["samples"][0]["variables"]["condition_id"] == "synthetic-series"
+    assert document["samples"][0]["variables"]["replicate_id"] == "replicates-in-file"
+    assert document["generation"]["sample_identity_policy"] == "explicit_sample_manifest_only"
+
+    result = run_batch_document(project, document, "manifest-built-demo")
+    assert result["status"] == "succeeded"
+    assert result["counts"]["succeeded"] == 3
+    assert result["attention_sample_ids"] == ["DEMO-02"]
+    assert result["total_issue_count"] == 1
+
+
+def test_manifest_builder_supports_explicit_defaults_but_manifest_wins(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file,value_column,group_column\n"
+        "A,data/original_received/DEMO-01.csv,measured_capacity,condition\n"
+        "B,data/original_received/DEMO-02.csv,,condition\n",
+        encoding="utf-8",
+    )
+    document = build_batch_document(
+        project,
+        "workflows/demo_batch.json",
+        batch_id="defaults-demo",
+        defaults={"value_column": "capacity_mAh", "group_column": "shared_group"},
+    )
+    first, second = document["samples"]
+    assert first["variables"]["value_column"] == "measured_capacity"
+    assert second["variables"]["value_column"] == "capacity_mAh"
+    assert first["variables"]["group_column"] == "condition"
+    assert second["variables"]["group_column"] == "condition"
+
+
+def test_manifest_builder_rejects_missing_workflow_variables(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    source = project / "workflows/missing_variable.json"
+    document = json.loads((project / "workflows/demo_batch.json").read_text(encoding="utf-8"))
+    document["workflow"]["tasks"][0]["config"]["source"] = "${sample.unlisted_column}"
+    source.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="no batch variable 'unlisted_column'"):
+        build_batch_document(project, source, batch_id="missing-variable")
+
+
+def test_manifest_builder_rejects_duplicate_ids_and_unsafe_paths(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "A,data/original_received/DEMO-01.csv\n"
+        "A,data/original_received/DEMO-02.csv\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate sample_id"):
+        build_batch_document(project, "workflows/demo_batch.json", batch_id="duplicate")
+
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "A,../outside.csv\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="must remain inside project root"):
+        build_batch_document(project, "workflows/demo_batch.json", batch_id="unsafe-path")
+
+
+def test_manifest_builder_rejects_duplicate_headers_and_empty_manifest(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text("sample_id,source_file,source_file\nA,x,y\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate column names"):
+        build_batch_document(project, "workflows/demo_batch.json", batch_id="duplicate-header")
+
+    manifest.write_text("sample_id,source_file\n\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no populated sample rows"):
+        build_batch_document(project, "workflows/demo_batch.json", batch_id="empty")
+
+
+def test_manifest_builder_writes_output_without_overwriting(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    result = build_batch_file(
+        project,
+        "workflows/demo_batch.json",
+        "workflows/from_manifest.json",
+        batch_id="written-demo",
+    )
+    assert result["sample_count"] == 3
+    output = project / "workflows/from_manifest.json"
+    assert json.loads(output.read_text(encoding="utf-8"))["batch_id"] == "written-demo"
+    with pytest.raises(FileExistsError, match="already exists"):
+        build_batch_file(
+            project,
+            "workflows/demo_batch.json",
+            "workflows/from_manifest.json",
+            batch_id="written-demo-2",
+        )
