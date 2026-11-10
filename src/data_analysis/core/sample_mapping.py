@@ -69,6 +69,68 @@ def _candidate_score(
     return score, reasons
 
 
+
+_REVIEW_CSV_FIELDS = (
+    "sample_id",
+    "sample_name",
+    "target_column",
+    "current_value",
+    "status",
+    "candidate_rank",
+    "relative_path",
+    "format_id",
+    "format_confidence",
+    "match_score",
+    "match_reasons",
+    "sha256",
+    "selected",
+    "confirmed",
+)
+
+
+def _write_mapping_review_csv(report: dict[str, Any], path: Path) -> None:
+    """Write one editable row per candidate; only explicit selections can be applied."""
+    temporary = path.with_name(path.name + ".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with temporary.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=_REVIEW_CSV_FIELDS,
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        for sample in report.get("samples", []):
+            candidates = sample.get("candidates", [])
+            if not candidates:
+                writer.writerow({
+                    "sample_id": sample.get("sample_id", ""),
+                    "sample_name": sample.get("sample_name", ""),
+                    "target_column": sample.get("target_column", ""),
+                    "current_value": sample.get("current_value", ""),
+                    "status": sample.get("status", ""),
+                    "selected": "false",
+                    "confirmed": "false",
+                })
+                continue
+            for index, candidate in enumerate(candidates, start=1):
+                writer.writerow({
+                    "sample_id": sample.get("sample_id", ""),
+                    "sample_name": sample.get("sample_name", ""),
+                    "target_column": sample.get("target_column", ""),
+                    "current_value": sample.get("current_value", ""),
+                    "status": sample.get("status", ""),
+                    "candidate_rank": index,
+                    "relative_path": candidate.get("relative_path", ""),
+                    "format_id": candidate.get("format_id", ""),
+                    "format_confidence": candidate.get("format_confidence", ""),
+                    "match_score": candidate.get("match_score", ""),
+                    "match_reasons": "; ".join(candidate.get("match_reasons", [])),
+                    "sha256": candidate.get("sha256") or "",
+                    "selected": "false",
+                    "confirmed": "false",
+                })
+    temporary.replace(path)
+
 def build_mapping_suggestions(
     project_root: str | Path,
     *,
@@ -273,6 +335,7 @@ def generate_mapping_files(
     target_column: str = "source_file",
     inventory_output: str | Path = "metadata/inventory.jsonl",
     suggestions_output: str | Path = "metadata/mapping_suggestions.json",
+    review_csv_output: str | Path = "metadata/mapping_review.csv",
     format_ids: Iterable[str] = (),
     top_k: int = 10,
     registry_json: str | Path | None = None,
@@ -284,12 +347,18 @@ def generate_mapping_files(
     inv_path = (inv_path if inv_path.is_absolute() else root / inv_path).resolve()
     suggestion_path = Path(suggestions_output).expanduser()
     suggestion_path = (suggestion_path if suggestion_path.is_absolute() else root / suggestion_path).resolve()
+    review_csv_path = Path(review_csv_output).expanduser()
+    review_csv_path = (review_csv_path if review_csv_path.is_absolute() else root / review_csv_path).resolve()
     manifest_path = Path(manifest_csv).expanduser()
     manifest_path = (manifest_path if manifest_path.is_absolute() else root / manifest_path).resolve()
     search = Path(search_root).expanduser()
     search = (search if search.is_absolute() else root / search).resolve()
 
-    for label, path in (("inventory output", inv_path), ("suggestion output", suggestion_path)):
+    for label, path in (
+        ("inventory output", inv_path),
+        ("suggestion output", suggestion_path),
+        ("mapping review CSV output", review_csv_path),
+    ):
         try:
             relative = path.relative_to(root)
         except ValueError as exc:
@@ -302,10 +371,11 @@ def generate_mapping_files(
     if (
         inv_path in {manifest_path, search}
         or suggestion_path in {manifest_path, search}
-        or inv_path == suggestion_path
+        or review_csv_path in {manifest_path, search}
+        or len({inv_path, suggestion_path, review_csv_path}) != 3
     ):
         raise ValueError("outputs must not overwrite the manifest, search directory or each other")
-    if not overwrite and (inv_path.exists() or suggestion_path.exists()):
+    if not overwrite and any(path.exists() for path in (inv_path, suggestion_path, review_csv_path)):
         raise FileExistsError("inventory or mapping report already exists; choose new paths or use --overwrite")
 
     inventory, report = build_mapping_suggestions(
@@ -317,8 +387,9 @@ def generate_mapping_files(
         top_k=top_k,
         registry_json=registry_json,
         hash_files=hash_files,
-        exclude_paths=(manifest_path, inv_path, suggestion_path),
+        exclude_paths=(manifest_path, inv_path, suggestion_path, review_csv_path),
     )
+    report["review_csv"] = review_csv_path.relative_to(root).as_posix()
     for record in inventory:
         record["relative_path"] = Path(record["relative_path"]).as_posix()
     jsonl_tmp = inv_path.with_name(inv_path.name + ".tmp")
@@ -334,9 +405,11 @@ def generate_mapping_files(
     )
     jsonl_tmp.replace(inv_path)
     json_tmp.replace(suggestion_path)
+    _write_mapping_review_csv(report, review_csv_path)
     return {
         "inventory_output": inv_path.relative_to(root).as_posix(),
         "suggestions_output": suggestion_path.relative_to(root).as_posix(),
+        "review_csv_output": review_csv_path.relative_to(root).as_posix(),
         "summary": report["summary"],
         "manifest_unchanged": True,
     }
@@ -350,6 +423,7 @@ def main() -> int:
     parser.add_argument("--target-column", default="source_file")
     parser.add_argument("--inventory-output", default="metadata/inventory.jsonl")
     parser.add_argument("--suggestions-output", default="metadata/mapping_suggestions.json")
+    parser.add_argument("--review-csv-output", default="metadata/mapping_review.csv")
     parser.add_argument("--format-id", action="append", default=[])
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--registry", type=Path)
@@ -363,6 +437,7 @@ def main() -> int:
         target_column=args.target_column,
         inventory_output=args.inventory_output,
         suggestions_output=args.suggestions_output,
+        review_csv_output=args.review_csv_output,
         format_ids=args.format_id,
         top_k=args.top_k,
         registry_json=args.registry,
