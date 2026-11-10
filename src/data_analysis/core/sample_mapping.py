@@ -441,6 +441,10 @@ def apply_confirmed_mappings(
     if output_path.exists() and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing output manifest: {output_path}")
     audit_path = output_path.with_suffix(output_path.suffix + ".mapping_audit.json")
+    if audit_path in {source_path, report_path, output_path}:
+        raise ValueError(
+            "mapping audit sidecar must not overwrite the source manifest, report or output"
+        )
     if audit_path.exists() and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing mapping audit: {audit_path}")
 
