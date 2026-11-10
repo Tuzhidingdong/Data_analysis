@@ -202,3 +202,26 @@ validates required placeholders, task DAGs and project-relative file paths,
 but it does not select scientific columns, units, fitting parameters or
 replicate semantics. Ask the researcher or leave those fields explicitly
 unfilled rather than guessing.
+
+
+## Review-only sample-file mapping
+
+For an intake directory with many source files, use
+`da-suggest-sample-mappings` to create a hashed inventory and candidate
+report against the researcher-maintained sample manifest. The tool can use
+only explicit `sample_id` and optional `sample_name` text to rank filename
+and path-token matches. It does not read filenames as authoritative sample
+identity and does not change the manifest.
+
+A candidate enters a new manifest only after a researcher edits the report to
+set `selected_relative_path` and `confirmed=true`, then invokes
+`da-apply-sample-mappings`. The applier verifies that the selected path was
+listed for that sample, still exists inside the project, and is not replacing
+the source manifest. Use the resulting confirmed manifest with
+`da-build-batch`. For multimodal data, keep explicit per-modality columns
+(e.g. `xrd_file`, `xas_file`, `eis_file`) and review each mapping
+separately.
+
+Do not infer relationships from folder proximity, file order, date, matching
+sample-name fragments alone, or instrument conventions. Uncertain candidates
+remain unassigned for researcher review.
