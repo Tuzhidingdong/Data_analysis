@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from data_analysis.core.project import initialize_project
+from data_analysis.core.batch import run_batch_document
 from data_analysis.core.workflow_cli import load_workflow_spec
 
 
@@ -57,3 +58,49 @@ def test_initialize_project_refuses_non_empty_target(tmp_path: Path):
     with pytest.raises(FileExistsError, match="refusing to overwrite"):
         initialize_project(project)
     assert marker.read_text(encoding="utf-8") == "do not overwrite"
+
+
+
+def test_initialized_project_runs_starter_batch_end_to_end(tmp_path: Path):
+    project = tmp_path / "ready-to-run-study"
+    initialize_project(project, "Ready to run study")
+
+    source = project / "data/original_received/S1.csv"
+    source.write_text(
+        "condition,capacity_mAh\\n"
+        "pristine,100.0\\n"
+        "pristine,101.0\\n"
+        "cycled,92.0\\n"
+        "cycled,91.0\\n",
+        encoding="utf-8",
+    )
+
+    batch_path = project / "workflows/batch_template.json"
+    batch = json.loads(batch_path.read_text(encoding="utf-8"))
+    batch["batch_id"] = "initializer-integration"
+    batch["samples"] = [{
+        "sample_id": "S1",
+        "variables": {
+            "source_file": "data/original_received/S1.csv",
+            "value_column": "capacity_mAh",
+            "group_column": "condition",
+        },
+    }]
+    batch_path.write_text(json.dumps(batch, indent=2) + "\\n", encoding="utf-8")
+
+    result = run_batch_document(project, batch, "initializer-integration")
+
+    assert result["status"] == "succeeded"
+    assert result["counts"]["succeeded"] == 1
+    assert result["total_issue_count"] == 0
+    assert result["attention_sample_ids"] == []
+    sample = result["samples"][0]
+    assert sample["sample_id"] == "S1"
+    assert sample["qc"]["attention_required"] is False
+
+    state_path = project / sample["workflow_state_path"]
+    workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+    evidence_task = workflow_state["tasks"]["evidence-package"]
+    evidence_path = project / evidence_task["outputs"][0]["path"]
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    assert evidence["statistics_reports"]
