@@ -190,13 +190,15 @@ def run_batch_document(
             status = workflow_summary.get("status", "failed")
             if status not in {"succeeded", "partial", "failed"}:
                 status = "failed"
+            task_states = list(workflow_summary.get("states", {}).values())
             task_summary = {
                 "status": workflow_summary.get("status"),
                 "task_count": workflow_summary.get("task_count"),
-                "succeeded": workflow_summary.get("succeeded"),
-                "partial": workflow_summary.get("partial"),
-                "failed": workflow_summary.get("failed"),
-                "skipped": workflow_summary.get("skipped"),
+                "succeeded": task_states.count("succeeded"),
+                "partial": task_states.count("partial"),
+                "failed": task_states.count("failed"),
+                "skipped": task_states.count("skipped"),
+                "reused_task_count": workflow_summary.get("reused_task_count", 0),
             }
             workflow_id = workflow_result.get("workflow_id")
         except Exception as exc:
