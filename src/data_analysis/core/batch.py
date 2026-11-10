@@ -133,6 +133,7 @@ def _summary_record(sample: dict[str, Any]) -> dict[str, Any]:
         "workflow_id": sample.get("workflow_id"),
         "task_summary": sample.get("task_summary"),
         "workflow_state_path": sample.get("workflow_state_path"),
+        "qc": sample.get("qc"),
         "failure": sample.get("failure"),
     }
 
@@ -213,10 +214,38 @@ def run_batch_document(
                 "skipped": task_states.count("skipped"),
                 "reused_task_count": workflow_summary.get("reused_task_count", 0),
             }
+            task_state_details = []
+            warning_items = []
+            for task_id, task_record in workflow_result.get("tasks", {}).items():
+                task_result = task_record.get("result")
+                warnings = task_result.get("warnings", []) if isinstance(task_result, dict) else []
+                if not isinstance(warnings, list):
+                    warnings = [str(warnings)]
+                task_state_details.append({
+                    "task_id": task_id,
+                    "state": task_record.get("state"),
+                    "reused": bool(task_record.get("reused")),
+                })
+                warning_items.extend({
+                    "task_id": task_id,
+                    "message": str(message),
+                } for message in warnings)
+            qc = {
+                "warning_count": len(warning_items),
+                "warnings": warning_items,
+                "attention_required": bool(warning_items) or status != "succeeded",
+                "task_states": task_state_details,
+            }
             workflow_id = workflow_result.get("workflow_id")
         except Exception as exc:
             status = "failed"
             task_summary = None
+            qc = {
+                "warning_count": 0,
+                "warnings": [],
+                "attention_required": True,
+                "task_states": [],
+            }
             workflow_id = item["workflow_document"].get("workflow_id")
             failure = {"exception_type": type(exc).__name__, "message": str(exc)}
 
@@ -234,6 +263,7 @@ def run_batch_document(
             "status": status,
             "workflow_id": workflow_id,
             "task_summary": task_summary,
+            "qc": qc,
             "workflow_state_path": (
                 child_state.relative_to(root).as_posix() if child_state.exists() else None
             ),
@@ -257,6 +287,7 @@ def _build_summary(record: dict[str, Any], ordered_sample_ids: list[str]) -> dic
     ]
     counts = {state: sum(item["status"] == state for item in samples)
               for state in ("succeeded", "partial", "failed", "pending")}
+    total_warning_count = sum((item.get("qc") or {}).get("warning_count", 0) for item in samples)
     if counts["failed"] == len(samples):
         status = "failed"
     elif counts["failed"] or counts["partial"] or counts["pending"]:
@@ -271,6 +302,11 @@ def _build_summary(record: dict[str, Any], ordered_sample_ids: list[str]) -> dic
         "status": status,
         "sample_count": len(samples),
         "counts": counts,
+        "total_warning_count": total_warning_count,
+        "attention_sample_ids": [
+            item["sample_id"] for item in samples
+            if item["status"] != "succeeded" or (item.get("qc") or {}).get("warning_count", 0) > 0
+        ],
         "samples": samples,
         "batch_state_path": f"registry/batch_runs/{record['batch_run_id']}.json",
     }
