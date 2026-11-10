@@ -368,15 +368,26 @@ def generate_mapping_files(
             for part in relative.parts[:-1]
         ):
             raise ValueError(f"{label} cannot be written inside the input/original data tree")
+    output_paths = (inv_path, suggestion_path, review_csv_path)
+    temporary_paths = tuple(
+        path.with_name(path.name + ".tmp") for path in output_paths
+    )
+    all_write_paths = output_paths + temporary_paths
     if (
         inv_path in {manifest_path, search}
         or suggestion_path in {manifest_path, search}
         or review_csv_path in {manifest_path, search}
-        or len({inv_path, suggestion_path, review_csv_path}) != 3
+        or len(set(output_paths)) != len(output_paths)
+        or len(set(all_write_paths)) != len(all_write_paths)
+        or any(path in {manifest_path, search} for path in temporary_paths)
     ):
-        raise ValueError("outputs must not overwrite the manifest, search directory or each other")
-    if not overwrite and any(path.exists() for path in (inv_path, suggestion_path, review_csv_path)):
-        raise FileExistsError("inventory or mapping report already exists; choose new paths or use --overwrite")
+        raise ValueError(
+            "outputs and temporary files must not overwrite the manifest, search directory or each other"
+        )
+    if not overwrite and any(path.exists() for path in output_paths):
+        raise FileExistsError(
+            "inventory, mapping report or review CSV already exists; choose new paths or use --overwrite"
+        )
 
     inventory, report = build_mapping_suggestions(
         root,
@@ -711,8 +722,23 @@ def apply_confirmed_mappings(
     if not applied:
         raise ValueError("no confirmed mappings were applied")
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
+    audit_temporary = audit_path.with_name(audit_path.name + ".tmp")
+    protected_paths = {
+        source_path,
+        report_path,
+        output_path,
+        audit_path,
+    }
+    if confirmations_csv_path is not None:
+        protected_paths.add(confirmations_csv_path)
+    if temporary in protected_paths or audit_temporary in protected_paths:
+        raise ValueError(
+            "mapping output temporary files must not overwrite the source manifest, report, confirmations or final outputs"
+        )
+    if temporary == audit_temporary:
+        raise ValueError("mapping output and audit temporary files must be distinct")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     with temporary.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\n")
         writer.writeheader()
@@ -738,7 +764,6 @@ def apply_confirmed_mappings(
         "applied_count": len(applied),
         "applied": applied,
     }
-    audit_temporary = audit_path.with_name(audit_path.name + ".tmp")
     audit_temporary.write_text(
         json.dumps(audit, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
