@@ -94,3 +94,21 @@ def test_batch_resume_rejects_changed_batch_definition(tmp_path: Path):
     changed["samples"][0]["variables"]["source_path"] = "data/original_received/S-02.csv"
     with pytest.raises(ValueError, match="batch spec changed"):
         run_batch_document(project, changed, "batch-locked", resume=True)
+
+
+def test_batch_rejects_invalid_dag_before_starting_any_sample(tmp_path: Path):
+    spec = _batch_spec()
+    first = spec["workflow"]["tasks"][0]
+    first["depends_on"] = ["second"]
+    spec["workflow"]["tasks"].append({
+        "task_id": "second",
+        "handler_id": "adapter.parse",
+        "depends_on": ["parse-table"],
+        "config": {
+            "adapter_id": "stdlib.delimited-table",
+            "source": "${sample.source_path}",
+        },
+    })
+    with pytest.raises(ValueError, match="dependency cycle"):
+        run_batch_document(tmp_path / "project", spec, "batch-cycle")
+    assert not (tmp_path / "project/registry/batch_runs/batch-cycle.json").exists()
