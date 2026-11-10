@@ -145,21 +145,34 @@ This is a local-first scientific data workspace initialized by Data_analysis.
 ## First use
 
 1. Put received source files in `data/original_received/`. Do not edit them in place.
-2. Record each sample ID, its source-file path, and any known condition and replicate IDs explicitly in `metadata/sample_manifest.csv`. Do not infer these relationships from filenames.
-3. Generate a batch from the starter workflow and manifest. Set the numeric value and grouping column names to match your table:
+2. Enter explicit `sample_id` values and any known sample names, conditions and replicate IDs in `metadata/sample_manifest.csv`. Leave `source_file` blank when its assignment is not yet confirmed.
+3. Generate a hashed file inventory and review-only mapping suggestions:
 
 ```bash
-da-build-batch --project-root . --workflow-json ./workflows/batch_template.json --batch-id first-batch --set value_column=capacity_mAh --set group_column=condition
+da-suggest-sample-mappings --project-root . --search-root data/original_received --manifest-csv metadata/sample_manifest.csv --target-column source_file
 ```
 
-4. Run the generated batch:
+4. Inspect `metadata/mapping_suggestions.json`. For every correct candidate, set `selected_relative_path` to its path and `confirmed` to `true`. Then apply the confirmations into a new manifest:
+
+```bash
+da-apply-sample-mappings --project-root . --suggestions-json metadata/mapping_suggestions.json --output-manifest metadata/sample_manifest_confirmed.csv
+```
+
+5. Generate a batch from the starter workflow. The numeric value and grouping column names must match your actual table:
+
+```bash
+da-build-batch --project-root . --workflow-json ./workflows/batch_template.json --manifest-csv metadata/sample_manifest_confirmed.csv --batch-id first-batch --set value_column=capacity_mAh --set group_column=condition
+```
+
+If every `source_file` value was already entered and reviewed in the original manifest, you may use `--manifest-csv metadata/sample_manifest.csv` and skip steps 3–4.
+
+6. Run the generated batch:
 
 ```bash
 da-run-batch --project-root . --batch-json ./workflows/generated_batch.json --run-id first-batch
 ```
 
-5. Inspect `data/derived/batches/first-batch/batch_summary.json` and the linked sample workflow states.
-6. Correct failed inputs or mappings and resume with the same generated batch definition:
+7. Inspect `data/derived/batches/first-batch/batch_summary.json` and linked sample workflow states. Correct failed inputs or mappings, regenerate the batch if the definition changes, and resume only with the unchanged generated batch definition:
 
 ```bash
 da-run-batch --project-root . --batch-json ./workflows/generated_batch.json --run-id first-batch --resume
