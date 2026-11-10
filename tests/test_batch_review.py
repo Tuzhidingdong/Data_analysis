@@ -143,6 +143,7 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
     result = build_batch_review(
         project, "review-stale-output", verify_output_hashes=True
     )
+    assert summary["samples"][0]["sample_id"] in result["attention_sample_ids"]
     with (project / result["csv_report"]).open(
         "r", encoding="utf-8", newline=""
     ) as stream:
@@ -152,3 +153,5 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
     assert stale
     assert stale[0]["exists"] is True
     assert stale[0]["hash_matches"] is False
+    assert rows[0]["attention_required"] == "True"
+    assert int(rows[0]["output_integrity_issue_count"]) >= 1
