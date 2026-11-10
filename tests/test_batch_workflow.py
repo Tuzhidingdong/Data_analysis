@@ -215,3 +215,20 @@ def test_batch_template_preserves_numeric_and_boolean_variable_types():
     assert isinstance(rendered["threshold"], float)
     assert rendered["strict"] is True
     assert rendered["label"] == "sample-S-01-threshold-0.25"
+
+
+def test_multimodal_batch_example_renders_with_supported_task_graph():
+    from data_analysis.core.batch import _prepare_batch
+    from data_analysis.core.workflow import WorkflowEngine
+
+    example = Path(__file__).resolve().parents[1] / "examples" / "batches" / "multimodal_sample_batch.json"
+    document = json.loads(example.read_text(encoding="utf-8"))
+    _, _, prepared = _prepare_batch(document)
+    _, tasks = load_workflow_spec(prepared[0]["workflow_document"])
+    ordered = WorkflowEngine._topological_order(tasks)
+    assert len(ordered) == 10
+    assert ordered[-1].task_id == "evidence-package"
+    xrd_task = next(item for item in tasks if item.task_id == "xrd-peaks")
+    assert xrd_task.config["parameters"]["min_prominence"] == 10.0
+    eis_task = next(item for item in tasks if item.task_id == "parse-eis")
+    assert eis_task.config["parameters"]["imaginary_convention"] == "imaginary"
