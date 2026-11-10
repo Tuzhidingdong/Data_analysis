@@ -78,14 +78,16 @@ da-suggest-sample-mappings --project-root ./synthetic_demo_project \
   --target-column source_file
 ```
 
-Open `metadata/mapping_suggestions.json`. For each sample, choose the
-correct candidate, copy its `relative_path` into `selected_relative_path`,
-and set `confirmed` to `true`. Apply the reviewed assignments to a new CSV:
+Open `metadata/mapping_review.csv` in Excel or another spreadsheet
+application. For each sample, set `selected` and `confirmed` to `true` on
+the correct candidate row; leave the other candidates as `false`. Apply
+the reviewed assignments to a new CSV:
 
 ```bash
 da-apply-sample-mappings --project-root ./synthetic_demo_project \
   --suggestions-json metadata/mapping_suggestions.json \
   --manifest-csv metadata/sample_manifest_unmapped.csv \
+  --confirmations-csv metadata/mapping_review.csv \
   --output-manifest metadata/sample_manifest_confirmed.csv
 
 da-build-batch --project-root ./synthetic_demo_project \
