@@ -358,16 +358,47 @@ da-build-batch --project-root ./research_project \
 ```
 
 For separate modalities, add explicit columns such as `xrd_file`,
-`xas_file` or `eis_file` to the manifest, then run the suggestion command
-with `--target-column xrd_file` (and, when useful, a registered
-`--format-id` filter) to create a separate report. Each modality mapping
-must be reviewed and applied separately. When mapping a second modality,
-use the previously confirmed manifest as the new `--manifest-csv` input and
-write to a new output manifest, so earlier confirmed columns are preserved.
-Choose distinct inventory/report output paths for each modality (or explicitly
-use `--overwrite` when replacement is intended). A file may legitimately
-contain multiple samples; the system does not prohibit or infer one-to-one
-mappings.
+`xas_file`, `eis_file` or `battery_steps_file` to the manifest, then run the
+suggestion command for each target column (and, when useful, a registered
+`--format-id` filter). Each modality mapping must be reviewed and applied
+separately. When mapping a second modality, use the previously confirmed
+manifest as the new `--manifest-csv` input and write to a new output
+manifest, so earlier confirmed columns are preserved. Give every modality
+its own inventory, JSON report and review CSV paths; the default output names
+will otherwise collide:
+
+```bash
+# XRD candidate list
+da-suggest-sample-mappings --project-root ./research_project \
+  --manifest-csv metadata/sample_manifest.csv --target-column xrd_file \
+  --inventory-output metadata/inventory_xrd.jsonl \
+  --suggestions-output metadata/mapping_xrd.json \
+  --review-csv-output metadata/mapping_xrd_review.csv --format-id panalytical_xrdml
+
+# After reviewing mapping_xrd_review.csv and setting selected/confirmed:
+da-apply-sample-mappings --project-root ./research_project \
+  --suggestions-json metadata/mapping_xrd.json \
+  --confirmations-csv metadata/mapping_xrd_review.csv \
+  --output-manifest metadata/sample_manifest_xrd_confirmed.csv
+
+# XAS mapping starts from the XRD-confirmed manifest
+da-suggest-sample-mappings --project-root ./research_project \
+  --manifest-csv metadata/sample_manifest_xrd_confirmed.csv --target-column xdi_file \
+  --inventory-output metadata/inventory_xas.jsonl \
+  --suggestions-output metadata/mapping_xas.json \
+  --review-csv-output metadata/mapping_xas_review.csv --format-id xdi
+da-apply-sample-mappings --project-root ./research_project \
+  --suggestions-json metadata/mapping_xas.json \
+  --confirmations-csv metadata/mapping_xas_review.csv \
+  --manifest-csv metadata/sample_manifest_xrd_confirmed.csv \
+  --output-manifest metadata/sample_manifest_modalities_confirmed.csv
+```
+
+A file may legitimately contain multiple samples; the system does not
+prohibit or infer one-to-one mappings. EIS, battery-step and generic
+measurement CSVs can share the same detected format, so their experimental
+roles must be resolved from study context and contents rather than extension
+alone.
 
 If either default output already exists, the generator refuses to overwrite it.
 Use a new output path or pass `--overwrite` deliberately. If a source file's
