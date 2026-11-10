@@ -28,6 +28,7 @@ def test_batch_review_reports_attention_samples_and_findings(tmp_path: Path):
     result = build_batch_review(project, "review-demo")
     assert result["sample_count"] == 3
     assert result["attention_sample_ids"] == ["DEMO-02"]
+    assert result["total_output_integrity_issue_count"] == 0
 
     markdown = (project / result["markdown_report"]).read_text(encoding="utf-8")
     assert "DEMO-02" in markdown
@@ -144,6 +145,7 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
         project, "review-stale-output", verify_output_hashes=True
     )
     assert summary["samples"][0]["sample_id"] in result["attention_sample_ids"]
+    assert result["total_output_integrity_issue_count"] >= 1
     with (project / result["csv_report"]).open(
         "r", encoding="utf-8", newline=""
     ) as stream:
