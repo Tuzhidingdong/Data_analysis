@@ -251,3 +251,21 @@ def test_multimodal_manifest_template_covers_every_workflow_variable():
     assert len(rows) == 1
     assert rows[0]["sample_id"] == "REPLACE_WITH_SAMPLE_ID"
     assert rows[0]["measurement_table"].endswith("REPLACE_WITH_MEASUREMENTS.csv")
+
+
+def test_batch_manifest_temporary_path_cannot_overwrite_workflow(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    source_workflow = project / "workflows/batch_source.json.tmp"
+    source_workflow.write_text(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    manifest = project / "metadata/sample_manifest.csv"
+    with pytest.raises(ValueError, match="temporary file must not overwrite"):
+        build_batch_file(
+            project,
+            "workflows/batch_source.json.tmp",
+            "workflows/batch_source.json",
+            batch_id="temporary-collision",
+        )
+    assert source_workflow.is_file()
