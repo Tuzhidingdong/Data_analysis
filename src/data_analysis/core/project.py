@@ -95,6 +95,7 @@ def initialize_project(project_root: str | Path, project_name: str | None = None
                     "depends_on": ["parse-table"],
                     "config": {
                         "operation_id": "statistics.descriptive",
+                        "source_artifact_id": "${sample_id}",
                         "source_from": {
                             "task_id": "parse-table",
                             "relative_path": "table.csv",
