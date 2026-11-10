@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis.core.batch import run_batch_document
+
+
+def _batch_spec() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "batch_id": "tabular-intake",
+        "workflow": {
+            "schema_version": "1.0.0",
+            "workflow_id": "parse-${sample_id}",
+            "tasks": [{
+                "task_id": "parse-table",
+                "handler_id": "adapter.parse",
+                "config": {
+                    "adapter_id": "stdlib.delimited-table",
+                    "source": "${sample.source_path}",
+                    "source_artifact_id": "${sample_id}",
+                },
+            }],
+        },
+        "samples": [
+            {"sample_id": "S-01", "variables": {"source_path": "data/original_received/S-01.csv"}},
+            {"sample_id": "S-02", "variables": {"source_path": "data/original_received/S-02.csv"}},
+            {"sample_id": "S-03", "variables": {"source_path": "data/original_received/S-03.csv"}},
+        ],
+    }
+
+
+def _write_table(path: Path, offset: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"cycle,value\n1,{offset + 1}\n2,{offset + 2}\n", encoding="utf-8")
+
+
+def test_batch_isolates_sample_failure_and_resumes_independently(tmp_path: Path):
+    project = tmp_path / "project"
+    _write_table(project / "data/original_received/S-01.csv", 0)
+    _write_table(project / "data/original_received/S-03.csv", 20)
+
+    first = run_batch_document(project, _batch_spec(), "batch-001")
+    assert first["status"] == "partial"
+    assert first["counts"] == {"succeeded": 2, "partial": 0, "failed": 1, "pending": 0}
+    assert [item["status"] for item in first["samples"]] == ["succeeded", "failed", "succeeded"]
+
+    # The batch continues after the failed sample; successful raw inputs remain unchanged.
+    assert (project / "data/original_received/S-01.csv").read_text().startswith("cycle,value")
+    _write_table(project / "data/original_received/S-02.csv", 10)
+
+    resumed = run_batch_document(project, _batch_spec(), "batch-001", resume=True)
+    assert resumed["status"] == "succeeded"
+    assert resumed["counts"] == {"succeeded": 3, "partial": 0, "failed": 0, "pending": 0}
+
+    first_state = project / "registry/workflow_runs" / resumed["samples"][0]["sample_run_id"]
+    state = json.loads(first_state.with_suffix(".json").read_text(encoding="utf-8"))
+    assert state["tasks"]["parse-table"]["reused"] is True
+
+    summary_path = project / "data/derived/batches/batch-001/batch_summary.json"
+    assert json.loads(summary_path.read_text(encoding="utf-8"))["status"] == "succeeded"
+
+
+def test_batch_rejects_duplicate_sample_ids_before_execution(tmp_path: Path):
+    spec = _batch_spec()
+    spec["samples"].append(dict(spec["samples"][0]))
+    with pytest.raises(ValueError, match="duplicate sample_id"):
+        run_batch_document(tmp_path / "project", spec, "batch-duplicate")
+    assert not (tmp_path / "project/registry/batch_runs/batch-duplicate.json").exists()
+
+
+def test_batch_rejects_unknown_template_variable_before_execution(tmp_path: Path):
+    spec = _batch_spec()
+    spec["workflow"]["tasks"][0]["config"]["source"] = "${sample.unknown_path}"
+    with pytest.raises(ValueError, match="no batch variable"):
+        run_batch_document(tmp_path / "project", spec, "batch-template")
+    assert not (tmp_path / "project/registry/batch_runs/batch-template.json").exists()
+
+
+def test_batch_resume_rejects_changed_batch_definition(tmp_path: Path):
+    project = tmp_path / "project"
+    _write_table(project / "data/original_received/S-01.csv", 0)
+    _write_table(project / "data/original_received/S-02.csv", 10)
+    _write_table(project / "data/original_received/S-03.csv", 20)
+    spec = _batch_spec()
+    run_batch_document(project, spec, "batch-locked")
+    changed = _batch_spec()
+    changed["samples"][0]["variables"]["source_path"] = "data/original_received/S-02.csv"
+    with pytest.raises(ValueError, match="batch spec changed"):
+        run_batch_document(project, changed, "batch-locked", resume=True)
