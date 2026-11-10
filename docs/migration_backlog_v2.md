@@ -160,7 +160,7 @@ Priority: **P2/P3**.
 
 ## Immediate next implementation slice
 
-The next coding unit is **the usable local batch-processing MVP**, not another architecture layer.
+The batch-processing MVP is now implemented on the development branch; the immediate remaining gate is runtime verification and real-data use, not more architecture work.
 
 **Progress (2026-11-10):** a shared-workflow batch runner has been added on top of the existing DAG engine. It accepts one reusable workflow template plus unique sample IDs and scalar per-sample variables; validates all rendered workflows before execution; assigns isolated workflow run IDs; continues after individual sample failures; writes a batch state and compact summary after each sample; and resumes the same batch without reusing invalidated task outputs. A `da-run-batch` CLI entry point, example manifest, Skill guidance and tests are being added. Runtime test execution remains pending due the GitHub Actions runner-allocation issue.
 
