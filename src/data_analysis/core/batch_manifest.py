@@ -37,8 +37,8 @@ def _parse_defaults(items: list[str] | None) -> dict[str, str]:
             raise ValueError(f"--set must use KEY=VALUE syntax: {item!r}")
         key, value = item.split("=", 1)
         key = key.strip()
-        if not _VARIABLE_NAME.fullmatch(key):
-            raise ValueError(f"invalid --set variable name: {key!r}")
+        if not _VARIABLE_NAME.fullmatch(key) or key == "sample_id":
+            raise ValueError(f"invalid or reserved --set variable name: {key!r}")
         if key in defaults:
             raise ValueError(f"duplicate --set variable: {key!r}")
         if value == "":
@@ -76,8 +76,8 @@ def _parse_casts(items: list[str] | None) -> dict[str, str]:
         if "=" not in item:
             raise ValueError(f"--cast must use KEY=TYPE syntax: {item!r}")
         key, kind = (part.strip() for part in item.split("=", 1))
-        if not _VARIABLE_NAME.fullmatch(key):
-            raise ValueError(f"invalid --cast variable name: {key!r}")
+        if not _VARIABLE_NAME.fullmatch(key) or key == "sample_id":
+            raise ValueError(f"invalid or reserved --cast variable name: {key!r}")
         if kind not in {"str", "int", "float", "bool"}:
             raise ValueError(f"unsupported --cast type for {key!r}: {kind!r}")
         if key in casts:
@@ -125,22 +125,22 @@ def build_batch_document(
 
     default_values = dict(defaults or {})
     for key, value in default_values.items():
-        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key):
-            raise ValueError(f"invalid default variable name: {key!r}")
+        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key) or key == "sample_id":
+            raise ValueError(f"invalid or reserved default variable name: {key!r}")
         if value is None or isinstance(value, (dict, list)):
             raise ValueError(f"default variable {key!r} must be a non-null scalar")
 
     cast_types = dict(casts or {})
     for key, kind in cast_types.items():
-        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key):
-            raise ValueError(f"invalid cast variable name: {key!r}")
+        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key) or key == "sample_id":
+            raise ValueError(f"invalid or reserved cast variable name: {key!r}")
         if kind not in {"str", "int", "float", "bool"}:
             raise ValueError(f"unsupported cast type for {key!r}: {kind!r}")
 
     explicit_path_columns = set(path_columns)
     for key in explicit_path_columns:
-        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key):
-            raise ValueError(f"invalid path column name: {key!r}")
+        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key) or key == "sample_id":
+            raise ValueError(f"invalid or reserved path column name: {key!r}")
 
     samples: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -156,6 +156,12 @@ def build_batch_document(
         invalid_headers = [name for name in headers if not name or not _VARIABLE_NAME.fullmatch(name)]
         if invalid_headers:
             raise ValueError(f"sample manifest has invalid column names: {invalid_headers}")
+        unknown_casts = sorted(set(cast_types) - set(headers) - set(default_values))
+        if unknown_casts:
+            raise ValueError(f"--cast variables are not present in the manifest or defaults: {unknown_casts}")
+        unknown_path_columns = sorted(explicit_path_columns - set(headers) - set(default_values))
+        if unknown_path_columns:
+            raise ValueError(f"--path-column variables are not present in the manifest or defaults: {unknown_path_columns}")
 
         for line_number, row in enumerate(reader, start=2):
             if None in row:
@@ -276,7 +282,7 @@ def build_batch_file(
     )
     temporary.replace(output_path)
     return {
-        "batch_id": batch_id,
+        "batch_id": document["batch_id"],
         "sample_count": len(document["samples"]),
         "output": output_path.relative_to(root).as_posix(),
         "manifest": document["generation"]["source_manifest"],
