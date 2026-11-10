@@ -79,6 +79,7 @@ def build_mapping_suggestions(
     top_k: int = 10,
     registry_json: str | Path | None = None,
     hash_files: bool = True,
+    exclude_paths: Iterable[str | Path] = (),
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Inventory one declared intake scope and prepare review-only candidates."""
     root = Path(project_root).expanduser().resolve()
@@ -163,7 +164,12 @@ def build_mapping_suggestions(
     if not samples:
         raise ValueError("sample manifest contains no populated sample rows")
 
-    inventory = inventory_directory(search, registry_path=registry_path, hash_files=hash_files)
+    inventory = inventory_directory(
+        search,
+        registry_path=registry_path,
+        hash_files=hash_files,
+        exclude_paths=exclude_paths,
+    )
     inventory_records: list[dict[str, Any]] = []
     candidates_by_sample: list[dict[str, Any]] = []
     format_filter = set(format_ids)
@@ -311,6 +317,7 @@ def generate_mapping_files(
         top_k=top_k,
         registry_json=registry_json,
         hash_files=hash_files,
+        exclude_paths=(manifest_path, inv_path, suggestion_path),
     )
     for record in inventory:
         record["relative_path"] = Path(record["relative_path"]).as_posix()
