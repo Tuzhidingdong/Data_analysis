@@ -242,3 +242,9 @@ the source batch summary hash in the review record. Do not convert a clean
 operational summary into a claim of scientific validity; the researcher
 decides calibration, data eligibility, replicate interpretation and use in
 the manuscript.
+
+The review command checks that recorded task outputs still exist. Rehashing
+all outputs is optional via `--verify-output-hashes`, especially when the
+project contains very large files. Missing outputs, unsafe paths, missing
+workflow state or verified hash mismatches must be reported as integrity
+issues, not silently ignored.
