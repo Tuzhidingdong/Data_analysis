@@ -231,3 +231,14 @@ The applier writes a `*.mapping_audit.json` sidecar with source, report and
 output hashes plus applied sample/path pairs. If the inventory was generated
 with `--no-hash`, treat candidate bytes as unverified and consider regenerating
 a hashed inventory before applying mappings where file integrity matters.
+
+
+## Batch review and handoff
+
+After a batch execution, use `da-review-batch` to produce both a Markdown
+review and a flat CSV for researcher triage. Report attention samples,
+registered findings, warnings, task failures and state-file paths. Preserve
+the source batch summary hash in the review record. Do not convert a clean
+operational summary into a claim of scientific validity; the researcher
+decides calibration, data eligibility, replicate interpretation and use in
+the manuscript.
