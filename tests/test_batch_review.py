@@ -117,7 +117,7 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
     evidence_outputs = workflow_state["tasks"]["evidence-package"]["outputs"]
     assert evidence_outputs
     output_path = project / evidence_outputs[0]["path"]
-    output_path.write_text(output_path.read_text(encoding="utf-8") + "changed\\n", encoding="utf-8")
+    output_path.write_text(output_path.read_text(encoding="utf-8") + "changed\n", encoding="utf-8")
 
     result = build_batch_review(project, "review-stale-output")
     with (project / result["csv_report"]).open(
