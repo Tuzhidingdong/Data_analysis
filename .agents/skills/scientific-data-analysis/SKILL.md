@@ -167,3 +167,21 @@ Do not force a manuscript draft or full project report when the user asked for o
 ## 10. Optional deep inspection
 
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
+
+
+## Runnable batch demonstration
+
+For a known-good starting point, use the copyable synthetic project at
+`examples/synthetic_demo_project/`. Copy it to a writable directory before
+execution, then run:
+
+```bash
+python -c "import shutil; shutil.copytree('examples/synthetic_demo_project', 'synthetic_demo_project')"
+da-run-batch --project-root ./synthetic_demo_project --batch-json ./synthetic_demo_project/workflows/demo_batch.json --run-id demo-001
+```
+
+The fixture contains three synthetic samples and a shared parse → grouped
+statistics → evidence-package workflow. One missing capacity value is
+intentional: the batch is expected to complete while flagging `DEMO-02` for
+review. Treat this as a software-path demonstration, not scientific data or
+evidence of measurement validity.
