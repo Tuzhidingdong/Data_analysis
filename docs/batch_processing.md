@@ -311,8 +311,18 @@ For separate modalities, add explicit columns such as `xrd_file`,
 `xas_file` or `eis_file` to the manifest, then run the suggestion command
 with `--target-column xrd_file` (and, when useful, a registered
 `--format-id` filter) to create a separate report. Each modality mapping
-must be reviewed and applied separately. A file may legitimately contain
-multiple samples; the system does not prohibit or infer one-to-one mappings.
+must be reviewed and applied separately. When mapping a second modality,
+use the previously confirmed manifest as the new `--manifest-csv` input and
+write to a new output manifest, so earlier confirmed columns are preserved.
+Choose distinct inventory/report output paths for each modality (or explicitly
+use `--overwrite` when replacement is intended). A file may legitimately
+contain multiple samples; the system does not prohibit or infer one-to-one
+mappings.
+
+If either default output already exists, the generator refuses to overwrite it.
+Use a new output path or pass `--overwrite` deliberately. If a source file's
+hash changes after suggestions were generated, the applier rejects that
+candidate and asks you to regenerate the inventory/report.
 
 The suggestion generator never changes the manifest. Applying a confirmation
 writes a new CSV and preserves the original, so uncertain candidates cannot
