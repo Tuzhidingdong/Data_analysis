@@ -289,3 +289,34 @@ def test_mapping_apply_rejects_manifest_changed_after_suggestions(tmp_path: Path
     with pytest.raises(ValueError, match="sample manifest changed after mapping suggestions"):
         apply_confirmed_mappings(project, report_path)
     assert not (project / "metadata/sample_manifest_confirmed.csv").exists()
+
+
+def test_mapping_audit_sidecar_cannot_overwrite_source_manifest(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    source_manifest = project / "metadata/confirmed.csv.mapping_audit.json"
+    source_manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    generate_mapping_files(
+        project,
+        manifest_csv="metadata/confirmed.csv.mapping_audit.json",
+        suggestions_output="metadata/collision_suggestions.json",
+    )
+    report_path = project / "metadata/collision_suggestions.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    item = report["samples"][0]
+    item["selected_relative_path"] = item["candidates"][0]["relative_path"]
+    item["confirmed"] = True
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    before = source_manifest.read_bytes()
+
+    with pytest.raises(ValueError, match="audit sidecar must not overwrite"):
+        apply_confirmed_mappings(
+            project,
+            report_path,
+            output_manifest="metadata/confirmed.csv",
+        )
+    assert source_manifest.read_bytes() == before
+    assert not (project / "metadata/confirmed.csv").exists()
