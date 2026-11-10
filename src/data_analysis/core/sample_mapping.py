@@ -751,8 +751,7 @@ def apply_confirmed_mappings(
         writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    temporary.replace(output_path)
-    output_manifest_sha256 = sha256_file(output_path)
+    output_manifest_sha256 = sha256_file(temporary)
     audit = {
         "schema_version": _SCHEMA_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -776,6 +775,7 @@ def apply_confirmed_mappings(
         json.dumps(audit, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
     )
+    temporary.replace(output_path)
     audit_temporary.replace(audit_path)
     return {
         "source_manifest": source_relative,
