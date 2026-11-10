@@ -208,8 +208,8 @@ def test_manifest_builder_checks_declared_custom_path_columns(tmp_path: Path):
     project = _copy_demo(tmp_path)
     manifest = project / "metadata/sample_manifest.csv"
     manifest.write_text(
-        "sample_id,xrd_source\\n"
-        "A,data/original_received/DEMO-01.csv\\n",
+        "sample_id,xrd_source\n"
+        "A,data/original_received/DEMO-01.csv\n",
         encoding="utf-8",
     )
     document = build_batch_document(
@@ -221,8 +221,8 @@ def test_manifest_builder_checks_declared_custom_path_columns(tmp_path: Path):
     assert document["samples"][0]["variables"]["xrd_source"].endswith("DEMO-01.csv")
 
     manifest.write_text(
-        "sample_id,xrd_source\\n"
-        "A,../external.xy\\n",
+        "sample_id,xrd_source\n"
+        "A,../external.xy\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="must remain inside project root"):
