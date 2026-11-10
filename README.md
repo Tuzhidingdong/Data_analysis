@@ -66,7 +66,7 @@ See:
 - examples/workflows/eis_parse_metrics_evidence.json (runnable EIS parse → metrics → evidence workflow)
 - examples/workflows/cross_modal_evidence.json (cross-modal manifest → linked evidence → compact evidence package)
 - examples/batches/tabular_sample_batch.json (shared parse workflow applied independently to multiple samples)
-- examples/batches/multimodal_sample_batch.json (XRD, XANES, EIS, battery, statistics and evidence per sample)
+- examples/batches/multimodal_sample_batch.json (XRD, XANES, EIS, battery, statistics and evidence per sample)\n- examples/batches/multimodal_sample_manifest_template.csv (matching per-sample modality and parameter columns)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
@@ -92,6 +92,7 @@ da-apply-sample-mappings --project-root ./research_project --suggestions-json me
 da-build-batch --project-root ./research_project --workflow-json ./workflows/batch_template.json --manifest-csv metadata/sample_manifest_confirmed.csv --batch-id zinc-series-001 --set value_column=capacity_mAh --set group_column=condition
 # Run the generated batch (batch-json is relative to the current working directory):
 da-run-batch --project-root ./research_project --batch-json ./research_project/workflows/generated_batch.json --run-id batch-001
+da-review-batch --project-root ./research_project --run-id batch-001
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
