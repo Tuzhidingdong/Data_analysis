@@ -97,3 +97,8 @@ da-run-batch --project-root ./synthetic_demo_project \
 
 The original unmapped manifest is unchanged. No suggested path is applied
 unless you explicitly confirm it in the report.
+
+
+The applier also writes a `*.mapping_audit.json` sidecar beside the confirmed
+manifest. It records the source manifest, mapping report and output hashes,
+together with all applied sample-to-file selections.
