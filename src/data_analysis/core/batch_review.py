@@ -23,7 +23,7 @@ def _inside_project(root: Path, value: str | Path, label: str) -> Path:
     return resolved
 
 
-def _review_record(sample: dict[str, Any]) -> dict[str, Any]:
+def _review_record(sample: dict[str, Any], project_root: Path) -> dict[str, Any]:
     qc = sample.get("qc") if isinstance(sample.get("qc"), dict) else {}
     status = sample.get("status", "unknown")
     issue_count = int(qc.get("issue_count", 0) or 0)
@@ -38,6 +38,63 @@ def _review_record(sample: dict[str, Any]) -> dict[str, Any]:
         or issue_count > 0
         or task_failure_count > 0
     )
+    workflow_state_path = sample.get("workflow_state_path")
+    task_outputs: list[dict[str, Any]] = []
+    state_load_error = None
+    if workflow_state_path:
+        try:
+            state_path = _inside_project(
+                project_root, workflow_state_path, "workflow state"
+            )
+            if not state_path.is_file():
+                state_load_error = "workflow state file is missing"
+            else:
+                workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+                tasks = workflow_state.get("tasks", {}) if isinstance(workflow_state, dict) else {}
+                if not isinstance(tasks, dict):
+                    state_load_error = "workflow state tasks field is malformed"
+                else:
+                    for task_id, task_record in tasks.items():
+                        if not isinstance(task_record, dict):
+                            continue
+                        outputs = task_record.get("outputs", [])
+                        if not isinstance(outputs, list):
+                            continue
+                        for output in outputs:
+                            if not isinstance(output, dict) or not isinstance(output.get("path"), str):
+                                continue
+                            try:
+                                output_path = _inside_project(
+                                    project_root, output["path"], "workflow output"
+                                )
+                                exists = output_path.is_file()
+                                actual_hash = sha256_file(output_path) if exists else None
+                                expected_hash = output.get("sha256")
+                                task_outputs.append({
+                                    "task_id": str(task_id),
+                                    "task_state": task_record.get("state"),
+                                    "reused": bool(task_record.get("reused")),
+                                    "path": output_path.relative_to(project_root).as_posix(),
+                                    "sha256": expected_hash,
+                                    "exists": exists,
+                                    "hash_matches": (
+                                        actual_hash == expected_hash
+                                        if expected_hash is not None and exists
+                                        else None
+                                    ),
+                                })
+                            except (OSError, ValueError) as exc:
+                                task_outputs.append({
+                                    "task_id": str(task_id),
+                                    "path": str(output.get("path")),
+                                    "exists": False,
+                                    "hash_matches": False,
+                                    "inspection_error": str(exc),
+                                })
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            state_load_error = f"{type(exc).__name__}: {exc}"
+    else:
+        state_load_error = "workflow state path is not available"
     return {
         "sample_id": str(sample.get("sample_id", "")),
         "status": str(status),
@@ -48,7 +105,9 @@ def _review_record(sample: dict[str, Any]) -> dict[str, Any]:
         "findings": findings if isinstance(findings, list) else [],
         "task_failures": failures if isinstance(failures, list) else [],
         "warnings": warnings if isinstance(warnings, list) else [],
-        "workflow_state_path": sample.get("workflow_state_path"),
+        "workflow_state_path": workflow_state_path,
+        "workflow_state_error": state_load_error,
+        "task_outputs": task_outputs,
         "failure": sample.get("failure"),
     }
 
@@ -99,6 +158,12 @@ def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], sou
             lines.append("- Failed or skipped tasks:")
             for failure in item["task_failures"]:
                 lines.append(f"  - `{json.dumps(failure, ensure_ascii=False)}`")
+        if item["task_outputs"]:
+            lines.append("- Generated task outputs (paths are project-relative):")
+            for output in item["task_outputs"]:
+                lines.append(f"  - `{json.dumps(output, ensure_ascii=False)}`")
+        if item["workflow_state_error"]:
+            lines.append(f"- Workflow-state inspection: `{item['workflow_state_error']}`")
         if item["warnings"]:
             lines.append("- Method and parser warnings:")
             for warning in item["warnings"]:
@@ -157,7 +222,7 @@ def build_batch_review(
         raise ValueError("batch summary contains no sample records")
 
     records = [
-        _review_record(item)
+        _review_record(item, root)
         for item in summary["samples"]
         if isinstance(item, dict)
     ]
@@ -207,6 +272,8 @@ def build_batch_review(
             "task_failures_json",
             "warnings_json",
             "workflow_state_path",
+            "workflow_state_error",
+            "task_outputs_json",
             "failure_json",
         ]
         with temporary.open("w", encoding="utf-8", newline="") as stream:
@@ -224,6 +291,8 @@ def build_batch_review(
                     "task_failures_json": json.dumps(item["task_failures"], ensure_ascii=False),
                     "warnings_json": json.dumps(item["warnings"], ensure_ascii=False),
                     "workflow_state_path": item["workflow_state_path"] or "",
+                    "workflow_state_error": item["workflow_state_error"] or "",
+                    "task_outputs_json": json.dumps(item["task_outputs"], ensure_ascii=False),
                     "failure_json": json.dumps(item["failure"], ensure_ascii=False),
                 })
         temporary.replace(csv_path)
