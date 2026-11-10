@@ -384,9 +384,13 @@ def generate_mapping_files(
         raise ValueError(
             "outputs and temporary files must not overwrite the manifest, search directory or each other"
         )
-    if not overwrite and any(path.exists() for path in output_paths):
+    if not overwrite and any(path.exists() or path.is_symlink() for path in output_paths):
         raise FileExistsError(
             "inventory, mapping report or review CSV already exists; choose new paths or use --overwrite"
+        )
+    if any(path.exists() or path.is_symlink() for path in temporary_paths):
+        raise FileExistsError(
+            "a mapping output temporary file already exists; inspect or remove it before retrying"
         )
 
     inventory, report = build_mapping_suggestions(
@@ -738,6 +742,10 @@ def apply_confirmed_mappings(
         )
     if temporary == audit_temporary:
         raise ValueError("mapping output and audit temporary files must be distinct")
+    if any(path.exists() or path.is_symlink() for path in (temporary, audit_temporary)):
+        raise FileExistsError(
+            "a mapping application temporary file already exists; inspect or remove it before retrying"
+        )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with temporary.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\n")
