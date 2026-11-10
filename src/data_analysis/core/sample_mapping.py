@@ -27,7 +27,9 @@ def _normal(value: str) -> str:
     return "".join(_tokens(value))
 
 
-def _candidate_score(sample_id: str, sample_name: str, relative_path: str) -> tuple[float, list[str]]:
+def _candidate_score(
+    sample_id: str, sample_name: str, relative_path: str
+) -> tuple[float, list[str]]:
     """Return conservative lexical evidence; no fuzzy edit-distance matches."""
     path = Path(relative_path)
     stem = path.stem
@@ -100,7 +102,10 @@ def build_mapping_suggestions(
     if not manifest_path.is_file():
         raise FileNotFoundError(manifest_path)
 
-    if not isinstance(target_column, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", target_column):
+    if (
+        not isinstance(target_column, str)
+        or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", target_column)
+    ):
         raise ValueError("target_column must be a valid manifest column name")
     if target_column == "sample_id":
         raise ValueError("sample_id cannot be used as a file-path target column")
@@ -278,9 +283,16 @@ def generate_mapping_files(
             relative = path.relative_to(root)
         except ValueError as exc:
             raise ValueError(f"{label} must remain inside project root") from exc
-        if any(part.lower() in {"raw", "original_received"} for part in relative.parts[:-1]):
+        if any(
+            part.lower() in {"raw", "original_received"}
+            for part in relative.parts[:-1]
+        ):
             raise ValueError(f"{label} cannot be written inside the input/original data tree")
-    if inv_path in {manifest_path, search} or suggestion_path in {manifest_path, search} or inv_path == suggestion_path:
+    if (
+        inv_path in {manifest_path, search}
+        or suggestion_path in {manifest_path, search}
+        or inv_path == suggestion_path
+    ):
         raise ValueError("outputs must not overwrite the manifest, search directory or each other")
     if not overwrite and (inv_path.exists() or suggestion_path.exists()):
         raise FileExistsError("inventory or mapping report already exists; choose new paths or use --overwrite")
@@ -470,7 +482,9 @@ def apply_confirmed_mappings(
         confirmation_hashes[sample_id] = expected_hash
 
     if not confirmations:
-        raise ValueError("no human-confirmed mappings found; set confirmed=true and select a candidate")
+        raise ValueError(
+            "no human-confirmed mappings found; set confirmed=true and select a candidate"
+        )
 
     with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -553,7 +567,9 @@ def apply_confirmed_mappings(
 
 
 def apply_main() -> int:
-    parser = argparse.ArgumentParser(description="Apply only human-confirmed file mappings to a new sample manifest.")
+    parser = argparse.ArgumentParser(
+        description="Apply only human-confirmed file mappings to a new sample manifest."
+    )
     parser.add_argument("--project-root", required=True, type=Path)
     parser.add_argument("--suggestions-json", required=True, type=Path)
     parser.add_argument("--manifest-csv")
