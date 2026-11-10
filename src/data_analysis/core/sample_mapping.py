@@ -589,9 +589,13 @@ def apply_confirmed_mappings(
         with confirmations_csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream)
             required_headers = {"sample_id", "relative_path", "selected", "confirmed"}
-            if not reader.fieldnames or not required_headers.issubset(reader.fieldnames):
+            if (
+                not reader.fieldnames
+                or not required_headers.issubset(reader.fieldnames)
+                or len(reader.fieldnames) != len(set(reader.fieldnames))
+            ):
                 raise ValueError(
-                    "confirmations CSV requires sample_id, relative_path, selected and confirmed columns"
+                    "confirmations CSV requires unique sample_id, relative_path, selected and confirmed columns"
                 )
             for line_number, row in enumerate(reader, start=2):
                 if None in row:
@@ -612,29 +616,30 @@ def apply_confirmed_mappings(
                     raise ValueError(
                         f"confirmations CSV row {line_number}: confirmed candidate must also be selected"
                     )
-                if not confirmed:
+                if not selected:
                     continue
                 sample_id = (row.get("sample_id") or "").strip()
                 relative_path = (row.get("relative_path") or "").strip()
                 if not sample_id or not relative_path:
                     raise ValueError(
-                        f"confirmations CSV row {line_number}: confirmed row requires sample_id and relative_path"
+                        f"confirmations CSV row {line_number}: selected row requires sample_id and relative_path"
                     )
                 if sample_id in selected_sample_ids:
                     raise ValueError(
-                        f"confirmations CSV contains more than one confirmed candidate for {sample_id!r}"
+                        f"confirmations CSV contains more than one selected candidate for {sample_id!r}"
                     )
                 candidate = candidate_index.get(sample_id, {}).get(relative_path)
                 if candidate is None:
                     raise ValueError(
-                        f"confirmed CSV path for {sample_id!r} is not listed in the mapping report"
+                        f"selected CSV path for {sample_id!r} is not listed in the mapping report"
                     )
                 selected_sample_ids.add(sample_id)
-                confirmed_entries.append({
-                    "sample_id": sample_id,
-                    "selected_relative_path": relative_path,
-                    "candidates": [candidate],
-                })
+                if confirmed:
+                    confirmed_entries.append({
+                        "sample_id": sample_id,
+                        "selected_relative_path": relative_path,
+                        "candidates": [candidate],
+                    })
     else:
         confirmed_entries = [
             item for item in report_samples if item.get("confirmed") is True
