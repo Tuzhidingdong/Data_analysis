@@ -192,6 +192,10 @@ def build_batch_file(
 ) -> dict[str, Any]:
     root = Path(project_root).expanduser().resolve()
     output_path = _project_path(root, output_json, "batch output")
+    workflow_path = _project_path(root, workflow_json, "workflow JSON")
+    manifest_path = _project_path(root, manifest_csv, "sample manifest")
+    if output_path in {workflow_path, manifest_path}:
+        raise ValueError("batch output must not overwrite the workflow or sample manifest")
     if output_path.exists() and not overwrite:
         raise FileExistsError(
             f"batch output already exists; choose another path or enable overwrite: {output_path}"
