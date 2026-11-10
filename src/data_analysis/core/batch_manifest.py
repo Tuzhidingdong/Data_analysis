@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any, Mapping
@@ -46,6 +47,45 @@ def _parse_defaults(items: list[str] | None) -> dict[str, str]:
     return defaults
 
 
+def _cast_value(sample_id: str, key: str, value: Any, kind: str) -> Any:
+    try:
+        if kind == "str":
+            return str(value)
+        if kind == "int":
+            return int(str(value).strip())
+        if kind == "float":
+            parsed = float(str(value).strip())
+            if not math.isfinite(parsed):
+                raise ValueError("must be finite")
+            return parsed
+        if kind == "bool":
+            lowered = str(value).strip().lower()
+            if lowered not in {"true", "false"}:
+                raise ValueError("must be true or false")
+            return lowered == "true"
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"sample {sample_id!r} variable {key!r} cannot be cast to {kind}: {value!r}"
+        ) from exc
+    raise ValueError(f"unsupported cast type for {key!r}: {kind!r}")
+
+
+def _parse_casts(items: list[str] | None) -> dict[str, str]:
+    casts: dict[str, str] = {}
+    for item in items or []:
+        if "=" not in item:
+            raise ValueError(f"--cast must use KEY=TYPE syntax: {item!r}")
+        key, kind = (part.strip() for part in item.split("=", 1))
+        if not _VARIABLE_NAME.fullmatch(key):
+            raise ValueError(f"invalid --cast variable name: {key!r}")
+        if kind not in {"str", "int", "float", "bool"}:
+            raise ValueError(f"unsupported --cast type for {key!r}: {kind!r}")
+        if key in casts:
+            raise ValueError(f"duplicate --cast variable: {key!r}")
+        casts[key] = kind
+    return casts
+
+
 def build_batch_document(
     project_root: str | Path,
     workflow_json: str | Path,
@@ -54,6 +94,7 @@ def build_batch_document(
     manifest_csv: str | Path = "metadata/sample_manifest.csv",
     defaults: Mapping[str, Any] | None = None,
     path_columns: tuple[str, ...] = (),
+    casts: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Build and validate a batch document using only explicit manifest values.
 
@@ -88,6 +129,13 @@ def build_batch_document(
             raise ValueError(f"invalid default variable name: {key!r}")
         if value is None or isinstance(value, (dict, list)):
             raise ValueError(f"default variable {key!r} must be a non-null scalar")
+
+    cast_types = dict(casts or {})
+    for key, kind in cast_types.items():
+        if not isinstance(key, str) or not _VARIABLE_NAME.fullmatch(key):
+            raise ValueError(f"invalid cast variable name: {key!r}")
+        if kind not in {"str", "int", "float", "bool"}:
+            raise ValueError(f"unsupported cast type for {key!r}: {kind!r}")
 
     explicit_path_columns = set(path_columns)
     for key in explicit_path_columns:
@@ -132,6 +180,12 @@ def build_batch_document(
             }
             for key, value in default_values.items():
                 variables.setdefault(key, value)
+
+            for key in list(variables):
+                if key in cast_types:
+                    variables[key] = _cast_value(
+                        sample_id, key, variables[key], cast_types[key]
+                    )
 
             for key, value in variables.items():
                 looks_like_path = (
@@ -188,6 +242,7 @@ def build_batch_file(
     manifest_csv: str | Path = "metadata/sample_manifest.csv",
     defaults: Mapping[str, Any] | None = None,
     path_columns: tuple[str, ...] = (),
+    casts: Mapping[str, str] | None = None,
     overwrite: bool = False,
 ) -> dict[str, Any]:
     root = Path(project_root).expanduser().resolve()
@@ -207,6 +262,7 @@ def build_batch_file(
         manifest_csv=manifest_csv,
         defaults=defaults,
         path_columns=path_columns,
+        casts=casts,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
@@ -244,6 +300,13 @@ def main() -> int:
         default=[],
         help="additional manifest variable that must resolve to an existing project-relative file",
     )
+    parser.add_argument(
+        "--cast",
+        dest="casts",
+        action="append",
+        metavar="KEY=TYPE",
+        help="explicitly cast a manifest variable using str, int, float or bool",
+    )
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
 
@@ -255,6 +318,7 @@ def main() -> int:
         manifest_csv=args.manifest_csv,
         defaults=_parse_defaults(args.defaults),
         path_columns=tuple(args.path_column),
+        casts=_parse_casts(args.casts),
         overwrite=args.overwrite,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
