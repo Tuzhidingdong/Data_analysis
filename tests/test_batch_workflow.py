@@ -112,3 +112,24 @@ def test_batch_rejects_invalid_dag_before_starting_any_sample(tmp_path: Path):
     with pytest.raises(ValueError, match="dependency cycle"):
         run_batch_document(tmp_path / "project", spec, "batch-cycle")
     assert not (tmp_path / "project/registry/batch_runs/batch-cycle.json").exists()
+
+
+def test_batch_summary_includes_task_level_failure_reason(tmp_path: Path):
+    project = tmp_path / "project"
+    spec = _batch_spec()
+    spec["workflow"]["tasks"][0]["config"]["parameters"] = {
+        "encoding": "${sample.encoding}"
+    }
+    for item in spec["samples"]:
+        item["variables"]["encoding"] = "utf-8"
+        _write_table(project / item["variables"]["source_path"], 0)
+    spec["samples"][1]["variables"]["encoding"] = "no-such-codec"
+
+    result = run_batch_document(project, spec, "batch-task-failure")
+
+    assert result["status"] == "partial"
+    failed = result["samples"][1]
+    assert failed["status"] == "failed"
+    assert failed["qc"]["task_failure_count"] == 1
+    failure = failed["qc"]["task_failures"][0]["failure"]
+    assert failure["exception_type"] == "LookupError"
