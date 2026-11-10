@@ -47,6 +47,9 @@ def test_batch_isolates_sample_failure_and_resumes_independently(tmp_path: Path)
     assert first["status"] == "partial"
     assert first["counts"] == {"succeeded": 2, "partial": 0, "failed": 1, "pending": 0}
     assert [item["status"] for item in first["samples"]] == ["succeeded", "failed", "succeeded"]
+    assert first["samples"][0]["qc"]["attention_required"] is False
+    assert first["samples"][1]["qc"]["attention_required"] is True
+    assert first["attention_sample_ids"] == ["S-02"]
 
     # The batch continues after the failed sample; successful raw inputs remain unchanged.
     assert (project / "data/original_received/S-01.csv").read_text().startswith("cycle,value")
