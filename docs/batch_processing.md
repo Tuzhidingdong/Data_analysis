@@ -13,6 +13,7 @@ the analysis steps are the same but input paths and sample identifiers differ.
 - Writes the batch state after each sample, so an interrupted batch can be resumed.
 - On resume, unchanged successful sample tasks are reused by the workflow engine; changed inputs are recalculated.
 - Refuses to resume a batch when its batch definition (workflow template or sample list) has changed.
+- Preserves numeric and boolean types when a template value consists of one complete placeholder.
 
 Execution is sequential in v1. This keeps resource usage predictable and prevents
 multiple instrument-analysis jobs from competing for memory. Parallel scheduling
@@ -30,11 +31,54 @@ Use these placeholders inside string values:
 - `${sample_id}`: the current sample ID;
 - `${sample.variable_name}`: a scalar value from that sample's `variables` object.
 
-Sample variables must be scalar values. The values are substituted into strings
-before the ordinary workflow validation runs. File paths remain project-relative;
+Sample variables must be scalar values. A placeholder used as the entire string
+retains its original scalar type (for example, a numeric threshold stays numeric);
+embedded placeholders are rendered as text. The values are substituted before
+the ordinary workflow validation runs. File paths remain project-relative and
 path containment is enforced by the workflow runtime. Do not put sample-specific
 scientific assumptions into a variable unless those assumptions are actually
 valid for that sample.
+
+## Supported workflow operations
+
+The batch runner reuses the same explicit operation allowlist as `da-run-workflow`.
+Any supported operation can be placed in the shared per-sample workflow:
+
+| Operation ID | Purpose |
+|---|---|
+| `xrd.profile` | Conservative XRD peak screening |
+| `xas.xanes_normalization` | XANES edge-jump normalization with explicit windows |
+| `eis.screening_metrics` | EIS screening metrics |
+| `eis.plot` | Nyquist/Bode plots |
+| `eis.equivalent_circuit_fit` | Explicit Randles RC/CPE fit; requires user topology and initial guesses |
+| `battery.cycle_metrics` | Battery cycle capacity/efficiency metrics with explicit column and mode mappings |
+| `statistics.descriptive` | Descriptive statistics with explicit columns and replicate semantics |
+| `evidence.cross_modal_link` | Link reports by explicit sample/condition/replicate manifest |
+| `evidence.package` | Build compact source-linked evidence from declared report outputs |
+
+A multimodal sample workflow can contain multiple parse tasks (for example, one
+each for XRD, XDI/XAS and EIS), followed by the relevant analysis operations,
+battery/statistics analysis on their explicitly mapped tables, cross-modal
+linking, and evidence packaging. Every sample in a batch must provide the
+inputs required by that shared graph. Samples with materially different
+measurement availability should use separate batches for v1 rather than silently
+skipping missing modalities. A later conditional-task feature can be added if
+real usage demonstrates the need.
+
+## Batch QC summary
+
+The batch summary distinguishes task status, method warnings and known
+data-quality findings. The current first-pass checks aggregate:
+
+- partial table parses and irregular table rows;
+- missing and invalid numeric observations in descriptive statistics;
+- incomplete battery cycles and unmapped battery mode rows;
+- failed/skipped workflow tasks and their recorded causes.
+
+These are actionable screening signals, not a universal scientific quality
+score. Passing them does not certify calibration, measurement validity,
+statistical independence or mechanistic interpretation. Inspect source reports
+and decide analysis eligibility according to the experiment.
 
 ## Run
 
@@ -81,14 +125,16 @@ data/derived/workflows/<sample_run_id>/<task_id>/<fingerprint>/attempt-*/
 ```
 
 The summary reports per-sample status (`succeeded`, `partial` or `failed`),
-task counts, task reuse, parser/analysis warnings, task-level failure diagnostics,
-an `attention_required` flag and the workflow-state reference. The top-level `attention_sample_ids` lists
-samples that failed, were partial, or returned warnings. These are operational
-QC signals only; they do not establish scientific validity or analysis eligibility.
-Batch status is `succeeded`
-only when all samples succeed; it is `partial` when any sample is partial
-or failed while another sample completed; it is `failed` when every sample
-failed. The command returns exit code 0 only for a fully successful batch.
+task counts, task reuse, warnings, QC metrics and findings, task-level failure
+diagnostics, an `attention_required` flag and the workflow-state reference.
+The top-level `attention_sample_ids` lists samples with failed/partial execution
+or known QC findings. General method notes remain visible as warnings but do not
+automatically mark every sample as requiring attention.
+
+Batch status is `succeeded` only when all samples succeed; it is `partial` when
+some but not all samples fail or return partial results; it is `failed` when
+every sample fails. The command returns exit code 0 only for a fully successful
+batch.
 
 ## Current boundaries
 
