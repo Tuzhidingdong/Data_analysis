@@ -290,14 +290,23 @@ def build_batch_review(
         requested.append(markdown_path)
     if output_format in {"both", "csv"}:
         requested.append(csv_path)
+    temporary_paths = [
+        path.with_name(path.name + ".tmp") for path in requested
+    ]
+    if summary_path in requested or summary_path in temporary_paths:
+        raise ValueError("review output or temporary file must not overwrite the source batch summary")
+    if len(set(requested + temporary_paths)) != len(requested + temporary_paths):
+        raise ValueError("review output paths and temporary files must be distinct")
     if not overwrite:
-        existing = [path for path in requested if path.exists()]
+        existing = [path for path in requested if path.exists() or path.is_symlink()]
         if existing:
             raise FileExistsError(
                 "review output already exists; choose another run ID/directory or use --overwrite"
             )
-    if summary_path in requested:
-        raise ValueError("review output must not overwrite the source batch summary")
+    if any(path.exists() or path.is_symlink() for path in temporary_paths):
+        raise FileExistsError(
+            "a batch review temporary file already exists; inspect or remove it before retrying"
+        )
 
     if markdown_path in requested:
         temporary = markdown_path.with_name(markdown_path.name + ".tmp")
