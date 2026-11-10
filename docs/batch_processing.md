@@ -454,3 +454,7 @@ da-review-batch --project-root ./research_project \
 A hash mismatch is flagged for attention. Rehashing all outputs can take time
 for large microscopy images, trajectories or simulation data, so it is
 explicitly opt-in.
+
+When the spreadsheet review mode is used, the audit sidecar also records
+the exact `mapping_review.csv` path and SHA-256, in addition to the source
+manifest, JSON candidate report, confirmed manifest and candidate file hashes.
