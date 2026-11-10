@@ -132,9 +132,9 @@ def test_manifest_builder_applies_explicit_scalar_casts(tmp_path: Path):
     project = _copy_demo(tmp_path)
     manifest = project / "metadata/sample_manifest.csv"
     manifest.write_text(
-        "sample_id,source_file,threshold,enabled\\n"
-        "A,data/original_received/DEMO-01.csv,0.125,true\\n"
-        "B,data/original_received/DEMO-02.csv,2,false\\n",
+        "sample_id,source_file,threshold,enabled\n"
+        "A,data/original_received/DEMO-01.csv,0.125,true\n"
+        "B,data/original_received/DEMO-02.csv,2,false\n",
         encoding="utf-8",
     )
     document = build_batch_document(
@@ -150,8 +150,8 @@ def test_manifest_builder_applies_explicit_scalar_casts(tmp_path: Path):
     assert second["variables"]["enabled"] is False
 
     manifest.write_text(
-        "sample_id,source_file,threshold,enabled\\n"
-        "A,data/original_received/DEMO-01.csv,not-a-number,true\\n",
+        "sample_id,source_file,threshold,enabled\n"
+        "A,data/original_received/DEMO-01.csv,not-a-number,true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="cannot be cast to float"):
@@ -188,8 +188,8 @@ def test_manifest_sample_identity_is_never_derived_from_source_filename(tmp_path
     project = _copy_demo(tmp_path)
     manifest = project / "metadata/sample_manifest.csv"
     manifest.write_text(
-        "sample_id,source_file,condition_id,replicate_id\\n"
-        "researcher-label-A,data/original_received/DEMO-03.csv,cycled,R7\\n",
+        "sample_id,source_file,condition_id,replicate_id\n"
+        "researcher-label-A,data/original_received/DEMO-03.csv,cycled,R7\n",
         encoding="utf-8",
     )
     document = build_batch_document(
