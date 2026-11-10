@@ -145,3 +145,18 @@ is applied without your explicit confirmation.
 A `*.mapping_audit.json` sidecar is written next to the confirmed manifest.
 It records the source/report/output hashes and the explicit sample-to-file
 selections, allowing the mapping step to remain auditable.
+
+
+## Review a batch
+
+After running a batch, generate a combined Markdown and CSV review:
+
+```bash
+da-review-batch --project-root . --run-id first-batch
+```
+
+The files are written to `results/reports/`. The Markdown version groups
+samples requiring attention and displays their findings and failed tasks; the
+CSV version supports sorting/filtering across all samples. These reports
+summarize recorded QC and execution information and do not replace scientific
+review.
