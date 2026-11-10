@@ -16,6 +16,7 @@ from data_analysis.core.workflow import WorkflowEngine
 from data_analysis.core.workflow_cli import load_workflow_spec, run_workflow_document
 
 _SCHEMA_VERSION = "1.0.0"
+_BATCH_RUNNER_VERSION = "1.1.0"
 _TOKEN = re.compile(r"\$\{(sample_id|sample\.([A-Za-z_][A-Za-z0-9_]*))\}")
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
 
@@ -166,7 +167,10 @@ def run_batch_document(
 
     batch_id, _, prepared = _prepare_batch(batch_document)
     # The batch spec fingerprint includes the complete workflow template and sample map.
-    spec_hash = hashlib.sha256(_canonical(batch_document).encode("utf-8")).hexdigest()
+    spec_hash = hashlib.sha256(_canonical({
+        "batch_runner_version": _BATCH_RUNNER_VERSION,
+        "batch_document": batch_document,
+    }).encode("utf-8")).hexdigest()
     state_dir = _inside_project(root, "registry/batch_runs")
     state_path = _inside_project(root, Path("registry/batch_runs") / f"{batch_run_id}.json")
     summary_path = _inside_project(
@@ -188,6 +192,7 @@ def run_batch_document(
             "schema_version": _SCHEMA_VERSION,
             "batch_id": batch_id,
             "batch_run_id": batch_run_id,
+            "batch_runner_version": _BATCH_RUNNER_VERSION,
             "batch_spec_sha256": spec_hash,
             "created_at": _now(),
             "samples": {},
