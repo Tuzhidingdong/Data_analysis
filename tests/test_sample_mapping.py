@@ -444,3 +444,36 @@ def test_mapping_inventory_temp_path_cannot_overwrite_manifest(tmp_path: Path):
             review_csv_output="metadata/no_collision_review.csv",
         )
     assert manifest.read_bytes() == before
+
+
+def test_mapping_apply_temp_path_cannot_overwrite_manifest(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/confirmed.csv.tmp"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    generate_mapping_files(
+        project,
+        manifest_csv="metadata/confirmed.csv.tmp",
+        suggestions_output="metadata/temp_collision_suggestions.json",
+        review_csv_output="metadata/temp_collision_review.csv",
+    )
+    report_path = project / "metadata/temp_collision_suggestions.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    item = report["samples"][0]
+    item["selected_relative_path"] = item["candidates"][0]["relative_path"]
+    item["confirmed"] = True
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    before = manifest.read_bytes()
+
+    with pytest.raises(ValueError, match="temporary files must not overwrite"):
+        apply_confirmed_mappings(
+            project,
+            report_path,
+            manifest_csv="metadata/confirmed.csv.tmp",
+            output_manifest="metadata/confirmed.csv",
+        )
+    assert manifest.read_bytes() == before
+    assert not (project / "metadata/confirmed.csv").exists()
