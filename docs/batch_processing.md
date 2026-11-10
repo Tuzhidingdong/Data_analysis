@@ -81,8 +81,8 @@ data/derived/workflows/<sample_run_id>/<task_id>/<fingerprint>/attempt-*/
 ```
 
 The summary reports per-sample status (`succeeded`, `partial` or `failed`),
-task counts, task reuse, parser/analysis warnings, an `attention_required` flag
-and the workflow-state reference. The top-level `attention_sample_ids` lists
+task counts, task reuse, parser/analysis warnings, task-level failure diagnostics,
+an `attention_required` flag and the workflow-state reference. The top-level `attention_sample_ids` lists
 samples that failed, were partial, or returned warnings. These are operational
 QC signals only; they do not establish scientific validity or analysis eligibility.
 Batch status is `succeeded`
