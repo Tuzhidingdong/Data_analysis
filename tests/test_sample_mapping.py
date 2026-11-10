@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from data_analysis.core.batch import run_batch_document
+from data_analysis.core.batch_manifest import build_batch_document
 from data_analysis.core.sample_mapping import (
     apply_confirmed_mappings,
     build_mapping_suggestions,
@@ -216,3 +218,18 @@ def test_mapping_apply_requires_explicit_confirmation_and_listed_candidate(tmp_p
     with pytest.raises(ValueError, match="select one of its listed candidates"):
         apply_confirmed_mappings(project, report_path)
     assert not (project / "metadata/sample_manifest_confirmed.csv").exists()
+
+
+def test_mapping_inventory_can_skip_hashing_for_large_files(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\\n"
+        "DEMO-01,\\n",
+        encoding="utf-8",
+    )
+    inventory, report = build_mapping_suggestions(project, hash_files=False)
+    assert inventory
+    assert all(item["sha256"] is None for item in inventory)
+    assert report["hashing_enabled"] is False
+    assert report["samples"][0]["status"] == "review_required"
