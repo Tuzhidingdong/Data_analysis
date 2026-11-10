@@ -179,6 +179,8 @@ def build_mapping_suggestions(
                 "sample_id": sample["sample_id"],
                 "target_column": target_column,
                 "current_value": sample["current_value"],
+                "selected_relative_path": None,
+                "confirmed": False,
                 "status": "already_mapped",
                 "candidates": [],
                 "review_required": False,
@@ -214,6 +216,8 @@ def build_mapping_suggestions(
             "sample_id": sample["sample_id"],
             "target_column": target_column,
             "current_value": "",
+            "selected_relative_path": None,
+            "confirmed": False,
             "status": "review_required" if ranked else "no_candidates",
             "candidates": ranked,
             "review_required": bool(ranked),
@@ -342,3 +346,177 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+def apply_confirmed_mappings(
+    project_root: str | Path,
+    suggestions_json: str | Path,
+    *,
+    output_manifest: str | Path = "metadata/sample_manifest_confirmed.csv",
+    manifest_csv: str | Path | None = None,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Apply only explicit human confirmations to a new manifest CSV.
+
+    A selected path must already exist in that sample's candidate list and
+    must resolve to a regular file inside the project root. The source
+    manifest is never overwritten.
+    """
+    root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(f"project root is not a directory: {root}")
+    report_path = Path(suggestions_json).expanduser()
+    report_path = (report_path if report_path.is_absolute() else root / report_path).resolve()
+    try:
+        report_path.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("suggestions report must remain inside project root") from exc
+    if not report_path.is_file():
+        raise FileNotFoundError(report_path)
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict) or report.get("schema_version") != _SCHEMA_VERSION:
+        raise ValueError("unsupported or malformed sample-mapping report")
+    target_column = report.get("target_column")
+    if not isinstance(target_column, str) or target_column == "sample_id":
+        raise ValueError("mapping report has an invalid target column")
+
+    source_value = manifest_csv if manifest_csv is not None else report.get("manifest")
+    if not isinstance(source_value, str) or not source_value:
+        raise ValueError("source manifest path is missing")
+    source_path = Path(source_value).expanduser()
+    source_path = (source_path if source_path.is_absolute() else root / source_path).resolve()
+    try:
+        source_relative = source_path.relative_to(root).as_posix()
+    except ValueError as exc:
+        raise ValueError("source manifest must remain inside project root") from exc
+    if report.get("manifest") != source_relative:
+        raise ValueError("mapping report manifest does not match the requested source manifest")
+    if not source_path.is_file():
+        raise FileNotFoundError(source_path)
+
+    output_path = Path(output_manifest).expanduser()
+    output_path = (output_path if output_path.is_absolute() else root / output_path).resolve()
+    try:
+        output_relative = output_path.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("output manifest must remain inside project root") from exc
+    if output_path == source_path or output_path == report_path:
+        raise ValueError("output manifest must not overwrite the source manifest or mapping report")
+    if any(part.lower() in {"raw", "original_received"} for part in output_relative.parts[:-1]):
+        raise ValueError("output manifest cannot be written inside the original data tree")
+    if output_path.exists() and not overwrite:
+        raise FileExistsError(f"refusing to overwrite existing output manifest: {output_path}")
+
+    report_samples = report.get("samples")
+    if not isinstance(report_samples, list):
+        raise ValueError("mapping report samples must be an array")
+    confirmations: dict[str, str] = {}
+    for item in report_samples:
+        if not isinstance(item, dict):
+            raise ValueError("mapping report contains a non-object sample entry")
+        if item.get("confirmed") is not True:
+            continue
+        sample_id = item.get("sample_id")
+        selected = item.get("selected_relative_path")
+        candidates = item.get("candidates")
+        allowed = {
+            candidate.get("relative_path")
+            for candidate in candidates
+            if isinstance(candidate, dict)
+        } if isinstance(candidates, list) else set()
+        if not isinstance(sample_id, str) or not sample_id.strip():
+            raise ValueError("confirmed mapping requires a non-empty sample_id")
+        if sample_id in confirmations:
+            raise ValueError(f"mapping report contains duplicate confirmation for {sample_id!r}")
+        if not isinstance(selected, str) or selected not in allowed:
+            raise ValueError(
+                f"confirmed mapping for {sample_id!r} must select one of its listed candidates"
+            )
+        selected_path = Path(selected)
+        if selected_path.is_absolute():
+            raise ValueError(f"selected path for {sample_id!r} must be project-relative")
+        resolved = (root / selected_path).resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"selected path for {sample_id!r} escapes project root") from exc
+        if not resolved.is_file():
+            raise FileNotFoundError(f"selected file for {sample_id!r} does not exist: {selected}")
+        confirmations[sample_id] = selected
+
+    if not confirmations:
+        raise ValueError("no human-confirmed mappings found; set confirmed=true and select a candidate")
+
+    with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        headers = reader.fieldnames
+        if not headers or "sample_id" not in headers or target_column not in headers:
+            raise ValueError("source manifest is missing sample_id or the target column")
+        rows = list(reader)
+    if len(headers) != len(set(headers)):
+        raise ValueError("source manifest contains duplicate column names")
+
+    seen: set[str] = set()
+    applied: list[dict[str, str]] = []
+    for line_number, row in enumerate(rows, start=2):
+        if None in row:
+            raise ValueError(f"source manifest row {line_number} has too many values")
+        sample_id = (row.get("sample_id") or "").strip()
+        if not sample_id:
+            if any((value or "").strip() for value in row.values() if isinstance(value, str)):
+                raise ValueError(f"source manifest row {line_number} has data but no sample_id")
+            continue
+        if sample_id in seen:
+            raise ValueError(f"duplicate sample_id {sample_id!r} in source manifest")
+        seen.add(sample_id)
+        if sample_id not in confirmations:
+            continue
+        if (row.get(target_column) or "").strip():
+            raise ValueError(
+                f"sample {sample_id!r} already has {target_column}; create a fresh report or clear it explicitly"
+            )
+        row[target_column] = confirmations[sample_id]
+        applied.append({"sample_id": sample_id, "relative_path": confirmations[sample_id]})
+
+    missing = sorted(set(confirmations) - seen)
+    if missing:
+        raise ValueError(f"confirmed sample IDs are not present in source manifest: {missing}")
+    if not applied:
+        raise ValueError("no confirmed mappings were applied")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output_path.with_name(output_path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    temporary.replace(output_path)
+    return {
+        "source_manifest": source_relative,
+        "output_manifest": output_relative.as_posix(),
+        "target_column": target_column,
+        "applied_count": len(applied),
+        "applied": applied,
+        "source_manifest_unchanged": True,
+    }
+
+
+def apply_main() -> int:
+    parser = argparse.ArgumentParser(description="Apply only human-confirmed file mappings to a new sample manifest.")
+    parser.add_argument("--project-root", required=True, type=Path)
+    parser.add_argument("--suggestions-json", required=True, type=Path)
+    parser.add_argument("--manifest-csv")
+    parser.add_argument("--output-manifest", default="metadata/sample_manifest_confirmed.csv")
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+    result = apply_confirmed_mappings(
+        args.project_root,
+        args.suggestions_json,
+        output_manifest=args.output_manifest,
+        manifest_csv=args.manifest_csv,
+        overwrite=args.overwrite,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
