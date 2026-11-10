@@ -76,6 +76,7 @@ def build_mapping_suggestions(
     format_ids: Iterable[str] = (),
     top_k: int = 10,
     registry_json: str | Path | None = None,
+    hash_files: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Inventory one declared intake scope and prepare review-only candidates."""
     root = Path(project_root).expanduser().resolve()
@@ -148,7 +149,7 @@ def build_mapping_suggestions(
     if not samples:
         raise ValueError("sample manifest contains no populated sample rows")
 
-    inventory = inventory_directory(search, registry_path=registry_path, hash_files=True)
+    inventory = inventory_directory(search, registry_path=registry_path, hash_files=hash_files)
     inventory_records: list[dict[str, Any]] = []
     candidates_by_sample: list[dict[str, Any]] = []
     format_filter = set(format_ids)
@@ -218,6 +219,7 @@ def build_mapping_suggestions(
         "manifest": manifest_relative,
         "target_column": target_column,
         "format_filter": sorted(format_filter),
+        "hashing_enabled": hash_files,
         "sample_identity_policy": "explicit_manifest_identity_only",
         "candidate_policy": (
             "Lexical filename/path hints only. Suggestions are not assignments; "
@@ -246,6 +248,7 @@ def generate_mapping_files(
     format_ids: Iterable[str] = (),
     top_k: int = 10,
     registry_json: str | Path | None = None,
+    hash_files: bool = True,
     overwrite: bool = False,
 ) -> dict[str, Any]:
     root = Path(project_root).expanduser().resolve()
@@ -278,6 +281,7 @@ def generate_mapping_files(
         format_ids=format_ids,
         top_k=top_k,
         registry_json=registry_json,
+        hash_files=hash_files,
     )
     for record in inventory:
         record["relative_path"] = Path(record["relative_path"]).as_posix()
@@ -313,6 +317,7 @@ def main() -> int:
     parser.add_argument("--format-id", action="append", default=[])
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--registry", type=Path)
+    parser.add_argument("--no-hash", action="store_true", help="skip full-file SHA-256 hashing")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     result = generate_mapping_files(
@@ -325,6 +330,7 @@ def main() -> int:
         format_ids=args.format_id,
         top_k=args.top_k,
         registry_json=args.registry,
+        hash_files=not args.no_hash,
         overwrite=args.overwrite,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
