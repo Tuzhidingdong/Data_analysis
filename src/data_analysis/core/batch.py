@@ -38,9 +38,19 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def _sample_run_id(batch_run_id: str, sample_id: str) -> str:
-    slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", sample_id).strip("-.") or "sample"
-    suffix = hashlib.sha256(sample_id.encode("utf-8")).hexdigest()[:8]
-    return f"{batch_run_id[:45]}-{slug[:35]}-{suffix}"
+    batch_slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", batch_run_id).strip("-.") or "batch"
+    sample_slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", sample_id).strip("-.") or "sample"
+    suffix = hashlib.sha256(f"{batch_run_id}\\0{sample_id}".encode("utf-8")).hexdigest()[:16]
+    return f"{batch_slug[:28]}-{sample_slug[:25]}-{suffix}"
+
+
+def _inside_project(root: Path, relative: str | Path) -> Path:
+    candidate = (root / relative).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"batch path escapes project root: {relative}") from exc
+    return candidate
 
 
 def _render(value: Any, sample_id: str, variables: dict[str, Any]) -> Any:
@@ -111,7 +121,6 @@ def _prepare_batch(document: dict[str, Any]) -> tuple[str, dict[str, Any], list[
             "sample_id": sample_id,
             "variables": variables,
             "workflow_document": workflow_document,
-            "sample_run_id": _sample_run_id("__BATCH_RUN_ID__", sample_id),
         })
     return batch_id, template, prepared
 
@@ -143,9 +152,11 @@ def run_batch_document(
     batch_id, _, prepared = _prepare_batch(batch_document)
     # The batch spec fingerprint includes the complete workflow template and sample map.
     spec_hash = hashlib.sha256(_canonical(batch_document).encode("utf-8")).hexdigest()
-    state_dir = root / "registry" / "batch_runs"
-    state_path = state_dir / f"{batch_run_id}.json"
-    summary_path = root / "data" / "derived" / "batches" / batch_run_id / "batch_summary.json"
+    state_dir = _inside_project(root, "registry/batch_runs")
+    state_path = _inside_project(root, Path("registry/batch_runs") / f"{batch_run_id}.json")
+    summary_path = _inside_project(
+        root, Path("data/derived/batches") / batch_run_id / "batch_summary.json"
+    )
 
     if resume:
         if not state_path.is_file():
@@ -173,8 +184,10 @@ def run_batch_document(
 
     for item in prepared:
         sample_id = item["sample_id"]
-        child_run_id = item["sample_run_id"].replace("__BATCH_RUN_ID__", batch_run_id[:45])
-        child_state = root / "registry" / "workflow_runs" / f"{child_run_id}.json"
+        child_run_id = _sample_run_id(batch_run_id, sample_id)
+        child_state = _inside_project(
+            root, Path("registry/workflow_runs") / f"{child_run_id}.json"
+        )
         previous = sample_records.get(sample_id, {})
         started = _now()
         failure = None
