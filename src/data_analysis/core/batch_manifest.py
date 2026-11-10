@@ -261,6 +261,13 @@ def build_batch_file(
     manifest_path = _project_path(root, manifest_csv, "sample manifest")
     if output_path in {workflow_path, manifest_path}:
         raise ValueError("batch output must not overwrite the workflow or sample manifest")
+    temporary_path = output_path.with_name(output_path.name + ".tmp")
+    if temporary_path in {workflow_path, manifest_path, output_path}:
+        raise ValueError("batch output temporary file must not overwrite the workflow or sample manifest")
+    if temporary_path.exists() or temporary_path.is_symlink():
+        raise FileExistsError(
+            f"batch output temporary file already exists; inspect or remove it before retrying: {temporary_path}"
+        )
     if output_path.exists() and not overwrite:
         raise FileExistsError(
             f"batch output already exists; choose another path or enable overwrite: {output_path}"
@@ -275,7 +282,7 @@ def build_batch_file(
         casts=casts,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output_path.with_name(output_path.name + ".tmp")
+    temporary = temporary_path
     temporary.write_text(
         json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
