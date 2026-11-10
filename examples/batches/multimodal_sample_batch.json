@@ -21,6 +21,7 @@
         "depends_on": ["parse-xrd"],
         "config": {
           "operation_id": "xrd.profile",
+          "source_artifact_id": "${sample_id}-XRD",
           "source_from": {
             "task_id": "parse-xrd",
             "relative_path": "scan_001.csv"
@@ -46,6 +47,7 @@
         "depends_on": ["parse-xas"],
         "config": {
           "operation_id": "xas.xanes_normalization",
+          "source_artifact_id": "${sample_id}-XAS",
           "source_from": {
             "task_id": "parse-xas",
             "relative_path": "spectrum.csv"
@@ -83,6 +85,7 @@
         "depends_on": ["parse-eis"],
         "config": {
           "operation_id": "eis.screening_metrics",
+          "source_artifact_id": "${sample_id}-EIS",
           "source_from": {
             "task_id": "parse-eis",
             "relative_path": "eis_spectrum.csv"
@@ -121,6 +124,7 @@
         "depends_on": ["parse-measurements"],
         "config": {
           "operation_id": "statistics.descriptive",
+          "source_artifact_id": "${sample_id}-MEASUREMENTS",
           "source_from": {
             "task_id": "parse-measurements",
             "relative_path": "table.csv"
