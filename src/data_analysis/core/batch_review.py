@@ -147,6 +147,7 @@ def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], sou
         f"- Succeeded: {counts.get('succeeded', 0)} | Partial: {counts.get('partial', 0)} | Failed: {counts.get('failed', 0)} | Pending: {counts.get('pending', 0)}",
         f"- Total QC findings: {summary.get('total_issue_count', 0)}",
         f"- Total warnings: {summary.get('total_warning_count', 0)}",
+        f"- Output integrity issues: {sum(item['output_integrity_issue_count'] for item in records)}",
         f"- Source batch summary SHA-256: `{source_hash}`",
         f"- Batch state: `{summary.get('batch_state_path', 'not available')}`",
         "",
@@ -349,6 +350,9 @@ def build_batch_review(
     return {
         "batch_run_id": run_id,
         "sample_count": len(records),
+        "total_output_integrity_issue_count": sum(
+            item["output_integrity_issue_count"] for item in records
+        ),
         "attention_sample_ids": [item["sample_id"] for item in records if item["attention_required"]],
         "markdown_report": markdown_path.relative_to(root).as_posix() if markdown_path in requested else None,
         "csv_report": csv_path.relative_to(root).as_posix() if csv_path in requested else None,
