@@ -206,3 +206,53 @@ def test_batch_review_temp_path_cannot_overwrite_summary(tmp_path: Path):
             output_dir="results/reports",
         )
     assert summary_path.read_bytes() == before
+
+
+def test_batch_review_never_overwrites_task_output_even_with_overwrite(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    state_path = project / "registry/workflow_runs/manual-state.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    protected_output = project / "results/reports/batch_review_clash.md"
+    protected_output.parent.mkdir(parents=True, exist_ok=True)
+    protected_output.write_text("original evidence\n", encoding="utf-8")
+    state_path.write_text(
+        json.dumps({
+            "tasks": {
+                "evidence-package": {
+                    "state": "succeeded",
+                    "outputs": [{
+                        "path": "results/reports/batch_review_clash.md",
+                        "sha256": "not-recomputed",
+                    }],
+                }
+            }
+        }),
+        encoding="utf-8",
+    )
+    summary_path = project / "metadata/clash-summary.json"
+    summary_path.write_text(
+        json.dumps({
+            "schema_version": "1.0.0",
+            "batch_id": "clash",
+            "batch_run_id": "clash",
+            "status": "succeeded",
+            "counts": {"succeeded": 1, "partial": 0, "failed": 0, "pending": 0},
+            "samples": [{
+                "sample_id": "S1",
+                "status": "succeeded",
+                "workflow_state_path": "registry/workflow_runs/manual-state.json",
+                "qc": {},
+            }],
+        }),
+        encoding="utf-8",
+    )
+    before = protected_output.read_bytes()
+    with pytest.raises(ValueError, match="must not overwrite a batch summary, workflow state or task output"):
+        build_batch_review(
+            project,
+            "clash",
+            summary_json=summary_path,
+            output_dir="results/reports",
+            overwrite=True,
+        )
+    assert protected_output.read_bytes() == before
