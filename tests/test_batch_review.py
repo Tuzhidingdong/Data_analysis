@@ -80,3 +80,52 @@ def test_batch_review_rejects_unsafe_paths_and_run_id_mismatch(tmp_path: Path):
             "review-safe",
             summary_json="metadata/other_summary.json",
         )
+
+
+def test_batch_review_exposes_verified_task_output_paths(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    batch = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+    run_batch_document(project, batch, "review-outputs")
+
+    result = build_batch_review(project, "review-outputs")
+    markdown = (project / result["markdown_report"]).read_text(encoding="utf-8")
+    assert "Generated task outputs" in markdown
+    assert "evidence-package" in markdown
+    with (project / result["csv_report"]).open(
+        "r", encoding="utf-8", newline=""
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        outputs = json.loads(row["task_outputs_json"])
+        evidence = [item for item in outputs if item["task_id"] == "evidence-package"]
+        assert evidence
+        assert all(item["exists"] for item in evidence)
+        assert all(item["hash_matches"] is True for item in evidence)
+
+
+def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    batch = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+    summary = run_batch_document(project, batch, "review-stale-output")
+    sample = summary["samples"][0]
+    state_path = project / sample["workflow_state_path"]
+    workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+    evidence_outputs = workflow_state["tasks"]["evidence-package"]["outputs"]
+    assert evidence_outputs
+    output_path = project / evidence_outputs[0]["path"]
+    output_path.write_text(output_path.read_text(encoding="utf-8") + "changed\\n", encoding="utf-8")
+
+    result = build_batch_review(project, "review-stale-output")
+    with (project / result["csv_report"]).open(
+        "r", encoding="utf-8", newline=""
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    first_outputs = json.loads(rows[0]["task_outputs_json"])
+    stale = [item for item in first_outputs if item["path"] == evidence_outputs[0]["path"]]
+    assert stale
+    assert stale[0]["exists"] is True
+    assert stale[0]["hash_matches"] is False
