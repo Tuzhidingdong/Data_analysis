@@ -424,3 +424,23 @@ def test_csv_mapping_review_requires_selected_and_confirmed(tmp_path: Path):
             "metadata/mapping_suggestions.json",
             confirmations_csv=review_path,
         )
+
+
+def test_mapping_inventory_temp_path_cannot_overwrite_manifest(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/inventory.jsonl.tmp"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    before = manifest.read_bytes()
+    with pytest.raises(ValueError, match="temporary files must not overwrite"):
+        generate_mapping_files(
+            project,
+            manifest_csv="metadata/inventory.jsonl.tmp",
+            inventory_output="metadata/inventory.jsonl",
+            suggestions_output="metadata/no_collision_suggestions.json",
+            review_csv_output="metadata/no_collision_review.csv",
+        )
+    assert manifest.read_bytes() == before
