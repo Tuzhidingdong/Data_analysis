@@ -224,8 +224,8 @@ def test_mapping_inventory_can_skip_hashing_for_large_files(tmp_path: Path):
     project = _copy_demo(tmp_path)
     manifest = project / "metadata/sample_manifest.csv"
     manifest.write_text(
-        "sample_id,source_file\\n"
-        "DEMO-01,\\n",
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
         encoding="utf-8",
     )
     inventory, report = build_mapping_suggestions(project, hash_files=False)
