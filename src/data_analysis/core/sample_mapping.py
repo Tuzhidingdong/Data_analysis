@@ -331,8 +331,7 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+
 
 
 
@@ -366,7 +365,11 @@ def apply_confirmed_mappings(
     if not isinstance(report, dict) or report.get("schema_version") != _SCHEMA_VERSION:
         raise ValueError("unsupported or malformed sample-mapping report")
     target_column = report.get("target_column")
-    if not isinstance(target_column, str) or target_column == "sample_id":
+    if (
+        not isinstance(target_column, str)
+        or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", target_column)
+        or target_column == "sample_id"
+    ):
         raise ValueError("mapping report has an invalid target column")
 
     source_value = manifest_csv if manifest_csv is not None else report.get("manifest")
@@ -507,6 +510,10 @@ def apply_main() -> int:
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 
 
 if __name__ == "__main__":
