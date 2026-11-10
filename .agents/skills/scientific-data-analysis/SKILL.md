@@ -115,6 +115,11 @@ Do not automatically apply baseline correction, smoothing, normalization, outlie
 
 Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable. The generic tabular reader accepts --source-artifact-id to preserve registry linkage in its dataset summary.
 
+
+### Batch processing across samples
+
+When the same explicit parsing/analysis sequence applies to multiple samples, prefer the shared batch runner over hand-writing one task graph per sample. Use `da-run-batch` with a researcher-authored JSON batch manifest: one shared `workflow` template plus a `samples` list containing unique `sample_id` values and per-sample scalar `variables`. The template may use `${sample_id}` and `${sample.variable_name}` placeholders in string values. Each sample gets an isolated workflow run, state, attempt history and derived-output directory. A failed sample must not stop the remaining samples. A batch is successful only when every sample succeeds; partial/failed samples must be listed explicitly. Resume with the same batch definition and `--resume`; the underlying workflow runner reuses only tasks whose declared input and output hashes still match. Never infer sample IDs, conditions, replicate identity or input paths from filenames without explicit researcher confirmation. Batch v1 is sequential and uses one shared workflow template; samples requiring materially different operations should be split into separate batches until the workflow format is extended.
+
 ## 7. LLM scientific synthesis
 
 For cross-modal comparison, use da-crossmodal only when the researcher provides a study manifest that explicitly maps each report to sample_id, condition_id and (where available) replicate_id. The linker associates compact XRD, XANES, EIS, battery and descriptive-statistics reports; it does not infer identity from filenames or numerical similarity. Missing replicate IDs remain unaligned. Feed the resulting cross_modal_evidence.json into da-evidence with --cross-modal-json. Interpret associations as evidence organization, not causality or statistical correlation. See docs/cross_modal_analysis.md.
