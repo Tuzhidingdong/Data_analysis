@@ -74,3 +74,26 @@ cycling, statistics and evidence packaging, see
 `examples/batches/multimodal_sample_batch.json`. Its example columns and
 normalization windows are placeholders for researcher confirmation, not
 universal instrument defaults.
+
+
+## Runnable synthetic demonstration
+
+The repository includes a complete, small synthetic project at
+`examples/synthetic_demo_project/`. It contains three clearly labeled
+synthetic CSV inputs, an explicit sample manifest and a shared batch workflow.
+One input intentionally contains a missing capacity value so the QC summary
+demonstrates how a sample can finish execution and still require data review.
+
+Copy the directory before running, keeping generated outputs out of the
+framework repository:
+
+```bash
+python -c "import shutil; shutil.copytree('examples/synthetic_demo_project', 'synthetic_demo_project')"
+da-run-batch --project-root ./synthetic_demo_project --batch-json ./synthetic_demo_project/workflows/demo_batch.json --run-id demo-001
+```
+
+Expected high-level behavior: all three sample workflows complete, while
+`DEMO-02` appears in `attention_sample_ids` because of the intentional
+missing value. The fixture is for software demonstration only, not a
+scientific reference dataset. See the demo project's own README for output
+locations and interpretation boundaries.
