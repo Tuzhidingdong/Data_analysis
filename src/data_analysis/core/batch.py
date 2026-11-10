@@ -231,9 +231,19 @@ def run_batch_document(
             task_state_details = []
             warning_items = []
             task_failures = []
+            findings = []
+            metrics = {
+                "partial_parse_count": 0,
+                "irregular_table_row_count": 0,
+                "statistics_missing_value_count": 0,
+                "statistics_invalid_value_count": 0,
+                "battery_incomplete_cycle_count": 0,
+                "battery_unknown_mode_row_count": 0,
+            }
             for task_id, task_record in workflow_result.get("tasks", {}).items():
                 task_result = task_record.get("result")
-                warnings = task_result.get("warnings", []) if isinstance(task_result, dict) else []
+                task_result = task_result if isinstance(task_result, dict) else {}
+                warnings = task_result.get("warnings", [])
                 if not isinstance(warnings, list):
                     warnings = [str(warnings)]
                 task_state = task_record.get("state")
@@ -246,6 +256,73 @@ def run_batch_document(
                     "task_id": task_id,
                     "message": str(message),
                 } for message in warnings)
+
+                metadata = task_result.get("metadata", {})
+                if isinstance(metadata, dict):
+                    parse_status = task_result.get("status")
+                    if parse_status == "partial":
+                        metrics["partial_parse_count"] += 1
+                    irregular = metadata.get("irregular_row_count", 0)
+                    if isinstance(irregular, int) and irregular > 0:
+                        metrics["irregular_table_row_count"] += irregular
+                        findings.append({
+                            "task_id": task_id,
+                            "code": "IRREGULAR_TABLE_ROWS",
+                            "count": irregular,
+                            "message": "The tabular parser reported rows with irregular field counts.",
+                        })
+
+                operation_id = task_result.get("operation_id")
+                if operation_id == "statistics.descriptive":
+                    missing_count = 0
+                    invalid_count = 0
+                    for group in task_result.get("groups", []):
+                        for variable in group.get("variables", []):
+                            observed = variable.get("observation_level", {})
+                            missing_count += int(observed.get("missing_count", 0) or 0)
+                            invalid_count += int(observed.get("invalid_count", 0) or 0)
+                    metrics["statistics_missing_value_count"] += missing_count
+                    metrics["statistics_invalid_value_count"] += invalid_count
+                    if missing_count:
+                        findings.append({
+                            "task_id": task_id,
+                            "code": "MISSING_NUMERIC_VALUES",
+                            "count": missing_count,
+                            "message": "Selected statistical columns contain missing numeric observations.",
+                        })
+                    if invalid_count:
+                        findings.append({
+                            "task_id": task_id,
+                            "code": "INVALID_NUMERIC_VALUES",
+                            "count": invalid_count,
+                            "message": "Selected statistical columns contain non-numeric or invalid observations.",
+                        })
+
+                if operation_id == "battery.cycle_metrics":
+                    incomplete = task_result.get("incomplete_cycle_count", 0)
+                    if isinstance(incomplete, int) and incomplete > 0:
+                        metrics["battery_incomplete_cycle_count"] += incomplete
+                        findings.append({
+                            "task_id": task_id,
+                            "code": "INCOMPLETE_BATTERY_CYCLES",
+                            "count": incomplete,
+                            "message": "One or more battery cycles lack valid charge/discharge endpoints.",
+                        })
+                    unknown_modes = task_result.get("unknown_mode_counts", {})
+                    if isinstance(unknown_modes, dict):
+                        unknown_count = sum(
+                            value for value in unknown_modes.values()
+                            if isinstance(value, int) and value > 0
+                        )
+                        metrics["battery_unknown_mode_row_count"] += unknown_count
+                        if unknown_count:
+                            findings.append({
+                                "task_id": task_id,
+                                "code": "UNMAPPED_BATTERY_MODES",
+                                "count": unknown_count,
+                                "message": "Battery rows contain mode labels not mapped to charge/discharge.",
+                            })
+
                 task_result_record = task_record.get("task_result", {})
                 task_failure = (
                     task_result_record.get("failure")
@@ -257,12 +334,18 @@ def run_batch_document(
                         "state": task_state,
                         "failure": task_failure,
                     })
+            issue_count = sum(
+                value for value in metrics.values() if isinstance(value, int)
+            )
             qc = {
                 "warning_count": len(warning_items),
                 "warnings": warning_items,
+                "issue_count": issue_count,
+                "metrics": metrics,
+                "findings": findings,
                 "task_failure_count": len(task_failures),
                 "task_failures": task_failures,
-                "attention_required": bool(warning_items) or bool(task_failures) or status != "succeeded",
+                "attention_required": bool(findings) or bool(task_failures) or status != "succeeded",
                 "task_states": task_state_details,
             }
             workflow_id = workflow_result.get("workflow_id")
@@ -272,6 +355,9 @@ def run_batch_document(
             qc = {
                 "warning_count": 0,
                 "warnings": [],
+                "issue_count": 0,
+                "metrics": {},
+                "findings": [],
                 "task_failure_count": 0,
                 "task_failures": [],
                 "attention_required": True,
@@ -319,6 +405,7 @@ def _build_summary(record: dict[str, Any], ordered_sample_ids: list[str]) -> dic
     counts = {state: sum(item["status"] == state for item in samples)
               for state in ("succeeded", "partial", "failed", "pending")}
     total_warning_count = sum((item.get("qc") or {}).get("warning_count", 0) for item in samples)
+    total_issue_count = sum((item.get("qc") or {}).get("issue_count", 0) for item in samples)
     if counts["failed"] == len(samples):
         status = "failed"
     elif counts["failed"] or counts["partial"] or counts["pending"]:
@@ -334,9 +421,10 @@ def _build_summary(record: dict[str, Any], ordered_sample_ids: list[str]) -> dic
         "sample_count": len(samples),
         "counts": counts,
         "total_warning_count": total_warning_count,
+        "total_issue_count": total_issue_count,
         "attention_sample_ids": [
             item["sample_id"] for item in samples
-            if item["status"] != "succeeded" or (item.get("qc") or {}).get("warning_count", 0) > 0
+            if item["status"] != "succeeded" or (item.get("qc") or {}).get("issue_count", 0) > 0
         ],
         "samples": samples,
         "batch_state_path": f"registry/batch_runs/{record['batch_run_id']}.json",
