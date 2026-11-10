@@ -268,7 +268,7 @@ def build_batch_file(
         raise FileExistsError(
             f"batch output temporary file already exists; inspect or remove it before retrying: {temporary_path}"
         )
-    if output_path.exists() and not overwrite:
+    if (output_path.exists() or output_path.is_symlink()) and not overwrite:
         raise FileExistsError(
             f"batch output already exists; choose another path or enable overwrite: {output_path}"
         )
