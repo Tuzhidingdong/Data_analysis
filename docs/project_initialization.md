@@ -119,3 +119,31 @@ manifest can include further explicit columns for per-sample inputs or
 parameters. Non-empty manifest cells override matching `--set` defaults.
 See `docs/batch_processing.md` for multimodal path checks and validation
 rules.
+
+
+## Inventory and map received files
+
+When the source folder contains many exports, use the mapping assistant before
+building a batch:
+
+```bash
+da-suggest-sample-mappings --project-root . \
+  --search-root data/original_received \
+  --manifest-csv metadata/sample_manifest.csv \
+  --target-column source_file
+```
+
+Review `metadata/mapping_suggestions.json`. For each correct candidate,
+set `selected_relative_path` to the chosen path and `confirmed` to
+`true`. Apply confirmed rows into a separate manifest:
+
+```bash
+da-apply-sample-mappings --project-root . \
+  --suggestions-json metadata/mapping_suggestions.json \
+  --output-manifest metadata/sample_manifest_confirmed.csv
+```
+
+The original sample manifest remains unchanged. Use the confirmed copy with
+`da-build-batch --manifest-csv metadata/sample_manifest_confirmed.csv`.
+Suggestions are name/path hints, not proof of sample identity; no candidate
+is applied without your explicit confirmation.
