@@ -68,6 +68,7 @@ def test_batch_review_rejects_unsafe_paths_and_run_id_mismatch(tmp_path: Path):
     summary = project / "metadata/other_summary.json"
     summary.write_text(
         json.dumps({
+            "schema_version": "1.0.0",
             "batch_run_id": "not-the-requested-id",
             "samples": [{"sample_id": "S1", "status": "succeeded", "qc": {}}],
         }),
