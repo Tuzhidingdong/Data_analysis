@@ -320,3 +320,23 @@ def test_mapping_audit_sidecar_cannot_overwrite_source_manifest(tmp_path: Path):
         )
     assert source_manifest.read_bytes() == before
     assert not (project / "metadata/confirmed.csv").exists()
+
+
+def test_recursive_mapping_inventory_excludes_its_own_outputs(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    result = generate_mapping_files(project, search_root=".")
+    inventory_path = project / result["inventory_output"]
+    records = [
+        json.loads(line)
+        for line in inventory_path.read_text(encoding="utf-8").splitlines()
+    ]
+    paths = {record["relative_path"] for record in records}
+    assert "metadata/sample_manifest.csv" not in paths
+    assert "metadata/inventory.jsonl" not in paths
+    assert "metadata/mapping_suggestions.json" not in paths
