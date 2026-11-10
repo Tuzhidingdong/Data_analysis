@@ -170,6 +170,7 @@ If every `source_file` value was already entered and reviewed in the original ma
 
 ```bash
 da-run-batch --project-root . --batch-json ./workflows/generated_batch.json --run-id first-batch
+da-review-batch --project-root . --run-id first-batch
 ```
 
 7. Inspect `data/derived/batches/first-batch/batch_summary.json` and linked sample workflow states. Correct failed inputs or mappings, regenerate the batch if the definition changes, and resume only with the unchanged generated batch definition:
