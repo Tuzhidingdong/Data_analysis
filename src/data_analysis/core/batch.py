@@ -1,0 +1,261 @@
+"""Run one shared workflow independently for a declared batch of samples.
+
+Batch orchestration is intentionally sequential in v1: each sample gets its own
+workflow run/state, so one failed sample does not prevent the others from running.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from data_analysis.core.workflow_cli import load_workflow_spec, run_workflow_document
+
+_SCHEMA_VERSION = "1.0.0"
+_TOKEN = re.compile(r"\$\{(sample_id|sample\.([A-Za-z_][A-Za-z0-9_]*))\}")
+_SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
+def _sample_run_id(batch_run_id: str, sample_id: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", sample_id).strip("-.") or "sample"
+    suffix = hashlib.sha256(sample_id.encode("utf-8")).hexdigest()[:8]
+    return f"{batch_run_id[:45]}-{slug[:35]}-{suffix}"
+
+
+def _render(value: Any, sample_id: str, variables: dict[str, Any]) -> Any:
+    if isinstance(value, dict):
+        return {key: _render(item, sample_id, variables) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_render(item, sample_id, variables) for item in value]
+    if not isinstance(value, str):
+        return value
+
+    def replace(match: re.Match[str]) -> str:
+        token, variable_name = match.group(1), match.group(2)
+        if token == "sample_id":
+            return sample_id
+        if variable_name not in variables:
+            raise ValueError(f"sample {sample_id!r} has no batch variable {variable_name!r}")
+        return str(variables[variable_name])
+
+    rendered = _TOKEN.sub(replace, value)
+    if "${sample." in rendered or "${sample_id}" in rendered:
+        raise ValueError(f"sample {sample_id!r}: malformed or unresolved batch template token in {value!r}")
+    return rendered
+
+
+def _prepare_batch(document: dict[str, Any]) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
+    if not isinstance(document, dict):
+        raise ValueError("batch spec root must be a JSON object")
+    if document.get("schema_version") != _SCHEMA_VERSION:
+        raise ValueError(f"batch spec schema_version must be {_SCHEMA_VERSION}")
+    batch_id = document.get("batch_id")
+    if not isinstance(batch_id, str) or not batch_id.strip():
+        raise ValueError("batch spec requires a non-empty batch_id")
+    template = document.get("workflow")
+    if not isinstance(template, dict):
+        raise ValueError("batch spec requires a workflow object")
+    samples = document.get("samples")
+    if not isinstance(samples, list) or not samples:
+        raise ValueError("batch spec samples must be a non-empty array")
+
+    prepared: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, item in enumerate(samples):
+        if not isinstance(item, dict):
+            raise ValueError(f"samples[{index}] must be an object")
+        sample_id = item.get("sample_id")
+        if not isinstance(sample_id, str) or not sample_id.strip():
+            raise ValueError(f"samples[{index}] requires a non-empty sample_id")
+        sample_id = sample_id.strip()
+        if sample_id in seen:
+            raise ValueError(f"duplicate sample_id: {sample_id}")
+        seen.add(sample_id)
+        variables = item.get("variables", {})
+        if not isinstance(variables, dict):
+            raise ValueError(f"samples[{index}].variables must be an object")
+        for key, value in variables.items():
+            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+                raise ValueError(f"samples[{index}] has invalid variable name: {key!r}")
+            if value is None or isinstance(value, (dict, list)):
+                raise ValueError(f"samples[{index}].variables values must be non-null scalar values")
+            if not isinstance(value, (str, int, float, bool)):
+                raise ValueError(f"samples[{index}].variables[{key!r}] is not a supported scalar")
+        workflow_document = _render(template, sample_id, variables)
+        if not isinstance(workflow_document, dict):
+            raise ValueError("rendered workflow must be a JSON object")
+        # Validate the complete rendered workflow before starting any sample.
+        load_workflow_spec(workflow_document)
+        prepared.append({
+            "sample_id": sample_id,
+            "variables": variables,
+            "workflow_document": workflow_document,
+            "sample_run_id": _sample_run_id("__BATCH_RUN_ID__", sample_id),
+        })
+    return batch_id, template, prepared
+
+
+def _summary_record(sample: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "sample_id": sample["sample_id"],
+        "sample_run_id": sample["sample_run_id"],
+        "status": sample["status"],
+        "workflow_id": sample.get("workflow_id"),
+        "task_summary": sample.get("task_summary"),
+        "workflow_state_path": sample.get("workflow_state_path"),
+        "failure": sample.get("failure"),
+    }
+
+
+def run_batch_document(
+    project_root: str | Path,
+    batch_document: dict[str, Any],
+    batch_run_id: str,
+    *,
+    resume: bool = False,
+) -> dict[str, Any]:
+    root = Path(project_root).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    if not isinstance(batch_run_id, str) or not _SAFE_ID.fullmatch(batch_run_id):
+        raise ValueError("batch_run_id must use 1-100 safe filename characters")
+
+    batch_id, _, prepared = _prepare_batch(batch_document)
+    # The batch spec fingerprint includes the complete workflow template and sample map.
+    spec_hash = hashlib.sha256(_canonical(batch_document).encode("utf-8")).hexdigest()
+    state_dir = root / "registry" / "batch_runs"
+    state_path = state_dir / f"{batch_run_id}.json"
+    summary_path = root / "data" / "derived" / "batches" / batch_run_id / "batch_summary.json"
+
+    if resume:
+        if not state_path.is_file():
+            raise FileNotFoundError(f"no prior batch state to resume: {state_path}")
+        record = json.loads(state_path.read_text(encoding="utf-8"))
+        if record.get("schema_version") != _SCHEMA_VERSION:
+            raise ValueError("unsupported batch state schema version")
+        if record.get("batch_id") != batch_id or record.get("batch_spec_sha256") != spec_hash:
+            raise ValueError("batch spec changed; use a new batch_run_id instead of resuming")
+    else:
+        if state_path.exists():
+            raise FileExistsError(f"batch state already exists; use resume=True or a new run ID: {state_path}")
+        record = {
+            "schema_version": _SCHEMA_VERSION,
+            "batch_id": batch_id,
+            "batch_run_id": batch_run_id,
+            "batch_spec_sha256": spec_hash,
+            "created_at": _now(),
+            "samples": {},
+        }
+        _write_json(state_path, record)
+
+    sample_records: dict[str, dict[str, Any]] = record.setdefault("samples", {})
+    state_dir.mkdir(parents=True, exist_ok=True)
+
+    for item in prepared:
+        sample_id = item["sample_id"]
+        child_run_id = item["sample_run_id"].replace("__BATCH_RUN_ID__", batch_run_id[:45])
+        child_state = root / "registry" / "workflow_runs" / f"{child_run_id}.json"
+        previous = sample_records.get(sample_id, {})
+        started = _now()
+        failure = None
+        workflow_result = None
+        try:
+            workflow_result = run_workflow_document(
+                root,
+                item["workflow_document"],
+                child_run_id,
+                resume=child_state.is_file(),
+            )
+            workflow_summary = workflow_result.get("summary", {})
+            status = workflow_summary.get("status", "failed")
+            if status not in {"succeeded", "partial", "failed"}:
+                status = "failed"
+            task_summary = {
+                "status": workflow_summary.get("status"),
+                "task_count": workflow_summary.get("task_count"),
+                "succeeded": workflow_summary.get("succeeded"),
+                "partial": workflow_summary.get("partial"),
+                "failed": workflow_summary.get("failed"),
+                "skipped": workflow_summary.get("skipped"),
+            }
+            workflow_id = workflow_result.get("workflow_id")
+        except Exception as exc:
+            status = "failed"
+            task_summary = None
+            workflow_id = item["workflow_document"].get("workflow_id")
+            failure = {"exception_type": type(exc).__name__, "message": str(exc)}
+
+        attempt = {
+            "started_at": started,
+            "finished_at": _now(),
+            "status": status,
+            "failure": failure,
+        }
+        attempts = list(previous.get("attempts", []))
+        attempts.append(attempt)
+        sample_records[sample_id] = {
+            "sample_id": sample_id,
+            "sample_run_id": child_run_id,
+            "status": status,
+            "workflow_id": workflow_id,
+            "task_summary": task_summary,
+            "workflow_state_path": (
+                child_state.relative_to(root).as_posix() if child_state.exists() else None
+            ),
+            "failure": failure,
+            "attempts": attempts,
+        }
+        record["updated_at"] = _now()
+        _write_json(state_path, record)
+        report = _build_summary(record, [entry["sample_id"] for entry in prepared])
+        _write_json(summary_path, report)
+
+    return _build_summary(record, [entry["sample_id"] for entry in prepared])
+
+
+def _build_summary(record: dict[str, Any], ordered_sample_ids: list[str]) -> dict[str, Any]:
+    samples = [
+        _summary_record(record.get("samples", {}).get(sample_id, {
+            "sample_id": sample_id, "sample_run_id": None, "status": "pending"
+        }))
+        for sample_id in ordered_sample_ids
+    ]
+    counts = {state: sum(item["status"] == state for item in samples)
+              for state in ("succeeded", "partial", "failed", "pending")}
+    if counts["failed"] == len(samples):
+        status = "failed"
+    elif counts["failed"] or counts["partial"] or counts["pending"]:
+        status = "partial"
+    else:
+        status = "succeeded"
+    return {
+        "schema_version": _SCHEMA_VERSION,
+        "batch_id": record["batch_id"],
+        "batch_run_id": record["batch_run_id"],
+        "batch_spec_sha256": record["batch_spec_sha256"],
+        "status": status,
+        "sample_count": len(samples),
+        "counts": counts,
+        "samples": samples,
+        "batch_state_path": f"registry/batch_runs/{record['batch_run_id']}.json",
+    }
