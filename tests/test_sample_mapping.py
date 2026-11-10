@@ -264,3 +264,28 @@ def test_mapping_apply_rejects_file_changed_after_inventory(tmp_path: Path):
     with pytest.raises(ValueError, match="changed after inventory"):
         apply_confirmed_mappings(project, report_path)
     assert not (project / "metadata/sample_manifest_confirmed.csv").exists()
+
+
+def test_mapping_apply_rejects_manifest_changed_after_suggestions(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    generate_mapping_files(project)
+    report_path = project / "metadata/mapping_suggestions.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    item = report["samples"][0]
+    item["selected_relative_path"] = item["candidates"][0]["relative_path"]
+    item["confirmed"] = True
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8") + "DEMO-02,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="sample manifest changed after mapping suggestions"):
+        apply_confirmed_mappings(project, report_path)
+    assert not (project / "metadata/sample_manifest_confirmed.csv").exists()
