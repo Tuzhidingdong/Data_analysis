@@ -206,7 +206,7 @@ The default output is `workflows/generated_batch.json`. Run it with:
 
 ```bash
 da-run-batch --project-root ./research_project \
-  --batch-json ./workflows/generated_batch.json \
+  --batch-json ./research_project/workflows/generated_batch.json \
   --run-id zinc-series-001
 ```
 
@@ -268,8 +268,10 @@ da-suggest-sample-mappings --project-root ./research_project \
 ```
 
 The command writes `metadata/inventory.jsonl` and
-`metadata/mapping_suggestions.json`. It compares explicit `sample_id` and
-optional `sample_name` values against filename/path tokens. Candidates
+`metadata/mapping_suggestions.json`. By default it computes SHA-256 hashes
+for exact-duplicate tracking; add `--no-hash` to avoid reading every byte of
+large files when you only need a first-pass index. It compares explicit
+`sample_id` and optional `sample_name` values against filename/path tokens. Candidates
 include the matched path, detected format, hash, score and the reason for the
 match. Exact filename-stem matches rank above token matches. This is lexical
 assistance only; it does not inspect scientific content or prove that a file
