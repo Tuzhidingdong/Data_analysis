@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from data_analysis.inventory import inventory_directory, write_jsonl
+from data_analysis.inventory import inventory_directory
 
 _SCHEMA_VERSION = "1.0.0"
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -26,18 +26,6 @@ def _tokens(value: str) -> list[str]:
 
 def _normal(value: str) -> str:
     return "".join(_tokens(value))
-
-
-def _write_json(path: Path, payload: dict[str, Any], *, overwrite: bool) -> None:
-    if path.exists() and not overwrite:
-        raise FileExistsError(f"refusing to overwrite existing output: {path}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
 
 
 def _candidate_score(sample_id: str, sample_name: str, relative_path: str) -> tuple[float, list[str]]:
