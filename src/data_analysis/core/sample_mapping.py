@@ -17,7 +17,6 @@ from data_analysis.inventory import inventory_directory
 
 _SCHEMA_VERSION = "1.0.0"
 _TOKEN = re.compile(r"[a-z0-9]+")
-_PATH_COLUMNS = {"source_file"}
 
 
 def _tokens(value: str) -> list[str]:
@@ -477,7 +476,7 @@ def apply_confirmed_mappings(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
     with temporary.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\\n")
+        writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     temporary.replace(output_path)
@@ -508,3 +507,7 @@ def apply_main() -> int:
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
