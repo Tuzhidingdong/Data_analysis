@@ -157,6 +157,54 @@ battery mode labels and numeric columns to match the actual study before use.
 The XRD example leaves the axis kind as unknown; set it to `two_theta` and
 supply the correct wavelength only when the source axis and radiation are known.
 
+A matching sample metadata template is provided at
+`examples/batches/multimodal_sample_manifest_template.csv`. It declares
+every `${sample.*}` variable used by the multimodal workflow. Copy both
+templates into the project and edit one manifest row per sample:
+
+```powershell
+Copy-Item .\examples\batches\multimodal_sample_batch.json .\research_project\workflows\multimodal_template.json
+Copy-Item .\examples\batches\multimodal_sample_manifest_template.csv .\research_project\metadata\multimodal_manifest.csv
+```
+
+Replace every placeholder path, column name, unit, label and sample/condition/
+replicate ID with confirmed values. The `measurement_table` column is a
+project-relative path but does not end in `_file` or `_path`, so pass
+`--path-column measurement_table` when building the batch. CSV values are
+strings; cast numeric variables explicitly, e.g.
+`--cast xrd_min_prominence=float`.
+
+When file-to-sample assignments are not already known, generate one mapping
+report per modality using `--target-column` (for example `xrd_file`,
+`xdi_file`, `eis_file` and `battery_steps_file`). Use distinct
+`--inventory-output` and `--suggestions-output` paths for each report.
+Filter by `--format-id` when the file format is known, then review and apply
+each report to the previous confirmed manifest so that earlier modality
+assignments are preserved. EIS, battery-step and measurement CSVs may share
+the same generic format; the tool cannot determine their experimental role
+from the extension. Resolve those candidates from instrument context and
+file contents, and confirm the mapping yourself.
+
+After every required modality path and setting is explicitly filled, build
+and run the batch:
+
+```bash
+da-build-batch --project-root ./research_project \
+  --workflow-json ./workflows/multimodal_template.json \
+  --manifest-csv metadata/multimodal_manifest_confirmed.csv \
+  --path-column measurement_table \
+  --cast xrd_min_prominence=float \
+  --batch-id zinc-multimodal-001
+da-run-batch --project-root ./research_project \
+  --batch-json ./research_project/workflows/generated_batch.json \
+  --run-id zinc-multimodal-001
+```
+
+The template is intentionally strict: every sample in one batch must provide
+the inputs required by the shared workflow. Split samples with different
+measurement availability into separate batches rather than creating guessed
+or empty placeholder files.
+
 Install only the dependencies needed by the selected operations. The example
 above does not invoke EIS plotting or fitting, so the base `.[dev]` extra is
 sufficient. Add `.[eis]` when using `eis.plot` or `eis.equivalent_circuit_fit`.
