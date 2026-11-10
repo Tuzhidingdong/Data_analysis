@@ -155,3 +155,29 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
     assert stale[0]["hash_matches"] is False
     assert rows[0]["attention_required"] == "True"
     assert int(rows[0]["output_integrity_issue_count"]) >= 1
+
+
+def test_batch_review_flags_missing_task_outputs_without_rehashing(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    batch = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+    summary = run_batch_document(project, batch, "review-missing-output")
+    sample = summary["samples"][0]
+    state_path = project / sample["workflow_state_path"]
+    workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+    outputs = workflow_state["tasks"]["evidence-package"]["outputs"]
+    assert outputs
+    missing_path = project / outputs[0]["path"]
+    missing_path.unlink()
+
+    result = build_batch_review(project, "review-missing-output")
+    assert sample["sample_id"] in result["attention_sample_ids"]
+    with (project / result["csv_report"]).open(
+        "r", encoding="utf-8", newline=""
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    sample_row = next(row for row in rows if row["sample_id"] == sample["sample_id"])
+    assert sample_row["attention_required"] == "True"
+    assert int(sample_row["output_integrity_issue_count"]) >= 1
+    assert sample_row["task_outputs_json"]
