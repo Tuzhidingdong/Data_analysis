@@ -23,7 +23,12 @@ def _inside_project(root: Path, value: str | Path, label: str) -> Path:
     return resolved
 
 
-def _review_record(sample: dict[str, Any], project_root: Path) -> dict[str, Any]:
+def _review_record(
+    sample: dict[str, Any],
+    project_root: Path,
+    *,
+    verify_output_hashes: bool,
+) -> dict[str, Any]:
     qc = sample.get("qc") if isinstance(sample.get("qc"), dict) else {}
     status = sample.get("status", "unknown")
     issue_count = int(qc.get("issue_count", 0) or 0)
@@ -68,8 +73,12 @@ def _review_record(sample: dict[str, Any], project_root: Path) -> dict[str, Any]
                                     project_root, output["path"], "workflow output"
                                 )
                                 exists = output_path.is_file()
-                                actual_hash = sha256_file(output_path) if exists else None
                                 expected_hash = output.get("sha256")
+                                actual_hash = (
+                                    sha256_file(output_path)
+                                    if exists and verify_output_hashes
+                                    else None
+                                )
                                 task_outputs.append({
                                     "task_id": str(task_id),
                                     "task_state": task_record.get("state"),
@@ -77,9 +86,12 @@ def _review_record(sample: dict[str, Any], project_root: Path) -> dict[str, Any]
                                     "path": output_path.relative_to(project_root).as_posix(),
                                     "sha256": expected_hash,
                                     "exists": exists,
+                                    "hash_verified": bool(
+                                        verify_output_hashes and expected_hash is not None and exists
+                                    ),
                                     "hash_matches": (
                                         actual_hash == expected_hash
-                                        if expected_hash is not None and exists
+                                        if expected_hash is not None and exists and verify_output_hashes
                                         else None
                                     ),
                                 })
@@ -188,6 +200,7 @@ def build_batch_review(
     summary_json: str | Path | None = None,
     output_dir: str | Path = "results/reports",
     output_format: str = "both",
+    verify_output_hashes: bool = False,
     overwrite: bool = False,
 ) -> dict[str, Any]:
     root = Path(project_root).expanduser().resolve()
@@ -222,7 +235,7 @@ def build_batch_review(
         raise ValueError("batch summary contains no sample records")
 
     records = [
-        _review_record(item, root)
+        _review_record(item, root, verify_output_hashes=verify_output_hashes)
         for item in summary["samples"]
         if isinstance(item, dict)
     ]
@@ -305,6 +318,7 @@ def build_batch_review(
         "csv_report": csv_path.relative_to(root).as_posix() if csv_path in requested else None,
         "source_batch_summary": summary_path.relative_to(root).as_posix(),
         "source_batch_summary_sha256": source_hash,
+        "output_hash_verification_enabled": verify_output_hashes,
     }
 
 
@@ -315,6 +329,11 @@ def main() -> int:
     parser.add_argument("--summary-json", type=Path)
     parser.add_argument("--output-dir", default="results/reports")
     parser.add_argument("--format", choices=("both", "markdown", "csv"), default="both")
+    parser.add_argument(
+        "--verify-output-hashes",
+        action="store_true",
+        help="rehash every task output file; may take time for large data products",
+    )
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     result = build_batch_review(
@@ -323,6 +342,7 @@ def main() -> int:
         summary_json=args.summary_json,
         output_dir=args.output_dir,
         output_format=args.format,
+        verify_output_hashes=args.verify_output_hashes,
         overwrite=args.overwrite,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
