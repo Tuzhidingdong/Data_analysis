@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "batch_id": "tabular-sample-intake",
+  "description": "Apply the same conservative delimited-table parser independently to each sample.",
+  "workflow": {
+    "schema_version": "1.0.0",
+    "workflow_id": "parse-tabular-sample",
+    "tasks": [
+      {
+        "task_id": "parse-table",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.delimited-table",
+          "source": "${sample.source_file}",
+          "source_artifact_id": "${sample_id}"
+        }
+      }
+    ]
+  },
+  "samples": [
+    {
+      "sample_id": "Zn-001",
+      "variables": {
+        "source_file": "data/original_received/Zn-001.csv"
+      }
+    },
+    {
+      "sample_id": "Zn-002",
+      "variables": {
+        "source_file": "data/original_received/Zn-002.csv"
+      }
+    },
+    {
+      "sample_id": "Zn-003",
+      "variables": {
+        "source_file": "data/original_received/Zn-003.csv"
+      }
+    }
+  ]
+}
