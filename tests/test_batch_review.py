@@ -90,6 +90,7 @@ def test_batch_review_exposes_verified_task_output_paths(tmp_path: Path):
     run_batch_document(project, batch, "review-outputs")
 
     result = build_batch_review(project, "review-outputs")
+    assert result["output_hash_verification_enabled"] is False
     markdown = (project / result["markdown_report"]).read_text(encoding="utf-8")
     assert "Generated task outputs" in markdown
     assert "evidence-package" in markdown
@@ -102,6 +103,24 @@ def test_batch_review_exposes_verified_task_output_paths(tmp_path: Path):
         evidence = [item for item in outputs if item["task_id"] == "evidence-package"]
         assert evidence
         assert all(item["exists"] for item in evidence)
+        assert all(item["hash_matches"] is None for item in evidence)
+        assert all(item["hash_verified"] is False for item in evidence)
+
+    verified = build_batch_review(
+        project,
+        "review-outputs",
+        output_dir="results/reports/verified",
+        verify_output_hashes=True,
+    )
+    assert verified["output_hash_verification_enabled"] is True
+    with (project / verified["csv_report"]).open(
+        "r", encoding="utf-8", newline=""
+    ) as stream:
+        verified_rows = list(csv.DictReader(stream))
+    for row in verified_rows:
+        outputs = json.loads(row["task_outputs_json"])
+        evidence = [item for item in outputs if item["task_id"] == "evidence-package"]
+        assert evidence
         assert all(item["hash_matches"] is True for item in evidence)
 
 
@@ -119,7 +138,9 @@ def test_batch_review_flags_output_changed_after_batch_completion(tmp_path: Path
     output_path = project / evidence_outputs[0]["path"]
     output_path.write_text(output_path.read_text(encoding="utf-8") + "changed\n", encoding="utf-8")
 
-    result = build_batch_review(project, "review-stale-output")
+    result = build_batch_review(
+        project, "review-stale-output", verify_output_hashes=True
+    )
     with (project / result["csv_report"]).open(
         "r", encoding="utf-8", newline=""
     ) as stream:
