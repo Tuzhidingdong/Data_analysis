@@ -159,6 +159,10 @@ def build_mapping_suggestions(
         enriched["relative_path"] = (
             Path(search_relative) / record["relative_path"]
         ).as_posix()
+        if record.get("canonical_relative_path"):
+            enriched["canonical_relative_path"] = (
+                Path(search_relative) / record["canonical_relative_path"]
+            ).as_posix()
         inventory_records.append(enriched)
 
     for sample in samples:
