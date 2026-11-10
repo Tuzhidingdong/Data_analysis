@@ -315,33 +315,35 @@ da-suggest-sample-mappings --project-root ./research_project \
   --target-column source_file
 ```
 
-The command writes `metadata/inventory.jsonl` and
-`metadata/mapping_suggestions.json`. By default it computes SHA-256 hashes
-for exact-duplicate tracking; add `--no-hash` to avoid reading every byte of
+The command writes three files: `metadata/inventory.jsonl`,
+`metadata/mapping_suggestions.json` and an editable
+`metadata/mapping_review.csv`. By default it computes SHA-256 hashes for
+exact-duplicate tracking; add `--no-hash` to avoid reading every byte of
 large files when you only need a first-pass index. It compares explicit
-`sample_id` and optional `sample_name` values against filename/path tokens. Candidates
-include the matched path, detected format, hash, score and the reason for the
-match. Exact filename-stem matches rank above token matches. This is lexical
+`sample_id` and optional `sample_name` values against filename/path tokens.
+Candidates include the matched path, detected format, hash, score and match
+reason. Exact filename-stem matches rank above token matches. This is lexical
 assistance only; it does not inspect scientific content or prove that a file
 belongs to a sample.
 
-Open the JSON report and, for each correct candidate, set both fields:
-
-```json
-{
-  "selected_relative_path": "data/original_received/DEMO-01.csv",
-  "confirmed": true
-}
-```
-
-Keep `confirmed=false` for uncertain rows. Then apply only those explicit
-confirmations to a **new** manifest file:
+Open `mapping_review.csv` in Excel or another spreadsheet application. Each
+candidate is a separate row. For the correct row, set both `selected` and
+`confirmed` to `true`; leave all other rows as `false`. Then apply only
+those explicit confirmations to a **new** manifest file:
 
 ```bash
 da-apply-sample-mappings --project-root ./research_project \
   --suggestions-json metadata/mapping_suggestions.json \
+  --confirmations-csv metadata/mapping_review.csv \
   --output-manifest metadata/sample_manifest_confirmed.csv
 ```
+
+The applier checks that every selected path was listed for that sample in the
+JSON report, is still present inside the project, and has not changed since
+inventory when a candidate hash is available. It also rejects a source
+manifest changed after suggestion generation. JSON can still be edited
+directly by setting `selected_relative_path` and `confirmed=true`, but the
+CSV review sheet is easier to inspect and edit in bulk.
 
 The command accepts only a path listed among that sample's candidates, checks
 that the file still exists inside the project, and refuses to overwrite the
