@@ -181,3 +181,22 @@ def test_manifest_builder_never_overwrites_source_inputs(tmp_path: Path):
             batch_id="blocked-overwrite",
             overwrite=True,
         )
+
+
+
+def test_manifest_sample_identity_is_never_derived_from_source_filename(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file,condition_id,replicate_id\\n"
+        "researcher-label-A,data/original_received/DEMO-03.csv,cycled,R7\\n",
+        encoding="utf-8",
+    )
+    document = build_batch_document(
+        project, "workflows/demo_batch.json", batch_id="explicit-identity"
+    )
+    sample = document["samples"][0]
+    assert sample["sample_id"] == "researcher-label-A"
+    assert sample["variables"]["source_file"] == "data/original_received/DEMO-03.csv"
+    assert sample["variables"]["condition_id"] == "cycled"
+    assert sample["variables"]["replicate_id"] == "R7"
