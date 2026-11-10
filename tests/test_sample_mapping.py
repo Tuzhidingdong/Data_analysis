@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from data_analysis.core.sample_mapping import (
+    apply_confirmed_mappings,
     build_mapping_suggestions,
     generate_mapping_files,
 )
@@ -138,3 +139,79 @@ def test_mapping_suggestions_reject_search_root_outside_project(tmp_path: Path):
     outside.mkdir()
     with pytest.raises(ValueError, match="search_root must remain inside"):
         build_mapping_suggestions(project, search_root=outside)
+
+
+
+def test_human_confirmation_applies_to_new_manifest_and_batch(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    source_manifest = project / "metadata/sample_manifest.csv"
+    source_manifest.write_text(
+        "sample_id,sample_name,condition_id,replicate_id,source_file\\n"
+        "DEMO-01,Synthetic sample 01,synthetic-series,R1,\\n"
+        "DEMO-02,Synthetic sample 02,synthetic-series,R2,\\n"
+        "DEMO-03,Synthetic sample 03,synthetic-series,R3,\\n",
+        encoding="utf-8",
+    )
+    original_bytes = source_manifest.read_bytes()
+    generate_mapping_files(project)
+
+    report_path = project / "metadata/mapping_suggestions.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    for sample in report["samples"]:
+        assert sample["status"] == "review_required"
+        sample["selected_relative_path"] = sample["candidates"][0]["relative_path"]
+        sample["confirmed"] = True
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    applied = apply_confirmed_mappings(
+        project,
+        report_path,
+        output_manifest="metadata/confirmed_sample_manifest.csv",
+    )
+    assert applied["applied_count"] == 3
+    assert applied["source_manifest_unchanged"] is True
+    assert source_manifest.read_bytes() == original_bytes
+
+    confirmed = project / "metadata/confirmed_sample_manifest.csv"
+    with confirmed.open("r", encoding="utf-8", newline="") as stream:
+        rows = list(__import__("csv").DictReader(stream))
+    assert [row["source_file"] for row in rows] == [
+        "data/original_received/DEMO-01.csv",
+        "data/original_received/DEMO-02.csv",
+        "data/original_received/DEMO-03.csv",
+    ]
+
+    batch = build_batch_document(
+        project,
+        "workflows/demo_batch.json",
+        batch_id="human-confirmed-demo",
+        manifest_csv="metadata/confirmed_sample_manifest.csv",
+    )
+    result = run_batch_document(project, batch, "human-confirmed-demo")
+    assert result["status"] == "succeeded"
+    assert result["counts"]["succeeded"] == 3
+    assert result["attention_sample_ids"] == ["DEMO-02"]
+
+
+def test_mapping_apply_requires_explicit_confirmation_and_listed_candidate(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\\n"
+        "DEMO-01,\\n",
+        encoding="utf-8",
+    )
+    generate_mapping_files(project)
+    report_path = project / "metadata/mapping_suggestions.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    with pytest.raises(ValueError, match="no human-confirmed mappings"):
+        apply_confirmed_mappings(project, report_path)
+
+    item = report["samples"][0]
+    item["confirmed"] = True
+    item["selected_relative_path"] = "data/original_received/not-a-candidate.csv"
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(ValueError, match="select one of its listed candidates"):
+        apply_confirmed_mappings(project, report_path)
+    assert not (project / "metadata/sample_manifest_confirmed.csv").exists()
