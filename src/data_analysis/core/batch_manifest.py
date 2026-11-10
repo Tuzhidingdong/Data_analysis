@@ -195,7 +195,11 @@ def build_batch_document(
                 )
                 if not looks_like_path:
                     continue
-                candidate = Path(str(value)).expanduser()
+                if not isinstance(value, str):
+                    raise ValueError(
+                        f"sample {sample_id!r} path variable {key!r} must remain a string"
+                    )
+                candidate = Path(value).expanduser()
                 if candidate.is_absolute():
                     raise ValueError(
                         f"sample {sample_id!r} path variable {key!r} must be project-relative"
