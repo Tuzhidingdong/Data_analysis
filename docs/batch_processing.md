@@ -185,3 +185,57 @@ parse → grouped statistics → evidence workflow over three samples. It
 intentionally includes one missing capacity observation in `DEMO-02`, so
 the expected result is a successful batch with a QC attention flag for that
 sample. See the fixture README for the exact command and output locations.
+
+
+## Generate a batch from the sample manifest
+
+When a project has many samples, do not hand-copy sample objects into a batch
+JSON file. Keep sample identity and source-file mapping in
+`metadata/sample_manifest.csv`, then use `da-build-batch` to render the
+declared rows against an explicit workflow template:
+
+```bash
+da-build-batch --project-root ./research_project \
+  --workflow-json ./workflows/batch_template.json \
+  --batch-id zinc-series-001 \
+  --set value_column=capacity_mAh \
+  --set group_column=condition
+```
+
+The default output is `workflows/generated_batch.json`. Run it with:
+
+```bash
+da-run-batch --project-root ./research_project \
+  --batch-json ./workflows/generated_batch.json \
+  --run-id zinc-series-001
+```
+
+The builder reads the manifest's `sample_id` as the exact sample identity.
+Every other non-empty column becomes a variable with the same name:
+`source_file`, `condition_id`, `replicate_id`, `sample_name`, and any
+researcher-added columns. It does not match filenames to sample IDs or infer
+conditions and replicates. Workflow placeholders must match these column
+names exactly, for example `${sample.source_file}` or
+`${sample.condition_id}`.
+
+Use `--set KEY=VALUE` for shared defaults when a manifest cell is empty or
+the column is absent. Explicit non-empty values in the manifest take
+precedence. Add a custom column when a parameter or input differs by sample.
+For example, a multimodal manifest can declare `xrd_file`, `xas_file` and
+`eis_file`; those values can be referenced as
+`${sample.xrd_file}`, `${sample.xas_file}` and
+`${sample.eis_file}`.
+
+By default, `source_file` and columns ending in `_file` or `_path` are
+checked as project-relative file paths: the file must exist and resolve
+inside the project root. Use `--path-column NAME` for additional path-valued
+columns such as a column named `xrd_source`. Workflow placeholders, task
+configuration and DAG dependencies are validated for every sample before
+the batch file is written. Existing output files are not overwritten unless
+`--overwrite` is explicitly supplied; the source workflow and manifest can
+never be selected as the output.
+
+The builder is a configuration convenience, not a scientific mapper. It
+cannot decide which files belong to a sample, select numerical columns,
+choose units, determine replicate independence, or fill instrument-specific
+parameters. Researchers must enter and review those mappings explicitly.
