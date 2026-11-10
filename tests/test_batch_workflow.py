@@ -133,3 +133,60 @@ def test_batch_summary_includes_task_level_failure_reason(tmp_path: Path):
     assert failed["qc"]["task_failure_count"] == 1
     failure = failed["qc"]["task_failures"][0]["failure"]
     assert failure["exception_type"] == "LookupError"
+
+
+def test_batch_runs_parse_statistics_and_evidence_for_each_sample(tmp_path: Path):
+    project = tmp_path / "project"
+    spec = _batch_spec()
+    spec["workflow"]["tasks"].extend([
+        {
+            "task_id": "statistics",
+            "handler_id": "analysis.run",
+            "depends_on": ["parse-table"],
+            "config": {
+                "operation_id": "statistics.descriptive",
+                "source_from": {"task_id": "parse-table", "relative_path": "table.csv"},
+                "parameters": {
+                    "value_columns": ["${sample.value_column}"],
+                    "group_columns": ["${sample.group_column}"],
+                },
+            },
+        },
+        {
+            "task_id": "evidence",
+            "handler_id": "analysis.run",
+            "depends_on": ["statistics"],
+            "config": {
+                "operation_id": "evidence.package",
+                "question": "Summarize the sample's measured values.",
+                "reports": {
+                    "statistics_reports": [
+                        {"task_id": "statistics", "relative_path": "statistics_summary.json"}
+                    ]
+                },
+            },
+        },
+    ])
+    for sample, base in zip(spec["samples"], (0, 10, 20)):
+        sample["variables"]["value_column"] = "capacity_mAh"
+        sample["variables"]["group_column"] = "condition"
+        source = project / sample["variables"]["source_path"]
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(
+            f"condition,capacity_mAh\\npristine,{base + 1}\\ncycled,{base + 2}\\n",
+            encoding="utf-8",
+        )
+
+    result = run_batch_document(project, spec, "batch-analysis-001")
+
+    assert result["status"] == "succeeded"
+    assert result["counts"]["succeeded"] == 3
+    for sample in result["samples"]:
+        state_path = project / sample["workflow_state_path"]
+        workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+        assert workflow_state["summary"]["status"] == "succeeded"
+        assert set(workflow_state["tasks"]) == {"parse-table", "statistics", "evidence"}
+        evidence_outputs = workflow_state["tasks"]["evidence"]["outputs"]
+        evidence_path = project / evidence_outputs[0]["path"]
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        assert evidence["statistics_reports"]
