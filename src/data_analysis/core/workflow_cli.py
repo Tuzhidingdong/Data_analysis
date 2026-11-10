@@ -283,9 +283,12 @@ def _analysis_run(context: TaskContext, config: dict[str, Any]) -> dict[str, Any
         report.setdefault("source_artifact_id", source_artifact_id)
     return report
 
-def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
-    spec_path = Path(path).expanduser().resolve()
-    document = json.loads(spec_path.read_text(encoding="utf-8"))
+def load_workflow_spec(source: str | Path | dict[str, Any]) -> tuple[str, list[WorkflowTask]]:
+    if isinstance(source, dict):
+        document = source
+    else:
+        spec_path = Path(source).expanduser().resolve()
+        document = json.loads(spec_path.read_text(encoding="utf-8"))
     if not isinstance(document, dict):
         raise ValueError("workflow spec root must be a JSON object")
     if document.get("schema_version") != "1.0.0":
@@ -404,14 +407,14 @@ def load_workflow_spec(path: str | Path) -> tuple[str, list[WorkflowTask]]:
     return workflow_id, tasks
 
 
-def run_workflow_spec(
+def run_workflow_document(
     project_root: str | Path,
-    workflow_json: str | Path,
+    workflow_document: dict[str, Any],
     run_id: str,
     *,
     resume: bool = False,
 ) -> dict[str, Any]:
-    workflow_id, tasks = load_workflow_spec(workflow_json)
+    workflow_id, tasks = load_workflow_spec(workflow_document)
     root = Path(project_root).expanduser().resolve()
     # Include every manifest-referenced report in the task fingerprint. Otherwise
     # a changed report could incorrectly reuse a prior cross-modal result.
@@ -453,6 +456,20 @@ def run_workflow_spec(
         handlers={"adapter.parse": _adapter_parse, "analysis.run": _analysis_run},
     )
     return engine.execute(workflow_id, run_id, expanded_tasks, resume=resume)
+
+
+def run_workflow_spec(
+    project_root: str | Path,
+    workflow_json: str | Path,
+    run_id: str,
+    *,
+    resume: bool = False,
+) -> dict[str, Any]:
+    workflow_path = Path(workflow_json).expanduser().resolve()
+    document = json.loads(workflow_path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise ValueError("workflow spec root must be a JSON object")
+    return run_workflow_document(project_root, document, run_id, resume=resume)
 
 
 def main() -> int:
