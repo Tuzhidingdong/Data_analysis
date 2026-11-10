@@ -166,3 +166,6 @@ review.
 
 The audit sidecar also records the hash of the editable review CSV when that
 mode is used, so the exact researcher confirmation sheet can be traced later.
+
+The audit sidecar also records the edited `mapping_review.csv` hash, so
+the human confirmation sheet can be traced to the resulting manifest.
