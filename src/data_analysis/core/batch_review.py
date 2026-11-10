@@ -150,6 +150,28 @@ def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], sou
             f"{'yes' if item['attention_required'] else 'no'} | "
             f"{item['issue_count']} | {item['warning_count']} | {item['task_failure_count']} |"
         )
+    lines.extend(["", "## Generated outputs", ""])
+    output_count = 0
+    for item in records:
+        for output in item["task_outputs"]:
+            output_count += 1
+            if output.get("hash_verified"):
+                hash_status = "match" if output.get("hash_matches") else "MISMATCH"
+            else:
+                hash_status = "not checked"
+            lines.append(
+                f"- `{item['sample_id']}` / `{output.get('task_id', 'unknown')}`: "
+                f"`{output.get('path', 'unavailable')}` "
+                f"(exists: {'yes' if output.get('exists') else 'no'}; hash: {hash_status})"
+            )
+        if item["workflow_state_error"]:
+            lines.append(
+                f"- `{item['sample_id']}`: workflow-state inspection error: "
+                f"`{item['workflow_state_error']}`"
+            )
+    if output_count == 0:
+        lines.append("No task output paths were available from the workflow state files.")
+    lines.append("")
     lines.extend(["", "## Samples requiring review", ""])
     if not attention:
         lines.append("No samples were flagged by the current operational QC rules.")
