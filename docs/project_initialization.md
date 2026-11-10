@@ -41,7 +41,10 @@ zinc-cell-study/
 
 The project metadata gets a generated project ID. The sample manifest is a
 blank inventory template with explicit columns for sample, condition,
-replicate and source-file identity. No IDs or relationships are inferred.
+replicate and source-file identity. It is an inventory aid; v1 does not
+automatically convert it into an executable batch. Copy only the samples and
+mappings you have confirmed into the batch template. No IDs or relationships
+are inferred.
 
 ## Starter workflow
 
