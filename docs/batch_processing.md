@@ -317,3 +317,10 @@ multiple samples; the system does not prohibit or infer one-to-one mappings.
 The suggestion generator never changes the manifest. Applying a confirmation
 writes a new CSV and preserves the original, so uncertain candidates cannot
 silently enter a batch.
+
+
+The applier also writes a sidecar audit record next to the confirmed manifest
+(`<manifest>.mapping_audit.json`). It records SHA-256 hashes for the source
+manifest, edited mapping report and output manifest, plus every applied
+sample/path and the candidate hash. When inventory hashing was disabled,
+candidate hashes remain null and the audit records that limitation.
