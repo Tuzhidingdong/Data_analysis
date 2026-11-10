@@ -54,7 +54,7 @@ da-build-batch --project-root ./synthetic_demo_project \
   --output-json ./workflows/demo_from_manifest.json
 
 da-run-batch --project-root ./synthetic_demo_project \
-  --batch-json ./workflows/demo_from_manifest.json \
+  --batch-json ./synthetic_demo_project/workflows/demo_from_manifest.json \
   --run-id demo-from-manifest
 ```
 
