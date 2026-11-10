@@ -32,6 +32,8 @@ def test_batch_review_reports_attention_samples_and_findings(tmp_path: Path):
     markdown = (project / result["markdown_report"]).read_text(encoding="utf-8")
     assert "DEMO-02" in markdown
     assert "MISSING_NUMERIC_VALUES" in markdown
+    assert "Generated outputs" in markdown
+    assert "evidence-package" in markdown
     assert "not a scientific validation" in markdown
 
     with (project / result["csv_report"]).open(
