@@ -349,9 +349,16 @@ def run_batch_document(
                         "state": task_state,
                         "failure": task_failure,
                     })
-            issue_count = sum(
-                value for value in metrics.values() if isinstance(value, int)
+            issue_keys = (
+                "partial_parse_count",
+                "irregular_table_row_count",
+                "xrd_malformed_xy_row_count",
+                "statistics_missing_value_count",
+                "statistics_invalid_value_count",
+                "battery_incomplete_cycle_count",
+                "battery_unknown_mode_row_count",
             )
+            issue_count = sum(metrics[key] for key in issue_keys)
             qc = {
                 "warning_count": len(warning_items),
                 "warnings": warning_items,
