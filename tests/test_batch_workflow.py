@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -232,3 +233,31 @@ def test_multimodal_batch_example_renders_with_supported_task_graph():
     assert xrd_task.config["parameters"]["min_prominence"] == 10.0
     eis_task = next(item for item in tasks if item.task_id == "parse-eis")
     assert eis_task.config["parameters"]["imaginary_convention"] == "imaginary"
+
+
+
+def test_synthetic_demo_project_runs_end_to_end(tmp_path: Path):
+    fixture_root = Path(__file__).resolve().parents[1] / "examples" / "synthetic_demo_project"
+    project = tmp_path / "synthetic_demo_project"
+    shutil.copytree(fixture_root, project)
+    document = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+
+    result = run_batch_document(project, document, "synthetic-demo-ci")
+
+    assert result["status"] == "succeeded"
+    assert result["counts"] == {
+        "succeeded": 3, "partial": 0, "failed": 0, "pending": 0
+    }
+    assert result["total_issue_count"] == 1
+    assert result["attention_sample_ids"] == ["DEMO-02"]
+
+    for sample in result["samples"]:
+        assert sample["qc"]["attention_required"] is (sample["sample_id"] == "DEMO-02")
+        state_path = project / sample["workflow_state_path"]
+        workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
+        evidence_task = workflow_state["tasks"]["evidence-package"]
+        evidence_path = project / evidence_task["outputs"][0]["path"]
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        assert evidence["statistics_reports"]
