@@ -162,3 +162,7 @@ samples requiring attention and displays their findings and failed tasks; the
 CSV version supports sorting/filtering across all samples. These reports
 summarize recorded QC and execution information and do not replace scientific
 review.
+
+
+The audit sidecar also records the hash of the editable review CSV when that
+mode is used, so the exact researcher confirmation sheet can be traced later.
