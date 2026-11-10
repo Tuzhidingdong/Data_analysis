@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from data_analysis.core.workflow import WorkflowEngine
 from data_analysis.core.workflow_cli import load_workflow_spec, run_workflow_document
 
 _SCHEMA_VERSION = "1.0.0"
@@ -115,8 +116,9 @@ def _prepare_batch(document: dict[str, Any]) -> tuple[str, dict[str, Any], list[
         workflow_document = _render(template, sample_id, variables)
         if not isinstance(workflow_document, dict):
             raise ValueError("rendered workflow must be a JSON object")
-        # Validate the complete rendered workflow before starting any sample.
-        load_workflow_spec(workflow_document)
+        # Validate task configuration and DAG topology before starting any sample.
+        _, workflow_tasks = load_workflow_spec(workflow_document)
+        WorkflowEngine._topological_order(workflow_tasks)
         prepared.append({
             "sample_id": sample_id,
             "variables": variables,
@@ -130,6 +132,7 @@ def _summary_record(sample: dict[str, Any]) -> dict[str, Any]:
         "sample_id": sample["sample_id"],
         "sample_run_id": sample["sample_run_id"],
         "status": sample["status"],
+        "attempt_count": len(sample.get("attempts", [])),
         "workflow_id": sample.get("workflow_id"),
         "task_summary": sample.get("task_summary"),
         "workflow_state_path": sample.get("workflow_state_path"),
