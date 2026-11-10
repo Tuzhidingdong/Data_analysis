@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from data_analysis.inventory import inventory_directory
+from data_analysis.inventory import inventory_directory, sha256_file
 
 _SCHEMA_VERSION = "1.0.0"
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -421,11 +421,12 @@ def apply_confirmed_mappings(
         sample_id = item.get("sample_id")
         selected = item.get("selected_relative_path")
         candidates = item.get("candidates")
-        allowed = {
-            candidate.get("relative_path")
+        candidate_records = {
+            candidate.get("relative_path"): candidate
             for candidate in candidates
-            if isinstance(candidate, dict)
-        } if isinstance(candidates, list) else set()
+            if isinstance(candidate, dict) and isinstance(candidate.get("relative_path"), str)
+        } if isinstance(candidates, list) else {}
+        allowed = set(candidate_records)
         if not isinstance(sample_id, str) or not sample_id.strip():
             raise ValueError("confirmed mapping requires a non-empty sample_id")
         if sample_id in confirmations:
@@ -444,6 +445,13 @@ def apply_confirmed_mappings(
             raise ValueError(f"selected path for {sample_id!r} escapes project root") from exc
         if not resolved.is_file():
             raise FileNotFoundError(f"selected file for {sample_id!r} does not exist: {selected}")
+        expected_hash = candidate_records[selected].get("sha256")
+        if expected_hash:
+            actual_hash = sha256_file(resolved)
+            if actual_hash != expected_hash:
+                raise ValueError(
+                    f"selected file for {sample_id!r} changed after inventory; regenerate suggestions"
+                )
         confirmations[sample_id] = selected
 
     if not confirmations:
