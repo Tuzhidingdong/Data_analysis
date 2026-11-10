@@ -101,6 +101,7 @@ def build_mapping_suggestions(
         raise ValueError("sample manifest must remain inside project root") from exc
     if not manifest_path.is_file():
         raise FileNotFoundError(manifest_path)
+    manifest_sha256 = sha256_file(manifest_path)
 
     if (
         not isinstance(target_column, str)
@@ -237,6 +238,7 @@ def build_mapping_suggestions(
         "project_root_label": ".",
         "search_root": search_relative,
         "manifest": manifest_relative,
+        "manifest_sha256": manifest_sha256,
         "target_column": target_column,
         "format_filter": sorted(format_filter),
         "hashing_enabled": hash_files,
@@ -420,6 +422,11 @@ def apply_confirmed_mappings(
     if not source_path.is_file():
         raise FileNotFoundError(source_path)
     source_manifest_sha256 = sha256_file(source_path)
+    report_manifest_hash = report.get("manifest_sha256")
+    if not isinstance(report_manifest_hash, str) or report_manifest_hash != source_manifest_sha256:
+        raise ValueError(
+            "sample manifest changed after mapping suggestions were generated; regenerate suggestions"
+        )
 
     output_path = Path(output_manifest).expanduser()
     output_path = (output_path if output_path.is_absolute() else root / output_path).resolve()
