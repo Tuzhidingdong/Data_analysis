@@ -62,6 +62,17 @@ def _render(value: Any, sample_id: str, variables: dict[str, Any]) -> Any:
     if not isinstance(value, str):
         return value
 
+    # Preserve the scalar type when a template string consists of exactly one token,
+    # e.g. a numeric fit threshold or boolean parser option.
+    full_match = _TOKEN.fullmatch(value)
+    if full_match:
+        token, variable_name = full_match.group(1), full_match.group(2)
+        if token == "sample_id":
+            return sample_id
+        if variable_name not in variables:
+            raise ValueError(f"sample {sample_id!r} has no batch variable {variable_name!r}")
+        return variables[variable_name]
+
     def replace(match: re.Match[str]) -> str:
         token, variable_name = match.group(1), match.group(2)
         if token == "sample_id":
