@@ -340,3 +340,87 @@ def test_recursive_mapping_inventory_excludes_its_own_outputs(tmp_path: Path):
     assert "metadata/sample_manifest.csv" not in paths
     assert "metadata/inventory.jsonl" not in paths
     assert "metadata/mapping_suggestions.json" not in paths
+
+
+def test_csv_mapping_review_sheet_applies_only_selected_confirmed_candidates(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest_unmapped.csv"
+    manifest.write_text(
+        "sample_id,sample_name,condition_id,replicate_id,source_file\n"
+        "DEMO-01,Synthetic sample 01,synthetic-series,R1,\n"
+        "DEMO-02,Synthetic sample 02,synthetic-series,R2,\n"
+        "DEMO-03,Synthetic sample 03,synthetic-series,R3,\n",
+        encoding="utf-8",
+    )
+    original = manifest.read_bytes()
+    result = generate_mapping_files(
+        project,
+        manifest_csv="metadata/sample_manifest_unmapped.csv",
+    )
+    review_path = project / result["review_csv_output"]
+    with review_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = reader.fieldnames
+        rows = list(reader)
+    assert fields is not None
+    assert len(rows) == 3
+    for row in rows:
+        assert row["relative_path"].endswith(f"{row['sample_id']}.csv")
+        row["selected"] = "true"
+        row["confirmed"] = "true"
+    with review_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    applied = apply_confirmed_mappings(
+        project,
+        "metadata/mapping_suggestions.json",
+        manifest_csv="metadata/sample_manifest_unmapped.csv",
+        confirmations_csv=review_path,
+        output_manifest="metadata/sample_manifest_confirmed.csv",
+    )
+    assert applied["applied_count"] == 3
+    assert applied["source_manifest_unchanged"] is True
+    assert manifest.read_bytes() == original
+    audit = json.loads((project / applied["audit_record"]).read_text(encoding="utf-8"))
+    assert audit["confirmations_csv"] == "metadata/mapping_review.csv"
+    assert audit["confirmations_csv_sha256"]
+
+    batch = build_batch_document(
+        project,
+        "workflows/demo_batch.json",
+        batch_id="csv-confirmed-mapping",
+        manifest_csv="metadata/sample_manifest_confirmed.csv",
+    )
+    result = run_batch_document(project, batch, "csv-confirmed-mapping")
+    assert result["status"] == "succeeded"
+    assert result["counts"]["succeeded"] == 3
+
+
+def test_csv_mapping_review_requires_selected_and_confirmed(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    result = generate_mapping_files(project)
+    review_path = project / result["review_csv_output"]
+    with review_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = reader.fieldnames
+        rows = list(reader)
+    rows[0]["selected"] = "false"
+    rows[0]["confirmed"] = "true"
+    with review_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(ValueError, match="confirmed candidate must also be selected"):
+        apply_confirmed_mappings(
+            project,
+            "metadata/mapping_suggestions.json",
+            confirmations_csv=review_path,
+        )
