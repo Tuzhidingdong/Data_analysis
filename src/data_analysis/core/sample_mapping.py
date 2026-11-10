@@ -458,6 +458,7 @@ def apply_confirmed_mappings(
     *,
     output_manifest: str | Path = "metadata/sample_manifest_confirmed.csv",
     manifest_csv: str | Path | None = None,
+    confirmations_csv: str | Path | None = None,
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Apply only explicit human confirmations to a new manifest CSV.
@@ -530,16 +531,103 @@ def apply_confirmed_mappings(
     if audit_path.exists() and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing mapping audit: {audit_path}")
 
+    confirmations_csv_path = None
+    confirmations_csv_sha256 = None
+    if confirmations_csv is not None:
+        confirmations_csv_path = Path(confirmations_csv).expanduser()
+        confirmations_csv_path = (
+            confirmations_csv_path
+            if confirmations_csv_path.is_absolute()
+            else root / confirmations_csv_path
+        ).resolve()
+        try:
+            confirmations_csv_path.relative_to(root)
+        except ValueError as exc:
+            raise ValueError("confirmations CSV must remain inside project root") from exc
+        if confirmations_csv_path in {source_path, report_path, output_path, audit_path}:
+            raise ValueError(
+                "confirmations CSV must not overwrite the source manifest, report, output or audit"
+            )
+        if not confirmations_csv_path.is_file():
+            raise FileNotFoundError(confirmations_csv_path)
+        confirmations_csv_sha256 = sha256_file(confirmations_csv_path)
+
     report_samples = report.get("samples")
     if not isinstance(report_samples, list):
         raise ValueError("mapping report samples must be an array")
+    if any(not isinstance(item, dict) for item in report_samples):
+        raise ValueError("mapping report contains a non-object sample entry")
+
+    if confirmations_csv_path is not None:
+        candidate_index = {
+            sample.get("sample_id"): {
+                candidate.get("relative_path"): candidate
+                for candidate in sample.get("candidates", [])
+                if isinstance(candidate, dict)
+                and isinstance(candidate.get("relative_path"), str)
+            }
+            for sample in report_samples
+            if isinstance(sample.get("sample_id"), str)
+        }
+        confirmed_entries: list[dict[str, Any]] = []
+        selected_sample_ids: set[str] = set()
+        with confirmations_csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream)
+            required_headers = {"sample_id", "relative_path", "selected", "confirmed"}
+            if not reader.fieldnames or not required_headers.issubset(reader.fieldnames):
+                raise ValueError(
+                    "confirmations CSV requires sample_id, relative_path, selected and confirmed columns"
+                )
+            for line_number, row in enumerate(reader, start=2):
+                if None in row:
+                    raise ValueError(f"confirmations CSV row {line_number} has too many values")
+                selected_value = (row.get("selected") or "").strip().lower()
+                confirmed_value = (row.get("confirmed") or "").strip().lower()
+                if selected_value not in {"", "true", "false"}:
+                    raise ValueError(
+                        f"confirmations CSV row {line_number}: selected must be true or false"
+                    )
+                if confirmed_value not in {"", "true", "false"}:
+                    raise ValueError(
+                        f"confirmations CSV row {line_number}: confirmed must be true or false"
+                    )
+                selected = selected_value == "true"
+                confirmed = confirmed_value == "true"
+                if confirmed and not selected:
+                    raise ValueError(
+                        f"confirmations CSV row {line_number}: confirmed candidate must also be selected"
+                    )
+                if not confirmed:
+                    continue
+                sample_id = (row.get("sample_id") or "").strip()
+                relative_path = (row.get("relative_path") or "").strip()
+                if not sample_id or not relative_path:
+                    raise ValueError(
+                        f"confirmations CSV row {line_number}: confirmed row requires sample_id and relative_path"
+                    )
+                if sample_id in selected_sample_ids:
+                    raise ValueError(
+                        f"confirmations CSV contains more than one confirmed candidate for {sample_id!r}"
+                    )
+                candidate = candidate_index.get(sample_id, {}).get(relative_path)
+                if candidate is None:
+                    raise ValueError(
+                        f"confirmed CSV path for {sample_id!r} is not listed in the mapping report"
+                    )
+                selected_sample_ids.add(sample_id)
+                confirmed_entries.append({
+                    "sample_id": sample_id,
+                    "selected_relative_path": relative_path,
+                    "candidates": [candidate],
+                })
+    else:
+        confirmed_entries = [
+            item for item in report_samples if item.get("confirmed") is True
+        ]
+
     confirmations: dict[str, str] = {}
     confirmation_hashes: dict[str, str | None] = {}
-    for item in report_samples:
-        if not isinstance(item, dict):
-            raise ValueError("mapping report contains a non-object sample entry")
-        if item.get("confirmed") is not True:
-            continue
+    for item in confirmed_entries:
         sample_id = item.get("sample_id")
         selected = item.get("selected_relative_path")
         candidates = item.get("candidates")
@@ -638,6 +726,11 @@ def apply_confirmed_mappings(
         "source_manifest_sha256": source_manifest_sha256,
         "mapping_report": report_path.relative_to(root).as_posix(),
         "mapping_report_sha256": report_sha256,
+        "confirmations_csv": (
+            confirmations_csv_path.relative_to(root).as_posix()
+            if confirmations_csv_path is not None else None
+        ),
+        "confirmations_csv_sha256": confirmations_csv_sha256,
         "output_manifest": output_relative.as_posix(),
         "output_manifest_sha256": output_manifest_sha256,
         "target_column": target_column,
@@ -669,6 +762,7 @@ def apply_main() -> int:
     parser.add_argument("--project-root", required=True, type=Path)
     parser.add_argument("--suggestions-json", required=True, type=Path)
     parser.add_argument("--manifest-csv")
+    parser.add_argument("--confirmations-csv")
     parser.add_argument("--output-manifest", default="metadata/sample_manifest_confirmed.csv")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -677,6 +771,7 @@ def apply_main() -> int:
         args.suggestions_json,
         output_manifest=args.output_manifest,
         manifest_csv=args.manifest_csv,
+        confirmations_csv=args.confirmations_csv,
         overwrite=args.overwrite,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
