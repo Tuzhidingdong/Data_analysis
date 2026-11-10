@@ -160,18 +160,21 @@ Priority: **P2/P3**.
 
 ## Immediate next implementation slice
 
-The next coding unit should be **M1 contract skeleton + registry schema validation**, not a broad plugin loader.
+The next coding unit is **the usable local batch-processing MVP**, not another architecture layer.
 
-Recommended file-level slice:
-- src/data_analysis/core/contracts.py
-- src/data_analysis/core/registry.py
-- schemas/registry_format.schema.json
-- schemas/registry_reader.schema.json
-- schemas/registry_operation.schema.json
-- tests/test_contracts.py
-- tests/test_registry_validation.py
+**Progress (2026-11-10):** a shared-workflow batch runner has been added on top of the existing DAG engine. It accepts one reusable workflow template plus unique sample IDs and scalar per-sample variables; validates all rendered workflows before execution; assigns isolated workflow run IDs; continues after individual sample failures; writes a batch state and compact summary after each sample; and resumes the same batch without reusing invalidated task outputs. A `da-run-batch` CLI entry point, example manifest, Skill guidance and tests are being added. Runtime test execution remains pending due the GitHub Actions runner-allocation issue.
 
-Keep the first slice dependency-light and additive. Do not move or rewrite the modality modules yet.
+- [x] Add batch manifest and explicit sample variable substitution.
+- [x] Run each sample in an independent workflow state/output namespace.
+- [x] Continue the batch after a sample-level failure.
+- [x] Persist a resumable batch state and summary after every sample.
+- [x] Reuse the underlying workflow input/output hash checks.
+- [x] Add a CLI entry point, example and user-facing guide.
+- [x] Add tests for failure isolation, resume, duplicate IDs, invalid variables and immutable batch definitions.
+- [ ] Execute batch tests and the full suite in a runner-backed environment.
+- [ ] Exercise the workflow on a small real research batch and gather usability feedback.
+
+After this MVP is verified, the next practical slice is a concise, actionable QC summary across batch samples (parse completeness, analysis state, warnings and missing metadata). Do not add parallel execution or automatic sample discovery until real use demonstrates the need.
 
 ## Decisions intentionally left open
 
