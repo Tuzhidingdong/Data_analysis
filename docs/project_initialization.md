@@ -126,13 +126,15 @@ da-suggest-sample-mappings --project-root . \
   --target-column source_file
 ```
 
-Review `metadata/mapping_suggestions.json`. For each correct candidate,
-set `selected_relative_path` to the chosen path and `confirmed` to
-`true`. Apply confirmed rows into a separate manifest:
+Open `metadata/mapping_review.csv` in Excel or another spreadsheet
+application. For each correct candidate row, set `selected` and
+`confirmed` to `true`; leave the other candidates `false`. Apply those
+confirmations into a separate manifest:
 
 ```bash
 da-apply-sample-mappings --project-root . \
   --suggestions-json metadata/mapping_suggestions.json \
+  --confirmations-csv metadata/mapping_review.csv \
   --output-manifest metadata/sample_manifest_confirmed.csv
 ```
 
