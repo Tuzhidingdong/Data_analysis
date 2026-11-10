@@ -225,3 +225,9 @@ separately.
 Do not infer relationships from folder proximity, file order, date, matching
 sample-name fragments alone, or instrument conventions. Uncertain candidates
 remain unassigned for researcher review.
+
+
+The applier writes a `*.mapping_audit.json` sidecar with source, report and
+output hashes plus applied sample/path pairs. If the inventory was generated
+with `--no-hash`, treat candidate bytes as unverified and consider regenerating
+a hashed inventory before applying mappings where file integrity matters.
