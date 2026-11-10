@@ -174,3 +174,14 @@ paths or sample/replicate relationships.
 - No automatic parallel execution or resource scheduling.
 - A missing or invalid input is recorded as a sample failure; other samples continue.
 - Per-sample task resume and input/output hash validation are delegated to the existing workflow engine.
+
+
+## Copyable demonstration project
+
+For a runnable example with source files included, copy
+`examples/synthetic_demo_project/` to a writable location and run the
+included `workflows/demo_batch.json`. The fixture exercises one shared
+parse → grouped statistics → evidence workflow over three samples. It
+intentionally includes one missing capacity observation in `DEMO-02`, so
+the expected result is a successful batch with a QC attention flag for that
+sample. See the fixture README for the exact command and output locations.
