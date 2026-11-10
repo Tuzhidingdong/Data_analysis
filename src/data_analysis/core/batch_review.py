@@ -1,0 +1,261 @@
+"""Create a human-readable review report from an existing sample-batch summary."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from data_analysis.inventory import sha256_file
+
+_SCHEMA_VERSION = "1.0.0"
+_SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+
+
+def _inside_project(root: Path, value: str | Path, label: str) -> Path:
+    candidate = Path(value).expanduser()
+    resolved = (candidate if candidate.is_absolute() else root / candidate).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"{label} must remain inside project root: {value}") from exc
+    return resolved
+
+
+def _review_record(sample: dict[str, Any]) -> dict[str, Any]:
+    qc = sample.get("qc") if isinstance(sample.get("qc"), dict) else {}
+    status = sample.get("status", "unknown")
+    issue_count = int(qc.get("issue_count", 0) or 0)
+    warning_count = int(qc.get("warning_count", 0) or 0)
+    task_failure_count = int(qc.get("task_failure_count", 0) or 0)
+    findings = qc.get("findings", [])
+    failures = qc.get("task_failures", [])
+    warnings = qc.get("warnings", [])
+    attention = (
+        status != "succeeded"
+        or bool(qc.get("attention_required"))
+        or issue_count > 0
+        or task_failure_count > 0
+    )
+    return {
+        "sample_id": str(sample.get("sample_id", "")),
+        "status": str(status),
+        "attention_required": attention,
+        "issue_count": issue_count,
+        "warning_count": warning_count,
+        "task_failure_count": task_failure_count,
+        "findings": findings if isinstance(findings, list) else [],
+        "task_failures": failures if isinstance(failures, list) else [],
+        "warnings": warnings if isinstance(warnings, list) else [],
+        "workflow_state_path": sample.get("workflow_state_path"),
+        "failure": sample.get("failure"),
+    }
+
+
+def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], source_hash: str) -> str:
+    counts = summary.get("counts", {})
+    attention = [item for item in records if item["attention_required"]]
+    lines = [
+        f"# Batch review: {summary.get('batch_id', 'unknown')}",
+        "",
+        f"- Batch run: `{summary.get('batch_run_id', 'unknown')}`",
+        f"- Overall status: **{summary.get('status', 'unknown')}**",
+        f"- Samples: {summary.get('sample_count', len(records))}",
+        f"- Succeeded: {counts.get('succeeded', 0)} | Partial: {counts.get('partial', 0)} | Failed: {counts.get('failed', 0)} | Pending: {counts.get('pending', 0)}",
+        f"- Total QC findings: {summary.get('total_issue_count', 0)}",
+        f"- Total warnings: {summary.get('total_warning_count', 0)}",
+        f"- Source batch summary SHA-256: `{source_hash}`",
+        "",
+        "## Sample overview",
+        "",
+        "| Sample | Status | Review required | QC issues | Warnings | Task failures |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    for item in records:
+        lines.append(
+            f"| {item['sample_id']} | {item['status']} | "
+            f"{'yes' if item['attention_required'] else 'no'} | "
+            f"{item['issue_count']} | {item['warning_count']} | {item['task_failure_count']} |"
+        )
+    lines.extend(["", "## Samples requiring review", ""])
+    if not attention:
+        lines.append("No samples were flagged by the current operational QC rules.")
+    for item in attention:
+        lines.extend([
+            f"### {item['sample_id']}",
+            "",
+            f"- Status: {item['status']}",
+            f"- Workflow state: `{item['workflow_state_path'] or 'not available'}`",
+        ])
+        if item["failure"]:
+            lines.extend(["- Batch-level failure:", f"  - `{json.dumps(item['failure'], ensure_ascii=False)}`"])
+        if item["findings"]:
+            lines.append("- QC findings:")
+            for finding in item["findings"]:
+                lines.append(f"  - `{json.dumps(finding, ensure_ascii=False)}`")
+        if item["task_failures"]:
+            lines.append("- Failed or skipped tasks:")
+            for failure in item["task_failures"]:
+                lines.append(f"  - `{json.dumps(failure, ensure_ascii=False)}`")
+        if item["warnings"]:
+            lines.append("- Method and parser warnings:")
+            for warning in item["warnings"]:
+                lines.append(f"  - `{json.dumps(warning, ensure_ascii=False)}`")
+        lines.append("")
+    lines.extend([
+        "## Interpretation boundary",
+        "",
+        "This report consolidates execution status and registered screening findings. "
+        "It is not a scientific validation, calibration certificate, assessment of "
+        "replicate independence, or decision that data are suitable for publication. "
+        "Review the linked task outputs and source data before deciding how to use a result.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def build_batch_review(
+    project_root: str | Path,
+    run_id: str,
+    *,
+    summary_json: str | Path | None = None,
+    output_dir: str | Path = "results/reports",
+    output_format: str = "both",
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(f"project root is not a directory: {root}")
+    if not isinstance(run_id, str) or not _SAFE_RUN_ID.fullmatch(run_id):
+        raise ValueError("run_id must use 1-100 safe filename characters")
+    if output_format not in {"both", "markdown", "csv"}:
+        raise ValueError("output_format must be one of: both, markdown, csv")
+
+    summary_path = _inside_project(
+        root,
+        summary_json or (Path("data/derived/batches") / run_id / "batch_summary.json"),
+        "batch summary",
+    )
+    if not summary_path.is_file():
+        raise FileNotFoundError(summary_path)
+    source_hash = sha256_file(summary_path)
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if not isinstance(summary, dict) or not isinstance(summary.get("samples"), list):
+        raise ValueError("batch summary must be a JSON object with a samples array")
+    recorded_run_id = summary.get("batch_run_id")
+    if recorded_run_id and recorded_run_id != run_id:
+        raise ValueError(
+            f"batch summary run ID {recorded_run_id!r} does not match requested {run_id!r}"
+        )
+    if not summary["samples"]:
+        raise ValueError("batch summary contains no sample records")
+
+    records = [
+        _review_record(item)
+        for item in summary["samples"]
+        if isinstance(item, dict)
+    ]
+    if len(records) != len(summary["samples"]):
+        raise ValueError("batch summary contains a non-object sample record")
+
+    directory = _inside_project(root, output_dir, "review output directory")
+    relative_dir = directory.relative_to(root)
+    if any(part.lower() in {"raw", "original_received"} for part in relative_dir.parts):
+        raise ValueError("review reports cannot be written inside original data directories")
+    directory.mkdir(parents=True, exist_ok=True)
+
+    markdown_path = directory / f"batch_review_{run_id}.md"
+    csv_path = directory / f"batch_review_{run_id}.csv"
+    requested = []
+    if output_format in {"both", "markdown"}:
+        requested.append(markdown_path)
+    if output_format in {"both", "csv"}:
+        requested.append(csv_path)
+    if not overwrite:
+        existing = [path for path in requested if path.exists()]
+        if existing:
+            raise FileExistsError(
+                "review output already exists; choose another run ID/directory or use --overwrite"
+            )
+    if summary_path in requested:
+        raise ValueError("review output must not overwrite the source batch summary")
+
+    if markdown_path in requested:
+        temporary = markdown_path.with_name(markdown_path.name + ".tmp")
+        temporary.write_text(
+            _markdown_report(summary, records, source_hash),
+            encoding="utf-8",
+        )
+        temporary.replace(markdown_path)
+
+    if csv_path in requested:
+        temporary = csv_path.with_name(csv_path.name + ".tmp")
+        fields = [
+            "sample_id",
+            "status",
+            "attention_required",
+            "issue_count",
+            "warning_count",
+            "task_failure_count",
+            "findings_json",
+            "task_failures_json",
+            "warnings_json",
+            "workflow_state_path",
+            "failure_json",
+        ]
+        with temporary.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+            writer.writeheader()
+            for item in records:
+                writer.writerow({
+                    "sample_id": item["sample_id"],
+                    "status": item["status"],
+                    "attention_required": item["attention_required"],
+                    "issue_count": item["issue_count"],
+                    "warning_count": item["warning_count"],
+                    "task_failure_count": item["task_failure_count"],
+                    "findings_json": json.dumps(item["findings"], ensure_ascii=False),
+                    "task_failures_json": json.dumps(item["task_failures"], ensure_ascii=False),
+                    "warnings_json": json.dumps(item["warnings"], ensure_ascii=False),
+                    "workflow_state_path": item["workflow_state_path"] or "",
+                    "failure_json": json.dumps(item["failure"], ensure_ascii=False),
+                })
+        temporary.replace(csv_path)
+
+    return {
+        "batch_run_id": run_id,
+        "sample_count": len(records),
+        "attention_sample_ids": [item["sample_id"] for item in records if item["attention_required"]],
+        "markdown_report": markdown_path.relative_to(root).as_posix() if markdown_path in requested else None,
+        "csv_report": csv_path.relative_to(root).as_posix() if csv_path in requested else None,
+        "source_batch_summary": summary_path.relative_to(root).as_posix(),
+        "source_batch_summary_sha256": source_hash,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project-root", required=True, type=Path)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--summary-json", type=Path)
+    parser.add_argument("--output-dir", default="results/reports")
+    parser.add_argument("--format", choices=("both", "markdown", "csv"), default="both")
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+    result = build_batch_review(
+        args.project_root,
+        args.run_id,
+        summary_json=args.summary_json,
+        output_dir=args.output_dir,
+        output_format=args.format,
+        overwrite=args.overwrite,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
