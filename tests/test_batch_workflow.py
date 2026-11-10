@@ -172,15 +172,23 @@ def test_batch_runs_parse_statistics_and_evidence_for_each_sample(tmp_path: Path
         sample["variables"]["group_column"] = "condition"
         source = project / sample["variables"]["source_path"]
         source.parent.mkdir(parents=True, exist_ok=True)
-        source.write_text(
-            f"condition,capacity_mAh\\npristine,{base + 1}\\ncycled,{base + 2}\\n",
-            encoding="utf-8",
-        )
+        if sample["sample_id"] == "S-02":
+            source.write_text(
+                f"condition,capacity_mAh\\npristine,{base + 1}\\ncycled,\\n",
+                encoding="utf-8",
+            )
+        else:
+            source.write_text(
+                f"condition,capacity_mAh\\npristine,{base + 1}\\ncycled,{base + 2}\\n",
+                encoding="utf-8",
+            )
 
     result = run_batch_document(project, spec, "batch-analysis-001")
 
     assert result["status"] == "succeeded"
     assert result["counts"]["succeeded"] == 3
+    assert result["total_issue_count"] == 1
+    assert result["attention_sample_ids"] == ["S-02"]
     for sample in result["samples"]:
         state_path = project / sample["workflow_state_path"]
         workflow_state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -190,3 +198,20 @@ def test_batch_runs_parse_statistics_and_evidence_for_each_sample(tmp_path: Path
         evidence_path = project / evidence_outputs[0]["path"]
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         assert evidence["statistics_reports"]
+        if sample["sample_id"] == "S-02":
+            assert sample["qc"]["metrics"]["statistics_missing_value_count"] == 1
+            assert sample["qc"]["attention_required"] is True
+
+
+def test_batch_template_preserves_numeric_and_boolean_variable_types():
+    from data_analysis.core.batch import _render
+
+    rendered = _render({
+        "threshold": "${sample.threshold}",
+        "strict": "${sample.strict}",
+        "label": "sample-${sample_id}-threshold-${sample.threshold}",
+    }, "S-01", {"threshold": 0.25, "strict": True})
+    assert rendered["threshold"] == 0.25
+    assert isinstance(rendered["threshold"], float)
+    assert rendered["strict"] is True
+    assert rendered["label"] == "sample-S-01-threshold-0.25"
