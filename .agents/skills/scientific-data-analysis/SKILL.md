@@ -250,3 +250,8 @@ all outputs is optional via `--verify-output-hashes`, especially when the
 project contains very large files. Missing outputs, unsafe paths, missing
 workflow state or verified hash mismatches must be reported as integrity
 issues, not silently ignored.
+
+
+The applier's audit sidecar records the hash of the edited review CSV when
+CSV confirmations are used. Do not replace a missing or stale audit record
+with an inferred one.
