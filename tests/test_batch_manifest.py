@@ -125,3 +125,59 @@ def test_manifest_builder_writes_output_without_overwriting(tmp_path: Path):
             "workflows/from_manifest.json",
             batch_id="written-demo-2",
         )
+
+
+
+def test_manifest_builder_applies_explicit_scalar_casts(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file,threshold,enabled\\n"
+        "A,data/original_received/DEMO-01.csv,0.125,true\\n"
+        "B,data/original_received/DEMO-02.csv,2,false\\n",
+        encoding="utf-8",
+    )
+    document = build_batch_document(
+        project,
+        "workflows/demo_batch.json",
+        batch_id="typed-demo",
+        casts={"threshold": "float", "enabled": "bool"},
+    )
+    first, second = document["samples"]
+    assert first["variables"]["threshold"] == 0.125
+    assert isinstance(first["variables"]["threshold"], float)
+    assert first["variables"]["enabled"] is True
+    assert second["variables"]["enabled"] is False
+
+    manifest.write_text(
+        "sample_id,source_file,threshold,enabled\\n"
+        "A,data/original_received/DEMO-01.csv,not-a-number,true\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="cannot be cast to float"):
+        build_batch_document(
+            project,
+            "workflows/demo_batch.json",
+            batch_id="invalid-cast",
+            casts={"threshold": "float"},
+        )
+
+
+def test_manifest_builder_never_overwrites_source_inputs(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    with pytest.raises(ValueError, match="must not overwrite"):
+        build_batch_file(
+            project,
+            "workflows/demo_batch.json",
+            "metadata/sample_manifest.csv",
+            batch_id="blocked-overwrite",
+            overwrite=True,
+        )
+    with pytest.raises(ValueError, match="must not overwrite"):
+        build_batch_file(
+            project,
+            "workflows/demo_batch.json",
+            "workflows/demo_batch.json",
+            batch_id="blocked-overwrite",
+            overwrite=True,
+        )
