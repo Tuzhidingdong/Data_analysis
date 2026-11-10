@@ -382,3 +382,25 @@ The applier also writes a sidecar audit record next to the confirmed manifest
 manifest, edited mapping report and output manifest, plus every applied
 sample/path and the candidate hash. When inventory hashing was disabled,
 candidate hashes remain null and the audit records that limitation.
+
+
+## Review a completed batch
+
+After a batch finishes, create a compact review report:
+
+```bash
+da-review-batch --project-root ./research_project --run-id zinc-series-001
+```
+
+The command reads
+`data/derived/batches/zinc-series-001/batch_summary.json` and writes:
+
+- `results/reports/batch_review_zinc-series-001.md`: overall status, sample overview, attention list, QC findings, task failures, warnings and workflow-state paths;
+- `results/reports/batch_review_zinc-series-001.csv`: one row per sample, suitable for filtering in Excel or another spreadsheet.
+
+The report includes the SHA-256 of the source batch summary and does not alter
+batch states, raw inputs, QC findings or the sample manifest. It consolidates
+the currently recorded operational checks; it does not decide scientific
+validity or publication eligibility. Existing reports are not overwritten
+unless `--overwrite` is explicitly supplied. Use `--format csv` or
+`--format markdown` when only one output is needed.
