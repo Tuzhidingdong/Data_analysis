@@ -213,14 +213,16 @@ only explicit `sample_id` and optional `sample_name` text to rank filename
 and path-token matches. It does not read filenames as authoritative sample
 identity and does not change the manifest.
 
-A candidate enters a new manifest only after a researcher edits the report to
-set `selected_relative_path` and `confirmed=true`, then invokes
-`da-apply-sample-mappings`. The applier verifies that the selected path was
-listed for that sample, still exists inside the project, and is not replacing
-the source manifest. Use the resulting confirmed manifest with
-`da-build-batch`. For multimodal data, keep explicit per-modality columns
-(e.g. `xrd_file`, `xas_file`, `eis_file`) and review each mapping
-separately.
+A candidate enters a new manifest only after a researcher reviews
+`metadata/mapping_review.csv` and sets `selected=true` and
+`confirmed=true` on the chosen candidate row, then invokes
+`da-apply-sample-mappings --confirmations-csv`. The applier verifies that
+the selected path was listed for that sample, still exists inside the
+project, and is not replacing the source manifest. Use the resulting
+confirmed manifest with `da-build-batch`. The edited JSON report path
+remains supported as an alternative. For multimodal data, keep explicit
+per-modality columns (e.g. `xrd_file`, `xas_file`, `eis_file`) and review
+each mapping separately.
 
 Do not infer relationships from folder proximity, file order, date, matching
 sample-name fragments alone, or instrument conventions. Uncertain candidates
