@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import csv
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from data_analysis.core.batch import run_batch_document
+from data_analysis.core.batch_review import build_batch_review
+
+
+def _copy_demo(tmp_path: Path) -> Path:
+    source = Path(__file__).resolve().parents[1] / "examples" / "synthetic_demo_project"
+    target = tmp_path / "demo"
+    shutil.copytree(source, target)
+    return target
+
+
+def test_batch_review_reports_attention_samples_and_findings(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    batch = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+    summary = run_batch_document(project, batch, "review-demo")
+
+    result = build_batch_review(project, "review-demo")
+    assert result["sample_count"] == 3
+    assert result["attention_sample_ids"] == ["DEMO-02"]
+
+    markdown = (project / result["markdown_report"]).read_text(encoding="utf-8")
+    assert "DEMO-02" in markdown
+    assert "MISSING_NUMERIC_VALUES" in markdown
+    assert "not a scientific validation" in markdown
+
+    with (project / result["csv_report"]).open(
+        "r", encoding="utf-8", newline=""
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    attention = [row["sample_id"] for row in rows if row["attention_required"] == "True"]
+    assert attention == ["DEMO-02"]
+    assert summary["status"] == "succeeded"
+
+
+def test_batch_review_can_write_only_csv_and_refuses_overwrite(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    batch = json.loads(
+        (project / "workflows/demo_batch.json").read_text(encoding="utf-8")
+    )
+    run_batch_document(project, batch, "review-csv")
+    result = build_batch_review(
+        project, "review-csv", output_dir="results/reports/csv-only", output_format="csv"
+    )
+    assert result["markdown_report"] is None
+    assert result["csv_report"].endswith("batch_review_review-csv.csv")
+    with pytest.raises(FileExistsError, match="review output already exists"):
+        build_batch_review(
+            project, "review-csv", output_dir="results/reports/csv-only", output_format="csv"
+        )
+
+
+def test_batch_review_rejects_unsafe_paths_and_run_id_mismatch(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    with pytest.raises(ValueError, match="review output directory must remain inside"):
+        build_batch_review(project, "review-unsafe", output_dir="../outside")
+
+    summary = project / "metadata/other_summary.json"
+    summary.write_text(
+        json.dumps({
+            "batch_run_id": "not-the-requested-id",
+            "samples": [{"sample_id": "S1", "status": "succeeded", "qc": {}}],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="does not match requested"):
+        build_batch_review(
+            project,
+            "review-safe",
+            summary_json="metadata/other_summary.json",
+        )
