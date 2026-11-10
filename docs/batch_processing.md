@@ -70,9 +70,10 @@ real usage demonstrates the need.
 The batch summary distinguishes task status, method warnings and known
 data-quality findings. The current first-pass checks aggregate:
 
-- partial table parses and irregular table rows;
+- partial parses, irregular generic-table rows and malformed XRD XY rows;
 - missing and invalid numeric observations in descriptive statistics;
 - incomplete battery cycles and unmapped battery mode rows;
+- EIS duplicate-frequency counts as an informational diagnostic (not an automatic failure);
 - failed/skipped workflow tasks and their recorded causes.
 
 These are actionable screening signals, not a universal scientific quality
@@ -135,6 +136,26 @@ Batch status is `succeeded` only when all samples succeed; it is `partial` when
 some but not all samples fail or return partial results; it is `failed` when
 every sample fails. The command returns exit code 0 only for a fully successful
 batch.
+
+## Multimodal example
+
+`examples/batches/multimodal_sample_batch.json` shows how one sample workflow
+can parse XRDML/XY, XDI and EIS files, calculate XRD peaks, XANES normalization,
+EIS screening metrics, battery cycle metrics and descriptive statistics, then
+package the reports. Edit the XANES fitting windows, EIS header/unit mappings,
+battery mode labels and numeric columns to match the actual study before use.
+The XRD example leaves the axis kind as unknown; set it to `two_theta` and
+supply the correct wavelength only when the source axis and radiation are known.
+
+Install only the dependencies needed by the selected operations. The example
+above does not invoke EIS plotting or fitting, so the base `.[dev]` extra is
+sufficient. Add `.[eis]` when using `eis.plot` or `eis.equivalent_circuit_fit`.
+
+The example leaves cross-modal linking out of the per-sample workflow because
+that operation consumes a researcher-authored manifest with report paths.
+After a batch produces its reports, create the manifest from the actual output
+paths and run the cross-modal linking workflow explicitly; never guess those
+paths or sample/replicate relationships.
 
 ## Current boundaries
 
