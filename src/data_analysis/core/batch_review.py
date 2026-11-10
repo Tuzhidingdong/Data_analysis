@@ -5,13 +5,11 @@ import argparse
 import csv
 import json
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from data_analysis.inventory import sha256_file
 
-_SCHEMA_VERSION = "1.0.0"
 _SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
 
 
@@ -68,6 +66,7 @@ def _markdown_report(summary: dict[str, Any], records: list[dict[str, Any]], sou
         f"- Total QC findings: {summary.get('total_issue_count', 0)}",
         f"- Total warnings: {summary.get('total_warning_count', 0)}",
         f"- Source batch summary SHA-256: `{source_hash}`",
+        f"- Batch state: `{summary.get('batch_state_path', 'not available')}`",
         "",
         "## Sample overview",
         "",
@@ -143,8 +142,12 @@ def build_batch_review(
         raise FileNotFoundError(summary_path)
     source_hash = sha256_file(summary_path)
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    if not isinstance(summary, dict) or not isinstance(summary.get("samples"), list):
-        raise ValueError("batch summary must be a JSON object with a samples array")
+    if (
+        not isinstance(summary, dict)
+        or summary.get("schema_version") != "1.0.0"
+        or not isinstance(summary.get("samples"), list)
+    ):
+        raise ValueError("unsupported or malformed batch summary")
     recorded_run_id = summary.get("batch_run_id")
     if recorded_run_id and recorded_run_id != run_id:
         raise ValueError(
