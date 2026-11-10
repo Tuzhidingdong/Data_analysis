@@ -104,6 +104,16 @@ da-run-batch --project-root ./research_project \
 The batch definition must remain unchanged when resuming. To add/remove samples
 or change the workflow, use a new run ID.
 
+For the multimodal template, first edit
+`examples/batches/multimodal_sample_batch.json` so its sample variables match
+the actual files, column labels, units, XANES windows and battery mode labels:
+
+```bash
+da-run-batch --project-root ./research_project \
+  --batch-json ./examples/batches/multimodal_sample_batch.json \
+  --run-id multimodal-study-001
+```
+
 ## Outputs
 
 Batch state is written to:
