@@ -85,8 +85,8 @@ da-run-workflow --project-root ./research_project --workflow-json ./workflow.jso
 # Create a fresh research workspace (target must be empty):
 da-init-project --project-root ./new_study --name "Zinc cell study"
 # Generate a batch from explicit sample metadata and run it:
-da-build-batch --project-root ./research_project --workflow-json ./research_project/workflows/batch_template.json --batch-id zinc-series-001 --set value_column=capacity_mAh --set group_column=condition
-da-run-batch --project-root ./research_project --batch-json ./research_project/workflows/generated_batch.json --run-id batch-001
+da-build-batch --project-root ./research_project --workflow-json ./workflows/batch_template.json --batch-id zinc-series-001 --set value_column=capacity_mAh --set group_column=condition
+da-run-batch --project-root ./research_project --batch-json ./workflows/generated_batch.json --run-id batch-001
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
