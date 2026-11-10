@@ -60,3 +60,40 @@ da-run-batch --project-root ./synthetic_demo_project \
 
 The builder uses the IDs and source paths from the included manifest. It does
 not derive IDs from the DEMO filenames.
+
+
+## Demonstrate human-confirmed file mapping
+
+The fixture also includes `metadata/sample_manifest_unmapped.csv`, which
+contains explicit sample IDs but intentionally leaves `source_file` blank.
+Generate mapping candidates:
+
+```bash
+da-suggest-sample-mappings --project-root ./synthetic_demo_project \
+  --search-root data/original_received \
+  --manifest-csv metadata/sample_manifest_unmapped.csv \
+  --target-column source_file
+```
+
+Open `metadata/mapping_suggestions.json`. For each sample, choose the
+correct candidate, copy its `relative_path` into `selected_relative_path`,
+and set `confirmed` to `true`. Apply the reviewed assignments to a new CSV:
+
+```bash
+da-apply-sample-mappings --project-root ./synthetic_demo_project \
+  --suggestions-json metadata/mapping_suggestions.json \
+  --manifest-csv metadata/sample_manifest_unmapped.csv \
+  --output-manifest metadata/sample_manifest_confirmed.csv
+
+da-build-batch --project-root ./synthetic_demo_project \
+  --workflow-json ./workflows/demo_batch.json \
+  --manifest-csv metadata/sample_manifest_confirmed.csv \
+  --batch-id demo-from-mapping
+
+da-run-batch --project-root ./synthetic_demo_project \
+  --batch-json ./synthetic_demo_project/workflows/generated_batch.json \
+  --run-id demo-from-mapping
+```
+
+The original unmapped manifest is unchanged. No suggested path is applied
+unless you explicitly confirm it in the report.
