@@ -478,3 +478,37 @@ def test_mapping_apply_temp_path_cannot_overwrite_manifest(tmp_path: Path):
         )
     assert manifest.read_bytes() == before
     assert not (project / "metadata/confirmed.csv").exists()
+
+
+def test_csv_mapping_review_rejects_multiple_selected_candidates_per_sample(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    extra = project / "data/original_received/DEMO-01-export.csv"
+    extra.write_text("value\n1\n", encoding="utf-8")
+    manifest = project / "metadata/sample_manifest.csv"
+    manifest.write_text(
+        "sample_id,source_file\n"
+        "DEMO-01,\n",
+        encoding="utf-8",
+    )
+    result = generate_mapping_files(project)
+    review_path = project / result["review_csv_output"]
+    with review_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = reader.fieldnames
+        rows = list(reader)
+    assert fields is not None
+    assert len(rows) >= 2
+    rows[0]["selected"] = "true"
+    rows[0]["confirmed"] = "true"
+    rows[1]["selected"] = "true"
+    rows[1]["confirmed"] = "false"
+    with review_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(ValueError, match="more than one selected candidate"):
+        apply_confirmed_mappings(
+            project,
+            "metadata/mapping_suggestions.json",
+            confirmations_csv=review_path,
+        )
