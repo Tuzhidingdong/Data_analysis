@@ -82,10 +82,10 @@ da-list-adapters
 da-validate-registries
 # Run a user-authored JSON workflow for explicit parser tasks:
 da-run-workflow --project-root ./research_project --workflow-json ./workflow.json --run-id intake-001
+# Create a fresh research workspace (target must be empty):
+da-init-project --project-root ./new_study --name "Zinc cell study"
 # Run a shared workflow independently across a sample batch:
 da-run-batch --project-root ./research_project --batch-json ./batch.json --run-id batch-001
-# Create a fresh research workspace:
-da-init-project --project-root ./new_study --name "Zinc cell study"
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
