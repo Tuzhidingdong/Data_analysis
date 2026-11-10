@@ -379,6 +379,7 @@ def apply_confirmed_mappings(
     if not report_path.is_file():
         raise FileNotFoundError(report_path)
 
+    report_sha256 = sha256_file(report_path)
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if not isinstance(report, dict) or report.get("schema_version") != _SCHEMA_VERSION:
         raise ValueError("unsupported or malformed sample-mapping report")
@@ -403,6 +404,7 @@ def apply_confirmed_mappings(
         raise ValueError("mapping report manifest does not match the requested source manifest")
     if not source_path.is_file():
         raise FileNotFoundError(source_path)
+    source_manifest_sha256 = sha256_file(source_path)
 
     output_path = Path(output_manifest).expanduser()
     output_path = (output_path if output_path.is_absolute() else root / output_path).resolve()
@@ -416,11 +418,15 @@ def apply_confirmed_mappings(
         raise ValueError("output manifest cannot be written inside the original data tree")
     if output_path.exists() and not overwrite:
         raise FileExistsError(f"refusing to overwrite existing output manifest: {output_path}")
+    audit_path = output_path.with_suffix(output_path.suffix + ".mapping_audit.json")
+    if audit_path.exists() and not overwrite:
+        raise FileExistsError(f"refusing to overwrite existing mapping audit: {audit_path}")
 
     report_samples = report.get("samples")
     if not isinstance(report_samples, list):
         raise ValueError("mapping report samples must be an array")
     confirmations: dict[str, str] = {}
+    confirmation_hashes: dict[str, str | None] = {}
     for item in report_samples:
         if not isinstance(item, dict):
             raise ValueError("mapping report contains a non-object sample entry")
@@ -461,6 +467,7 @@ def apply_confirmed_mappings(
                     f"selected file for {sample_id!r} changed after inventory; regenerate suggestions"
                 )
         confirmations[sample_id] = selected
+        confirmation_hashes[sample_id] = expected_hash
 
     if not confirmations:
         raise ValueError("no human-confirmed mappings found; set confirmed=true and select a candidate")
@@ -494,7 +501,11 @@ def apply_confirmed_mappings(
                 f"sample {sample_id!r} already has {target_column}; create a fresh report or clear it explicitly"
             )
         row[target_column] = confirmations[sample_id]
-        applied.append({"sample_id": sample_id, "relative_path": confirmations[sample_id]})
+        applied.append({
+            "sample_id": sample_id,
+            "relative_path": confirmations[sample_id],
+            "sha256": confirmation_hashes.get(sample_id),
+        })
 
     missing = sorted(set(confirmations) - seen)
     if missing:
@@ -509,9 +520,31 @@ def apply_confirmed_mappings(
         writer.writeheader()
         writer.writerows(rows)
     temporary.replace(output_path)
+    output_manifest_sha256 = sha256_file(output_path)
+    audit = {
+        "schema_version": _SCHEMA_VERSION,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "source_manifest": source_relative,
+        "source_manifest_sha256": source_manifest_sha256,
+        "mapping_report": report_path.relative_to(root).as_posix(),
+        "mapping_report_sha256": report_sha256,
+        "output_manifest": output_relative.as_posix(),
+        "output_manifest_sha256": output_manifest_sha256,
+        "target_column": target_column,
+        "confirmation_policy": "researcher_selected_candidate_and_set_confirmed_true",
+        "applied_count": len(applied),
+        "applied": applied,
+    }
+    audit_temporary = audit_path.with_name(audit_path.name + ".tmp")
+    audit_temporary.write_text(
+        json.dumps(audit, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    audit_temporary.replace(audit_path)
     return {
         "source_manifest": source_relative,
         "output_manifest": output_relative.as_posix(),
+        "audit_record": audit_path.relative_to(root).as_posix(),
         "target_column": target_column,
         "applied_count": len(applied),
         "applied": applied,
