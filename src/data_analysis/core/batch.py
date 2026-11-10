@@ -235,6 +235,8 @@ def run_batch_document(
             metrics = {
                 "partial_parse_count": 0,
                 "irregular_table_row_count": 0,
+                "xrd_malformed_xy_row_count": 0,
+                "eis_duplicate_frequency_count": 0,
                 "statistics_missing_value_count": 0,
                 "statistics_invalid_value_count": 0,
                 "battery_incomplete_cycle_count": 0,
@@ -271,6 +273,19 @@ def run_batch_document(
                             "count": irregular,
                             "message": "The tabular parser reported rows with irregular field counts.",
                         })
+                    malformed_rows = metadata.get("malformed_rows", [])
+                    malformed_count = len(malformed_rows) if isinstance(malformed_rows, list) else 0
+                    if malformed_count:
+                        metrics["xrd_malformed_xy_row_count"] += malformed_count
+                        findings.append({
+                            "task_id": task_id,
+                            "code": "MALFORMED_XRD_ROWS",
+                            "count": malformed_count,
+                            "message": "The XRD parser skipped malformed XY rows; inspect its parse report.",
+                        })
+                    duplicate_frequencies = metadata.get("duplicate_frequency_count", 0)
+                    if isinstance(duplicate_frequencies, int) and duplicate_frequencies > 0:
+                        metrics["eis_duplicate_frequency_count"] += duplicate_frequencies
 
                 operation_id = task_result.get("operation_id")
                 if operation_id == "statistics.descriptive":
