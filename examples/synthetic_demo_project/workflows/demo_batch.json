@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0.0",
+  "batch_id": "synthetic-zinc-cell-demo",
+  "description": "Three synthetic samples processed with one shared parse, grouped-statistics and evidence workflow.",
+  "workflow": {
+    "schema_version": "1.0.0",
+    "workflow_id": "synthetic-sample-analysis",
+    "tasks": [
+      {
+        "task_id": "parse-table",
+        "handler_id": "adapter.parse",
+        "config": {
+          "adapter_id": "stdlib.delimited-table",
+          "source": "${sample.source_file}",
+          "source_artifact_id": "${sample_id}"
+        }
+      },
+      {
+        "task_id": "descriptive-statistics",
+        "handler_id": "analysis.run",
+        "depends_on": ["parse-table"],
+        "config": {
+          "operation_id": "statistics.descriptive",
+          "source_from": {
+            "task_id": "parse-table",
+            "relative_path": "table.csv"
+          },
+          "parameters": {
+            "value_columns": ["capacity_mAh", "energy_Wh"],
+            "group_columns": ["condition"]
+          }
+        }
+      },
+      {
+        "task_id": "evidence-package",
+        "handler_id": "analysis.run",
+        "depends_on": ["descriptive-statistics"],
+        "config": {
+          "operation_id": "evidence.package",
+          "question": "Summarize the synthetic grouped capacity and energy observations, including missingness and limitations.",
+          "reports": {
+            "statistics_reports": [
+              {
+                "task_id": "descriptive-statistics",
+                "relative_path": "statistics_summary.json"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "samples": [
+    {
+      "sample_id": "DEMO-01",
+      "variables": {
+        "source_file": "data/original_received/DEMO-01.csv"
+      }
+    },
+    {
+      "sample_id": "DEMO-02",
+      "variables": {
+        "source_file": "data/original_received/DEMO-02.csv"
+      }
+    },
+    {
+      "sample_id": "DEMO-03",
+      "variables": {
+        "source_file": "data/original_received/DEMO-03.csv"
+      }
+    }
+  ]
+}
