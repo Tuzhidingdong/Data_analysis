@@ -297,6 +297,31 @@ def build_batch_review(
         raise ValueError("review output or temporary file must not overwrite the source batch summary")
     if len(set(requested + temporary_paths)) != len(requested + temporary_paths):
         raise ValueError("review output paths and temporary files must be distinct")
+
+    protected_paths = {summary_path}
+    for item in records:
+        state_value = item.get("workflow_state_path")
+        if isinstance(state_value, str) and state_value:
+            try:
+                protected_paths.add(
+                    _inside_project(root, state_value, "workflow state")
+                )
+            except ValueError:
+                pass
+        for output in item.get("task_outputs", []):
+            output_value = output.get("path")
+            if isinstance(output_value, str) and output_value:
+                try:
+                    protected_paths.add(
+                        _inside_project(root, output_value, "workflow output")
+                    )
+                except ValueError:
+                    pass
+    if protected_paths.intersection(requested + temporary_paths):
+        raise ValueError(
+            "review output or temporary file must not overwrite a batch summary, workflow state or task output"
+        )
+
     if not overwrite:
         existing = [path for path in requested if path.exists() or path.is_symlink()]
         if existing:
