@@ -1,0 +1,4 @@
+sample_id,sample_name,condition_id,replicate_id,source_file,notes
+DEMO-01,Synthetic sample 01,synthetic-series,R1,,synthetic mapping demonstration
+DEMO-02,Synthetic sample 02,synthetic-series,R2,,synthetic mapping demonstration
+DEMO-03,Synthetic sample 03,synthetic-series,R3,,synthetic mapping demonstration
