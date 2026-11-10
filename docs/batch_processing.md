@@ -404,3 +404,20 @@ the currently recorded operational checks; it does not decide scientific
 validity or publication eligibility. Existing reports are not overwritten
 unless `--overwrite` is explicitly supplied. Use `--format csv` or
 `--format markdown` when only one output is needed.
+
+
+The review report also inspects each sample's workflow state and lists every
+recorded task output with its project-relative path and existence status.
+Missing state files, outputs that no longer exist, or paths that escape the
+project are flagged as output-integrity issues. By default, output hashes are
+not recomputed, so this step remains lightweight. To detect files modified
+after workflow completion, request full hash verification:
+
+```bash
+da-review-batch --project-root ./research_project \
+  --run-id zinc-series-001 --verify-output-hashes
+```
+
+A hash mismatch is flagged for attention. Rehashing all outputs can take time
+for large microscopy images, trajectories or simulation data, so it is
+explicitly opt-in.
