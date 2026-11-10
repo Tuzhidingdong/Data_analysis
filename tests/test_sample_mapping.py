@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -174,6 +175,13 @@ def test_human_confirmation_applies_to_new_manifest_and_batch(tmp_path: Path):
     assert applied["applied_count"] == 3
     assert applied["source_manifest_unchanged"] is True
     assert source_manifest.read_bytes() == original_bytes
+    audit_path = project / applied["audit_record"]
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    assert audit["applied_count"] == 3
+    assert audit["source_manifest_sha256"] == hashlib.sha256(original_bytes).hexdigest()
+    assert audit["output_manifest_sha256"] == hashlib.sha256(
+        (project / applied["output_manifest"]).read_bytes()
+    ).hexdigest()
 
     confirmed = project / "metadata/confirmed_sample_manifest.csv"
     with confirmed.open("r", encoding="utf-8", newline="") as stream:
