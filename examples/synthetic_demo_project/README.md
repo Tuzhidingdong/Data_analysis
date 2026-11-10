@@ -12,6 +12,7 @@ From the root of a clone of Data_analysis:
 python -m pip install -e ".[dev]"
 python -c "import shutil; shutil.copytree('examples/synthetic_demo_project', 'synthetic_demo_project')"
 da-run-batch --project-root ./synthetic_demo_project --batch-json ./synthetic_demo_project/workflows/demo_batch.json --run-id demo-001
+da-review-batch --project-root ./synthetic_demo_project --run-id demo-001
 ```
 
 The example runs the same explicit workflow for three synthetic samples:
@@ -29,6 +30,8 @@ acceptability.
 ## Inspect the result
 
 - Batch summary: `data/derived/batches/demo-001/batch_summary.json`
+- Review report: `results/reports/batch_review_demo-001.md`
+- Review spreadsheet: `results/reports/batch_review_demo-001.csv`
 - Per-sample workflow states: `registry/workflow_runs/`
 - Per-sample parsed/analysis outputs: `data/derived/workflows/`
 - Original synthetic inputs: `data/original_received/`
