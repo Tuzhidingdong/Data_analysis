@@ -269,3 +269,64 @@ def test_batch_manifest_temporary_path_cannot_overwrite_workflow(tmp_path: Path)
             batch_id="temporary-collision",
         )
     assert source_workflow.is_file()
+
+
+def test_multimodal_manifest_template_builds_a_valid_batch(tmp_path: Path):
+    root = Path(__file__).resolve().parents[1]
+    project = tmp_path / "multimodal-project"
+    (project / "metadata").mkdir(parents=True)
+    (project / "workflows").mkdir()
+    (project / "data/original_received").mkdir(parents=True)
+    workflow_source = root / "examples/batches/multimodal_sample_batch.json"
+    workflow_target = project / "workflows/multimodal.json"
+    shutil.copyfile(workflow_source, workflow_target)
+
+    template_path = root / "examples/batches/multimodal_sample_manifest_template.csv"
+    with template_path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        row = next(reader)
+        headers = reader.fieldnames
+    assert headers is not None
+
+    replacements = {
+        "sample_id": "MM-001",
+        "sample_name": "Multimodal synthetic sample",
+        "condition_id": "baseline",
+        "replicate_id": "R1",
+        "xrd_file": "data/original_received/MM-001.xrdml",
+        "xrd_min_prominence": "12.5",
+        "xdi_file": "data/original_received/MM-001.xdi",
+        "eis_file": "data/original_received/MM-001-eis.csv",
+        "battery_steps_file": "data/original_received/MM-001-battery.csv",
+        "measurement_table": "data/original_received/MM-001-measurements.csv",
+    }
+    row.update(replacements)
+    for key, value in row.items():
+        if isinstance(value, str) and value.startswith("REPLACE_WITH_"):
+            raise AssertionError(f"template placeholder was not replaced: {key}")
+    for key in ("xrd_file", "xdi_file", "eis_file", "battery_steps_file", "measurement_table"):
+        source = project / row[key]
+        source.write_text("synthetic placeholder input\n", encoding="utf-8")
+
+    manifest = project / "metadata/multimodal_manifest.csv"
+    with manifest.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=headers, lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(row)
+
+    document = build_batch_document(
+        project,
+        workflow_target,
+        batch_id="multimodal-test",
+        manifest_csv=manifest,
+        path_columns=("measurement_table",),
+        casts={"xrd_min_prominence": "float"},
+    )
+    sample = document["samples"][0]
+    assert sample["sample_id"] == "MM-001"
+    assert sample["variables"]["xrd_min_prominence"] == 12.5
+    assert isinstance(sample["variables"]["xrd_min_prominence"], float)
+    assert sample["variables"]["measurement_table"] == (
+        "data/original_received/MM-001-measurements.csv"
+    )
+    assert len(document["workflow"]["tasks"]) == 10
