@@ -198,3 +198,19 @@ da-evidence --cross-modal-json ./research_project/results/cross_modal_evidence.j
 ```
 
 The linker does not infer identities from filenames, does not correlate unmatched replicates and does not make causal claims. See docs/cross_modal_analysis.md.
+
+
+## Runnable synthetic demo
+
+A copyable end-to-end demo project is provided at
+`examples/synthetic_demo_project/`. It demonstrates three-sample batch
+execution, grouped statistics, evidence packaging and a QC attention flag
+using synthetic data only. Copy it to a writable directory before execution:
+
+```bash
+python -c "import shutil; shutil.copytree('examples/synthetic_demo_project', 'synthetic_demo_project')"
+da-run-batch --project-root ./synthetic_demo_project --batch-json ./synthetic_demo_project/workflows/demo_batch.json --run-id demo-001
+```
+
+See `examples/synthetic_demo_project/README.md` for expected outputs and
+limitations.
