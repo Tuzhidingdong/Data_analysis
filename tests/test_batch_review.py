@@ -183,3 +183,26 @@ def test_batch_review_flags_missing_task_outputs_without_rehashing(tmp_path: Pat
     assert sample_row["attention_required"] == "True"
     assert int(sample_row["output_integrity_issue_count"]) >= 1
     assert sample_row["task_outputs_json"]
+
+
+def test_batch_review_temp_path_cannot_overwrite_summary(tmp_path: Path):
+    project = _copy_demo(tmp_path)
+    summary_path = project / "results/reports/batch_review_temp-review.md.tmp"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(
+        json.dumps({
+            "schema_version": "1.0.0",
+            "batch_run_id": "temp-review",
+            "samples": [{"sample_id": "S1", "status": "succeeded", "qc": {}}],
+        }),
+        encoding="utf-8",
+    )
+    before = summary_path.read_bytes()
+    with pytest.raises(ValueError, match="temporary file must not overwrite"):
+        build_batch_review(
+            project,
+            "temp-review",
+            summary_json=summary_path,
+            output_dir="results/reports",
+        )
+    assert summary_path.read_bytes() == before
