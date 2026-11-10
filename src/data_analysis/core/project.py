@@ -146,15 +146,21 @@ This is a local-first scientific data workspace initialized by Data_analysis.
 
 1. Put received source files in `data/original_received/`. Do not edit them in place.
 2. Record sample IDs, conditions and replicate IDs explicitly in `metadata/sample_manifest.csv`.
-3. Copy `workflows/batch_template.json` to a study-specific JSON file. Replace the placeholder sample and column names, then add one entry per sample.
-4. Run the batch:
+3. Fill the explicit sample IDs and project-relative source paths in `metadata/sample_manifest.csv`. Do not infer these relationships from filenames.
+4. Generate a batch from the starter workflow and manifest. Set the numeric value and grouping column names to match your table:
 
 ```bash
-da-run-batch --project-root . --batch-json ./workflows/batch_template.json --run-id first-batch
+da-build-batch --project-root . --workflow-json ./workflows/batch_template.json --batch-id first-batch --set value_column=capacity_mAh --set group_column=condition
 ```
 
-5. Inspect `data/derived/batches/first-batch/batch_summary.json` and the linked sample workflow states.
-6. Correct failed inputs or mappings and resume with the same batch definition:
+5. Run the generated batch:
+
+```bash
+da-run-batch --project-root . --batch-json ./workflows/generated_batch.json --run-id first-batch
+```
+
+6. Inspect `data/derived/batches/first-batch/batch_summary.json` and the linked sample workflow states.
+7. Correct failed inputs or mappings and resume with the same batch definition:
 
 ```bash
 da-run-batch --project-root . --batch-json ./workflows/batch_template.json --run-id first-batch --resume
