@@ -140,3 +140,8 @@ The original sample manifest remains unchanged. Use the confirmed copy with
 `da-build-batch --manifest-csv metadata/sample_manifest_confirmed.csv`.
 Suggestions are name/path hints, not proof of sample identity; no candidate
 is applied without your explicit confirmation.
+
+
+A `*.mapping_audit.json` sidecar is written next to the confirmed manifest.
+It records the source/report/output hashes and the explicit sample-to-file
+selections, allowing the mapping step to remain auditable.
