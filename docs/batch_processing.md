@@ -253,3 +253,65 @@ The builder is a configuration convenience, not a scientific mapper. It
 cannot decide which files belong to a sample, select numerical columns,
 choose units, determine replicate independence, or fill instrument-specific
 parameters. Researchers must enter and review those mappings explicitly.
+
+
+## Inventory files and review sample-mapping suggestions
+
+When an intake directory contains many files, first generate a hashed inventory
+and a review-only mapping report:
+
+```bash
+da-suggest-sample-mappings --project-root ./research_project \
+  --search-root data/original_received \
+  --manifest-csv metadata/sample_manifest.csv \
+  --target-column source_file
+```
+
+The command writes `metadata/inventory.jsonl` and
+`metadata/mapping_suggestions.json`. It compares explicit `sample_id` and
+optional `sample_name` values against filename/path tokens. Candidates
+include the matched path, detected format, hash, score and the reason for the
+match. Exact filename-stem matches rank above token matches. This is lexical
+assistance only; it does not inspect scientific content or prove that a file
+belongs to a sample.
+
+Open the JSON report and, for each correct candidate, set both fields:
+
+```json
+{
+  "selected_relative_path": "data/original_received/DEMO-01.csv",
+  "confirmed": true
+}
+```
+
+Keep `confirmed=false` for uncertain rows. Then apply only those explicit
+confirmations to a **new** manifest file:
+
+```bash
+da-apply-sample-mappings --project-root ./research_project \
+  --suggestions-json metadata/mapping_suggestions.json \
+  --output-manifest metadata/sample_manifest_confirmed.csv
+```
+
+The command accepts only a path listed among that sample's candidates, checks
+that the file still exists inside the project, and refuses to overwrite the
+source manifest. The output can then be used with `da-build-batch`:
+
+```bash
+da-build-batch --project-root ./research_project \
+  --workflow-json ./workflows/batch_template.json \
+  --manifest-csv metadata/sample_manifest_confirmed.csv \
+  --batch-id zinc-series-001 \
+  --set value_column=capacity_mAh --set group_column=condition
+```
+
+For separate modalities, add explicit columns such as `xrd_file`,
+`xas_file` or `eis_file` to the manifest, then run the suggestion command
+with `--target-column xrd_file` (and, when useful, a registered
+`--format-id` filter) to create a separate report. Each modality mapping
+must be reviewed and applied separately. A file may legitimately contain
+multiple samples; the system does not prohibit or infer one-to-one mappings.
+
+The suggestion generator never changes the manifest. Applying a confirmation
+writes a new CSV and preserves the original, so uncertain candidates cannot
+silently enter a batch.
