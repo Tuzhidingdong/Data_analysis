@@ -61,10 +61,12 @@ See:
 - docs/builtin_adapters.md (current built-in adapter coverage and scientific boundaries)
 - docs/local_workflow_runtime.md (local sequential DAG execution and resume)
 - docs/batch_processing.md (sample-batch execution, per-sample isolation, QC summary and resume)
+- docs/project_initialization.md (safe creation of a new research workspace)
 - docs/cross_modal_workflow.md (cross-modal linking as an explicit workflow operation)
 - examples/workflows/eis_parse_metrics_evidence.json (runnable EIS parse → metrics → evidence workflow)
 - examples/workflows/cross_modal_evidence.json (cross-modal manifest → linked evidence → compact evidence package)
 - examples/batches/tabular_sample_batch.json (shared parse workflow applied independently to multiple samples)
+- examples/batches/multimodal_sample_batch.json (XRD, XANES, EIS, battery, statistics and evidence per sample)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
