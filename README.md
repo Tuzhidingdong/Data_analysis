@@ -86,8 +86,8 @@ da-run-workflow --project-root ./research_project --workflow-json ./workflow.jso
 da-init-project --project-root ./new_study --name "Zinc cell study"
 # Suggest file mappings (review candidates; nothing is applied automatically):
 da-suggest-sample-mappings --project-root ./research_project --search-root data/original_received --manifest-csv metadata/sample_manifest.csv
-# After manually confirming selected_relative_path and confirmed=true in the JSON report:
-da-apply-sample-mappings --project-root ./research_project --suggestions-json metadata/mapping_suggestions.json --output-manifest metadata/sample_manifest_confirmed.csv
+# In metadata/mapping_review.csv, set selected=true and confirmed=true for each chosen row:
+da-apply-sample-mappings --project-root ./research_project --suggestions-json metadata/mapping_suggestions.json --confirmations-csv metadata/mapping_review.csv --output-manifest metadata/sample_manifest_confirmed.csv
 # Generate a batch from the confirmed manifest:
 da-build-batch --project-root ./research_project --workflow-json ./workflows/batch_template.json --manifest-csv metadata/sample_manifest_confirmed.csv --batch-id zinc-series-001 --set value_column=capacity_mAh --set group_column=condition
 # Run the generated batch (batch-json is relative to the current working directory):
