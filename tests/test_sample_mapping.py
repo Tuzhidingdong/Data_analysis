@@ -340,6 +340,7 @@ def test_recursive_mapping_inventory_excludes_its_own_outputs(tmp_path: Path):
     assert "metadata/sample_manifest.csv" not in paths
     assert "metadata/inventory.jsonl" not in paths
     assert "metadata/mapping_suggestions.json" not in paths
+    assert "metadata/mapping_review.csv" not in paths
 
 
 def test_csv_mapping_review_sheet_applies_only_selected_confirmed_candidates(tmp_path: Path):
