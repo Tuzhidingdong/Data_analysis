@@ -219,24 +219,39 @@ def run_batch_document(
             }
             task_state_details = []
             warning_items = []
+            task_failures = []
             for task_id, task_record in workflow_result.get("tasks", {}).items():
                 task_result = task_record.get("result")
                 warnings = task_result.get("warnings", []) if isinstance(task_result, dict) else []
                 if not isinstance(warnings, list):
                     warnings = [str(warnings)]
+                task_state = task_record.get("state")
                 task_state_details.append({
                     "task_id": task_id,
-                    "state": task_record.get("state"),
+                    "state": task_state,
                     "reused": bool(task_record.get("reused")),
                 })
                 warning_items.extend({
                     "task_id": task_id,
                     "message": str(message),
                 } for message in warnings)
+                task_result_record = task_record.get("task_result", {})
+                task_failure = (
+                    task_result_record.get("failure")
+                    if isinstance(task_result_record, dict) else None
+                )
+                if task_state in {"failed", "skipped"}:
+                    task_failures.append({
+                        "task_id": task_id,
+                        "state": task_state,
+                        "failure": task_failure,
+                    })
             qc = {
                 "warning_count": len(warning_items),
                 "warnings": warning_items,
-                "attention_required": bool(warning_items) or status != "succeeded",
+                "task_failure_count": len(task_failures),
+                "task_failures": task_failures,
+                "attention_required": bool(warning_items) or bool(task_failures) or status != "succeeded",
                 "task_states": task_state_details,
             }
             workflow_id = workflow_result.get("workflow_id")
@@ -246,6 +261,8 @@ def run_batch_document(
             qc = {
                 "warning_count": 0,
                 "warnings": [],
+                "task_failure_count": 0,
+                "task_failures": [],
                 "attention_required": True,
                 "task_states": [],
             }
