@@ -182,6 +182,7 @@ def build_mapping_suggestions(
         if sample["current_value"]:
             candidates_by_sample.append({
                 "sample_id": sample["sample_id"],
+                "sample_name": sample["sample_name"],
                 "target_column": target_column,
                 "current_value": sample["current_value"],
                 "selected_relative_path": None,
@@ -214,11 +215,13 @@ def build_mapping_suggestions(
                 "match_score": round(score, 3),
                 "match_reasons": reasons,
                 "exact_duplicate_group": record.get("exact_duplicate_group"),
+                "canonical_relative_path": record.get("canonical_relative_path"),
             })
         ranked.sort(key=lambda item: (-item["match_score"], item["relative_path"]))
         ranked = ranked[:top_k]
         candidates_by_sample.append({
             "sample_id": sample["sample_id"],
+            "sample_name": sample["sample_name"],
             "target_column": target_column,
             "current_value": "",
             "selected_relative_path": None,
