@@ -21,7 +21,7 @@ can be added later without changing the batch manifest.
 
 ## Batch manifest
 
-See `examples/batches/tabular_sample_batch.json`. The manifest contains:
+See `examples/batches/tabular_sample_batch.json` for the minimal version and `examples/batches/multimodal_sample_batch.json` for a broader XRD/XANES/EIS/Battery/Statistics workflow. The manifest contains:
 
 - `workflow`: an ordinary workflow JSON object, with one reusable task graph;
 - `samples`: unique sample IDs and a `variables` mapping for each sample.
