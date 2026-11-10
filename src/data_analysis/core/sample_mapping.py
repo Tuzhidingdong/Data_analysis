@@ -104,8 +104,10 @@ def build_mapping_suggestions(
         raise ValueError("target_column must be a valid manifest column name")
     if target_column == "sample_id":
         raise ValueError("sample_id cannot be used as a file-path target column")
-    if top_k < 1 or top_k > 100:
-        raise ValueError("top_k must be between 1 and 100")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1 or top_k > 100:
+        raise ValueError("top_k must be an integer between 1 and 100")
+    if not isinstance(hash_files, bool):
+        raise ValueError("hash_files must be boolean")
 
     registry_path = None
     if registry_json is not None:
@@ -124,6 +126,12 @@ def build_mapping_suggestions(
             raise ValueError(f"sample manifest has no target column {target_column!r}")
         if len(headers) != len(set(headers)):
             raise ValueError("sample manifest contains duplicate column names")
+        invalid_headers = [
+            name for name in headers
+            if not name or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+        ]
+        if invalid_headers:
+            raise ValueError(f"sample manifest has invalid column names: {invalid_headers}")
         samples: list[dict[str, str]] = []
         seen: set[str] = set()
         for line_number, row in enumerate(reader, start=2):
