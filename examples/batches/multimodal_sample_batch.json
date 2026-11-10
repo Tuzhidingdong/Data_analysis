@@ -180,7 +180,7 @@
         "eis_z_imag_column": "Zimag",
         "eis_frequency_unit": "Hz",
         "eis_impedance_unit": "ohm",
-        "eis_imaginary_convention": "im_z",
+        "eis_imaginary_convention": "imaginary",
         "battery_steps_file": "data/original_received/REPLACE_WITH_BATTERY_STEPS.csv",
         "battery_cycle_column": "Cycle",
         "battery_mode_column": "Mode",
