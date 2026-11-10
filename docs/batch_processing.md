@@ -227,14 +227,18 @@ For example, a multimodal manifest can declare `xrd_file`, `xas_file` and
 `${sample.eis_file}`.
 
 CSV cells are strings by default. When a workflow parameter requires a numeric
-or boolean scalar, declare the conversion explicitly, for example
-`--cast min_prominence=float --cast fit_max_iterations=int
---cast use_baseline=true` is **not** valid syntax; use
-`--cast min_prominence=float --cast fit_max_iterations=int
---cast use_baseline=bool`. Boolean cells must contain `true` or `false`.
-Integer, floating-point and boolean conversions are strict, and non-finite
-floating-point values are rejected. This avoids silently guessing the type
-of scientific parameters from their textual representation.
+or boolean scalar, declare the conversion explicitly:
+
+```bash
+da-build-batch --project-root . --workflow-json ./workflows/analysis.json \
+  --batch-id series-001 --cast min_prominence=float \
+  --cast fit_max_iterations=int --cast use_baseline=bool
+```
+
+Boolean cells must contain `true` or `false`. Integer, floating-point and
+boolean conversions are strict, and non-finite floating-point values are
+rejected. This avoids silently guessing scientific parameter types from their
+textual representation.
 
 By default, `source_file` and columns ending in `_file` or `_path` are
 checked as project-relative file paths: the file must exist and resolve
