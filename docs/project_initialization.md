@@ -97,3 +97,25 @@ Expected high-level behavior: all three sample workflows complete, while
 missing value. The fixture is for software demonstration only, not a
 scientific reference dataset. See the demo project's own README for output
 locations and interpretation boundaries.
+
+
+## Build a batch from the sample manifest
+
+After putting files under `data/original_received/`, fill the explicit
+`sample_id` and `source_file` cells in `metadata/sample_manifest.csv`.
+For the default tabular workflow, create a batch with the columns selected for
+your data:
+
+```bash
+da-build-batch --project-root . \
+  --workflow-json ./workflows/batch_template.json \
+  --batch-id first-batch \
+  --set value_column=capacity_mAh \
+  --set group_column=condition
+```
+
+Then execute `workflows/generated_batch.json` with `da-run-batch`. The
+manifest can include further explicit columns for per-sample inputs or
+parameters. Non-empty manifest cells override matching `--set` defaults.
+See `docs/batch_processing.md` for multimodal path checks and validation
+rules.
