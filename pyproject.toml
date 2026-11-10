@@ -35,6 +35,8 @@ da-run-workflow = "data_analysis.core.workflow_cli:main"
 da-run-batch = "data_analysis.core.batch_cli:main"
 da-init-project = "data_analysis.core.project:main"
 da-build-batch = "data_analysis.core.batch_manifest:main"
+da-suggest-sample-mappings = "data_analysis.core.sample_mapping:main"
+da-apply-sample-mappings = "data_analysis.core.sample_mapping:apply_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
