@@ -1,0 +1,5 @@
+condition,replicate_id,capacity_mAh,energy_Wh
+pristine,R1,102.0,0.74
+pristine,R2,103.0,0.75
+cycled,R1,96.0,0.69
+cycled,R2,97.0,0.70
