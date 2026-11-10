@@ -60,9 +60,11 @@ See:
 - docs/xrd_adapter.md (1D XRDML and generic XY adapter)
 - docs/builtin_adapters.md (current built-in adapter coverage and scientific boundaries)
 - docs/local_workflow_runtime.md (local sequential DAG execution and resume)
+- docs/batch_processing.md (sample-batch execution, per-sample isolation and resume)
 - docs/cross_modal_workflow.md (cross-modal linking as an explicit workflow operation)
 - examples/workflows/eis_parse_metrics_evidence.json (runnable EIS parse → metrics → evidence workflow)
 - examples/workflows/cross_modal_evidence.json (cross-modal manifest → linked evidence → compact evidence package)
+- examples/batches/tabular_sample_batch.json (shared parse workflow applied independently to multiple samples)
 - docs/provenance.md
 - registries/formats.json
 - registries/readers.json
@@ -78,6 +80,8 @@ da-list-adapters
 da-validate-registries
 # Run a user-authored JSON workflow for explicit parser tasks:
 da-run-workflow --project-root ./research_project --workflow-json ./workflow.json --run-id intake-001
+# Run a shared workflow independently across a sample batch:
+da-run-batch --project-root ./research_project --batch-json ./batch.json --run-id batch-001
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
