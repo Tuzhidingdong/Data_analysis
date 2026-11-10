@@ -39,35 +39,28 @@ zinc-cell-study/
     └── reports/
 ```
 
-The project metadata gets a generated project ID. The sample manifest is a
-blank inventory template with explicit columns for sample, condition,
-replicate and source-file identity. It is an inventory aid; v1 does not
-automatically convert it into an executable batch. Copy only the samples and
-mappings you have confirmed into the batch template. No IDs or relationships
-are inferred.
+The project metadata gets a generated project ID. The sample manifest is
+the researcher-maintained source of sample identity and metadata. Enter
+`sample_id` explicitly; add sample names, conditions, replicate IDs, source
+paths and any study-specific columns when known. Do not derive identity or
+relationships from filenames.
 
 ## Starter workflow
 
-`workflows/batch_template.json` is a simple end-to-end starting point:
+`workflows/batch_template.json` is a reusable tabular pipeline:
 
-1. parse one delimited table with `stdlib.delimited-table`;
-2. compute descriptive statistics on explicitly selected numeric/group columns;
-3. generate a compact statistics evidence package.
+1. parse each declared sample table with `stdlib.delimited-table`;
+2. calculate descriptive statistics on explicitly selected numeric/group columns;
+3. package the statistics into source-linked evidence.
 
-Replace the sample ID, source path, value column and condition/group column in
-the template. Add further sample objects to the `samples` array. Keep the
-batch definition unchanged when resuming a run.
+The template is a workflow definition, not an executable batch by itself.
+Use `da-build-batch` to render it against the sample manifest. Supply the
+actual numeric value and grouping columns; the builder validates every sample
+before writing the generated batch.
 
-Run it from the project root:
-
-```bash
-da-run-batch --project-root . --batch-json ./workflows/batch_template.json --run-id first-batch
-```
-
-The command writes per-sample workflow records, a batch state file and a
-summary under `registry/` and `data/derived/batches/`. See
-`docs/batch_processing.md` for multimodal workflows, supported operations,
-resume behavior and QC boundaries.
+If file paths are not yet mapped, first use the review-only file-mapping
+assistant described below. The mapping assistant never writes assignments
+without an explicit human confirmation.
 
 For a more complete multimodal example covering XRD, XANES, EIS, battery
 cycling, statistics and evidence packaging, see
