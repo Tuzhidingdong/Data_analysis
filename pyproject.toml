@@ -17,6 +17,7 @@ spectroscopy = ["numpy>=1.26", "scipy>=1.11", "lmfit>=1.2", "pybaselines>=1.1", 
 materials = ["ase>=3.22", "pymatgen>=2024.1"]
 microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
 eis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
+xrd-vendor = ["openreadout"]
 
 [project.scripts]
 da-inventory = "data_analysis.inventory:main"
