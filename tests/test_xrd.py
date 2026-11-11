@@ -111,21 +111,29 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
     from data_analysis.xrd import parse_xrd_file
     source = tmp_path / "bruker.raw"
     source.write_bytes(b"RAW4.00" + b"reference fixture")
+    calls = []
     def fake_run(path, *, action, extra_args=(), timeout_seconds=120, executable=None, strict=False):
+        calls.append((action, tuple(extra_args)))
         if action == "info":
             return {"ok": True, "payload": {
                 "ok": True, "tool": {"version": "1.2.3"},
-                "data": {"traces": [{"channels": [{"name": "intensity"}]}],
+                "data": {"format": {"id": "bruker-raw"},
+                         "traces": [{"sweep_count": 1, "channels": [{"name": "intensity"}]}],
                          "assurance": {"level": "validated"}, "notes": []}
             }}
         return {"ok": True, "payload": {"ok": True, "data": {
             "truncated": False, "sample_count": 3, "sweep_sample_count": 3,
             "axis": {"first": 10.0, "step": 1.0, "unit": "degree", "quantity": "2Theta"},
-            "channels": [{"name": "intensity", "unit": "counts", "samples": [1.0, 2.0, 1.0]}]
+            "channels": [{"index": 0, "name": "intensity", "unit": "counts",
+                          "samples": [1.0, 2.0, 1.0]}]
         }}}
     monkeypatch.setattr(openreadout, "run_openreadout", fake_run)
     report = parse_xrd_file(source, tmp_path / "out")
+    assert [call[0] for call in calls] == ["info", "trace"]
+    assert "--max-samples" in calls[1][1]
     assert report["output_scan_count"] == 1
     assert report["format_id"] == "openreadout_xrd"
+    assert report["reader"]["version"] == "1.2.3"
+    assert report["scans"][0]["point_count"] == 3
     assert report["scans"][0]["wavelength_angstrom"] is None
     assert (tmp_path / "out" / "scan_001.csv").exists()
