@@ -99,7 +99,7 @@
     },
     "reader_info": {
       "type": "object",
-      "description": "Complete file-level info payload returned by the optional reader, including instrument, experiment, acquisition, notes and trace descriptors."
+      "description": "Full OpenReadout info --view full --vendor response, including normalized file metadata, vendor metadata tree and field-level provenance map."
     }
   },
   "additionalProperties": true
