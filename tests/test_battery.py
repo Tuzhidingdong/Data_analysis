@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -36,10 +37,10 @@ def test_cli_help_and_unit_errors_are_gbk_encodable():
     assert actions["energy_unit"].type("µWh") == "µWh"
 
     # Invalid-unit diagnostics must also remain safe for GBK terminals.
-    with pytest.raises(Exception) as capacity_error:
+    with pytest.raises(argparse.ArgumentTypeError) as capacity_error:
         actions["capacity_unit"].type("kAh")
     str(capacity_error.value).encode("gbk")
-    with pytest.raises(Exception) as energy_error:
+    with pytest.raises(argparse.ArgumentTypeError) as energy_error:
         actions["energy_unit"].type("kWh")
     str(energy_error.value).encode("gbk")
 
