@@ -37,9 +37,15 @@ def test_parse_gamry_dta_and_negative_imaginary_sign(tmp_path: Path):
 def test_headerless_input_requires_explicit_mapping_and_sign(tmp_path: Path):
     source = tmp_path / "data.xy"; source.write_text("1000 10 1\n100 12 4\n10 15 2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="explicit imaginary_convention"):
-        parse_eis(source, tmp_path / "out", has_header=False, frequency_column=0, z_real_column=1, z_imag_column=2)
-    result = parse_eis(source, tmp_path / "out2", has_header=False, frequency_column=0,
-                       z_real_column=1, z_imag_column=2, imaginary_convention="negative_imaginary", frequency_unit="Hz")
+        parse_eis(
+            source, tmp_path / "out", has_header=False, frequency_column=0,
+            z_real_column=1, z_imag_column=2, frequency_unit="Hz", impedance_unit="ohm",
+        )
+    result = parse_eis(
+        source, tmp_path / "out2", has_header=False, frequency_column=0,
+        z_real_column=1, z_imag_column=2, imaginary_convention="negative_imaginary",
+        frequency_unit="Hz", impedance_unit="ohm",
+    )
     assert result["point_count"] == 3
 
 def test_parser_rejects_nonpositive_frequency_and_nonempty_output(tmp_path: Path):
