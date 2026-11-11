@@ -108,76 +108,115 @@ def test_xrdml_counts_with_divergence_correction_are_refused(tmp_path: Path):
         parse_xrdml(source)
 
 def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, tmp_path: Path):
-    import data_analysis.openreadout as openreadout
+    import sys
+    from types import SimpleNamespace
+
     from data_analysis.xrd import parse_xrd_file
+
     source = tmp_path / "bruker.raw"
     source.write_bytes(b"RAW4.00" + b"reference fixture")
-    calls = []
-    def fake_run(path, *, action, extra_args=(), timeout_seconds=120, executable=None, strict=False):
-        calls.append((action, tuple(extra_args)))
-        if action == "info":
-            return {"ok": True, "payload": {
-                "ok": True, "tool": {"version": "1.2.3"},
-                "data": {
-                    "file": {
-                        "format": {"id": "bruker-raw"},
-                        "traces": [{
-                            "sweep_count": 1,
-                            "channels": [{"index": 0, "name": "intensity"}],
-                            "extra": {"range_wavelength_angstrom": 1.5406}
-                        }],
-                        "assurance": {"level": "validated"},
-                        "notes": ["instrument metadata note"],
-                        "experiment": {
-                            "instrument": {"vendor": "Bruker", "model": "D8"},
-                            "measurements": [{
-                                "kind": "trace", "indices": [0], "what": "X-ray diffraction",
-                                "parameters": {
-                                    "wavelength_kalpha1": {"value": 1.5406, "unit": "angstrom"}
-                                }
-                            }]
-                        }
-                    },
-                    "vendor": {"instrument": {"Model": "D8", "SerialNo": "TEST-0001"}},
-                    "provenance": {"experiment.instrument.model": {"source": "InstrumentDescription"}}
-                }
-            }}
-        return {"ok": True, "payload": {"ok": True, "data": {
-            "truncated": False, "sample_count": 3, "sweep_sample_count": 3,
-            "axis": {"first": 10.0, "step": 1.0, "unit": "degree", "quantity": "2Theta"},
-            "channels": [
-                {"index": 0, "name": "intensity", "unit": "counts",
-                 "samples": [1.0, 2.0, 1.0]},
-                {"index": 1, "name": "attenuation_factor", "unit": "fraction",
-                 "samples": [1.0, 0.5, 1.0]}
+    trace_info = {
+        "name": "2Theta scan",
+        "sweep_count": 1,
+        "channels": [
+            {"index": 0, "name": "intensity", "unit": "counts"},
+            {"index": 1, "name": "attenuation_factor", "unit": "fraction"},
+        ],
+        "extra": {
+            "axis": {
+                "first": 10.0,
+                "step": 1.0,
+                "unit": "degree",
+                "quantity": "2Theta",
+            },
+            "range_wavelength_angstrom": 1.5406,
+        },
+    }
+    calls = {"info": [], "file": [], "trace": []}
+
+    class FakeFile:
+        format = "bruker-raw"
+        traces = [trace_info]
+
+        def __init__(self, path):
+            calls["file"].append(str(path))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def read_trace(self, trace_index, *, sweep=0, first_sample=0, max_samples=None, channel=None):
+            calls["trace"].append((trace_index, sweep, first_sample, max_samples, channel))
+            return [
+                [1.0, 2.0, 1.0],
+                [1.0, 0.5, 1.0],
             ]
-        }}}
-    monkeypatch.setattr(openreadout, "run_openreadout", fake_run)
+
+        def trace_axis(self, trace):
+            return None
+
+    full_info = {
+        "file": {
+            "format": {"id": "bruker-raw"},
+            "traces": [trace_info],
+            "assurance": {"level": "validated"},
+            "notes": ["instrument metadata note"],
+            "experiment": {
+                "instrument": {"vendor": "Bruker", "model": "D8"},
+                "measurements": [{
+                    "kind": "trace",
+                    "indices": [0],
+                    "what": "X-ray diffraction",
+                    "parameters": {
+                        "wavelength_kalpha1": {"value": 1.5406, "unit": "angstrom"}
+                    },
+                }],
+            },
+        },
+        "vendor": {"instrument": {"Model": "D8", "SerialNo": "TEST-0001"}},
+        "provenance": {"experiment.instrument.model": {"source": "InstrumentDescription"}},
+    }
+
+    def fake_info(path, *, view="summary"):
+        calls["info"].append((str(path), view))
+        return full_info
+
+    fake_module = SimpleNamespace(info=fake_info, File=FakeFile)
+    monkeypatch.setitem(sys.modules, "openreadout", fake_module)
+
     report = parse_xrd_file(source, tmp_path / "out")
-    assert [call[0] for call in calls] == ["info", "trace"]
-    assert calls[0][1] == ("--view", "full", "--vendor")
-    assert "--max-samples" in calls[1][1]
+
+    assert calls["info"] == [(str(source.resolve()), "full")]
+    assert calls["file"] == [str(source.resolve())]
+    assert calls["trace"] == [(0, 0, 0, None, None)]
     assert report["output_scan_count"] == 1
     assert report["format_id"] == "openreadout_xrd"
-    assert report["reader"]["version"] == "1.2.3"
-    assert report["reader_info"]["file"]["experiment"]["instrument"]["model"] == "D8"
+    assert report["reader"]["name"] == "openreadout-python"
+    assert report["reader"]["format"] == "bruker-raw"
     assert report["reader_info"]["vendor"]["instrument"]["SerialNo"] == "TEST-0001"
     assert "experiment.instrument.model" in report["reader_info"]["provenance"]
+    assert report["reader_info"]["file"]["experiment"]["instrument"]["model"] == "D8"
     assert "instrument metadata note" in report["warnings"]
     assert report["scans"][0]["point_count"] == 3
     assert report["scans"][0]["wavelength_angstrom"] == 1.5406
     assert [channel["name"] for channel in report["scans"][0]["channels"]] == [
         "intensity", "attenuation_factor"
     ]
-    assert (tmp_path / "out" / "scan_001.csv").exists()
-    with (tmp_path / "out" / "scan_001.csv").open(encoding="utf-8", newline="") as stream:
+
+    scan_csv = tmp_path / "out" / "scan_001.csv"
+    assert scan_csv.exists()
+    with scan_csv.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.reader(stream))
     assert rows[0] == ["axis_value", "intensity", "attenuation_factor"]
     assert len(rows) == 4
     assert rows[1] == ["10.0", "1.0", "1.0"]
     assert rows[2] == ["11.0", "2.0", "0.5"]
+
     with (tmp_path / "out" / "xrd_scans.json").open(encoding="utf-8") as stream:
         stored_report = json.load(stream)
-    assert stored_report["reader_info"]["file"]["experiment"]["measurements"][0]["parameters"]["wavelength_kalpha1"]["value"] == 1.5406
     assert stored_report["reader_info"]["vendor"]["instrument"]["Model"] == "D8"
     assert stored_report["scans"][0]["channels"][1]["unit"] == "fraction"
+
+
