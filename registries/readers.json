@@ -41,7 +41,7 @@
     },
     {
       "reader_id": "openreadout",
-      "kind": "optional_cli",
+      "kind": "optional_python",
       "status": "candidate",
       "capabilities": [
         "instrument-file inspection",
@@ -60,10 +60,10 @@
         "rigaku_ras",
         "rigaku_rasx"
       ],
-      "notes": "Optional external executable. Wrapper tests validate process integration only. XRD adapter uses info + complete trace reads for supported variants; vendor-format decoding still requires representative sample validation.",
-      "wrapper_status": "implemented_optional_cli_wrapper",
-      "wrapper_path": "src/data_analysis/openreadout.py",
-      "validation_status": "wrapper_unit_tests_only; XRD CLI route tested with synthetic mock; vendor format sample validation pending"
+      "notes": "Optional Python package installed with pip (no separate CLI executable required for XRD). The XRD adapter uses openreadout.info(view='full'), File.traces, File.read_trace and trace-axis metadata; vendor-format sample validation is still required.",
+      "wrapper_status": "implemented_optional_python_binding",
+      "wrapper_path": "src/data_analysis/xrd.py",
+      "validation_status": "Python API adapter mock tests; real vendor sample validation pending"
     },
     {
       "reader_id": "quantized",
