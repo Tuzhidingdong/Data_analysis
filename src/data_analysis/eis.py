@@ -20,7 +20,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 _UNIT_SUFFIX = re.compile(
-    r"\s*(?:[/([]\s*)?(?:k|m|u|µ|μ)?(?:hz|ohms?|ω)\s*[\)\]]?\s*$",
+    r"\s*(?:/|\(|\[)?\s*(?:k|m|u|µ|μ)?(?:hz|ohms?|ω)\s*(?:\)|\])?\s*$",
     re.IGNORECASE,
 )
 
