@@ -307,6 +307,245 @@ def _safe_output(output_dir: str | Path, source: Path) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     return output
 
+def _is_openreadout_xrd_candidate(source: Path) -> bool:
+    """Return True only for known vendor XRD signatures, never by .raw suffix alone."""
+    with source.open("rb") as stream:
+        header = stream.read(4096)
+    if header.startswith((b"RAW1.01", b"RAW4.00")):
+        return True
+    suffix = source.suffix.casefold()
+    if suffix == ".ras" and b"*RAS_DATA_START" in header:
+        return True
+    if suffix in {".brml", ".rasx"} and header.startswith(b"PK\\x03\\x04"):
+        return True
+    return False
+
+
+def _openreadout_data(result: dict[str, Any], action: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    if not result.get("ok"):
+        detail = result.get("stderr") or result.get("payload") or result.get("status")
+        raise RuntimeError(f"OpenReadout {action} failed: {detail}")
+    envelope = result.get("payload")
+    if not isinstance(envelope, dict) or envelope.get("ok") is False:
+        raise RuntimeError(f"OpenReadout {action} returned an invalid or unsuccessful JSON envelope")
+    data = envelope.get("data")
+    if not isinstance(data, dict):
+        raise RuntimeError(f"OpenReadout {action} did not return a JSON data object")
+    return envelope, data
+
+
+def _openreadout_xrd(source: Path) -> dict[str, Any]:
+    """Read every regular 1-D XRD trace through the optional OpenReadout CLI."""
+    from .openreadout import run_openreadout
+
+    info_result = run_openreadout(source, action="info")
+    info_envelope, info_data = _openreadout_data(info_result, "info")
+
+    format_value = info_data.get("format")
+    if isinstance(format_value, dict):
+        format_id = str(format_value.get("id") or "")
+    else:
+        format_id = str(format_value or "")
+    if format_id and not any(token in format_id.casefold() for token in
+                              ("bruker-raw", "bruker-brml", "rigaku-ras", "rigaku-rasx")):
+        raise ValueError(f"OpenReadout identified {format_id!r}, not a supported vendor XRD format")
+
+    trace_infos = info_data.get("traces")
+    if not isinstance(trace_infos, list) or not trace_infos:
+        raise ValueError("OpenReadout info found no XRD traces; refusing to treat the file as generic XY text")
+
+    scans: list[dict[str, Any]] = []
+    assurance = info_data.get("assurance")
+    warnings = list(info_data.get("warnings") or [])
+    if isinstance(assurance, dict) and assurance.get("level") not in (None, "validated"):
+        warnings.append(
+            "OpenReadout reader assurance is "
+            + str(assurance.get("level"))
+            + "; inspect the reader assurance details before scientific interpretation."
+        )
+
+    max_window = 100000
+    for trace_index, trace_info in enumerate(trace_infos):
+        if not isinstance(trace_info, dict):
+            raise ValueError(f"OpenReadout trace metadata {trace_index} is not an object")
+        try:
+            sweep_count = int(trace_info.get("sweep_count", 1))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"OpenReadout trace {trace_index} has an invalid sweep_count") from exc
+        if sweep_count < 1:
+            raise ValueError(f"OpenReadout trace {trace_index} declares no sweeps")
+
+        for sweep_index in range(sweep_count):
+            first_sample = 0
+            total_samples: int | None = None
+            x_first: float | None = None
+            x_step: float | None = None
+            axis_name: str | None = None
+            axis_unit: str | None = None
+            selected_channel: dict[str, Any] | None = None
+            y_values: list[float] = []
+
+            while total_samples is None or first_sample < total_samples:
+                request_count = max_window if total_samples is None else min(max_window, total_samples - first_sample)
+                trace_result = run_openreadout(
+                    source,
+                    action="trace",
+                    extra_args=(
+                        "--trace", str(trace_index),
+                        "--sweep", str(sweep_index),
+                        "--first-sample", str(first_sample),
+                        "--count", str(request_count),
+                        "--max-samples", str(request_count),
+                    ),
+                )
+                _, trace_data = _openreadout_data(trace_result, "trace")
+
+                try:
+                    sweep_total = int(trace_data["sweep_sample_count"])
+                    window_count = int(trace_data["sample_count"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"OpenReadout trace {trace_index}, sweep {sweep_index} omitted valid sample counts"
+                    ) from exc
+                if sweep_total < 1 or window_count < 1:
+                    raise ValueError(f"OpenReadout trace {trace_index}, sweep {sweep_index} is empty")
+                if total_samples is None:
+                    total_samples = sweep_total
+                elif sweep_total != total_samples:
+                    raise ValueError("OpenReadout sweep length changed between trace windows")
+                expected_count = min(request_count, total_samples - first_sample)
+                if window_count != expected_count:
+                    raise ValueError(
+                        f"OpenReadout returned {window_count} of {expected_count} requested samples "
+                        f"for trace {trace_index}, sweep {sweep_index}"
+                    )
+                if trace_data.get("truncated") is True:
+                    raise ValueError("OpenReadout marked an XRD trace window as truncated")
+
+                axis = trace_data.get("axis")
+                if not isinstance(axis, dict):
+                    axis = (trace_info.get("extra") or {}).get("axis")
+                if not isinstance(axis, dict):
+                    raise ValueError(
+                        f"OpenReadout trace {trace_index}, sweep {sweep_index} has no regular scan axis"
+                    )
+                if axis.get("irregular") is True:
+                    raise ValueError("irregular XRD scan axes are not supported by this 1-D adapter")
+                try:
+                    page_first = float(axis["first"])
+                    page_step = float(axis["step"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError("OpenReadout XRD axis must declare numeric first and step values") from exc
+                if not math.isfinite(page_first) or not math.isfinite(page_step) or page_step <= 0:
+                    raise ValueError("OpenReadout XRD axis must be finite and strictly increasing")
+                if x_first is None:
+                    x_first, x_step = page_first, page_step
+                    axis_name = str(axis.get("quantity") or "unknown")
+                    axis_unit = str(axis.get("unit") or "") or None
+                elif (not math.isclose(page_first, x_first, rel_tol=1e-12, abs_tol=1e-12)
+                      or not math.isclose(page_step, x_step, rel_tol=1e-12, abs_tol=1e-12)):
+                    raise ValueError("OpenReadout XRD axis changed between trace windows")
+
+                channels = trace_data.get("channels")
+                if not isinstance(channels, list) or not channels:
+                    raise ValueError("OpenReadout trace returned no signal channels")
+                if selected_channel is None:
+                    named = [
+                        channel for channel in channels
+                        if isinstance(channel, dict)
+                        and str(channel.get("name", "")).strip().casefold() in {"intensity", "counts"}
+                    ]
+                    if len(named) == 1:
+                        selected_channel = named[0]
+                    elif len(channels) == 1 and isinstance(channels[0], dict):
+                        selected_channel = channels[0]
+                    else:
+                        raise ValueError(
+                            "OpenReadout XRD trace does not identify one unambiguous intensity/counts channel"
+                        )
+                channel_name = str(selected_channel.get("name") or "intensity")
+                channel_index = selected_channel.get("index", 0)
+                page_channel = next(
+                    (channel for channel in channels
+                     if isinstance(channel, dict) and channel.get("index", 0) == channel_index),
+                    None,
+                )
+                if page_channel is None:
+                    raise ValueError("OpenReadout intensity channel is missing from a later trace window")
+                samples = page_channel.get("samples")
+                if not isinstance(samples, list) or len(samples) != window_count:
+                    raise ValueError(
+                        "OpenReadout returned a sampled preview rather than every requested XRD point"
+                    )
+                try:
+                    numeric_samples = [float(value) for value in samples]
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("OpenReadout XRD intensity samples contain non-numeric values") from exc
+                if any(not math.isfinite(value) for value in numeric_samples):
+                    raise ValueError("OpenReadout XRD intensity samples contain non-finite values")
+                y_values.extend(numeric_samples)
+                first_sample += window_count
+
+            if total_samples is None or x_first is None or x_step is None or axis_name is None:
+                raise ValueError("OpenReadout returned no complete XRD trace")
+            if len(y_values) != total_samples:
+                raise ValueError("OpenReadout XRD trace assembly did not preserve every source point")
+
+            x_values = [x_first + index * x_step for index in range(total_samples)]
+            if any(b <= a for a, b in zip(x_values, x_values[1:])):
+                raise ValueError("OpenReadout XRD axis is not strictly increasing")
+            wavelength = None
+            trace_extra = trace_info.get("extra") if isinstance(trace_info.get("extra"), dict) else {}
+            for key in ("range_wavelength_angstrom", "wavelength_angstrom"):
+                value = trace_extra.get(key)
+                if isinstance(value, (int, float)) and math.isfinite(value) and value > 0:
+                    wavelength = float(value)
+                    break
+
+            scans.append({
+                "measurement_index": 1,
+                "scan_index": len(scans) + 1,
+                "axis_name": axis_name,
+                "axis_unit": axis_unit,
+                "axis_values": x_values,
+                "other_axes": {},
+                "signal_name": str(selected_channel.get("name") or "intensity"),
+                "signal_values": y_values,
+                "wavelength_angstrom": wavelength,
+                "scan_mode": None,
+                "scan_axis_metadata": axis_name,
+                "metadata": {
+                    "openreadout_trace_index": trace_index,
+                    "openreadout_sweep_index": sweep_index,
+                    "channel_name": channel_name,
+                    "channel_unit": selected_channel.get("unit"),
+                    "trace_info": trace_info,
+                    "assurance": assurance,
+                },
+            })
+
+    return {
+        "schema_version": "1.0.0",
+        "format_id": "openreadout_xrd",
+        "source_path": str(source),
+        "source_sha256": _sha256(source),
+        "reader": {
+            "name": "openreadout",
+            "version": (info_envelope.get("tool") or {}).get("version"),
+            "format": format_id or None,
+            "assurance": assurance,
+        },
+        "scan_count": len(scans),
+        "scans": scans,
+        "warnings": warnings,
+        "limitations": [
+            "Vendor binary decoding is delegated to the optional OpenReadout executable.",
+            "Only complete regular 1-D traces are accepted; truncated previews and irregular axes are refused.",
+            "The adapter does not identify phases or perform profile refinement.",
+        ],
+    }
+
+
 def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str | None = None,
                    has_header: bool | None = None, x_column: int | str = 0, y_column: int | str = 1,
                    skip_rows: int = 0) -> dict[str, Any]:
@@ -316,14 +555,19 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
         parsed = parse_xrdml(source)
         scans = parsed["scans"]
         report_meta = {key: value for key, value in parsed.items() if key != "scans"}
+    elif _is_openreadout_xrd_candidate(source):
+        parsed = _openreadout_xrd(source)
+        scans = parsed["scans"]
+        report_meta = {key: value for key, value in parsed.items() if key != "scans"}
     else:
         parsed = parse_xy(source, delimiter=delimiter, has_header=has_header,
                           x_column=x_column, y_column=y_column, skip_rows=skip_rows)
         scans = [{
             "measurement_index": 1, "scan_index": 1,
-            "axis_name": parsed["x_label"], "axis_values": parsed["x_values"],
-            "signal_name": parsed["y_label"], "signal_values": parsed["y_values"],
-            "wavelength_angstrom": None, "other_axes": {}, "metadata": {},
+            "axis_name": parsed["x_label"], "axis_unit": None,
+            "axis_values": parsed["x_values"], "signal_name": parsed["y_label"],
+            "signal_values": parsed["y_values"], "wavelength_angstrom": None,
+            "other_axes": {}, "metadata": {},
         }]
         report_meta = {key: value for key, value in parsed.items()
                        if key not in {"x_values", "y_values"}}
@@ -346,7 +590,7 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
             "measurement_index": scan["measurement_index"],
             "scan_index": scan["scan_index"],
             "axis_name": scan["axis_name"],
-            "axis_unit": "degree" if "theta" in scan["axis_name"].casefold() or "omega" in scan["axis_name"].casefold() else None,
+            "axis_unit": scan.get("axis_unit") or ("degree" if "theta" in scan["axis_name"].casefold() or "omega" in scan["axis_name"].casefold() else None),
             "signal_name": signal_label,
             "point_count": len(scan["axis_values"]),
             "wavelength_angstrom": scan.get("wavelength_angstrom"),
