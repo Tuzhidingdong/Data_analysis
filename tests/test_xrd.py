@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 from pathlib import Path
 
@@ -155,3 +156,7 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
     assert len(rows) == 4
     assert rows[1] == ["10.0", "1.0", "1.0"]
     assert rows[2] == ["11.0", "2.0", "0.5"]
+    with (tmp_path / "out" / "xrd_scans.json").open(encoding="utf-8") as stream:
+        stored_report = json.load(stream)
+    assert stored_report["reader_info"]["acquisition"]["wavelength_angstrom"] == 1.5406
+    assert stored_report["scans"][0]["channels"][1]["unit"] == "fraction"
