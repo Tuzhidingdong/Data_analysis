@@ -19,8 +19,17 @@ def _sha256(path: Path) -> str:
             digest.update(block)
     return digest.hexdigest()
 
+_UNIT_SUFFIX = re.compile(
+    r"\\s*(?:[/\\(\\[]\\s*)?(?:k|m|u|µ|μ)?(?:hz|ohms?|ω)\\s*[\\)\\]]?\\s*$",
+    re.IGNORECASE,
+)
+
+
 def _normalise_label(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", value.casefold())
+    # Units are parsed separately from the original label. Remove only a
+    # recognized trailing unit for role matching (e.g. Freq/kHz, Re(Z)/mOhm).
+    without_unit = _UNIT_SUFFIX.sub("", value.strip())
+    return re.sub(r"[^a-z0-9]+", "", without_unit.casefold())
 
 def _detect_delimiter(lines: Sequence[str], suffix: str) -> str | None:
     if suffix.casefold() == ".dta":
