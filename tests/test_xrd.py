@@ -118,14 +118,21 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
             return {"ok": True, "payload": {
                 "ok": True, "tool": {"version": "1.2.3"},
                 "data": {"format": {"id": "bruker-raw"},
-                         "traces": [{"sweep_count": 1, "channels": [{"name": "intensity"}]}],
-                         "assurance": {"level": "validated"}, "notes": []}
+                         "traces": [{"sweep_count": 1, "channels": [{"index": 0, "name": "intensity"}]}],
+                         "assurance": {"level": "validated"},
+                         "notes": ["instrument metadata note"],
+                         "experiment": {"instrument": {"vendor": "Bruker", "model": "D8"}},
+                         "acquisition": {"wavelength_angstrom": 1.5406}}
             }}
         return {"ok": True, "payload": {"ok": True, "data": {
             "truncated": False, "sample_count": 3, "sweep_sample_count": 3,
             "axis": {"first": 10.0, "step": 1.0, "unit": "degree", "quantity": "2Theta"},
-            "channels": [{"index": 0, "name": "intensity", "unit": "counts",
-                          "samples": [1.0, 2.0, 1.0]}]
+            "channels": [
+                {"index": 0, "name": "intensity", "unit": "counts",
+                 "samples": [1.0, 2.0, 1.0]},
+                {"index": 1, "name": "attenuation_factor", "unit": "fraction",
+                 "samples": [1.0, 0.5, 1.0]}
+            ]
         }}}
     monkeypatch.setattr(openreadout, "run_openreadout", fake_run)
     report = parse_xrd_file(source, tmp_path / "out")
@@ -134,6 +141,17 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
     assert report["output_scan_count"] == 1
     assert report["format_id"] == "openreadout_xrd"
     assert report["reader"]["version"] == "1.2.3"
+    assert report["reader_info"]["experiment"]["instrument"]["model"] == "D8"
+    assert "instrument metadata note" in report["warnings"]
     assert report["scans"][0]["point_count"] == 3
     assert report["scans"][0]["wavelength_angstrom"] is None
+    assert [channel["name"] for channel in report["scans"][0]["channels"]] == [
+        "intensity", "attenuation_factor"
+    ]
     assert (tmp_path / "out" / "scan_001.csv").exists()
+    with (tmp_path / "out" / "scan_001.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[0] == ["axis_value", "intensity", "attenuation_factor"]
+    assert len(rows) == 4
+    assert rows[1] == ["10.0", "1.0", "1.0"]
+    assert rows[2] == ["11.0", "2.0", "0.5"]
