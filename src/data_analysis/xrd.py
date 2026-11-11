@@ -464,6 +464,8 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                     axis_values = [float(value) for value in raw_axis]
 
                 axis = trace_extra.get("axis")
+                if isinstance(axis, dict) and axis.get("irregular") is True:
+                    raise ValueError("irregular XRD scan axes are not supported by this 1-D adapter")
                 axis_name = "unknown"
                 axis_unit = None
                 axis_channel_index = None
@@ -488,7 +490,8 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                     axis_channel = next((
                         (index, channel) for index, channel in enumerate(channel_values)
                         if channel["name"].strip().casefold() in {
-                            "two_theta", "2theta", "2 theta", "theta", "omega", "phi", "chi"
+                            "x", "two_theta", "2theta", "2 theta", "2θ", "2θ/θ",
+                            "theta", "omega", "phi", "chi"
                         }
                     ), None)
                     if axis_channel is not None:
