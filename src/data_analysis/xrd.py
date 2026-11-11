@@ -316,7 +316,7 @@ def _is_openreadout_xrd_candidate(source: Path) -> bool:
     suffix = source.suffix.casefold()
     if suffix == ".ras" and b"*RAS_DATA_START" in header:
         return True
-    if suffix in {".brml", ".rasx"} and header.startswith(b"PK\\x03\\x04"):
+    if suffix in {".brml", ".rasx"} and header.startswith(b"PK\x03\x04"):
         return True
     return False
 
