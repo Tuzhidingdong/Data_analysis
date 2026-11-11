@@ -118,23 +118,29 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
         if action == "info":
             return {"ok": True, "payload": {
                 "ok": True, "tool": {"version": "1.2.3"},
-                "data": {"format": {"id": "bruker-raw"},
-                         "traces": [{
-                             "sweep_count": 1,
-                             "channels": [{"index": 0, "name": "intensity"}],
-                             "extra": {"range_wavelength_angstrom": 1.5406}
-                         }],
-                         "assurance": {"level": "validated"},
-                         "notes": ["instrument metadata note"],
-                         "experiment": {
-                             "instrument": {"vendor": "Bruker", "model": "D8"},
-                             "measurements": [{
-                                 "kind": "trace", "indices": [0], "what": "X-ray diffraction",
-                                 "parameters": {
-                                     "wavelength_kalpha1": {"value": 1.5406, "unit": "angstrom"}
-                                 }
-                             }]
-                         }}
+                "data": {
+                    "file": {
+                        "format": {"id": "bruker-raw"},
+                        "traces": [{
+                            "sweep_count": 1,
+                            "channels": [{"index": 0, "name": "intensity"}],
+                            "extra": {"range_wavelength_angstrom": 1.5406}
+                        }],
+                        "assurance": {"level": "validated"},
+                        "notes": ["instrument metadata note"],
+                        "experiment": {
+                            "instrument": {"vendor": "Bruker", "model": "D8"},
+                            "measurements": [{
+                                "kind": "trace", "indices": [0], "what": "X-ray diffraction",
+                                "parameters": {
+                                    "wavelength_kalpha1": {"value": 1.5406, "unit": "angstrom"}
+                                }
+                            }]
+                        }
+                    },
+                    "vendor": {"instrument": {"Model": "D8", "SerialNo": "TEST-0001"}},
+                    "provenance": {"experiment.instrument.model": {"source": "InstrumentDescription"}}
+                }
             }}
         return {"ok": True, "payload": {"ok": True, "data": {
             "truncated": False, "sample_count": 3, "sweep_sample_count": 3,
@@ -149,11 +155,14 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
     monkeypatch.setattr(openreadout, "run_openreadout", fake_run)
     report = parse_xrd_file(source, tmp_path / "out")
     assert [call[0] for call in calls] == ["info", "trace"]
+    assert calls[0][1] == ("--view", "full", "--vendor")
     assert "--max-samples" in calls[1][1]
     assert report["output_scan_count"] == 1
     assert report["format_id"] == "openreadout_xrd"
     assert report["reader"]["version"] == "1.2.3"
-    assert report["reader_info"]["experiment"]["instrument"]["model"] == "D8"
+    assert report["reader_info"]["file"]["experiment"]["instrument"]["model"] == "D8"
+    assert report["reader_info"]["vendor"]["instrument"]["SerialNo"] == "TEST-0001"
+    assert "experiment.instrument.model" in report["reader_info"]["provenance"]
     assert "instrument metadata note" in report["warnings"]
     assert report["scans"][0]["point_count"] == 3
     assert report["scans"][0]["wavelength_angstrom"] == 1.5406
@@ -169,5 +178,6 @@ def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, 
     assert rows[2] == ["11.0", "2.0", "0.5"]
     with (tmp_path / "out" / "xrd_scans.json").open(encoding="utf-8") as stream:
         stored_report = json.load(stream)
-    assert stored_report["reader_info"]["experiment"]["measurements"][0]["parameters"]["wavelength_kalpha1"]["value"] == 1.5406
+    assert stored_report["reader_info"]["file"]["experiment"]["measurements"][0]["parameters"]["wavelength_kalpha1"]["value"] == 1.5406
+    assert stored_report["reader_info"]["vendor"]["instrument"]["Model"] == "D8"
     assert stored_report["scans"][0]["channels"][1]["unit"] == "fraction"
