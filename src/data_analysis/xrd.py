@@ -321,19 +321,6 @@ def _is_openreadout_xrd_candidate(source: Path) -> bool:
     return False
 
 
-def _openreadout_data(result: dict[str, Any], action: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    if not result.get("ok"):
-        detail = result.get("stderr") or result.get("payload") or result.get("status")
-        raise RuntimeError(f"OpenReadout {action} failed: {detail}")
-    envelope = result.get("payload")
-    if not isinstance(envelope, dict) or envelope.get("ok") is False:
-        raise RuntimeError(f"OpenReadout {action} returned an invalid or unsuccessful JSON envelope")
-    data = envelope.get("data")
-    if not isinstance(data, dict):
-        raise RuntimeError(f"OpenReadout {action} did not return a JSON data object")
-    return envelope, data
-
-
 def _openreadout_xrd(source: Path) -> dict[str, Any]:
     """Read supported vendor XRD files through the optional OpenReadout Python API."""
     try:
