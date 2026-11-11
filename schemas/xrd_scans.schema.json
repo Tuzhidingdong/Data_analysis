@@ -39,7 +39,40 @@
           "signal_name",
           "point_count",
           "csv_path"
-        ]
+        ],
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "csv_column"
+              ],
+              "properties": {
+                "index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "csv_column": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        }
       }
     },
     "warnings": {
@@ -59,6 +92,14 @@
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "reader": {
+      "type": "object",
+      "description": "Reader identity and assurance metadata."
+    },
+    "reader_info": {
+      "type": "object",
+      "description": "Complete file-level info payload returned by the optional reader, including instrument, experiment, acquisition, notes and trace descriptors."
     }
   },
   "additionalProperties": true
