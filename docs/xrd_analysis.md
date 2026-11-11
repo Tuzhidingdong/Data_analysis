@@ -5,6 +5,7 @@
 1. PANalytical XRDML 1D: native XML parser using the measurement/scan/dataPoints/positions structure. Regular start/end and explicit list positions are handled. Intensities remain distinct from raw counts. Counts with a declared attenuation factor can be accompanied by an attenuation-corrected channel; raw counts with divergence-correction metadata are refused.
 2. Generic XY/X-Y exports: whitespace, comma, semicolon or tab-delimited data. Header detection is conservative; specify header and column mapping when needed. The x-axis must be strictly increasing. It is never silently sorted.
 3. Bruker RAW1.01/RAW4.00, BRML, Rigaku RAS/RASX: optional OpenReadout CLI route. The adapter requests info plus a complete regular-axis trace. It refuses ambiguous RAW signatures, truncated samples and irregular axes. Reader assurance and calibration metadata are retained for review.
+   For OpenReadout inputs, every returned trace channel is retained as a separate column in the scan CSV, with channel index/name/unit mapping in `xrd_scans.json`; the complete file-level `info` data is preserved under `reader_info`. Incomplete or inconsistent channel sample arrays are refused rather than silently dropped.
 
 Two-dimensional area-detector frames are not parsed by this 1D adapter. It does not decode proprietary binary layouts itself.
 
