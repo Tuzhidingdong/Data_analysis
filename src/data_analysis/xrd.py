@@ -346,9 +346,12 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
         format_id = str(format_value.get("id") or "")
     else:
         format_id = str(format_value or "")
-    if format_id and not any(token in format_id.casefold() for token in
-                              ("bruker-raw", "bruker-brml", "rigaku-ras", "rigaku-rasx")):
-        raise ValueError(f"OpenReadout identified {format_id!r}, not a supported vendor XRD format")
+    supported_format_ids = {"bruker-raw", "bruker-brml", "rigaku-ras", "rigaku-rasx"}
+    if format_id.casefold() not in supported_format_ids:
+        raise ValueError(
+            f"OpenReadout identified {format_id or 'no format ID'!r}; "
+            f"expected one of {sorted(supported_format_ids)}"
+        )
 
     trace_infos = info_data.get("traces")
     if not isinstance(trace_infos, list) or not trace_infos:
@@ -424,8 +427,11 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                     raise ValueError("OpenReadout marked an XRD trace window as truncated")
 
                 axis = trace_data.get("axis")
+                trace_extra = trace_info.get("extra")
+                if not isinstance(trace_extra, dict):
+                    trace_extra = {}
                 if not isinstance(axis, dict):
-                    axis = (trace_info.get("extra") or {}).get("axis")
+                    axis = trace_extra.get("axis")
                 if not isinstance(axis, dict):
                     raise ValueError(
                         f"OpenReadout trace {trace_index}, sweep {sweep_index} has no regular scan axis"
