@@ -338,8 +338,14 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
     """Read every regular 1-D XRD trace through the optional OpenReadout CLI."""
     from .openreadout import run_openreadout
 
-    info_result = run_openreadout(source, action="info")
-    info_envelope, info_data = _openreadout_data(info_result, "info")
+    # Request the full metadata tree and field provenance, not just the
+    # abbreviated summary view. The full response wraps normalized file info
+    # under "file" and may also include the vendor tree and provenance map.
+    info_result = run_openreadout(
+        source, action="info", extra_args=("--view", "full", "--vendor")
+    )
+    info_envelope, reader_info = _openreadout_data(info_result, "info")
+    info_data = reader_info.get("file") if isinstance(reader_info.get("file"), dict) else reader_info
 
     format_value = info_data.get("format")
     if isinstance(format_value, dict):
@@ -582,7 +588,7 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
             "format": format_id or None,
             "assurance": assurance,
         },
-        "reader_info": info_data,
+        "reader_info": reader_info,
         "scan_count": len(scans),
         "scans": scans,
         "warnings": warnings,
