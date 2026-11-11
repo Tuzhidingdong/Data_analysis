@@ -1,31 +1,53 @@
-# Optional OpenReadout integration
+# Optional vendor XRD reader (Python API)
 
-OpenReadout is an optional external CLI route for supported instrument-file families. The repository contains a wrapper, not the OpenReadout executable itself. The user/runtime must make the executable available on PATH or pass its explicit path. No installation or MCP server is started automatically.
+The XRD adapter uses the official OpenReadout **Python package** directly. It does not require the separate `openreadout.exe` command, a vendor GUI, Java, or a manually installed Rust toolchain.
 
-## Wrapper
+## Install
 
-Python API:
-- `run_openreadout(path, action="info", strict=False, timeout_seconds=120)`
-- `run_openreadout_batch(paths, action="info", strict=False, timeout_seconds=600)`
+Install the XRD reader in the active Python environment:
 
-Actions are restricted to `info`, `check`, `preview`, `trace`, `table`, `scans` and `spectrum`. Strict mode is limited to info/check. The wrapper uses argument arrays with `shell=False`, captures JSON or JSONL, retains stderr and non-zero exit codes, and reports per-file result-count mismatches.
-
-Example:
-
-```python
-from data_analysis.openreadout import run_openreadout_batch
-
-result = run_openreadout_batch(
-    ["incoming/sample1.0", "incoming/sample2.0"],
-    action="info",
-)
-if not result["ok"]:
-    # Preserve failures and partial reports for an explicit next step.
-    print(result["returncode"], result["parse_errors"], result["missing_reports"])
+```powershell
+python -m pip install openreadout
 ```
 
-## Assurance boundary
+Or install the project extra:
 
-Wrapper availability and wrapper unit tests are not proof that a specific instrument format/variant is decoded correctly. The exact variant remains candidate until representative files have been compared with trusted vendor exports or official fixtures. Preserve reader warnings, undecoded fields, calibration state and measurement metadata.
+```powershell
+python -m pip install -e ".[xrd-vendor]"
+```
 
-Do not route large parsed arrays into an LLM. Save numerical outputs as files and create compact evidence summaries for later scientific interpretation.
+The package provides Windows x64 wheels for CPython 3.10 and newer. The package exposes NumPy arrays through `openreadout.File` and uses the same format readers as the OpenReadout command-line application.
+
+## Direct Python use
+
+```python
+import openreadout
+
+metadata = openreadout.info("sample.raw", view="full")
+
+with openreadout.File("sample.raw") as reader:
+    print(reader.format)
+    print(reader.traces)
+
+    for trace_index, trace in enumerate(reader.traces):
+        values = reader.read_trace(trace_index)  # (channels, samples)
+        print(trace["name"], values.shape)
+```
+
+The XRD adapter consumes `openreadout.info(path, view="full")`, `File.traces`, `File.read_trace()` and the trace axis metadata. It writes normalized per-scan CSV files and `xrd_scans.json` using the project's own output schema. All returned trace channels are retained, including counting time and attenuation/absorption factors where present. The full vendor metadata tree and field-provenance map are kept under `reader_info`.
+
+## Current supported XRD families
+
+- Bruker RAW1.01 and RAW4.00
+- Bruker BRML
+- Rigaku RAS and RASX
+- PANalytical XRDML continues to use the project's native XML parser.
+- Generic XY/CSV/TXT exports continue to use the project's native parser.
+
+Two-dimensional area-detector frames are not handled by this one-dimensional scan adapter. Bruker RAW version 1/2 signatures (`RAW ` and `RAW2`) are not accepted by OpenReadout's current XRD reader. Do not infer compatibility from the file extension alone.
+
+## Validation boundary
+
+A mock test verifies the Python binding integration, complete channels and metadata preservation. Each exact instrument variant still requires a representative real sample and comparison against a trusted vendor-neutral export (for example XY/CSV/UXD/PDXL). The reader's assurance metadata and warnings are retained; parsing does not establish scientific validity.
+
+Large arrays stay in Python and are written to derived files; they are not sent into an LLM prompt.
