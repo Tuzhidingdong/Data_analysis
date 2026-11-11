@@ -356,7 +356,8 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
 
     scans: list[dict[str, Any]] = []
     assurance = info_data.get("assurance")
-    warnings = list(info_data.get("warnings") or [])
+    warnings = [str(item) for item in (info_data.get("warnings") or [])]
+    warnings.extend(str(item) for item in (info_data.get("notes") or []))
     if isinstance(assurance, dict) and assurance.get("level") not in (None, "validated"):
         warnings.append(
             "OpenReadout reader assurance is "
@@ -383,7 +384,7 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
             axis_name: str | None = None
             axis_unit: str | None = None
             selected_channel: dict[str, Any] | None = None
-            y_values: list[float] = []
+            channel_values: dict[int, dict[str, Any]] = {}
 
             while total_samples is None or first_sample < total_samples:
                 request_count = max_window if total_samples is None else min(max_window, total_samples - first_sample)
@@ -449,6 +450,53 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                 channels = trace_data.get("channels")
                 if not isinstance(channels, list) or not channels:
                     raise ValueError("OpenReadout trace returned no signal channels")
+
+                page_channels: dict[int, dict[str, Any]] = {}
+                for channel in channels:
+                    if not isinstance(channel, dict):
+                        raise ValueError("OpenReadout trace contains a non-object channel")
+                    try:
+                        channel_index = int(channel.get("index", 0))
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("OpenReadout trace channel has an invalid index") from exc
+                    if channel_index in page_channels:
+                        raise ValueError(f"OpenReadout trace repeats channel index {channel_index}")
+
+                    channel_name = str(channel.get("name") or f"channel_{channel_index}")
+                    channel_unit = channel.get("unit")
+                    samples = channel.get("samples")
+                    if not isinstance(samples, list) or len(samples) != window_count:
+                        raise ValueError(
+                            f"OpenReadout channel {channel_name!r} returned a sampled preview "
+                            "rather than every requested XRD point"
+                        )
+                    try:
+                        numeric_samples = [float(value) for value in samples]
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(
+                            f"OpenReadout XRD channel {channel_name!r} contains non-numeric samples"
+                        ) from exc
+                    if any(not math.isfinite(value) for value in numeric_samples):
+                        raise ValueError(
+                            f"OpenReadout XRD channel {channel_name!r} contains non-finite samples"
+                        )
+
+                    accumulated = channel_values.get(channel_index)
+                    if accumulated is None:
+                        accumulated = {
+                            "index": channel_index,
+                            "name": channel_name,
+                            "unit": channel_unit,
+                            "samples": [],
+                        }
+                        channel_values[channel_index] = accumulated
+                    elif accumulated["name"] != channel_name or accumulated.get("unit") != channel_unit:
+                        raise ValueError(
+                            f"OpenReadout channel {channel_index} metadata changed between trace windows"
+                        )
+                    accumulated["samples"].extend(numeric_samples)
+                    page_channels[channel_index] = accumulated
+
                 if selected_channel is None:
                     named = [
                         channel for channel in channels
@@ -463,33 +511,25 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                         raise ValueError(
                             "OpenReadout XRD trace does not identify one unambiguous intensity/counts channel"
                         )
-                channel_name = str(selected_channel.get("name") or "intensity")
-                channel_index = selected_channel.get("index", 0)
-                page_channel = next(
-                    (channel for channel in channels
-                     if isinstance(channel, dict) and channel.get("index", 0) == channel_index),
-                    None,
-                )
-                if page_channel is None:
-                    raise ValueError("OpenReadout intensity channel is missing from a later trace window")
-                samples = page_channel.get("samples")
-                if not isinstance(samples, list) or len(samples) != window_count:
-                    raise ValueError(
-                        "OpenReadout returned a sampled preview rather than every requested XRD point"
-                    )
                 try:
-                    numeric_samples = [float(value) for value in samples]
+                    selected_index = int(selected_channel.get("index", 0))
                 except (TypeError, ValueError) as exc:
-                    raise ValueError("OpenReadout XRD intensity samples contain non-numeric values") from exc
-                if any(not math.isfinite(value) for value in numeric_samples):
-                    raise ValueError("OpenReadout XRD intensity samples contain non-finite values")
-                y_values.extend(numeric_samples)
+                    raise ValueError("OpenReadout intensity channel has an invalid index") from exc
+                if selected_index not in page_channels:
+                    raise ValueError("OpenReadout intensity channel is missing from a later trace window")
+                channel_name = str(selected_channel.get("name") or "intensity")
                 first_sample += window_count
+
 
             if total_samples is None or x_first is None or x_step is None or axis_name is None:
                 raise ValueError("OpenReadout returned no complete XRD trace")
-            if len(y_values) != total_samples:
-                raise ValueError("OpenReadout XRD trace assembly did not preserve every source point")
+            ordered_channels = [channel_values[index] for index in sorted(channel_values)]
+            selected_index = int(selected_channel.get("index", 0))
+            y_values = channel_values[selected_index]["samples"]
+            if len(channel_values) == 0 or any(
+                len(channel["samples"]) != total_samples for channel in ordered_channels
+            ):
+                raise ValueError("OpenReadout XRD trace assembly did not preserve every channel point")
 
             x_values = [x_first + index * x_step for index in range(total_samples)]
             if any(b <= a for a, b in zip(x_values, x_values[1:])):
@@ -511,6 +551,7 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
                 "other_axes": {},
                 "signal_name": str(selected_channel.get("name") or "intensity"),
                 "signal_values": y_values,
+                "channels": ordered_channels,
                 "wavelength_angstrom": wavelength,
                 "scan_mode": None,
                 "scan_axis_metadata": axis_name,
@@ -535,6 +576,7 @@ def _openreadout_xrd(source: Path) -> dict[str, Any]:
             "format": format_id or None,
             "assurance": assurance,
         },
+        "reader_info": info_data,
         "scan_count": len(scans),
         "scans": scans,
         "warnings": warnings,
@@ -579,12 +621,55 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
         else:
             signal = scan["signal_values"]
             signal_label = scan["signal_name"]
+
+        source_channels = scan.get("channels")
+        if source_channels:
+            export_channels = source_channels
+        else:
+            export_channels = [{
+                "index": 0,
+                "name": signal_label,
+                "unit": scan.get("signal_unit"),
+                "samples": signal,
+            }]
+
+        channel_labels: list[str] = []
+        seen_labels: set[str] = set()
+        for channel in export_channels:
+            base_label = str(channel.get("name") or f"channel_{channel.get('index', 0)}")
+            label = base_label
+            if label in seen_labels:
+                label = f"{base_label}[{channel.get('index', len(channel_labels))}]"
+            if label in seen_labels:
+                raise ValueError(f"XRD scan contains duplicate channel label {label!r}")
+            seen_labels.add(label)
+            channel_labels.append(label)
+            values = channel.get("samples")
+            if not isinstance(values, list) or len(values) != len(scan["axis_values"]):
+                raise ValueError(
+                    f"XRD channel {base_label!r} does not contain the complete scan point count"
+                )
+
         filename = f"scan_{index:03d}.csv"
         target = output / filename
         with target.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
-            writer.writerow(["axis_value", signal_label])
-            writer.writerows(zip(scan["axis_values"], signal))
+            writer.writerow(["axis_value", *channel_labels])
+            for point_index, axis_value in enumerate(scan["axis_values"]):
+                writer.writerow([
+                    axis_value,
+                    *[channel["samples"][point_index] for channel in export_channels],
+                ])
+
+        output_channel_metadata = [
+            {
+                "index": channel.get("index"),
+                "name": channel.get("name"),
+                "unit": channel.get("unit"),
+                "csv_column": label,
+            }
+            for channel, label in zip(export_channels, channel_labels)
+        ]
         output_scans.append({
             "scan_id": f"SCAN-{index:03d}",
             "measurement_index": scan["measurement_index"],
@@ -593,6 +678,7 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
             "axis_unit": scan.get("axis_unit") or ("degree" if "theta" in scan["axis_name"].casefold() or "omega" in scan["axis_name"].casefold() else None),
             "signal_name": signal_label,
             "point_count": len(scan["axis_values"]),
+            "channels": output_channel_metadata,
             "wavelength_angstrom": scan.get("wavelength_angstrom"),
             "csv_path": filename,
             "metadata": scan.get("metadata", {}),
