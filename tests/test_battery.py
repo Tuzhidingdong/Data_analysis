@@ -3,6 +3,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,6 +49,24 @@ def test_cli_help_and_unit_errors_are_gbk_encodable():
 
     assert "µAh" in CAPACITY_TO_MAH
     assert "µWh" in ENERGY_TO_MWH
+
+    # Exercise the real CLI process with GBK stdio, as on redirected Windows output.
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "gbk"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from data_analysis.battery import main; "
+            "sys.argv = ['da-battery-metrics', '--help']; main()",
+        ],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr.decode("gbk", errors="replace")
+    result.stdout.decode("gbk")
 
 
 def test_cycle_metrics_from_cumulative_step_time_series(tmp_path: Path):
