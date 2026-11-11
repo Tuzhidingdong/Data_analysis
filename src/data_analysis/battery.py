@@ -44,12 +44,36 @@ def _delimiter(path: Path, supplied: str | None) -> str:
         if supplied not in {",", ";", "\t"}:
             raise ValueError("delimiter must be comma, semicolon or tab")
         return supplied
+
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         sample = stream.read(8192)
+
     try:
         return csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
-    except csv.Error as exc:
-        raise ValueError("could not determine CSV delimiter; pass an explicit delimiter") from exc
+    except csv.Error:
+        # Sniffer fails on valid one-column CSVs and on malformed-width rows.
+        # Fall back to observed separators so DictReader can report extra fields.
+        lines = [line for line in sample.splitlines() if line.strip()]
+        counts = {
+            delimiter: sum(line.count(delimiter) for line in lines)
+            for delimiter in (",", ";", "\t")
+        }
+        best = max(counts.values(), default=0)
+        if best:
+            candidates = [delimiter for delimiter, count in counts.items() if count == best]
+            preferred = {".csv": ",", ".tsv": "\t"}.get(path.suffix.casefold())
+            if preferred in candidates:
+                return preferred
+            if len(candidates) == 1:
+                return candidates[0]
+            raise ValueError("table delimiter is ambiguous; pass an explicit delimiter")
+
+        # A .csv with one field per row is still a valid comma-delimited file.
+        if path.suffix.casefold() == ".csv":
+            return ","
+        if path.suffix.casefold() == ".tsv":
+            return "\t"
+        raise ValueError("could not determine table delimiter; pass an explicit delimiter")
 
 def _validate_columns(header: list[str], requested: Sequence[str]) -> None:
     if len(header) != len(set(header)):
