@@ -43,3 +43,8 @@ Capacities are normalized to mAh and energy to mWh. No automatic unit inference 
 - Independent-replicate statistics and cell-to-cell uncertainty.
 
 These require additional, separate and tested analysis operations.
+
+
+## Neware raw NDC data
+
+See [Neware NDAX/NDC reader](neware_analysis.md) for pinned OpenReadout installation, supported versions, companion requirements and integrity checks. Do not interpret missing logged-only capacity values as zero.

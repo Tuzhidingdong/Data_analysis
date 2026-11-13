@@ -36,6 +36,7 @@ See:
 - .agents/skills/scientific-data-analysis/SKILL.md
 - docs/openreadout.md
 - docs/battery_analysis.md
+- docs/neware_analysis.md
 - docs/xrd_analysis.md
 - docs/xas_analysis.md
 - schemas/xrd_scans.schema.json
@@ -70,6 +71,8 @@ da-evidence --dataset-json ./research_project/data/derived/example/dataset.json 
 da-evidence --battery-json ./research_project/results/battery_metrics/battery_metrics.json --question "Summarize capacity retention and efficiency" --output ./research_project/results/battery_evidence.json
 # Or package grouped statistics, preserving the declared replicate semantics:
 da-evidence --statistics-json ./research_project/results/statistics/statistics_summary.json --question "Compare condition groups" --output ./research_project/results/statistics_evidence.json
+# Parse Neware raw data first and inspect the report/CSV outputs.
+da-neware-ndax --input ./research_project/data/original_received/cell.ndax --output-dir ./research_project/data/derived/neware_cell
 da-battery-metrics --input ./research_project/data/derived/cycling/table.csv --output-dir ./research_project/results/battery_metrics --cycle-column Cycle --mode-column Mode --capacity-column Capacity --capacity-unit mAh --charge-labels "Charge,CC Charge" --discharge-labels "Discharge,CC Discharge"
 da-describe --input ./research_project/data/derived/measurements/table.csv --output-dir ./research_project/results/statistics --value-columns "capacity,conductivity" --group-columns "condition,temperature"
 da-xrd parse --input ./research_project/data/original_received/sample.xrdml --output-dir ./research_project/data/derived/xrd

@@ -484,6 +484,26 @@
         "No area normalization or Kramers-Kronig validation",
         "Actual instrument sample validation pending"
       ]
+    },
+    {
+      "reader_id": "openreadout",
+      "kind": "optional_python",
+      "status": "available_after_optional_install",
+      "capabilities": [
+        "Neware NDAX parsing",
+        "NDC page CRC and structure validation",
+        "battery cycling traces",
+        "executed-step tables",
+        "trace/table export with provenance"
+      ],
+      "formats": [
+        "neware_ndax_archive"
+      ],
+      "dependency": "openreadout==0.4.0",
+      "wrapper_status": "implemented_neware_adapter",
+      "wrapper_path": "src/data_analysis/neware.py",
+      "validation_status": "upstream_corpus_validated_for_ndc_versions_5_11_14_16_17; adapter_unit_tests; exact_local_version_pending",
+      "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records."
     }
   ]
 }

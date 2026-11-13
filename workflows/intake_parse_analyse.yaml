@@ -44,6 +44,13 @@ steps:
     registry: registries/operations.json
     model_required: false
     policy: explicit_operations_only_no_silent_transforms
+  - id: neware_ndax_parse
+    implementation: script
+    command: da-neware-ndax
+    model_required: false
+    trigger: detected_neware_ndax_archive_or_complete_extracted_ndc_family
+    outputs: [neware_parse_report, record_trace_csv, executed_step_table_csv]
+    requirements: [preserve_source_bytes, require_supported_version, require_split_companions, verify_integrity, preserve_logged_only_gaps]
   - id: battery_cycle_metrics
     implementation: script
     command: da-battery-metrics

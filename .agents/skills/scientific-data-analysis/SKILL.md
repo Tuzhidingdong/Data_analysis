@@ -24,7 +24,7 @@ Consult registries/formats.json before routing. The intended coverage includes:
 - General tables and records: CSV, TSV, delimited text, Excel, JSON, JSONL, XML, YAML, HDF5/NeXus, NetCDF and database exports.
 - Diffraction and scattering: powder XRD, single-crystal/reciprocal-space data, instrument exports, diffraction images and total-scattering/PDF data.
 - Spectroscopy: FTIR/IR, Raman, UV-Vis/fluorescence, XPS, XANES/EXAFS/XAFS, NMR, EPR, mass spectrometry and related JCAMP/VAMAS formats.
-- Electrochemistry and batteries: CV, LSV, GCD, EIS, chronoamperometry/chronopotentiometry, cycling, rate capability, coulombic efficiency and capacity-retention tables.
+- Electrochemistry and batteries: CV, LSV, GCD, EIS, chronoamperometry/chronopotentiometry, cycling, rate capability, coulombic efficiency and capacity-retention tables. Neware .ndax archives (including internal .ndc members) route through pinned OpenReadout; isolated .ndc members are not assumed complete.
 - Thermal analysis: TGA, DTG, DSC, STA and coupled gas-analysis exports.
 - Microscopy and imaging: optical, SEM, TEM, STEM, AFM, EDS/EDX, EBSD, tomography, hyperspectral maps and calibrated image-derived measurements.
 - Computational chemistry and materials: CP2K, VASP, Quantum ESPRESSO, ORCA, Gaussian, xTB, ASE/pymatgen structures, DFT outputs, charge/spin/density grids and calculated spectra.
@@ -58,6 +58,9 @@ Required independent states:
 4. Prefer standard library or already-installed specialist tools. Batch compatible files through one process where supported.
 5. Never install Origin. Origin project readers remain optional; request a vendor-neutral export if no validated route is available.
 6. Use a vendor-neutral CSV/TSV/JCAMP/XDI/MZML/OME-TIFF or other appropriate export when proprietary decoding is unavailable.
+7. For Neware, route .ndax or a complete extracted NDC file family through da-neware-ndax (docs/neware_analysis.md). Supported upstream versions are 5, 11, 14, 16 and 17 only. Split versions 11/14/16/17 require data_step.ndc and data_runInfo.ndc plus TestInfo.xml or VersionInfo.xml.
+8. Treat NDC page CRC/integrity failures and missing companions as fatal. Do not interpolate logged-only capacity/energy gaps or integrate current to invent values. Reconstructed step times remain assumptions.
+9. Keep the pinned reader version in parse provenance; do not silently upgrade it.
 7. Preserve the reader's return code, warnings, detected variant, assurance level, undecoded fields, calibration state and metadata gaps.
 8. Do not reverse-engineer a proprietary binary format from an extension or a few bytes. Parser development needs known-good reference files and a comparison export.
 9. Route files with sidecars as a family when the format requires it. Never split or discard companion metadata silently.
@@ -92,7 +95,7 @@ For spectra and trajectories, store arrays in files suitable for numerical acces
 
 For grouped descriptive statistics, use da-describe (src/data_analysis/statistics.py) with explicit numeric value columns and grouping columns. Observation-level counts are never labelled as independent experimental n. Replicate means are computed as an independent sample only when the user explicitly declares the replicate mapping independent. See docs/statistics.md.
 
-For normalized battery step/segment tables, use da-battery-metrics (src/data_analysis/battery.py) with an explicit cycle/mode/capacity mapping and explicit charge/discharge labels. The first implementation uses the last source-order capacity in each segment; summing multiple segments requires segments_additive=true. It does not integrate current-time traces. See docs/battery_analysis.md.
+For Neware raw data, first use da-neware-ndax and inspect neware_parse_report.json, NDC version, integrity, reader findings, source hashes, units and logged-only capacity gaps before downstream analysis. For normalized battery step/segment tables, use da-battery-metrics (src/data_analysis/battery.py) with an explicit cycle/mode/capacity mapping and explicit charge/discharge labels. The first implementation uses the last source-order capacity in each segment; summing multiple segments requires segments_additive=true. It does not integrate current-time traces. See docs/battery_analysis.md and docs/neware_analysis.md.
 
 For 1D XRD, use da-xrd parse for XRDML/XY and the optional OpenReadout route for supported Bruker/Rigaku binaries. Then use da-xrd peaks for conservative local-maxima screening. Do not imply phase identity or Rietveld refinement. d-spacing requires an explicit two_theta axis declaration and wavelength. See docs/xrd_analysis.md.
 

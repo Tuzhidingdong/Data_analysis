@@ -29,3 +29,8 @@ if not result["ok"]:
 Wrapper availability and wrapper unit tests are not proof that a specific instrument format/variant is decoded correctly. The exact variant remains candidate until representative files have been compared with trusted vendor exports or official fixtures. Preserve reader warnings, undecoded fields, calibration state and measurement metadata.
 
 Do not route large parsed arrays into an LLM. Save numerical outputs as files and create compact evidence summaries for later scientific interpretation.
+
+
+## Neware NDAX/NDC
+
+Neware parsing is implemented in src/data_analysis/neware.py using the pinned OpenReadout Python package. See docs/neware_analysis.md for supported NDC versions and companion-file requirements.

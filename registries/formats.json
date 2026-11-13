@@ -897,6 +897,21 @@
       ],
       "adapter_status": "implemented",
       "validation": "synthetic fixtures only; real instrument exports require sample comparison"
+    },
+    {
+      "format_id": "neware_ndax_archive",
+      "family": "battery_testing",
+      "extensions": [
+        ".ndax",
+        ".ndc"
+      ],
+      "detection": "Neware NDAX ZIP with data.ndc or complete extracted NDC family; inspect data.ndc header type/version and companion files.",
+      "reader_candidates": [
+        "openreadout"
+      ],
+      "adapter_status": "implemented_optional_reader_adapter",
+      "validation": "upstream_reader_validated_for_ndc_versions_5_11_14_16_17; exact_local_version_pending",
+      "notes": "An isolated .ndc member is not assumed complete. Split versions 11/14/16/17 require data_step.ndc and data_runInfo.ndc."
     }
   ]
 }
