@@ -156,6 +156,13 @@ def main(argv:Sequence[str]|None=None)->int:
     parser.add_argument("--input",required=True,help="Neware .ndax, extracted folder, or .ndc member")
     parser.add_argument("--output-dir",required=True,help="Derived output folder outside source")
     args=parser.parse_args(argv)
+    try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
+        if hasattr(sys.stderr, "reconfigure"):
+            sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     try: report=parse_neware_ndax(args.input,args.output_dir)
     except (OSError,ValueError,RuntimeError) as e:
         print(json.dumps({"status":"FAILED","error":str(e)},ensure_ascii=False,indent=2),file=sys.stderr); return 2
