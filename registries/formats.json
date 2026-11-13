@@ -171,7 +171,7 @@
       ],
       "detection": "Content inspection required; numeric extensions are not unique to OPUS.",
       "reader_candidates": [
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "candidate",
       "inherited_from": "scientific-paper-agent",
@@ -187,7 +187,7 @@
       ],
       "detection": "Content inspection and reader format identification.",
       "reader_candidates": [
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "candidate",
       "inherited_from": "scientific-paper-agent",
@@ -202,7 +202,7 @@
       ],
       "detection": "JCAMP-DX records such as ##TITLE= and ##JCAMP-DX=.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "jcamp-dx"
       ],
       "adapter_status": "candidate",
@@ -218,7 +218,7 @@
       ],
       "detection": "Do not infer IR, Raman or EPR from .spc alone.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "ramanspy"
       ],
       "adapter_status": "candidate",
@@ -233,7 +233,7 @@
       ],
       "detection": "Content inspection and WDF variant validation.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "ramanspy"
       ],
       "adapter_status": "candidate",
@@ -250,7 +250,7 @@
       ],
       "detection": "Content inspection; preserve associated project/data files.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "ramanspy"
       ],
       "adapter_status": "candidate",
@@ -266,7 +266,7 @@
       "detection": "XML content plus XRDML measurement tags/schema.",
       "reader_candidates": [
         "stdlib-xrdml",
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "implemented",
       "inherited_from": "scientific-paper-agent",
@@ -280,7 +280,7 @@
       ],
       "detection": "Check RAW1.01/RAW4.00 signatures; .raw otherwise ambiguous.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "fairmat-readers-xrd"
       ],
       "adapter_status": "candidate",
@@ -295,7 +295,7 @@
       ],
       "detection": "ZIP container plus BRML measurement members.",
       "reader_candidates": [
-        "openreadout",
+        "openreadout-cli",
         "fairmat-readers-xrd"
       ],
       "adapter_status": "candidate",
@@ -310,7 +310,7 @@
       ],
       "detection": "Inspect text header and RAS records.",
       "reader_candidates": [
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "candidate",
       "inherited_from": "scientific-paper-agent",
@@ -324,7 +324,7 @@
       ],
       "detection": "ZIP container plus RASX members.",
       "reader_candidates": [
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "candidate",
       "inherited_from": "scientific-paper-agent",
@@ -457,7 +457,7 @@
       "detection": "BioLogic header and acquisition metadata; verify instrument/software version.",
       "reader_candidates": [
         "eclabfiles",
-        "openreadout"
+        "openreadout-cli"
       ],
       "adapter_status": "planned",
       "validation": "not_sample_validated"
@@ -907,7 +907,7 @@
       ],
       "detection": "Neware NDAX ZIP with data.ndc or complete extracted NDC family; inspect data.ndc header type/version and companion files.",
       "reader_candidates": [
-        "openreadout"
+        "openreadout-python"
       ],
       "adapter_status": "implemented_optional_reader_adapter",
       "validation": "upstream_reader_validated_for_ndc_versions_5_11_14_16_17; local_real_ndc17_validation: 20/20 NDAX parsed with openreadout==0.4.0, integrity_check 20/20 pass (BTS Server 8.0.4.546 sample batch, 2026-11-13); BTSDA independent numeric comparison pending; other NDC versions not locally validated on real device data",

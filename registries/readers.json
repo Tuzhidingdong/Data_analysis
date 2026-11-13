@@ -40,7 +40,7 @@
       ]
     },
     {
-      "reader_id": "openreadout",
+      "reader_id": "openreadout-cli",
       "kind": "optional_cli",
       "status": "candidate",
       "capabilities": [
@@ -486,7 +486,7 @@
       ]
     },
     {
-      "reader_id": "openreadout",
+      "reader_id": "openreadout-python",
       "kind": "optional_python",
       "status": "available_after_optional_install",
       "capabilities": [
@@ -504,6 +504,272 @@
       "wrapper_path": "src/data_analysis/neware.py",
       "validation_status": "upstream_corpus_validated_for_ndc_versions_5_11_14_16_17; adapter_unit_tests; local_real_ndc17_validation: 20/20 NDAX parsed, integrity_check 20/20 pass with openreadout==0.4.0 (BTS Server 8.0.4.546 batch, 2026-11-13); BTSDA independent numeric comparison pending; other NDC versions not locally validated on real device data",
       "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records. Local validation is scoped to the NDC 17 batch above."
+    },
+    {
+      "reader_id": "OpenMS",
+      "kind": "optional_external",
+      "status": "planned",
+      "formats": [
+        "mzml"
+      ],
+      "capabilities": [
+        "mass spectrometry workflows"
+      ],
+      "notes": "External tooling; validate mzML features used."
+    },
+    {
+      "reader_id": "Pillow",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "tiff_image"
+      ],
+      "capabilities": [
+        "general image decoding"
+      ],
+      "notes": "May not preserve scientific metadata/calibration."
+    },
+    {
+      "reader_id": "application-specific",
+      "kind": "application_specific",
+      "status": "candidate",
+      "formats": [
+        "generic_log"
+      ],
+      "capabilities": [
+        "application-identified log parsing"
+      ],
+      "notes": "Select parser by content markers, never suffix alone."
+    },
+    {
+      "reader_id": "bio-formats",
+      "kind": "optional_external",
+      "status": "planned",
+      "formats": [
+        "czi",
+        "lif",
+        "nd2"
+      ],
+      "capabilities": [
+        "microscopy container decoding"
+      ],
+      "notes": "External tooling; requires installation and format/version validation."
+    },
+    {
+      "reader_id": "biopython",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdb"
+      ],
+      "capabilities": [
+        "PDB/structure parsing"
+      ],
+      "notes": "Validate record handling for target use case."
+    },
+    {
+      "reader_id": "cp2k-parser",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "cp2k_output"
+      ],
+      "capabilities": [
+        "CP2K output parsing"
+      ],
+      "notes": "Identify by content markers; validate termination/convergence."
+    },
+    {
+      "reader_id": "deepmd-kit",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "deepmd_data"
+      ],
+      "capabilities": [
+        "DeepMD data/model handling"
+      ],
+      "notes": "Requires explicit metadata/version validation."
+    },
+    {
+      "reader_id": "eclabfiles",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "biologic_mpt"
+      ],
+      "capabilities": [
+        "BioLogic MPT parsing"
+      ],
+      "notes": "Validate software/version-specific headers."
+    },
+    {
+      "reader_id": "galvani",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "gamry_dta"
+      ],
+      "capabilities": [
+        "electrochemistry file parsing"
+      ],
+      "notes": "Candidate route; validate on real instrument exports."
+    },
+    {
+      "reader_id": "jcamp-dx",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "jcamp_dx"
+      ],
+      "capabilities": [
+        "JCAMP-DX parsing"
+      ],
+      "notes": "Validate units, scaling and multi-block files."
+    },
+    {
+      "reader_id": "lxml",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "xml_records"
+      ],
+      "capabilities": [
+        "XML parsing and schema-aware processing"
+      ],
+      "notes": "Use hardened parsing settings for untrusted XML."
+    },
+    {
+      "reader_id": "mace",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "mace_output"
+      ],
+      "capabilities": [
+        "MACE model/output handling"
+      ],
+      "notes": "Requires explicit metadata/version validation."
+    },
+    {
+      "reader_id": "nd2",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "nd2"
+      ],
+      "capabilities": [
+        "Nikon ND2 reading"
+      ],
+      "notes": "Validate dimensions and calibration metadata."
+    },
+    {
+      "reader_id": "orca-parser",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "orca_output"
+      ],
+      "capabilities": [
+        "ORCA output parsing"
+      ],
+      "notes": "Candidate/alternative to cclib; validate markers."
+    },
+    {
+      "reader_id": "pymupdf",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdf_document"
+      ],
+      "capabilities": [
+        "PDF text/image extraction"
+      ],
+      "notes": "Page rendering/OCR is opt-in when text extraction is insufficient."
+    },
+    {
+      "reader_id": "pypdf",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdf_document"
+      ],
+      "capabilities": [
+        "PDF text extraction"
+      ],
+      "notes": "May not recover layout/tables reliably."
+    },
+    {
+      "reader_id": "pytorch",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "mace_output"
+      ],
+      "capabilities": [
+        "tensor/model checkpoint loading"
+      ],
+      "notes": "Load trusted checkpoints only; preserve version metadata."
+    },
+    {
+      "reader_id": "qe-tools",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "qe_output"
+      ],
+      "capabilities": [
+        "Quantum ESPRESSO parsing utilities"
+      ],
+      "notes": "Validate program/version-specific output."
+    },
+    {
+      "reader_id": "readlif",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "lif"
+      ],
+      "capabilities": [
+        "Leica LIF reading"
+      ],
+      "notes": "Validate metadata and series mapping."
+    },
+    {
+      "reader_id": "vamas-reader",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "vamas_xps"
+      ],
+      "capabilities": [
+        "VAMAS/XPS parsing"
+      ],
+      "notes": "Planned; verify blocks and calibration metadata."
+    },
+    {
+      "reader_id": "vendor-export",
+      "kind": "vendor_export",
+      "status": "planned",
+      "formats": [
+        "autolab_export"
+      ],
+      "capabilities": [
+        "vendor-neutral export workflow"
+      ],
+      "notes": "Use instrument/vendor export when no validated direct reader is available."
+    },
+    {
+      "reader_id": "xlrd",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "legacy_excel"
+      ],
+      "capabilities": [
+        "legacy XLS reading"
+      ],
+      "notes": "Optional; validate version/encoding behavior on real files."
     }
   ]
 }
