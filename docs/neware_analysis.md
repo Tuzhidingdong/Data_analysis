@@ -33,4 +33,6 @@ For NDC 11/14/16/17, capacity and energy may exist only on logged records. Blank
 
 ## Exact local-version acceptance
 
-Parse one representative file from the actual batch and compare record count, voltage/current/time/cycle/step fields and the executed-step table against a trusted BTSDA export from the same channel. Record SHA-256 and NDC version. Public fixtures are not a substitute for the local instrument file.
+For the 2026-11-13 local batch (`E:\Data_analysis\ZWF\Zn_battery\20260424`, BTS Server 8.0.4.546, NDC 17), 20/20 `.ndax` files were parsed with `openreadout==0.4.0` and passed OpenReadout integrity checks (20/20); representative trace/table/provenance outputs were generated. This validation is scoped to that NDC 17 batch and software environment.
+
+**BTSDA independent numeric comparison remains pending.** For full acceptance of a new/local batch or version, parse representative files and compare record count, voltage/current/time/cycle/step fields and the executed-step table against a trusted BTSDA export from the same channel. Record SHA-256 and NDC version. Public fixtures and other-version upstream validation are not substitutes for local instrument files and independent comparison.

@@ -502,8 +502,8 @@
       "dependency": "openreadout==0.4.0",
       "wrapper_status": "implemented_neware_adapter",
       "wrapper_path": "src/data_analysis/neware.py",
-      "validation_status": "upstream_corpus_validated_for_ndc_versions_5_11_14_16_17; adapter_unit_tests; exact_local_version_pending",
-      "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records."
+      "validation_status": "upstream_corpus_validated_for_ndc_versions_5_11_14_16_17; adapter_unit_tests; local_real_ndc17_validation: 20/20 NDAX parsed, integrity_check 20/20 pass with openreadout==0.4.0 (BTS Server 8.0.4.546 batch, 2026-11-13); BTSDA independent numeric comparison pending; other NDC versions not locally validated on real device data",
+      "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records. Local validation is scoped to the NDC 17 batch above."
     }
   ]
 }

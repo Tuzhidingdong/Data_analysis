@@ -910,8 +910,8 @@
         "openreadout"
       ],
       "adapter_status": "implemented_optional_reader_adapter",
-      "validation": "upstream_reader_validated_for_ndc_versions_5_11_14_16_17; exact_local_version_pending",
-      "notes": "An isolated .ndc member is not assumed complete. Split versions 11/14/16/17 require data_step.ndc and data_runInfo.ndc."
+      "validation": "upstream_reader_validated_for_ndc_versions_5_11_14_16_17; local_real_ndc17_validation: 20/20 NDAX parsed with openreadout==0.4.0, integrity_check 20/20 pass (BTS Server 8.0.4.546 sample batch, 2026-11-13); BTSDA independent numeric comparison pending; other NDC versions not locally validated on real device data",
+      "notes": "An isolated .ndc member is not assumed complete. Split versions 11/14/16/17 require data_step.ndc and data_runInfo.ndc. Validation status is scoped to NDC 17 batch above; not all Neware versions or software revisions are verified."
     }
   ]
 }
