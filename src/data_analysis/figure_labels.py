@@ -8,7 +8,7 @@ _DIMENSIONLESS_UNITS = {
     "", "-", "−", "—", "1", "dimensionless", "unitless", "none", "n/a", "na"
 }
 _DIMENSIONLESS_SUFFIX = re.compile(
-    r"\\s*\\((?:-|−|—|1|dimensionless|unitless)\\)\\s*$",
+    r"\s*\((?:-|−|—|1|dimensionless|unitless)\)\s*$",
     flags=re.IGNORECASE,
 )
 
@@ -28,7 +28,7 @@ def format_axis_label(label: str, unit: str | None) -> str:
         return _DIMENSIONLESS_SUFFIX.sub("", base).strip()
     if not unit_text:
         return base
-    if re.search(rf"\\(\\s*{re.escape(unit_text)}\\s*\\)\\s*$", base):
+    if re.search(rf"\(\s*{re.escape(unit_text)}\s*\)\s*$", base):
         return base
     return f"{base} ({unit_text})"
 
