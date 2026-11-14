@@ -1,22 +1,43 @@
 {
   "schema_version": "1.0.0",
   "profile_id": "data_analysis_default",
-  "profile_version": "1.0.1",
+  "profile_version": "1.0.2",
   "description": "Project-wide scientific plotting baseline for Data_analysis. Journal-specific overrides are intentionally out of scope.",
   "canvas": {
     "width_cm": {
       "one_third": 5.5,
+      "half": 8.5,
       "single": 8.5,
       "intermediate": 12,
+      "full": 17.6,
       "double": 17.6
     },
-    "default_width": "single",
+    "default_width": "half",
     "physical_size_tolerance_cm": 0.05,
     "minimum_axes_width_fraction": 0.25,
     "minimum_axes_height_fraction": 0.25,
     "default_heights_cm": {
       "single_panel": 7,
       "two_panel": 9.8
+    },
+    "width_selection": {
+      "mode": "content_aware",
+      "automatic": {
+        "one_third": {
+          "max_series": 2,
+          "max_panels": 1,
+          "max_axis_label_chars": 24,
+          "allow_inside_legend": false,
+          "max_annotations": 0
+        },
+        "half": {
+          "max_series": 4,
+          "max_panels": 2,
+          "max_axis_label_chars": 42,
+          "max_annotations": 3
+        },
+        "full": "Use when any half-width threshold is exceeded, or when the figure has 5+ series, 3+ panels, dense legends, long labels or multiple annotations."
+      }
     }
   },
   "typography": {
@@ -103,5 +124,19 @@
       ],
       "tiff_compression": "tiff_lzw"
     }
+  },
+  "axis_labels": {
+    "dimensionless_unit_tokens": [
+      "-",
+      "−",
+      "—",
+      "1",
+      "dimensionless",
+      "unitless",
+      "none",
+      "n/a"
+    ],
+    "omit_dimensionless_parentheses": true,
+    "unit_separator": " "
   }
-}
+}\n
