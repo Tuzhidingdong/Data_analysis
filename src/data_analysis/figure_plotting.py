@@ -18,6 +18,7 @@ def resolve_figure_width(
     legend_mode: str = "none",
     axis_labels: Sequence[str] = (),
     annotation_count: int = 0,
+    selection_reason: str | None = None,
 ) -> dict[str, Any]:
     """Choose one-third, half or full width from explicit figure complexity.
 
@@ -71,7 +72,15 @@ def resolve_figure_width(
         if selected == "intermediate":
             reason = "explicit intermediate-width request"
         elif selected in {"one_third", "half", "full"}:
-            reason = f"explicit {selected.replace('_', ' ')}-width request"
+            if selected == "full" and not (selection_reason and selection_reason.strip()):
+                raise ValueError(
+                    "explicit full-width plots require a scientific/layout reason"
+                )
+            reason = (
+                selection_reason.strip()
+                if selected == "full" and selection_reason
+                else f"explicit {selected.replace('_', ' ')}-width request"
+            )
         else:
             raise ValueError("width_class must be auto, one_third, half, intermediate or full")
         if selected not in widths:
