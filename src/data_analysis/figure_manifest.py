@@ -93,7 +93,6 @@ def build_figure_manifest(
             "tick_pt": style_profile["typography"]["tick_pt"],
             "legend_pt": style_profile["typography"]["legend_pt"],
             "mathtext_fontset": "custom",
-            "pdf_fonttype": style_profile["rendering"]["pdf_fonttype"],
             "svg_fonttype": style_profile["rendering"]["svg_fonttype"],
         },
         "export_mode": export_mode,
