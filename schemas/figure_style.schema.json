@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/figure_style.schema.json",
+  "title": "Data_analysis figure style profile",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "profile_id",
+    "profile_version",
+    "canvas",
+    "typography",
+    "rendering",
+    "palette",
+    "legend",
+    "preflight",
+    "export"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile_version": {
+      "type": "string"
+    },
+    "canvas": {
+      "type": "object",
+      "required": [
+        "width_cm",
+        "physical_size_tolerance_cm"
+      ],
+      "properties": {
+        "width_cm": {
+          "type": "object",
+          "required": [
+            "one_third",
+            "single",
+            "intermediate",
+            "double"
+          ],
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "physical_size_tolerance_cm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minimum_axes_width_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "minimum_axes_height_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "default_heights_cm": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "typography": {
+      "type": "object",
+      "required": [
+        "font_family",
+        "authorized_equivalents",
+        "body_pt",
+        "text_color"
+      ],
+      "properties": {
+        "font_family": {
+          "type": "string"
+        },
+        "authorized_equivalents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "body_pt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tick_pt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "legend_pt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "panel_label_pt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "text_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        }
+      },
+      "additionalProperties": true
+    },
+    "rendering": {
+      "type": "object",
+      "required": [
+        "layout_engine",
+        "bbox_inches",
+        "pdf_fonttype",
+        "svg_fonttype"
+      ],
+      "additionalProperties": true
+    },
+    "palette": {
+      "type": "object",
+      "required": [
+        "categorical",
+        "sequential",
+        "diverging"
+      ],
+      "additionalProperties": true
+    },
+    "legend": {
+      "type": "object",
+      "required": [
+        "default_mode",
+        "allowed_modes",
+        "overlap_warn_fraction"
+      ],
+      "additionalProperties": true
+    },
+    "preflight": {
+      "type": "object",
+      "required": [
+        "minimum_effective_ppi",
+        "publication_effective_ppi",
+        "strict_publication"
+      ],
+      "additionalProperties": true
+    },
+    "export": {
+      "type": "object",
+      "required": [
+        "draft",
+        "publication"
+      ],
+      "properties": {
+        "draft": {
+          "type": "object",
+          "required": [
+            "dpi",
+            "formats"
+          ],
+          "properties": {
+            "dpi": {
+              "type": "integer",
+              "minimum": 72
+            },
+            "formats": {
+              "const": [
+                "png"
+              ]
+            }
+          }
+        },
+        "publication": {
+          "type": "object",
+          "required": [
+            "dpi",
+            "formats"
+          ],
+          "properties": {
+            "dpi": {
+              "type": "integer",
+              "minimum": 300
+            },
+            "formats": {
+              "type": "array",
+              "contains": {
+                "const": "tiff"
+              }
+            }
+          }
+        }
+      }
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

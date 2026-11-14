@@ -161,3 +161,17 @@ Do not force a manuscript draft or full project report when the user asked for o
 ## 10. Optional deep inspection
 
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
+
+
+## Figure production (v1)
+
+Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
+
+1. Load the versioned style profile from configs/figure_styles/default_v1.json.
+2. Prefer a registered domain preset in registries/plot_presets.json. The EIS Nyquist/Bode presets define canonical columns, physical units, sign conventions, display transforms and error-bar behavior. The Agent should pass only selectors and genuine optional overlays.
+3. Keep the output canvas fixed. The standard export path prohibits bbox_inches="tight"; constrained layout must fit labels inside the configured physical dimensions.
+4. Use draft export by default (300-DPI PNG only). Choose publication only for a requested handoff (PDF, SVG, 600-DPI TIFF-LZW and PNG).
+5. Persist the full figure Manifest and Preflight JSON beside the assets. Return only figure ID, status, PNG preview path, report paths and non-PASS issues.
+6. Use the Analysis Run palette_registry.json keyed by stable sample_id. Never assign colours by series position.
+7. Treat missing units/ambiguous columns as FAIL. If an error-bar definition is missing, show raw observations without error bars and record WARN; never invent replicate structure.
+8. Inspect PNG previews and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.

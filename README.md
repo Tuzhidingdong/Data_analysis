@@ -34,6 +34,12 @@ The registry spans tabular data, diffraction, spectroscopy, electrochemistry, th
 
 See:
 - .agents/skills/scientific-data-analysis/SKILL.md
+- docs/universal_academic_figure_standard.md
+- docs/data_analysis_figure_style.md
+- configs/figure_styles/default_v1.json
+- registries/plot_presets.json
+- schemas/figure_manifest.schema.json
+- schemas/figure_preflight_report.schema.json
 - docs/openreadout.md
 - docs/battery_analysis.md
 - docs/neware_analysis.md
@@ -176,3 +182,24 @@ da-evidence --cross-modal-json ./research_project/results/cross_modal_evidence.j
 ```
 
 The linker does not infer identities from filenames, does not correlate unmatched replicates and does not make causal claims. See docs/cross_modal_analysis.md.
+
+
+## Scientific figure production (v1)
+
+Install the optional plotting engine and its raster-export dependency:
+
+    python -m pip install -e ".[plotting]"
+
+EIS plots use deterministic domain presets and fixed-size output canvases. The default is a lightweight draft (300-DPI PNG plus full on-disk Manifest and Preflight JSON):
+
+    da-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/figures/eis_draft --analysis-run-id RUN-001 --analysis-run-dir ./research_project/registry/analyses/RUN-001
+
+For a deliberate publication handoff, request the full vector/raster bundle:
+
+    da-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/figures/eis_publication --analysis-run-id RUN-001 --analysis-run-dir ./research_project/registry/analyses/RUN-001 --export-mode publication
+
+Each figure writes a compact PNG preview, a complete figure Manifest, and an individual Preflight report. Recheck a saved Manifest and all asset hashes with:
+
+    da-figure preflight --manifest ./research_project/results/figures/eis_publication/nyquist_manifest.json
+
+Pass --strict to promote warnings to a non-zero exit status. Full reports remain on disk; CLI responses include only status, paths, and non-PASS findings. See the two figure standards documents for physical dimensions, typography, legend modes, colour persistence and scientific-integrity rules.

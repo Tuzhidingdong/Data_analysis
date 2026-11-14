@@ -108,6 +108,11 @@ def test_generic_eis_without_impedance_units_requires_user_declaration(tmp_path:
 def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
     pytest.importorskip("matplotlib")
     from data_analysis.eis import plot_eis
+    from data_analysis.figure_style import FigureStyleError, load_style_profile, resolve_font_family
+    try:
+        resolve_font_family(load_style_profile())
+    except FigureStyleError:
+        pytest.skip("Arial or the explicitly authorized Liberation Sans font is not installed")
     source = tmp_path / "canonical.csv"
     with source.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/figure_plot_plan.schema.json",
+  "title": "Validated scientific figure Plot Plan",
+  "type": "object",
+  "required": ["preset_id", "dataset_id", "axes", "series", "legend_mode", "export_mode"],
+  "properties": {
+    "preset_id": {"type": "string", "minLength": 1},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "sample_id": {"type": "string"},
+    "axes": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["x", "y"],
+        "properties": {
+          "x": {"$ref": "#/$defs/axis"},
+          "y": {"$ref": "#/$defs/axis"}
+        }
+      }
+    },
+    "series": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "required": ["sample_id", "label"], "properties": {
+        "sample_id": {"type": "string", "minLength": 1},
+        "label": {"type": "string"},
+        "color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+      }}
+    },
+    "transformations": {"type": "array", "items": {"type": "string"}},
+    "error_bars_requested": {"type": "boolean"},
+    "error_bar_type": {"type": "string"},
+    "error_bar_columns": {"type": "array", "items": {"type": "string"}},
+    "replicate_independence": {"type": ["boolean", "null"]},
+    "aggregation": {"type": ["string", "null"]},
+    "legend_mode": {"enum": ["inside", "none", "standalone"]},
+    "export_mode": {"enum": ["draft", "publication"]}
+  },
+  "$defs": {
+    "axis": {
+      "type": "object",
+      "required": ["quantity", "label", "unit"],
+      "properties": {
+        "quantity": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "unit": {"type": "string", "minLength": 1},
+        "scale": {"enum": ["linear", "log", "symlog", "logit"]},
+        "range": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
