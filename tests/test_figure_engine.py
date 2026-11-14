@@ -177,6 +177,32 @@ def test_publication_exports_vector_files_and_lzw_tiff(tmp_path: Path):
         plt.close(fig)
 
 
+def test_default_canvas_width_is_single_column_and_configurable():
+    from data_analysis.figure_style import load_style_profile
+    profile = load_style_profile()
+    assert profile["canvas"]["default_width"] == "single"
+    assert profile["canvas"]["width_cm"]["single"] == 8.5
+    assert profile["canvas"]["width_cm"]["double"] == 17.6
+
+
+def test_standalone_legend_exports_only_tiff_and_svg(tmp_path: Path):
+    _matplotlib()
+    from data_analysis.figure_style import publication_style
+    from data_analysis.figure_plotting import export_standalone_legend
+    import matplotlib.pyplot as plt
+    profile, _ = _profile_and_font()
+    with publication_style(profile):
+        fig, ax = plt.subplots()
+        line, = ax.plot([0, 1], [0, 1], label="sample-A")
+        paths = export_standalone_legend([line], ["sample-A"], tmp_path, "legend", profile)
+        assert {Path(path).suffix for path in paths} == {".tiff", ".svg"}
+        assert (tmp_path / "legend.tiff").is_file()
+        assert (tmp_path / "legend.svg").is_file()
+        assert not (tmp_path / "legend.pdf").exists()
+        assert not (tmp_path / "legend.png").exists()
+        plt.close(fig)
+
+
 def test_raster_resolution_accepts_pixel_rounding_but_rejects_under_resolution():
     from data_analysis.figure_preflight import _raster_resolution_check
 
