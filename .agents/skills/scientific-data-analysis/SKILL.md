@@ -163,15 +163,22 @@ Do not force a manuscript draft or full project report when the user asked for o
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
 
 
-## Figure production (v1)
+## Figure production (v1.1)
 
 Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
 
-1. Load the versioned style profile from configs/figure_styles/default_v1.json.
-2. Prefer a registered domain preset in registries/plot_presets.json. The EIS Nyquist/Bode presets define canonical columns, physical units, sign conventions, display transforms and error-bar behavior. The Agent should pass only selectors and genuine optional overlays.
-3. Keep the output canvas fixed. The standard export path prohibits bbox_inches="tight"; constrained layout must fit labels inside the configured physical dimensions.
-4. Use draft export by default (300-DPI PNG only). Choose publication only for a requested handoff (PDF, SVG, 600-DPI TIFF-LZW and PNG).
-5. Persist the full figure Manifest and Preflight JSON beside the assets. Return only figure ID, status, PNG preview path, report paths and non-PASS issues.
-6. Use the Analysis Run palette_registry.json keyed by stable sample_id. Never assign colours by series position.
-7. Treat missing units/ambiguous columns as FAIL. If an error-bar definition is missing, show raw observations without error bars and record WARN; never invent replicate structure.
-8. Inspect PNG previews and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.
+1. Load `configs/figure_styles/default_v1.json` and prefer a registered domain preset.
+2. **Do not default every plot to full width.** Use `resolve_figure_width(profile, width_class="auto", series_count=..., panel_count=..., legend_mode=..., axis_labels=..., annotation_count=...)`. Record the returned width class, centimetres and selection reason in the Plot Plan and Manifest.
+   - One-third width (5.5 cm): compact, single-panel figures with at most two series, short labels, and no inside legend or annotations.
+   - Half width (8.5 cm): normal figures with at most four series and up to two panels.
+   - Full width (17.6 cm): only for dense figures that exceed the half-width limits, including five or more series, three or more panels, long labels, dense legends or multiple annotations.
+   - Intermediate width (12 cm) is an explicit option when useful.
+   - Number of raw data points is not a reason to enlarge a figure.
+   - Never hard-code 17.6 cm as a universal figure width. Explicitly choosing full width requires a reason in the Plot Plan.
+3. Set axis labels from semantic axis metadata using `apply_axis_metadata` or `format_axis_label`. Keep dimensionless-unit metadata for provenance if needed, but never display `(-)`, `(1)` or `(dimensionless)`. For example, display `Cycle`, not `Cycle (-)`. Display real units normally, e.g. `Voltage (V)`, `Capacity (mAh)`, and `Efficiency (%)`.
+4. Use a fixed physical canvas and constrained layout. Do not use `bbox_inches="tight"`; layout must fit inside the selected width.
+5. Default delivery is exactly **TIFF + SVG**. Draft TIFF uses 300 DPI; Publication TIFF uses 600 DPI, RGB, sRGB ICC and LZW. Do not generate PDF or PNG previews.
+6. Persist the full Manifest and Preflight JSON beside the assets. The compact response should point to the TIFF preview and report files.
+7. Use the Analysis Run palette registry keyed by stable `sample_id`; never assign colours by series position.
+8. Treat missing/ambiguous physical units as FAIL. A dimensionless quantity is valid when explicitly marked dimensionless; only its visible unit suffix is omitted. Missing error-bar semantics means raw observations without error bars plus WARN; never invent replicate structure.
+9. Inspect the TIFF/SVG output and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.
