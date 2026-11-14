@@ -459,8 +459,10 @@
         "Nyquist displays -Im(Z) without modifying canonical source values",
         "Bode display order is increasing frequency for presentation only",
         "Domain presets populate the complete Plot Plan; Agent supplies only dataset/sample selectors and optional overlay IDs",
-        "Draft exports PNG only; publication exports PDF/SVG/600-DPI TIFF-LZW/PNG",
+        "All figure modes export TIFF + SVG only; Draft TIFF is 300 DPI and Publication TIFF is 600-DPI RGB/sRGB/LZW",
         "Full Manifest and Preflight JSON are persisted to disk; tool response contains only status, preview paths and non-PASS deltas",
+        "Figure width is selected from content-aware one-third/half/full presets and recorded with its reason; simple plots must not default to full width",
+        "Dimensionless units remain in axis metadata but are omitted from visible labels",
         "Sample colours are persisted by sample_id in the Analysis Run palette registry"
       ]
     },
