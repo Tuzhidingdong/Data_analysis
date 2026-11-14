@@ -216,7 +216,10 @@ def test_dimensionless_axis_labels_omit_unit_placeholders():
 def test_default_canvas_width_is_half_column_and_has_full_width_option():
     from data_analysis.figure_style import load_style_profile
     profile = load_style_profile()
-    assert profile["canvas"]["default_width"] == "single"
+    assert profile["canvas"]["default_width"] == "half"
+    assert profile["canvas"]["width_cm"]["half"] == 8.5
+    assert profile["canvas"]["width_cm"]["one_third"] == 5.5
+    assert profile["canvas"]["width_cm"]["full"] == 17.6
     assert profile["canvas"]["width_cm"]["single"] == 8.5
     assert profile["canvas"]["width_cm"]["double"] == 17.6
 
