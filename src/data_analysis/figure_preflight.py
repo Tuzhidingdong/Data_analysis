@@ -29,9 +29,9 @@ def _raster_resolution_check(
 ) -> dict[str, Any]:
     """Validate the intended raster grid without failing on sub-pixel canvas rounding.
 
-    Matplotlib rounds the requested physical canvas to integer pixels. The raw
-    pixel_count / requested_inches ratio can therefore be fractionally below
-    target_dpi even when the exact rounded target grid and DPI metadata are correct.
+    Matplotlib truncates the requested physical canvas dimensions to integer
+    pixel counts. The raw pixel_count / requested_inches ratio can therefore be
+    fractionally below target_dpi even when the intended grid and DPI metadata are correct.
     """
     # Matplotlib's raster canvas dimensions use integer truncation of inches * dpi.
     # Match that exact pixel grid instead of rounding to the nearest pixel.
@@ -57,7 +57,7 @@ def _raster_resolution_check(
         "pixel_grid_valid": grid_ok,
         "target_meets_minimum": target_ok,
         "message": (
-            f"Raster matches the rounded {target_dpi:g}-DPI pixel grid; sub-pixel canvas quantization is accepted."
+            f"Raster matches Matplotlib's integer {target_dpi:g}-DPI pixel grid; sub-pixel canvas quantization is accepted."
             if passed else
             f"Raster fails the {minimum_ppi:g}-PPI minimum: expected {expected_width}x{expected_height} pixels "
             f"with {target_dpi:g}-DPI metadata, received {pixel_width}x{pixel_height} pixels "
