@@ -118,7 +118,6 @@ def publication_style(profile: dict[str, Any]) -> Iterator[dict[str, str]]:
         "mathtext.cal": f"{family}:italic",
         "mathtext.default": "it",
         "mathtext.fallback": None,
-        "pdf.fonttype": int(rendering["pdf_fonttype"]),
         "svg.fonttype": str(rendering["svg_fonttype"]),
         "savefig.bbox": None,
         "figure.autolayout": False,
