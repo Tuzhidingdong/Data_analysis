@@ -37,8 +37,14 @@ def load_style_profile(path: str | Path | None = None) -> dict[str, Any]:
         raise FigureStyleError("standard figure exports must not use bbox_inches='tight'")
     if profile["rendering"].get("layout_engine") != "constrained":
         raise FigureStyleError("v1 requires the constrained layout engine")
-    if profile["export"].get("draft", {}).get("formats") != ["png"]:
-        raise FigureStyleError("draft mode must export PNG only")
+    required_formats = {"tiff", "svg"}
+    for mode in ("draft", "publication"):
+        formats = profile["export"].get(mode, {}).get("formats", [])
+        if len(formats) != len(required_formats) or set(formats) != required_formats:
+            raise FigureStyleError(f"{mode} mode must export TIFF and SVG only")
+    standalone_formats = profile["legend"].get("standalone_formats", [])
+    if len(standalone_formats) != len(required_formats) or set(standalone_formats) != required_formats:
+        raise FigureStyleError("standalone legends must export TIFF and SVG only")
     return profile
 
 
