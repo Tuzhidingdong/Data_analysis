@@ -37,13 +37,34 @@
           "type": "object",
           "required": [
             "one_third",
+            "half",
             "single",
             "intermediate",
+            "full",
             "double"
           ],
           "additionalProperties": {
             "type": "number",
             "exclusiveMinimum": 0
+          }
+        },
+        "default_width": {
+          "enum": ["one_third", "half", "single", "intermediate", "full", "double"]
+        },
+        "width_selection": {
+          "type": "object",
+          "required": ["mode", "automatic"],
+          "properties": {
+            "mode": {"const": "content_aware"},
+            "automatic": {
+              "type": "object",
+              "required": ["one_third", "half", "full"],
+              "properties": {
+                "one_third": {"type": "object"},
+                "half": {"type": "object"},
+                "full": {"type": "string"}
+              }
+            }
           }
         },
         "physical_size_tolerance_cm": {
@@ -67,6 +88,15 @@
             "exclusiveMinimum": 0
           }
         }
+      },
+      "additionalProperties": true
+    },
+    "axis_labels": {
+      "type": "object",
+      "properties": {
+        "dimensionless_unit_tokens": {"type": "array", "items": {"type": "string"}},
+        "omit_dimensionless_parentheses": {"const": true},
+        "unit_separator": {"type": "string"}
       },
       "additionalProperties": true
     },
