@@ -1,6 +1,11 @@
 """Script-first EIS parsing, screening metrics and explicit Randles fitting."""
 from __future__ import annotations
-import argparse, csv, hashlib, json, math, re
+import argparse
+import csv
+import hashlib
+import json
+import math
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -35,15 +40,28 @@ def _split(line: str, delimiter: str | None) -> list[str]:
         return line.strip().split()
     return [item.strip() for item in next(csv.reader([line], delimiter=delimiter))]
 
+def _role_matches(label: str, role: str) -> bool:
+    """Match a quantity column independently of trailing unit annotations."""
+    normalized = _normalise_label(label)
+    if role == "z_imag" and normalized.startswith("minus"):
+        normalized = normalized[len("minus"):]
+    return any(
+        normalized == alias or (len(alias) >= 3 and normalized.startswith(alias))
+        for alias in _ALIASES[role]
+    )
+
+
 def _header_index(tokens: Sequence[str]) -> int | None:
-    normalised = [_normalise_label(token) for token in tokens]
-    found = {key: any(token in aliases for token in normalised) for key, aliases in _ALIASES.items()}
+    found = {
+        role: any(_role_matches(token, role) for token in tokens)
+        for role in _ALIASES
+    }
     return 0 if all(found.values()) else None
+
 
 def _resolve_column(spec: str | int | None, labels: Sequence[str], role: str) -> int:
     if spec is None:
-        aliases = _ALIASES[role]
-        matches = [i for i, label in enumerate(labels) if _normalise_label(label) in aliases]
+        matches = [i for i, label in enumerate(labels) if _role_matches(label, role)]
         if len(matches) != 1:
             raise ValueError(f"cannot identify exactly one {role} column; supply an explicit column mapping")
         return matches[0]
@@ -151,16 +169,19 @@ def parse_eis(
     if len({f_index, re_index, im_index}) != 3:
         raise ValueError("frequency, real and imaginary columns must be distinct")
 
+    if not is_header and imaginary_convention == "auto":
+        raise ValueError("headerless EIS data requires an explicit imaginary_convention")
+
     selected_frequency_unit = frequency_unit
     if selected_frequency_unit == "auto":
         if not is_header:
             raise ValueError("headerless EIS data requires an explicit frequency_unit")
         frequency_label = labels[f_index]
-        if "kHz" in frequency_label:
+        if re.search(r"(?<![A-Za-z])kHz\b", frequency_label):
             selected_frequency_unit = "kHz"
-        elif "mHz" in frequency_label:
+        elif re.search(r"(?<![A-Za-z])mHz\b", frequency_label):
             selected_frequency_unit = "mHz"
-        elif "Hz" in frequency_label or "hz" in frequency_label:
+        elif re.search(r"(?<![A-Za-z])Hz\b", frequency_label, flags=re.IGNORECASE):
             selected_frequency_unit = "Hz"
         else:
             raise ValueError("frequency unit is not declared in headers; provide frequency_unit explicitly")
@@ -279,7 +300,9 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(path)
     source_hash = _sha256(path)
-    frequencies: list[float] = []; z_real: list[float] = []; z_imag: list[float] = []
+    frequencies: list[float] = []
+    z_real: list[float] = []
+    z_imag: list[float] = []
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
@@ -292,7 +315,9 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
                 raise ValueError(f"invalid numeric EIS value at canonical CSV line {line_number}") from exc
             if not all(math.isfinite(value) for value in values) or values[0] <= 0:
                 raise ValueError(f"non-finite impedance or non-positive frequency at line {line_number}")
-            frequencies.append(values[0]); z_real.append(values[1]); z_imag.append(values[2])
+            frequencies.append(values[0])
+            z_real.append(values[1])
+            z_imag.append(values[2])
     if len(frequencies) < 3:
         raise ValueError("at least three EIS points are required")
     by_frequency = sorted(range(len(frequencies)), key=lambda i: frequencies[i])
@@ -574,7 +599,7 @@ def plot_eis(
             figure_summaries.append(summary)
             for extension, record in outputs.items():
                 relative = str(Path(record["path"]).relative_to(output))
-                all_plot_files.append(relative)
+                all_plot_files.append(Path(relative).as_posix())
             if dynamic_preflight["status"] == "FAIL":
                 overall_status = "FAIL"
             elif dynamic_preflight["status"] == "WARN" and overall_status == "PASS":
@@ -663,7 +688,8 @@ def fit_randles(
     path = Path(source).expanduser().resolve()
     if not path.is_file():
         raise FileNotFoundError(path)
-    f_values = []; z_values = []
+    f_values = []
+    z_values = []
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required_columns = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
@@ -674,10 +700,12 @@ def fit_randles(
             impedance = complex(float(row["z_real_ohm"]), float(row["z_imag_ohm"]))
             if not math.isfinite(frequency) or frequency <= 0 or not math.isfinite(impedance.real) or not math.isfinite(impedance.imag):
                 raise ValueError("fit input contains invalid frequencies or impedance")
-            f_values.append(frequency); z_values.append(impedance)
+            f_values.append(frequency)
+            z_values.append(impedance)
     if len(f_values) < 6:
         raise ValueError("at least six EIS points are required for fitting")
-    f = np.asarray(f_values, dtype=float); z = np.asarray(z_values, dtype=complex)
+    f = np.asarray(f_values, dtype=float)
+    z = np.asarray(z_values, dtype=complex)
     keys = ["Rs", "Rct", "Cdl"] if circuit == "randles_rc" else ["Rs", "Rct", "Q", "alpha"]
     x0 = [math.log10(float(initial_guess[key])) for key in keys if key != "alpha"]
     if circuit == "randles_cpe":
@@ -685,16 +713,20 @@ def fit_randles(
     x0 = np.asarray(x0, dtype=float)
 
     def unpack(parameters):
-        result = {}; cursor = 0
+        result = {}
+        cursor = 0
         for key in keys:
             if key == "alpha":
-                result[key] = float(parameters[cursor]); cursor += 1
+                result[key] = float(parameters[cursor])
+                cursor += 1
             else:
-                result[key] = float(10.0 ** parameters[cursor]); cursor += 1
+                result[key] = float(10.0 ** parameters[cursor])
+                cursor += 1
         return result
 
     def predict(parameters):
-        p = unpack(parameters); omega = 2.0 * np.pi * f
+        p = unpack(parameters)
+        omega = 2.0 * np.pi * f
         exponent = 1.0 if circuit == "randles_rc" else p["alpha"]
         q = p["Cdl"] if circuit == "randles_rc" else p["Q"]
         z_element = 1.0 / (q * (1j * omega) ** exponent)
@@ -705,11 +737,14 @@ def fit_randles(
     def residual(parameters):
         delta = (predict(parameters) - z) / scale
         return np.concatenate([delta.real, delta.imag])
-    lower = [-12.0] * len(x0); upper = [12.0] * len(x0)
+    lower = [-12.0] * len(x0)
+    upper = [12.0] * len(x0)
     if circuit == "randles_cpe":
         lower[-1], upper[-1] = 1e-4, 1.0
     result = least_squares(residual, x0, bounds=(lower, upper), x_scale="jac", max_nfev=20000)
-    fitted = unpack(result.x); predicted = predict(result.x); difference = predicted - z
+    fitted = unpack(result.x)
+    predicted = predict(result.x)
+    difference = predicted - z
     rmse = float(np.sqrt(np.mean(np.abs(difference) ** 2)))
     errors: dict[str, float | None] = {key: None for key in keys}
     covariance_warning = None
@@ -758,17 +793,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     parse = sub.add_parser("parse", help="parse generic or Gamry DTA EIS tables")
-    parse.add_argument("--input", required=True, type=Path); parse.add_argument("--output-dir", required=True, type=Path)
-    parse.add_argument("--frequency-column"); parse.add_argument("--z-real-column"); parse.add_argument("--z-imag-column")
+    parse.add_argument("--input", required=True, type=Path)
+    parse.add_argument("--output-dir", required=True, type=Path)
+    parse.add_argument("--frequency-column")
+    parse.add_argument("--z-real-column")
+    parse.add_argument("--z-imag-column")
     parse.add_argument("--delimiter", choices=["tab", "comma", "semicolon", "whitespace"])
     parse.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
-    parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["auto", "Hz", "kHz", "mHz"], default="auto")
+    parse.add_argument("--skip-rows", type=int, default=0)
+    parse.add_argument("--frequency-unit", choices=["auto", "Hz", "kHz", "mHz"], default="auto")
     parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm", "megohm"], default="auto")
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")
-    metrics.add_argument("--input", required=True, type=Path); metrics.add_argument("--output-dir", required=True, type=Path)
+    metrics.add_argument("--input", required=True, type=Path)
+    metrics.add_argument("--output-dir", required=True, type=Path)
     plot = sub.add_parser("plot", help="create Nyquist and Bode plots")
-    plot.add_argument("--input", required=True, type=Path); plot.add_argument("--output-dir", required=True, type=Path)
+    plot.add_argument("--input", required=True, type=Path)
+    plot.add_argument("--output-dir", required=True, type=Path)
     plot.add_argument("--export-mode", choices=["draft", "publication"], default="draft")
     plot.add_argument("--style-profile", type=Path)
     plot.add_argument("--dataset-id")
@@ -777,9 +818,11 @@ def main() -> int:
     plot.add_argument("--analysis-run-dir", type=Path)
     plot.add_argument("--legend-mode", choices=["inside", "none", "standalone"])
     fit = sub.add_parser("fit", help="fit an explicitly selected Randles circuit")
-    fit.add_argument("--input", required=True, type=Path); fit.add_argument("--output-dir", required=True, type=Path)
+    fit.add_argument("--input", required=True, type=Path)
+    fit.add_argument("--output-dir", required=True, type=Path)
     fit.add_argument("--circuit", choices=["randles_rc", "randles_cpe"], required=True)
-    fit.add_argument("--initial-guess-json", required=True, type=Path); fit.add_argument("--weighting", choices=["uniform", "modulus"], default="uniform")
+    fit.add_argument("--initial-guess-json", required=True, type=Path)
+    fit.add_argument("--weighting", choices=["uniform", "modulus"], default="uniform")
     args = parser.parse_args()
     if args.command == "parse":
         delimiter = {"tab": "\t", "comma": ",", "semicolon": ";", "whitespace": None}.get(args.delimiter)
