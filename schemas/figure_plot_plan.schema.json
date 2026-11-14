@@ -8,6 +8,9 @@
     "preset_id": {"type": "string", "minLength": 1},
     "dataset_id": {"type": "string", "minLength": 1},
     "sample_id": {"type": "string"},
+    "width_class": {"enum": ["auto", "one_third", "half", "intermediate", "full"]},
+    "width_cm": {"type": "number", "exclusiveMinimum": 0},
+    "width_selection_reason": {"type": "string"},
     "axes": {
       "type": "array", "minItems": 1,
       "items": {
