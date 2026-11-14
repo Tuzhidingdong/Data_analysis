@@ -33,7 +33,7 @@ bbox_inches="tight" is prohibited for standard exports. Every saved file is chec
 - Percent is displayed as `(%)`; it is not replaced with a dash.
 - Dynamic and static Preflight fail when a dimensionless placeholder is visible on an axis.
 
-## 2. Typography
+## 3. Typography
 
 - Preferred typeface: Arial.
 - Explicitly authorized metric-compatible alternative: Liberation Sans. The actual resolved font path and family must be recorded.
