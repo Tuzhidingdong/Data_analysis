@@ -13,7 +13,7 @@ Default reference widths:
 - intermediate width: 12.0 cm;
 - double column: 17.6 cm.
 
-Domain presets choose the height according to data density and panel count. The canvas frame is immutable after figure creation. Layout engines may reposition or shrink Axes inside the frame, but may not change the exported physical width or height.
+The executable profile sets `default_width` to `single` (8.5 cm). An operation may choose another named width or pass an explicit `width_cm`; the figure engine does not infer width from data count. `create_fixed_figure(width_cm, height_cm, profile)` converts centimetres to Matplotlib inches using `cm / 2.54`. Domain presets choose height according to data density and panel count. The canvas frame is immutable after figure creation. Layout engines may reposition or shrink Axes inside the frame, but may not change the exported physical width or height.
 
 bbox_inches="tight" is prohibited for standard exports. Every saved file is checked against the configured physical dimensions, with a maximum raster-size deviation of ±0.05 cm. Constrained layout is required, followed by layout-overflow and minimum-Axes-area checks. If labels cannot fit, the result must warn or fail; the renderer must not silently enlarge or crop the canvas.
 
@@ -64,7 +64,7 @@ Explicitly requested for handoff to Photoshop_agents or manuscript production:
 - no additional PDF or PNG files;
 - dimensions, raster pixel grid, DPI metadata, TIFF compression, font configuration, and SHA-256 hashes are verified.
 
-Raster PPI is evaluated at final physical placement. Changing DPI metadata or upsampling pixels does not create real image detail. Native vector charts should remain vector through the handoff whenever possible.
+Raster resolution is checked against both the embedded DPI metadata and the exact integer pixel grid expected from the requested physical canvas and target DPI. Sub-pixel rounding of the canvas-to-pixel conversion is accepted; a lower pixel grid or lower DPI metadata still fails. Raster PPI is evaluated at final physical placement. Changing DPI metadata or upsampling pixels does not create real image detail. Native vector charts should remain vector through the handoff whenever possible.
 
 ## 6. Preflight
 
