@@ -29,7 +29,7 @@ The complete record is stored in figure_manifest.json (or the figure-specific eq
 
 ## 4. Axes, quantities, units, and transformations
 
-- Every quantitative axis must identify the physical quantity and its unit. An intentionally dimensionless axis must say so explicitly.
+- Every quantitative axis must identify the physical quantity and its physical unit. Dimensionless status must be explicit in Plot Plan/Manifest metadata, but the visible axis label must omit placeholder units such as `(-)`, `(1)` or `(dimensionless)`; label the quantity itself (e.g. `Cycle`).
 - Unknown or conflicting units are a hard failure. Never guess a unit from magnitude, filename, or visual appearance.
 - Logarithmic axes must be declared and visually identifiable. Non-positive values on a logarithmic axis must be rejected or explicitly handled; never silently discarded.
 - Sign changes, axis inversions, offsets, normalization, scaling, sorting, and unit conversions must be recorded in the Plot Plan and Manifest.
