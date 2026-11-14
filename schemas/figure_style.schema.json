@@ -116,7 +116,6 @@
       "required": [
         "layout_engine",
         "bbox_inches",
-        "pdf_fonttype",
         "svg_fonttype"
       ],
       "additionalProperties": true
