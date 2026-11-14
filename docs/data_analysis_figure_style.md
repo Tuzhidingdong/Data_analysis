@@ -43,7 +43,7 @@ The resolved font must be present in the Manifest. A downstream workstation stil
 legend_mode is one of:
 - inside: show a figure-local legend when the plot is intended to stand alone;
 - none: omit the legend for multi-panel composition;
-- standalone: export a separate PDF/SVG legend asset for Photoshop_agents to compose with panels.
+- standalone: export a separate SVG legend asset in draft mode, or PDF + SVG in publication mode, for Photoshop_agents to compose with panels.
 
 The mode is stored in the Plot Plan and Manifest. Repeated panel legends should be suppressed when a shared legend is supplied.
 

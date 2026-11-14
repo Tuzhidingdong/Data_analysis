@@ -240,6 +240,7 @@ def test_manifest_static_preflight_rechecks_source_style_assets_and_dimensions(t
             preflight_report=dynamic,
             font_info=font_info,
         )
+        write_preflight_report(tmp_path / "preflight_report.json", dynamic)
         manifest_path = write_json_atomic(tmp_path / "figure_manifest.json", manifest)
         static = preflight_manifest(manifest_path)
         assert static["status"] == "PASS", static["issues"]

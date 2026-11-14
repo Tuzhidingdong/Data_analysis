@@ -290,6 +290,23 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
         style_profile_data = json.loads(style_path.read_text(encoding="utf-8"))
 
     canvas = manifest.get("physical_canvas", {})
+    layout_name = canvas.get("layout_engine")
+    add("layout_engine", "PASS" if layout_name == "constrained" else "FAIL",
+        "Manifest confirms constrained layout." if layout_name == "constrained"
+        else f"Manifest layout engine is {layout_name}; constrained is required.")
+    report_name = manifest.get("preflight", {}).get("report_file")
+    report_path = manifest_file.with_name(report_name) if report_name else None
+    if report_path and report_path.is_file():
+        try:
+            saved_report = json.loads(report_path.read_text(encoding="utf-8"))
+            report_ok = saved_report.get("status") == manifest.get("preflight", {}).get("status")
+        except (OSError, json.JSONDecodeError):
+            report_ok = False
+        add("preflight_report_persisted", "PASS" if report_ok else "FAIL",
+            "The full Preflight report is persisted and matches the Manifest status."
+            if report_ok else "The saved Preflight report is missing, invalid, or has a different status.")
+    else:
+        add("preflight_report_persisted", "FAIL", "The full Preflight report referenced by the Manifest is missing.")
     expected_width = float(canvas.get("width_cm", 0.0))
     expected_height = float(canvas.get("height_cm", 0.0))
     tolerance_cm = 0.05
