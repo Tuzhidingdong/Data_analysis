@@ -190,7 +190,7 @@ Install the optional plotting engine and its raster-export dependency:
 
     python -m pip install -e ".[plotting]"
 
-EIS plots use deterministic domain presets and fixed-size output canvases. The default draft writes a 300-DPI RGB TIFF and an SVG, together with the full on-disk Manifest and Preflight JSON:
+EIS plots use deterministic domain presets and fixed-size output canvases. Width is content-aware: compact one-panel plots use one-third width (5.5 cm), routine plots use half width (8.5 cm), and dense multi-series/multi-panel plots use full width (17.6 cm). The Plot Plan and Manifest record the selected width and reason; data-point count alone never enlarges a plot. Dimensionless axes keep their dimensionless unit in metadata but display the quantity without a fake `(-)` suffix. The default draft writes a 300-DPI RGB TIFF and an SVG, together with the full on-disk Manifest and Preflight JSON:
 
     da-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/figures/eis_draft --analysis-run-id RUN-001 --analysis-run-dir ./research_project/registry/analyses/RUN-001
 
