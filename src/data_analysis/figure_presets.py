@@ -24,7 +24,9 @@ def load_plot_preset(preset_id: str, path: str | Path | None = None) -> dict[str
         raise ValueError(f"preset {preset_id} has an invalid default_legend_mode")
     axes = ([preset.get("x_axis"), preset.get("y_axis")] if kind == "nyquist"
             else [preset.get("x_axis"), *(preset.get("y_axes") or [])])
+    from .figure_labels import format_axis_label
     for axis in axes:
         if not axis or not axis.get("quantity") or not axis.get("label") or not axis.get("unit"):
             raise ValueError(f"preset {preset_id} has incomplete axis quantity/label/unit metadata")
+        axis["label"] = format_axis_label(axis["label"], axis["unit"])
     return {"preset_id": preset_id, **preset}
