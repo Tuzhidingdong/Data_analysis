@@ -38,7 +38,7 @@ def test_fixed_canvas_draft_export_and_physical_preflight(tmp_path: Path):
     _matplotlib()
     from data_analysis.figure_style import publication_style
     from data_analysis.figure_plotting import create_fixed_figure, export_figure, style_axes
-    from data_analysis.figure_preflight import _png_dimensions, preflight_figure
+    from data_analysis.figure_preflight import preflight_figure
     profile, _ = _profile_and_font()
     with publication_style(profile) as font_info:
         fig, ax = create_fixed_figure(8.5, 7.0, profile)
@@ -56,14 +56,24 @@ def test_fixed_canvas_draft_export_and_physical_preflight(tmp_path: Path):
             font_info=font_info,
             export_mode="draft",
         )
-        width_px, height_px = _png_dimensions(Path(outputs["png"]["path"]))
+        assert set(outputs) == {"tiff", "svg"}
+        from PIL import Image
+        with Image.open(outputs["tiff"]["path"]) as image:
+            width_px, height_px = image.size
+            assert image.mode == "RGB"
+            assert image.tag_v2.get(259) == 5
+            assert image.info.get("dpi") and all(abs(v - 300) <= 0.1 for v in image.info["dpi"])
         actual_width_cm = width_px / 300 * 2.54
         actual_height_cm = height_px / 300 * 2.54
         assert abs(actual_width_cm - 8.5) <= 0.05
         assert abs(actual_height_cm - 7.0) <= 0.05
-        assert "pdf" not in outputs and "svg" not in outputs and "tiff" not in outputs
-        assert any(item["id"] == "physical_size_png" and item["status"] == "PASS"
+        assert any(item["id"] == "physical_size_tiff" and item["status"] == "PASS"
                    for item in report["checks"])
+        assert any(item["id"] == "effective_ppi_tiff" and item["status"] == "PASS"
+                   for item in report["checks"])
+        assert any(item["id"] == "svg_editable_text" and item["status"] == "PASS"
+                   for item in report["checks"])
+        assert not any("tight" in str(item).lower() for item in report["issues"])
         assert not any("tight" in str(item).lower() for item in report["issues"])
         import matplotlib.pyplot as plt
         plt.close(fig)
@@ -147,20 +157,16 @@ def test_publication_exports_vector_files_and_lzw_tiff(tmp_path: Path):
         ax.set_ylabel("Current (mA)")
         style_axes([ax], profile)
         outputs = export_figure(fig, tmp_path / "publication", profile, mode="publication")
-        assert set(outputs) == {"pdf", "svg", "tiff", "png"}
+        assert set(outputs) == {"tiff", "svg"}
         from PIL import Image
         with Image.open(outputs["tiff"]["path"]) as image:
             assert image.tag_v2.get(259) == 5
             assert image.info.get("icc_profile")
             assert image.mode == "RGB"
-            assert image.info.get("dpi") and all(abs(v - 600) < 1.0 for v in image.info["dpi"])
+            assert image.info.get("dpi") and all(abs(v - 600) <= 0.1 for v in image.info["dpi"])
             assert image.size == (round(8.5 / 2.54 * 600), round(7.0 / 2.54 * 600))
-        assert "<text" in Path(outputs["svg"]["path"]).read_text(encoding="utf-8")
-        assert b"/FontFile2" in Path(outputs["pdf"]["path"]).read_bytes()
-        with Image.open(outputs["png"]["path"]) as image:
-            assert image.info.get("icc_profile")
-            assert image.mode == "RGB"
-            assert image.info.get("dpi") and all(abs(v - 600) < 1.0 for v in image.info["dpi"])
+        svg = Path(outputs["svg"]["path"]).read_text(encoding="utf-8")
+        assert "<text" in svg and "<path" in svg
         report = preflight_figure(
             fig, [ax], outputs, profile,
             axis_metadata=[{
@@ -172,6 +178,31 @@ def test_publication_exports_vector_files_and_lzw_tiff(tmp_path: Path):
         assert not any(item["id"] == "tiff_lzw_tiff" and item["status"] == "FAIL"
                        for item in report["checks"])
         plt.close(fig)
+
+
+def test_raster_resolution_accepts_pixel_rounding_but_rejects_under_resolution():
+    from data_analysis.figure_preflight import _raster_resolution_check
+
+    width_in = 17.6 / 2.54
+    height_in = 10.0 / 2.54
+    rounded_target = _raster_resolution_check(
+        4157, 2362, width_in, height_in, (600.0, 600.0), 600, 600
+    )
+    assert rounded_target["effective_ppi"] < 600
+    assert rounded_target["status"] == "PASS"
+    assert rounded_target["pixel_grid_valid"] is True
+
+    one_pixel_short = _raster_resolution_check(
+        4156, 2362, width_in, height_in, (600.0, 600.0), 600, 600
+    )
+    assert one_pixel_short["status"] == "FAIL"
+    assert one_pixel_short["pixel_grid_valid"] is False
+
+    false_dpi_metadata = _raster_resolution_check(
+        4157, 2362, width_in, height_in, (599.0, 599.0), 600, 600
+    )
+    assert false_dpi_metadata["status"] == "FAIL"
+    assert false_dpi_metadata["dpi_metadata_valid"] is False
 
 
 def test_missing_error_bar_semantics_warns_and_keeps_raw_points():
