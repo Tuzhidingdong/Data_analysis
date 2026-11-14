@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "data_analysis_default",
+  "profile_version": "1.0.2",
+  "description": "Project-wide scientific plotting baseline for Data_analysis. Journal-specific overrides are intentionally out of scope.",
+  "canvas": {
+    "width_cm": {
+      "one_third": 5.5,
+      "half": 8.5,
+      "single": 8.5,
+      "intermediate": 12,
+      "full": 17.6,
+      "double": 17.6
+    },
+    "default_width": "half",
+    "physical_size_tolerance_cm": 0.05,
+    "minimum_axes_width_fraction": 0.25,
+    "minimum_axes_height_fraction": 0.25,
+    "default_heights_cm": {
+      "single_panel": 7,
+      "two_panel": 9.8
+    },
+    "width_selection": {
+      "mode": "content_aware",
+      "automatic": {
+        "one_third": {
+          "max_series": 2,
+          "max_panels": 1,
+          "max_axis_label_chars": 24,
+          "allow_inside_legend": false,
+          "max_annotations": 0
+        },
+        "half": {
+          "max_series": 4,
+          "max_panels": 2,
+          "max_axis_label_chars": 42,
+          "max_annotations": 3
+        },
+        "full": "Use when any half-width threshold is exceeded, or when the figure has 5+ series, 3+ panels, dense legends, long labels or multiple annotations."
+      }
+    }
+  },
+  "typography": {
+    "font_family": "Arial",
+    "authorized_equivalents": [
+      "Liberation Sans"
+    ],
+    "body_pt": 7,
+    "tick_pt": 7,
+    "legend_pt": 7,
+    "panel_label_family": "Arial",
+    "panel_label_weight": "bold",
+    "panel_label_pt": 11,
+    "text_color": "#000000"
+  },
+  "rendering": {
+    "layout_engine": "constrained",
+    "bbox_inches": null,
+    "svg_fonttype": "none",
+    "background": "#FFFFFF",
+    "axes_linewidth_pt": 0.6,
+    "tick_width_pt": 0.6,
+    "line_width_pt": 0.8,
+    "marker_size_pt": 3,
+    "grid": false,
+    "grid_alpha": 0.12
+  },
+  "palette": {
+    "categorical": [
+      "#0072B2",
+      "#D55E00",
+      "#009E73",
+      "#CC79A7",
+      "#E69F00",
+      "#56B4E9",
+      "#000000",
+      "#7A68A6",
+      "#8C564B",
+      "#5B8E7D"
+    ],
+    "sequential": [
+      "#F2F2F2",
+      "#7AA6C2",
+      "#004B76"
+    ],
+    "diverging": [
+      "#0072B2",
+      "#F7F7F7",
+      "#D55E00"
+    ]
+  },
+  "legend": {
+    "default_mode": "inside",
+    "allowed_modes": [
+      "inside",
+      "none",
+      "standalone"
+    ],
+    "overlap_warn_fraction": 0.05,
+    "standalone_formats": [
+      "tiff",
+      "svg"
+    ]
+  },
+  "preflight": {
+    "minimum_effective_ppi": 300,
+    "publication_effective_ppi": 600,
+    "strict_publication": true,
+    "warn_on_authorized_font_equivalent": false
+  },
+  "export": {
+    "draft": {
+      "dpi": 300,
+      "formats": [
+        "tiff",
+        "svg"
+      ]
+    },
+    "publication": {
+      "dpi": 600,
+      "formats": [
+        "tiff",
+        "svg"
+      ],
+      "tiff_compression": "tiff_lzw"
+    }
+  },
+  "axis_labels": {
+    "dimensionless_unit_tokens": [
+      "-",
+      "−",
+      "—",
+      "1",
+      "dimensionless",
+      "unitless",
+      "none",
+      "n/a"
+    ],
+    "omit_dimensionless_parentheses": true,
+    "unit_separator": " "
+  }
+}

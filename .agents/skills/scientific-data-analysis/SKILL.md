@@ -161,3 +161,47 @@ Do not force a manuscript draft or full project report when the user asked for o
 ## 10. Optional deep inspection
 
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
+
+
+## Figure production (v1.1)
+
+Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
+
+1. Load `configs/figure_styles/default_v1.json` and prefer a registered domain preset.
+2. **Do not default every plot to full width.** Use `resolve_figure_width(profile, width_class="auto", series_count=..., panel_count=..., legend_mode=..., axis_labels=..., annotation_count=...)`. Record the returned width class, centimetres and selection reason in the Plot Plan and Manifest.
+   - One-third width (5.5 cm): compact, single-panel figures with at most two series, short labels, and no inside legend or annotations.
+   - Half width (8.5 cm): normal figures with at most four series and up to two panels.
+   - Full width (17.6 cm): only for dense figures that exceed the half-width limits, including five or more series, three or more panels, long labels, dense legends or multiple annotations.
+   - Intermediate width (12 cm) is an explicit option when useful.
+   - Number of raw data points is not a reason to enlarge a figure.
+   - Never hard-code 17.6 cm as a universal figure width. Explicitly choosing full width requires a reason in the Plot Plan.
+   - `series_count` means the number of distinct visible curves, not the number of rows or data points.
+   - Standard usage:
+     ```python
+     width = resolve_figure_width(
+         profile,
+         width_class="auto",
+         series_count=number_of_visible_series,
+         panel_count=number_of_panels,
+         legend_mode=legend_mode,
+         axis_labels=axis_label_texts,
+         annotation_count=annotation_count,
+     )
+     fig, axes = create_fixed_figure(
+         width["width_cm"], height_cm, profile,
+         width_decision=width,
+         ...
+     )
+     plot_plan.update({
+         "width_class": width["width_class"],
+         "width_cm": width["width_cm"],
+         "width_selection_reason": width["selection_reason"],
+     })
+     ```
+3. Set axis labels from semantic axis metadata using `apply_axis_metadata` or `format_axis_label`. Keep dimensionless-unit metadata for provenance if needed, but never display `(-)`, `(1)` or `(dimensionless)`. For example, display `Cycle`, not `Cycle (-)`. Display real units normally, e.g. `Voltage (V)`, `Capacity (mAh)`, and `Efficiency (%)`.
+4. Use a fixed physical canvas and constrained layout. Do not use `bbox_inches="tight"`; layout must fit inside the selected width.
+5. Default delivery is exactly **TIFF + SVG**. Draft TIFF uses 300 DPI; Publication TIFF uses 600 DPI, RGB, sRGB ICC and LZW. Do not generate PDF or PNG previews.
+6. Persist the full Manifest and Preflight JSON beside the assets. The compact response should point to the TIFF preview and report files.
+7. Use the Analysis Run palette registry keyed by stable `sample_id`; never assign colours by series position.
+8. Treat missing/ambiguous physical units as FAIL. A dimensionless quantity is valid when explicitly marked dimensionless; only its visible unit suffix is omitted. Missing error-bar semantics means raw observations without error bars plus WARN; never invent replicate structure.
+9. Inspect the TIFF/SVG output and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.

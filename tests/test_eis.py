@@ -1,12 +1,16 @@
 from __future__ import annotations
-import csv, json, math
+import csv
+import json
+import math
 from pathlib import Path
 import pytest
 from data_analysis.eis import analyze_eis, fit_randles, parse_eis
 
 def _write_xy(path: Path, rows, header=("Freq/Hz", "Re(Z)/Ohm", "Im(Z)/Ohm")):
     with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.writer(stream); writer.writerow(header); writer.writerows(rows)
+        writer = csv.writer(stream)
+        writer.writerow(header)
+        writer.writerows(rows)
 
 def test_parse_generic_csv_and_preserve_source_order(tmp_path: Path):
     source = tmp_path / "sample.csv"
@@ -35,26 +39,34 @@ def test_parse_gamry_dta_and_negative_imaginary_sign(tmp_path: Path):
     assert float(rows[0]["z_imag_ohm"]) == -1 and float(rows[0]["minus_z_imag_ohm"]) == 1
 
 def test_headerless_input_requires_explicit_mapping_and_sign(tmp_path: Path):
-    source = tmp_path / "data.xy"; source.write_text("1000 10 1\n100 12 4\n10 15 2\n", encoding="utf-8")
+    source = tmp_path / "data.xy"
+    source.write_text("1000 10 1\n100 12 4\n10 15 2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="explicit imaginary_convention"):
         parse_eis(source, tmp_path / "out", has_header=False, frequency_column=0, z_real_column=1, z_imag_column=2)
-    result = parse_eis(source, tmp_path / "out2", has_header=False, frequency_column=0,
-                       z_real_column=1, z_imag_column=2, imaginary_convention="negative_imaginary", frequency_unit="Hz")
+    result = parse_eis(
+        source, tmp_path / "out2", has_header=False, frequency_column=0,
+        z_real_column=1, z_imag_column=2, frequency_unit="Hz",
+        impedance_unit="ohm", imaginary_convention="negative_imaginary",
+    )
     assert result["point_count"] == 3
 
 def test_parser_rejects_nonpositive_frequency_and_nonempty_output(tmp_path: Path):
-    source = tmp_path / "bad.csv"; _write_xy(source, [(100, 1, -1), (0, 2, -2), (10, 3, -3)])
+    source = tmp_path / "bad.csv"
+    _write_xy(source, [(100, 1, -1), (0, 2, -2), (10, 3, -3)])
     with pytest.raises(ValueError, match="positive"):
         parse_eis(source, tmp_path / "out")
     _write_xy(source, [(100, 1, -1), (10, 2, -2), (1, 3, -3)])
-    output = tmp_path / "full"; output.mkdir(); (output / "keep").write_text("x")
+    output = tmp_path / "full"
+    output.mkdir()
+    (output / "keep").write_text("x")
     with pytest.raises(FileExistsError):
         parse_eis(source, output)
 
 def test_eis_metrics_return_measured_endpoints_and_relaxation_screen(tmp_path: Path):
     source = tmp_path / "canonical.csv"
     with source.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.writer(stream); writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
+        writer = csv.writer(stream)
+        writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
         writer.writerows([(1000, 5, -1), (100, 8, -5), (10, 12, -2), (1, 14, -0.2)])
     result = analyze_eis(source, tmp_path / "metrics")
     assert result["high_frequency_point"]["frequency_hz"] == 1000
@@ -65,14 +77,20 @@ def test_eis_metrics_return_measured_endpoints_and_relaxation_screen(tmp_path: P
 def _randles_spectrum(path: Path, rs=5.0, rct=40.0, cdl=2e-4):
     rows = []
     for frequency in [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5]:
-        omega = 2 * math.pi * frequency; zc = 1 / (1j * omega * cdl)
-        zp = 1 / (1 / rct + 1 / zc); z = rs + zp; rows.append((frequency, z.real, z.imag))
+        omega = 2 * math.pi * frequency
+        zc = 1 / (1j * omega * cdl)
+        zp = 1 / (1 / rct + 1 / zc)
+        z = rs + zp
+        rows.append((frequency, z.real, z.imag))
     with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.writer(stream); writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"]); writer.writerows(rows)
+        writer = csv.writer(stream)
+        writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
+        writer.writerows(rows)
 
 def test_randles_rc_fit_recovers_synthetic_parameters(tmp_path: Path):
     pytest.importorskip("scipy")
-    source = tmp_path / "spectrum.csv"; _randles_spectrum(source)
+    source = tmp_path / "spectrum.csv"
+    _randles_spectrum(source)
     result = fit_randles(source, tmp_path / "fit", circuit="randles_rc",
                          initial_guess={"Rs": 4.0, "Rct": 30.0, "Cdl": 1e-4})
     assert result["success"] is True
@@ -108,15 +126,30 @@ def test_generic_eis_without_impedance_units_requires_user_declaration(tmp_path:
 def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
     pytest.importorskip("matplotlib")
     from data_analysis.eis import plot_eis
+    from data_analysis.figure_style import FigureStyleError, load_style_profile, resolve_font_family
+    try:
+        resolve_font_family(load_style_profile())
+    except FigureStyleError:
+        pytest.skip("Arial or the explicitly authorized Liberation Sans font is not installed")
     source = tmp_path / "canonical.csv"
     with source.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
         writer.writerows([(1000, 5, -1), (100, 8, -5), (10, 12, -2)])
     report = plot_eis(source, tmp_path / "plots")
-    assert report["plot_files"] == ["nyquist.png", "bode.png"]
-    assert (tmp_path / "plots" / "nyquist.png").is_file()
-    assert (tmp_path / "plots" / "bode.png").is_file()
+    assert set(report["plot_files"]) == {
+        "nyquist/figure.tiff", "nyquist/figure.svg",
+        "bode/figure.tiff", "bode/figure.svg",
+    }
+    assert all((tmp_path / "plots" / name).is_file() for name in report["plot_files"])
+    assert not list((tmp_path / "plots").rglob("*.png"))
+    assert not list((tmp_path / "plots").rglob("*.pdf"))
+    for figure_name in ("nyquist", "bode"):
+        figure_dir = tmp_path / "plots" / figure_name
+        manifest = json.loads((figure_dir / "figure_manifest.json").read_text(encoding="utf-8"))
+        preflight = json.loads((figure_dir / "preflight_report.json").read_text(encoding="utf-8"))
+        assert set(manifest["outputs"]) == {"tiff", "svg"}
+        assert preflight["status"] != "FAIL"
 
 def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
     source = tmp_path / "kilohertz.csv"
