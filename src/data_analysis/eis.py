@@ -268,18 +268,357 @@ def parse_eis(
         "limitations": ["No area-specific impedance conversion, inductance correction, cable compensation or Kramers-Kronig validation is applied.",
                         "Source order is preserved; no smoothing, sorting or outlier rejection occurs."],
         "normalized_csv_path": "eis_spectrum.csv",
-        "output_hashes": {
-            filename: _sha256(output / filename)
-            for filename in all_plot_files
-            if (output / filename).is_file()
+        "output_hashes": {"eis_spectrum.csv": _sha256(canonical_csv)}, "status": "completed",
+    }
+    (output / "eis_parse_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
+    """Calculate measured Nyquist/Bode screening metrics from canonical EIS CSV."""
+    path = Path(source).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    source_hash = _sha256(path)
+    frequencies: list[float] = []; z_real: list[float] = []; z_imag: list[float] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("analysis input must be a canonical eis_spectrum.csv")
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                values = [float(row[key]) for key in ("frequency_hz", "z_real_ohm", "z_imag_ohm")]
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"invalid numeric EIS value at canonical CSV line {line_number}") from exc
+            if not all(math.isfinite(value) for value in values) or values[0] <= 0:
+                raise ValueError(f"non-finite impedance or non-positive frequency at line {line_number}")
+            frequencies.append(values[0]); z_real.append(values[1]); z_imag.append(values[2])
+    if len(frequencies) < 3:
+        raise ValueError("at least three EIS points are required")
+    by_frequency = sorted(range(len(frequencies)), key=lambda i: frequencies[i])
+    high_i, low_i = by_frequency[-1], by_frequency[0]
+    candidates = [i for i, value in enumerate(z_imag) if value < 0]
+    peak_index = min(candidates, key=lambda i: z_imag[i]) if candidates else None
+    phase = [math.degrees(math.atan2(im, re)) for re, im in zip(z_real, z_imag)]
+    modulus = [math.hypot(re, im) for re, im in zip(z_real, z_imag)]
+    peak_frequency = frequencies[peak_index] if peak_index is not None else None
+    tau = 1.0 / (2.0 * math.pi * peak_frequency) if peak_frequency else None
+    output = _safe_output(output_dir, path)
+    metrics = {
+        "schema_version": "1.0.0",
+        "analysis_run_id": "EIS-" + hashlib.sha256(json.dumps({"source_sha256": source_hash, "operation_id": "eis.screening_metrics"}, sort_keys=True).encode()).hexdigest()[:16],
+        "operation_id": "eis.screening_metrics", "operation_version": "0.1.0",
+        "source_sha256": source_hash, "point_count": len(frequencies),
+        "frequency_min_hz": min(frequencies), "frequency_max_hz": max(frequencies),
+        "high_frequency_point": {"frequency_hz": frequencies[high_i], "z_real_ohm": z_real[high_i], "z_imag_ohm": z_imag[high_i], "z_modulus_ohm": modulus[high_i]},
+        "low_frequency_point": {"frequency_hz": frequencies[low_i], "z_real_ohm": z_real[low_i], "z_imag_ohm": z_imag[low_i], "z_modulus_ohm": modulus[low_i]},
+        "most_negative_imaginary_point": None if peak_index is None else {
+            "frequency_hz": peak_frequency, "z_real_ohm": z_real[peak_index], "z_imag_ohm": z_imag[peak_index],
+            "minus_z_imag_ohm": -z_imag[peak_index], "phase_degree": phase[peak_index],
+            "characteristic_time_constant_s": tau,
         },
-        "figure_summaries": figure_summaries,
-        "warnings": base_warnings + issue_messages,
-        "status": overall_status,
+        "phase_degree_range": {"minimum": min(phase), "maximum": max(phase)},
+        "modulus_ohm_range": {"minimum": min(modulus), "maximum": max(modulus)},
+        "warnings": [
+            "High-/low-frequency values are measured endpoints, not extrapolated intercepts.",
+            "The most-negative-imaginary point is a screening feature, not proof of one ideal relaxation process.",
+            "No Kramers-Kronig validation, equivalent-circuit interpretation or outlier rejection is performed.",
+        ],
+        "status": "completed",
+    }
+    (output / "eis_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return metrics
+
+def plot_eis(
+    source: str | Path,
+    output_dir: str | Path,
+    *,
+    export_mode: str = "draft",
+    style_path: str | Path | None = None,
+    dataset_id: str | None = None,
+    sample_id: str | None = None,
+    analysis_run_id: str | None = None,
+    analysis_run_dir: str | Path | None = None,
+    legend_mode: str | None = None,
+) -> dict[str, Any]:
+    """Create traceable Nyquist and Bode figures through the shared Figure Engine."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError as exc:
+        raise RuntimeError("EIS plotting requires matplotlib; install .[plotting]") from exc
+
+    from .figure_style import default_style_path, load_style_profile, publication_style
+    from .figure_plotting import (
+        PaletteRegistry,
+        configure_legend,
+        create_fixed_figure,
+        export_figure,
+        export_standalone_legend,
+        style_axes,
+    )
+    from .figure_preflight import preflight_figure, write_preflight_report
+    from .figure_manifest import (
+        build_figure_manifest,
+        compact_figure_summary,
+        write_json_atomic,
+    )
+
+    path = Path(source).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    source_hash = _sha256(path)
+    frequencies: list[float] = []
+    z_real: list[float] = []
+    z_imag: list[float] = []
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("plot input must be canonical eis_spectrum.csv")
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                frequency = float(row["frequency_hz"])
+                real = float(row["z_real_ohm"])
+                imaginary = float(row["z_imag_ohm"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"invalid EIS value at CSV line {line_number}") from exc
+            if not all(math.isfinite(value) for value in (frequency, real, imaginary)) or frequency <= 0:
+                raise ValueError(f"invalid frequency or impedance at CSV line {line_number}")
+            frequencies.append(frequency)
+            z_real.append(real)
+            z_imag.append(imaginary)
+    if len(frequencies) < 3:
+        raise ValueError("at least three EIS points are required for plotting")
+
+    output = _safe_output(output_dir, path)
+    style_profile_path = Path(style_path).expanduser().resolve() if style_path else default_style_path()
+    profile = load_style_profile(style_profile_path)
+    width_key = profile["canvas"]["default_width"]
+    width_cm = float(profile["canvas"]["width_cm"][width_key])
+    heights = profile["canvas"]["default_heights_cm"]
+    nyquist_height_cm = float(heights["single_panel"])
+    bode_height_cm = float(heights["two_panel"])
+    run_id = analysis_run_id or (
+        "EISRUN-" + hashlib.sha256(json.dumps({
+            "source_sha256": source_hash,
+            "operation_id": "eis.plot",
+            "style_profile_sha256": _sha256(style_profile_path),
+        }, sort_keys=True).encode()).hexdigest()[:16]
+    )
+    resolved_dataset_id = dataset_id or ("EIS-" + source_hash[:16])
+    resolved_sample_id = sample_id or resolved_dataset_id
+    run_directory = Path(analysis_run_dir).expanduser().resolve() if analysis_run_dir else output / "analysis_run"
+    palette_path = run_directory / "palette_registry.json"
+    palette = PaletteRegistry(palette_path, run_id, profile["palette"]["categorical"])
+    line_color = palette.color_for(resolved_sample_id)
+    selected_legend_mode = legend_mode or profile["legend"]["default_mode"]
+    order = sorted(range(len(frequencies)), key=lambda index: frequencies[index])
+    sorted_frequency = [frequencies[index] for index in order]
+    sorted_modulus = [
+        math.hypot(z_real[index], z_imag[index]) for index in order
+    ]
+    sorted_phase = [
+        math.degrees(math.atan2(z_imag[index], z_real[index])) for index in order
+    ]
+
+    figure_summaries: list[dict[str, Any]] = []
+    all_plot_files: list[str] = []
+    issue_messages: list[str] = []
+    overall_status = "PASS"
+
+    figure_specs = [
+        {
+            "figure_id": f"{run_id}-NYQUIST",
+            "name": "nyquist",
+            "height_cm": nyquist_height_cm,
+            "axis_metadata": [{
+                "x": {"label": "Z' (Ω)", "unit": "Ω"},
+                "y": {"label": "−Z'' (Ω)", "unit": "Ω"},
+            }],
+        },
+        {
+            "figure_id": f"{run_id}-BODE",
+            "name": "bode",
+            "height_cm": bode_height_cm,
+            "axis_metadata": [
+                {
+                    "x": {"label": "Frequency (Hz)", "unit": "Hz"},
+                    "y": {"label": "|Z| (Ω)", "unit": "Ω"},
+                },
+                {
+                    "x": {"label": "Frequency (Hz)", "unit": "Hz"},
+                    "y": {"label": "Phase (°)", "unit": "°"},
+                },
+            ],
+        },
+    ]
+
+    with publication_style(profile) as font_info:
+        for spec in figure_specs:
+            figure_directory = output / spec["name"]
+            figure_directory.mkdir(parents=True, exist_ok=True)
+            if spec["name"] == "nyquist":
+                fig, axis = create_fixed_figure(width_cm, spec["height_cm"], profile)
+                axes = [axis]
+                axis.plot(
+                    z_real,
+                    [-value for value in z_imag],
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+                axis.set_xlabel("Z' (Ω)")
+                axis.set_ylabel("−Z'' (Ω)")
+                axis.set_aspect("equal", adjustable="datalim")
+            else:
+                fig, axes_array = create_fixed_figure(
+                    width_cm, spec["height_cm"], profile,
+                    nrows=2, ncols=1, sharex=True,
+                )
+                axes = list(axes_array)
+                axes[0].loglog(
+                    sorted_frequency,
+                    sorted_modulus,
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+                axes[1].semilogx(
+                    sorted_frequency,
+                    sorted_phase,
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+                axes[0].set_ylabel("|Z| (Ω)")
+                axes[1].set_xlabel("Frequency (Hz)")
+                axes[1].set_ylabel("Phase (°)")
+            style_axes(axes, profile)
+            handles, labels = configure_legend(axes, selected_legend_mode, profile)
+            if selected_legend_mode == "standalone":
+                legend_paths = export_standalone_legend(
+                    handles, labels, figure_directory, "legend", profile, mode=export_mode
+                )
+                all_plot_files.extend(
+                    str(Path(item).relative_to(output)) for item in legend_paths
+                )
+
+            output_stem = figure_directory / "figure"
+            outputs = export_figure(fig, output_stem, profile, mode=export_mode)
+            dynamic_preflight = preflight_figure(
+                fig,
+                axes,
+                outputs,
+                profile,
+                axis_metadata=spec["axis_metadata"],
+                font_info=font_info,
+                export_mode=export_mode,
+            )
+            preflight_path = write_preflight_report(
+                figure_directory / "preflight_report.json", dynamic_preflight
+            )
+            plot_plan = {
+                "preset_id": f"eis.{spec['name']}.v1",
+                "sample_id": resolved_sample_id,
+                "legend_mode": selected_legend_mode,
+                "frequency_display_order": "increasing" if spec["name"] == "bode" else "source_order",
+                "transformations": (
+                    ["sort by increasing frequency for display"]
+                    if spec["name"] == "bode" else ["plot -Im(Z); preserve canonical source values"]
+                ),
+            }
+            assumptions = [
+                "Nyquist ordinate displays -Im(Z); canonical signed Im(Z) values are unchanged.",
+                "Bode curves are displayed in increasing frequency order; canonical CSV acquisition order is unchanged.",
+                "No smoothing, outlier removal, background correction, inductance correction or equivalent-circuit overlay is applied.",
+            ]
+            manifest = build_figure_manifest(
+                figure_id=spec["figure_id"],
+                operation_id="eis.plot",
+                operation_version="1.0.0",
+                source_path=path,
+                dataset_id=resolved_dataset_id,
+                analysis_run_id=run_id,
+                plot_plan=plot_plan,
+                axis_metadata=spec["axis_metadata"],
+                style_profile=profile,
+                style_profile_path=style_profile_path,
+                figure_size_cm=(width_cm, spec["height_cm"]),
+                export_mode=export_mode,
+                outputs=outputs,
+                preflight_report=dynamic_preflight,
+                font_info=font_info,
+                warnings=[
+                    item["message"] for item in dynamic_preflight["issues"]
+                ],
+                assumptions=assumptions,
+            )
+            manifest_path = write_json_atomic(
+                figure_directory / "figure_manifest.json", manifest
+            )
+            summary = compact_figure_summary(
+                spec["figure_id"],
+                outputs["tiff"]["path"],
+                manifest_path,
+                preflight_path,
+                dynamic_preflight,
+            )
+            figure_summaries.append(summary)
+            for extension, record in outputs.items():
+                relative = str(Path(record["path"]).relative_to(output))
+                all_plot_files.append(relative)
+            if dynamic_preflight["status"] == "FAIL":
+                overall_status = "FAIL"
+            elif dynamic_preflight["status"] == "WARN" and overall_status == "PASS":
+                overall_status = "WARN"
+            issue_messages.extend(
+                item["message"] for item in dynamic_preflight["issues"]
+            )
+            plt.close(fig)
+
+    output_hashes = {
+        filename: _sha256(output / filename)
+        for filename in all_plot_files
+        if (output / filename).is_file()
+    }
+    report = {
+        "schema_version": "1.0.0",
+        "analysis_run_id": run_id,
+        "operation_id": "eis.plot",
+        "operation_version": "1.0.0",
+        "source_path": str(path),
+        "source_sha256": source_hash,
+        "dataset_id": resolved_dataset_id,
+        "sample_id": resolved_sample_id,
+        "point_count": len(frequencies),
         "export_mode": export_mode,
+        "style_profile": {
+            "profile_id": profile["profile_id"],
+            "profile_version": profile["profile_version"],
+            "path": str(style_profile_path),
+            "sha256": _sha256(style_profile_path),
+        },
+        "physical_canvas": {
+            "default_width_key": width_key,
+            "width_cm": width_cm,
+            "nyquist_height_cm": nyquist_height_cm,
+            "bode_height_cm": bode_height_cm,
+        },
+        "plot_files": all_plot_files,
+        "output_hashes": output_hashes,
+        "figure_summaries": figure_summaries,
+        "warnings": issue_messages,
+        "status": overall_status,
     }
     write_json_atomic(output / "eis_plot_report.json", report)
-    # Preserve the legacy report keys while avoiding full manifests/check matrices in tool output.
     return {
         "schema_version": report["schema_version"],
         "analysis_run_id": run_id,
@@ -290,6 +629,7 @@ def parse_eis(
         "report_path": str(output / "eis_plot_report.json"),
         "status": overall_status,
     }
+
 
 def fit_randles(
     source: str | Path, output_dir: str | Path, *, circuit: str,
