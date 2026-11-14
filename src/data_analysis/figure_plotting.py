@@ -151,16 +151,11 @@ def export_standalone_legend(
     fig.set_layout_engine("constrained")
     fig.legend(handles, labels, loc="center", ncol=max(1, min(len(labels), 5)),
                frameon=False, fontsize=font_pt)
-    fig.canvas.draw()
-    formats = profile["legend"]["standalone_formats"] if mode == "publication" else ["svg"]
-    paths = []
-    for extension in formats:
-        path = output / f"{stem}.{extension}"
-        fig.savefig(path, format=extension, bbox_inches=None, pad_inches=0.0,
-                    facecolor="white")
-        paths.append(str(path))
-    plt.close(fig)
-    return paths
+    try:
+        records = export_figure(fig, output / stem, profile, mode=mode)
+        return [records[extension]["path"] for extension in ("tiff", "svg")]
+    finally:
+        plt.close(fig)
 
 
 class PaletteRegistry:
@@ -264,6 +259,8 @@ def export_figure(
     export_profile = profile["export"][mode]
     dpi = int(export_profile["dpi"])
     formats = list(export_profile["formats"])
+    if len(formats) != 2 or set(formats) != {"tiff", "svg"}:
+        raise ValueError("figure exports must contain TIFF and SVG only")
     outputs: dict[str, dict[str, Any]] = {}
     fig.canvas.draw()
 
