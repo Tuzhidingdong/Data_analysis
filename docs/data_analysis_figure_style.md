@@ -45,7 +45,7 @@ bbox_inches="tight" is prohibited for standard exports. Every saved file is chec
 
 The resolved font must be present in the Manifest. A downstream workstation still needs that font installed to edit text consistently.
 
-## 3. Lines, markers, axes, and colour
+## 4. Lines, markers, axes, and colour
 
 - White background; black axis and text elements.
 - Default line width 0.8 pt, axis/tick line width 0.6 pt, marker size 3 pt.
@@ -54,7 +54,7 @@ The resolved font must be present in the Manifest. A downstream workstation stil
 - Use the categorical, sequential, or diverging palette appropriate to the data type. Avoid rainbow/jet and low-contrast yellow-on-white combinations.
 - Sample colour is keyed to stable sample_id, not series order. One palette_registry.json is maintained per Analysis Run; an existing sample keeps its colour when other series are added or omitted.
 
-## 4. Legend contract
+## 5. Legend contract
 
 legend_mode is one of:
 - inside: show a figure-local legend when the plot is intended to stand alone;
@@ -63,7 +63,7 @@ legend_mode is one of:
 
 The mode is stored in the Plot Plan and Manifest. Repeated panel legends should be suppressed when a shared legend is supplied.
 
-## 5. Export profiles
+## 6. Export profiles
 
 ### Draft
 
@@ -82,7 +82,7 @@ Explicitly requested for handoff to Photoshop_agents or manuscript production:
 
 Raster resolution is checked against both the embedded DPI metadata and the exact integer pixel grid expected from the requested physical canvas and target DPI. Sub-pixel rounding of the canvas-to-pixel conversion is accepted; a lower pixel grid or lower DPI metadata still fails. Raster PPI is evaluated at final physical placement. Changing DPI metadata or upsampling pixels does not create real image detail. Native vector charts should remain vector through the handoff whenever possible.
 
-## 6. Preflight
+## 7. Preflight
 
 Preflight runs after a real canvas draw and after export. It checks:
 - authorized font resolution and math-text configuration;
@@ -95,12 +95,12 @@ Preflight runs after a real canvas draw and after export. It checks:
 
 A geometry warning is evidence for review, not permission for an Agent to change scientific layout silently. Automatic changes to axis ranges, data, curve order, or scientific annotations are prohibited.
 
-## 7. Agent-facing output and run determinism
+## 8. Agent-facing output and run determinism
 
 Full Manifest and Preflight JSON files stay on disk. The operation response contains only figure ID, overall status, TIFF preview path, Manifest/report paths, and FAIL/WARN/NEEDS_AUTHOR_INPUT deltas. A clean run returns an empty issue list.
 
 Domain presets supply standard semantics so the Agent normally passes only dataset/sample selectors and optional overlays. The preset fills in verified column names, units, axis meanings, transformations, labels, and error-bar policy. Custom Plot Plans are required only for genuinely custom figures.
 
-## 8. Photoshop_agents handoff
+## 9. Photoshop_agents handoff
 
 Data_analysis owns scientific data selection, transformations, plotting, axes, series and native vector/raster export. Photoshop_agents owns multi-panel composition, panel labels, verified scale bars, PSD editability, and final layout preflight. Neither library imports the other's runtime. Both exchange image/vector assets, stable IDs, and provenance metadata.
