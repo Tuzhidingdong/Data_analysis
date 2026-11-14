@@ -48,6 +48,8 @@ def build_figure_manifest(
     assumptions: list[str] | None = None,
 ) -> dict[str, Any]:
     source = Path(source_path)
+    from .figure_labels import normalize_axis_metadata
+    normalized_axes = normalize_axis_metadata(axis_metadata)
     output_records = {}
     for extension, record in outputs.items():
         output_path = Path(record["path"])
@@ -72,7 +74,7 @@ def build_figure_manifest(
             "sha256": sha256_file(source),
         }],
         "plot_plan": plot_plan,
-        "axes": axis_metadata,
+        "axes": normalized_axes,
         "style_profile": {
             "profile_id": style_profile["profile_id"],
             "profile_version": style_profile["profile_version"],
