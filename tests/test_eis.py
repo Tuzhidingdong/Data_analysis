@@ -120,11 +120,18 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
         writer.writerows([(1000, 5, -1), (100, 8, -5), (10, 12, -2)])
     report = plot_eis(source, tmp_path / "plots")
     assert set(report["plot_files"]) == {
-        "nyquist.tiff", "nyquist.svg", "bode.tiff", "bode.svg"
+        "nyquist/figure.tiff", "nyquist/figure.svg",
+        "bode/figure.tiff", "bode/figure.svg",
     }
     assert all((tmp_path / "plots" / name).is_file() for name in report["plot_files"])
-    assert not list((tmp_path / "plots").glob("*.png"))
-    assert not list((tmp_path / "plots").glob("*.pdf"))
+    assert not list((tmp_path / "plots").rglob("*.png"))
+    assert not list((tmp_path / "plots").rglob("*.pdf"))
+    for figure_name in ("nyquist", "bode"):
+        figure_dir = tmp_path / "plots" / figure_name
+        manifest = json.loads((figure_dir / "figure_manifest.json").read_text(encoding="utf-8"))
+        preflight = json.loads((figure_dir / "preflight_report.json").read_text(encoding="utf-8"))
+        assert set(manifest["outputs"]) == {"tiff", "svg"}
+        assert preflight["status"] != "FAIL"
 
 def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
     source = tmp_path / "kilohertz.csv"
