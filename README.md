@@ -190,15 +190,15 @@ Install the optional plotting engine and its raster-export dependency:
 
     python -m pip install -e ".[plotting]"
 
-EIS plots use deterministic domain presets and fixed-size output canvases. The default is a lightweight draft (300-DPI PNG plus full on-disk Manifest and Preflight JSON):
+EIS plots use deterministic domain presets and fixed-size output canvases. The default draft writes a 300-DPI RGB TIFF and an SVG, together with the full on-disk Manifest and Preflight JSON:
 
     da-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/figures/eis_draft --analysis-run-id RUN-001 --analysis-run-dir ./research_project/registry/analyses/RUN-001
 
-For a deliberate publication handoff, request the full vector/raster bundle:
+For publication handoff, request the 600-DPI TIFF + SVG pair:
 
     da-eis plot --input ./research_project/data/derived/eis/eis_spectrum.csv --output-dir ./research_project/results/figures/eis_publication --analysis-run-id RUN-001 --analysis-run-dir ./research_project/registry/analyses/RUN-001 --export-mode publication
 
-Each figure writes a compact PNG preview, a complete figure Manifest, and an individual Preflight report. Recheck a saved Manifest and all asset hashes with:
+Each figure writes exactly one TIFF and one SVG, plus a complete figure Manifest and an individual Preflight report. Recheck a saved Manifest and all asset hashes with:
 
     da-figure preflight --manifest ./research_project/results/figures/eis_publication/nyquist_manifest.json
 
