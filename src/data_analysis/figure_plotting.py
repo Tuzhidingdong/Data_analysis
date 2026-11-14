@@ -119,10 +119,23 @@ def create_fixed_figure(
     ncols: int = 1,
     sharex: bool = False,
     squeeze: bool = True,
+    width_decision: dict[str, Any] | None = None,
 ):
-    """Create a fixed-physical-size figure; layout may move axes but never resize the canvas."""
+    """Create a fixed-physical-size figure; full width requires an explicit sizing decision."""
     if not (math.isfinite(width_cm) and math.isfinite(height_cm) and width_cm > 0 and height_cm > 0):
         raise ValueError("figure width_cm and height_cm must be finite positive values")
+    full_width_cm = float(profile["canvas"]["width_cm"]["full"])
+    if abs(width_cm - full_width_cm) <= 0.01:
+        if not width_decision:
+            raise ValueError(
+                "full-width figures must pass a width_decision from resolve_figure_width()"
+            )
+        if (
+            width_decision.get("width_class") != "full"
+            or not width_decision.get("selection_reason")
+            or abs(float(width_decision.get("width_cm", 0.0)) - width_cm) > 0.01
+        ):
+            raise ValueError("full-width figure decision does not match the requested canvas")
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(
