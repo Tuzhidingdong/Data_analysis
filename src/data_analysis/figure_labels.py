@@ -39,8 +39,14 @@ def apply_axis_labels(axis: Any, metadata: dict[str, Any]) -> None:
     y_axis = metadata.get("y", {})
     x_label = x_axis.get("label") or x_axis.get("quantity")
     y_label = y_axis.get("label") or y_axis.get("quantity")
-    axis.set_xlabel(format_axis_label(x_label, x_axis.get("unit")))
-    axis.set_ylabel(format_axis_label(y_label, y_axis.get("unit")))
+    axis.set_xlabel(
+        format_axis_label(x_label, x_axis.get("unit"))
+        if x_axis.get("display_label", True) else ""
+    )
+    axis.set_ylabel(
+        format_axis_label(y_label, y_axis.get("unit"))
+        if y_axis.get("display_label", True) else ""
+    )
 
 
 def normalize_axis_metadata(axis_metadata: list[dict[str, Any]]) -> list[dict[str, Any]]:
