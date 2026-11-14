@@ -439,7 +439,6 @@ def plot_eis(
     palette_path = run_directory / "palette_registry.json"
     palette = PaletteRegistry(palette_path, run_id, profile["palette"]["categorical"])
     line_color = palette.color_for(resolved_sample_id)
-    selected_legend_mode = legend_mode or profile["legend"]["default_mode"]
     order = sorted(range(len(frequencies)), key=lambda index: frequencies[index])
     sorted_frequency = [frequencies[index] for index in order]
     sorted_modulus = [
@@ -458,6 +457,7 @@ def plot_eis(
         {
             "figure_id": f"{run_id}-NYQUIST",
             "name": "nyquist",
+            "default_legend_mode": "none",
             "height_cm": nyquist_height_cm,
             "axis_metadata": [{
                 "x": {"label": "Z'", "unit": "Ω"},
@@ -467,6 +467,7 @@ def plot_eis(
         {
             "figure_id": f"{run_id}-BODE",
             "name": "bode",
+            "default_legend_mode": "none",
             "height_cm": bode_height_cm,
             "axis_metadata": [
                 {
@@ -483,6 +484,11 @@ def plot_eis(
 
     with publication_style(profile) as font_info:
         for spec in figure_specs:
+            selected_legend_mode = (
+                legend_mode
+                or spec.get("default_legend_mode")
+                or profile["legend"]["default_mode"]
+            )
             axis_label_bases = [
                 axis.get(dimension, {}).get("label", axis.get(dimension, {}).get("quantity", ""))
                 for axis in spec["axis_metadata"]
