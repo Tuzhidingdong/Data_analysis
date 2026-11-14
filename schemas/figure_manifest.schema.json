@@ -16,7 +16,7 @@
     "axes": {"type": "array", "items": {"type": "object"}},
     "style_profile": {"type": "object", "required": ["profile_id", "profile_version", "path", "sha256"]},
     "physical_canvas": {"type": "object", "required": ["width_cm", "height_cm", "bbox_inches", "layout_engine"]},
-    "typography": {"type": "object", "required": ["requested_font", "resolved_font", "body_pt", "mathtext_fontset", "pdf_fonttype", "svg_fonttype"]},
+    "typography": {"type": "object", "required": ["requested_font", "resolved_font", "body_pt", "mathtext_fontset", "svg_fonttype"]},
     "export_mode": {"enum": ["draft", "publication"]},
     "outputs": {"type": "object", "minProperties": 2, "maxProperties": 2, "propertyNames": {"enum": ["tiff", "svg"]}, "required": ["tiff", "svg"], "additionalProperties": {"type": "object", "required": ["path", "sha256", "bytes"]}},
     "preflight": {"type": "object", "required": ["status", "report_file", "warning_count", "failure_count"]},
