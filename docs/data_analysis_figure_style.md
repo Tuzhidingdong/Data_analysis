@@ -1,21 +1,37 @@
 # Data_analysis Figure Style
 
-Version: 1.0.1  
+Version: 1.0.2  
 Profile: configs/figure_styles/default_v1.json
 
 This is the executable visual profile for plots produced by Data_analysis. It borrows the physical-layout, typography, raster-resolution, and preflight discipline of Photoshop_agents while keeping Matplotlib output native and deterministic. It is not a journal-specific profile.
 
 ## 1. Physical canvas
 
-Default reference widths:
-- one-third column: 5.5 cm;
-- single column: 8.5 cm;
+Reference widths are defined against a 17.6 cm full-page/double-column canvas:
+- one-third width: 5.5 cm;
+- half width (single-column): 8.5 cm;
 - intermediate width: 12.0 cm;
-- double column: 17.6 cm.
+- full width (double-column): 17.6 cm.
 
-The executable profile sets `default_width` to `single` (8.5 cm). An operation may choose another named width or pass an explicit `width_cm`; the figure engine does not infer width from data count. `create_fixed_figure(width_cm, height_cm, profile)` converts centimetres to Matplotlib inches using `cm / 2.54`. Domain presets choose height according to data density and panel count. The canvas frame is immutable after figure creation. Layout engines may reposition or shrink Axes inside the frame, but may not change the exported physical width or height.
+The profile default is half width, not full width. New plots should normally call `resolve_figure_width(profile, width_class="auto", ...)` and record the returned `width_class`, `width_cm` and `selection_reason` in the Plot Plan and Manifest. Never hard-code 17.6 cm as a universal default.
+
+Automatic selection is content-aware:
+- one-third width for one compact panel, at most two series, short axis labels and no annotations or inside legend;
+- half width for routine figures with at most four series and up to two panels;
+- full width only when series count, panel count, long labels, dense legends or annotations exceed the half-width limits.
+- intermediate width remains available when explicitly requested.
+
+Raw data-point count alone must never enlarge a figure; thousands of points in one curve do not justify full width. Width can always be explicitly selected when the scientific composition requires it. `create_fixed_figure(width_cm, height_cm, profile)` converts centimetres to Matplotlib inches using `cm / 2.54`. The canvas frame is immutable after creation. Layout engines may reposition or shrink Axes inside the frame, but may not change the exported physical width or height.
 
 bbox_inches="tight" is prohibited for standard exports. Every saved file is checked against the configured physical dimensions, with a maximum raster-size deviation of ±0.05 cm. Constrained layout is required, followed by layout-overflow and minimum-Axes-area checks. If labels cannot fit, the result must warn or fail; the renderer must not silently enlarge or crop the canvas.
+
+## 2. Axis quantities and units
+
+- Render a unit only when the quantity has a real display unit.
+- Dimensionless units may remain recorded in metadata as `-`, `1` or `dimensionless`, but must not be printed as `(-)`, `(1)` or `(dimensionless)`.
+- Use `format_axis_label` or `apply_axis_metadata` from the shared figure helpers. For example, render `Cycle`, not `Cycle (-)`; render `Voltage (V)` and `Capacity (mAh)`.
+- Percent is displayed as `(%)`; it is not replaced with a dash.
+- Dynamic and static Preflight fail when a dimensionless placeholder is visible on an axis.
 
 ## 2. Typography
 
@@ -81,7 +97,7 @@ A geometry warning is evidence for review, not permission for an Agent to change
 
 ## 7. Agent-facing output and run determinism
 
-Full Manifest and Preflight JSON files stay on disk. The operation response contains only figure ID, overall status, preview path, Manifest/report paths, and FAIL/WARN/NEEDS_AUTHOR_INPUT deltas. A clean run returns an empty issue list.
+Full Manifest and Preflight JSON files stay on disk. The operation response contains only figure ID, overall status, TIFF preview path, Manifest/report paths, and FAIL/WARN/NEEDS_AUTHOR_INPUT deltas. A clean run returns an empty issue list.
 
 Domain presets supply standard semantics so the Agent normally passes only dataset/sample selectors and optional overlays. The preset fills in verified column names, units, axis meanings, transformations, labels, and error-bar policy. Custom Plot Plans are required only for genuinely custom figures.
 
