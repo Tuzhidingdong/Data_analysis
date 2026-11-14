@@ -320,7 +320,12 @@ def test_manifest_static_preflight_rechecks_source_style_assets_and_dimensions(t
             source_path=source,
             dataset_id="DATASET-1",
             analysis_run_id="RUN-1",
-            plot_plan={"preset_id": "test.line.v1"},
+            plot_plan={
+                "preset_id": "test.line.v1",
+                "width_class": "half",
+                "width_cm": 8.5,
+                "width_selection_reason": "routine single-panel figure",
+            },
             axis_metadata=[{
                 "x": {"label": "Potential (V)", "unit": "V"},
                 "y": {"label": "Current (mA)", "unit": "mA"},
