@@ -424,6 +424,36 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
     expected_width = float(canvas.get("width_cm", 0.0))
     expected_height = float(canvas.get("height_cm", 0.0))
     tolerance_cm = 0.05
+    plot_plan = manifest.get("plot_plan", {})
+    width_class = plot_plan.get("width_class")
+    width_reason = plot_plan.get("width_selection_reason")
+    known_widths = (style_profile_data or {}).get("canvas", {}).get("width_cm", {})
+    if not width_class or not width_reason:
+        add(
+            "width_selection_provenance", "FAIL",
+            "Manifest must record the resolved width_class and its selection reason.",
+            width_class=width_class,
+            width_selection_reason=width_reason,
+        )
+    elif width_class not in known_widths:
+        add(
+            "width_selection_provenance", "FAIL",
+            f"Manifest width_class '{width_class}' is not defined in the Style Profile.",
+        )
+    else:
+        expected_class_width = float(known_widths[width_class])
+        width_matches = abs(expected_width - expected_class_width) <= tolerance_cm
+        add(
+            "width_selection_provenance",
+            "PASS" if width_matches else "FAIL",
+            "Manifest physical width matches its recorded width class."
+            if width_matches else
+            f"Manifest canvas is {expected_width:g} cm but records {width_class} ({expected_class_width:g} cm).",
+            width_class=width_class,
+            expected_width_cm=expected_class_width,
+            actual_width_cm=expected_width,
+            selection_reason=width_reason,
+        )
     if canvas.get("bbox_inches") is not None:
         add("fixed_canvas_export", "FAIL", "Manifest records a cropped or variable export bounding box.")
     else:
