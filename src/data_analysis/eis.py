@@ -513,7 +513,10 @@ def plot_eis(
             figure_directory = output / spec["name"]
             figure_directory.mkdir(parents=True, exist_ok=True)
             if spec["name"] == "nyquist":
-                fig, axis = create_fixed_figure(width_cm, spec["height_cm"], profile)
+                fig, axis = create_fixed_figure(
+                    width_cm, spec["height_cm"], profile,
+                    width_decision=width_decision,
+                )
                 axes = [axis]
                 axis.plot(
                     z_real,
@@ -529,6 +532,7 @@ def plot_eis(
                 fig, axes_array = create_fixed_figure(
                     width_cm, spec["height_cm"], profile,
                     nrows=2, ncols=1, sharex=True,
+                    width_decision=width_decision,
                 )
                 axes = list(axes_array)
                 axes[0].loglog(
