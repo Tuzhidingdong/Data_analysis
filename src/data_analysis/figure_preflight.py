@@ -33,8 +33,10 @@ def _raster_resolution_check(
     pixel_count / requested_inches ratio can therefore be fractionally below
     target_dpi even when the exact rounded target grid and DPI metadata are correct.
     """
-    expected_width = int(round(width_in * target_dpi))
-    expected_height = int(round(height_in * target_dpi))
+    # Matplotlib's raster canvas dimensions use integer truncation of inches * dpi.
+    # Match that exact pixel grid instead of rounding to the nearest pixel.
+    expected_width = int(math.floor(width_in * target_dpi + 1e-9))
+    expected_height = int(math.floor(height_in * target_dpi + 1e-9))
     actual_ppi = min(pixel_width / width_in, pixel_height / height_in)
     dpi_values = tuple(float(value) for value in embedded_dpi) if embedded_dpi else ()
     dpi_ok = len(dpi_values) >= 2 and all(abs(value - target_dpi) <= 0.1 for value in dpi_values[:2])
