@@ -471,7 +471,7 @@ def plot_eis(
             "height_cm": bode_height_cm,
             "axis_metadata": [
                 {
-                    "x": {"label": "Frequency", "unit": "Hz"},
+                    "x": {"label": "Frequency", "unit": "Hz", "display_label": False},
                     "y": {"label": "|Z|", "unit": "Ω"},
                 },
                 {
