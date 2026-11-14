@@ -175,6 +175,25 @@ Use the shared figure engine for every new Data_analysis scientific plot; do not
    - Intermediate width (12 cm) is an explicit option when useful.
    - Number of raw data points is not a reason to enlarge a figure.
    - Never hard-code 17.6 cm as a universal figure width. Explicitly choosing full width requires a reason in the Plot Plan.
+   - `series_count` means the number of distinct visible curves, not the number of rows or data points.
+   - Standard usage:
+     ```python
+     width = resolve_figure_width(
+         profile,
+         width_class="auto",
+         series_count=number_of_visible_series,
+         panel_count=number_of_panels,
+         legend_mode=legend_mode,
+         axis_labels=axis_label_texts,
+         annotation_count=annotation_count,
+     )
+     fig, axes = create_fixed_figure(width["width_cm"], height_cm, profile, ...)
+     plot_plan.update({
+         "width_class": width["width_class"],
+         "width_cm": width["width_cm"],
+         "width_selection_reason": width["selection_reason"],
+     })
+     ```
 3. Set axis labels from semantic axis metadata using `apply_axis_metadata` or `format_axis_label`. Keep dimensionless-unit metadata for provenance if needed, but never display `(-)`, `(1)` or `(dimensionless)`. For example, display `Cycle`, not `Cycle (-)`. Display real units normally, e.g. `Voltage (V)`, `Capacity (mAh)`, and `Efficiency (%)`.
 4. Use a fixed physical canvas and constrained layout. Do not use `bbox_inches="tight"`; layout must fit inside the selected width.
 5. Default delivery is exactly **TIFF + SVG**. Draft TIFF uses 300 DPI; Publication TIFF uses 600 DPI, RGB, sRGB ICC and LZW. Do not generate PDF or PNG previews.
