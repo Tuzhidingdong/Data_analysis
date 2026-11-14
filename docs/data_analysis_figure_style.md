@@ -1,6 +1,6 @@
 # Data_analysis Figure Style
 
-Version: 1.0.0  
+Version: 1.0.1  
 Profile: configs/figure_styles/default_v1.json
 
 This is the executable visual profile for plots produced by Data_analysis. It borrows the physical-layout, typography, raster-resolution, and preflight discipline of Photoshop_agents while keeping Matplotlib output native and deterministic. It is not a journal-specific profile.
@@ -24,7 +24,7 @@ bbox_inches="tight" is prohibited for standard exports. Every saved file is chec
 - Axis labels, tick labels, legends, and ordinary annotations: 7 pt, black.
 - Panel labels: Arial Bold, 10–12 pt (11 pt project default).
 - Math text uses the same custom sans-serif family as ordinary text; do not permit an unnoticed DejaVu/Computer Modern substitution.
-- PDF embeds TrueType fonts (pdf.fonttype=42); SVG retains editable text nodes (svg.fonttype=none).
+- SVG retains editable text nodes (svg.fonttype=none); TIFF is exported as RGB with an embedded sRGB ICC profile.
 - A missing authorized font is a hard error. Matplotlib's default font fallback is not accepted.
 
 The resolved font must be present in the Manifest. A downstream workstation still needs that font installed to edit text consistently.
@@ -43,7 +43,7 @@ The resolved font must be present in the Manifest. A downstream workstation stil
 legend_mode is one of:
 - inside: show a figure-local legend when the plot is intended to stand alone;
 - none: omit the legend for multi-panel composition;
-- standalone: export a separate SVG legend asset in draft mode, or PDF + SVG in publication mode, for Photoshop_agents to compose with panels.
+- standalone: export a separate TIFF + SVG legend asset in either mode for Photoshop_agents to compose with panels.
 
 The mode is stored in the Plot Plan and Manifest. Repeated panel legends should be suppressed when a shared legend is supplied.
 
@@ -52,17 +52,17 @@ The mode is stored in the Plot Plan and Manifest. Repeated panel legends should 
 ### Draft
 
 Default for exploration, analysis iterations, and Agent debugging:
-- 300 DPI PNG preview only;
-- complete Manifest and Preflight report saved beside the image;
-- no unnecessary PDF/SVG/TIFF rendering.
+- 300 DPI RGB TIFF plus SVG;
+- complete Manifest and Preflight report saved beside the figure;
+- no additional PDF or PNG files.
 
 ### Publication
 
 Explicitly requested for handoff to Photoshop_agents or manuscript production:
-- vector PDF and SVG;
-- 600 DPI RGB TIFF with LZW compression;
-- PNG preview/export;
-- all dimensions, raster pixel counts, DPI/effective PPI, compression, font configuration, and SHA-256 hashes are verified.
+- SVG vector artwork with editable text;
+- 600 DPI RGB TIFF with sRGB ICC profile and LZW compression;
+- no additional PDF or PNG files;
+- dimensions, raster pixel grid, DPI metadata, TIFF compression, font configuration, and SHA-256 hashes are verified.
 
 Raster PPI is evaluated at final physical placement. Changing DPI metadata or upsampling pixels does not create real image detail. Native vector charts should remain vector through the handoff whenever possible.
 
@@ -74,7 +74,7 @@ Preflight runs after a real canvas draw and after export. It checks:
 - rendered text/decorations staying within the canvas;
 - usable Axes area after constrained layout;
 - non-empty axis quantity/unit metadata;
-- output existence and SHA-256, actual PNG/TIFF pixels, physical-size error, effective PPI, and TIFF LZW tag;
+- exactly one TIFF and one SVG, output hashes, TIFF pixels/physical size/DPI/ICC/RGB/LZW, SVG text and vector content;
 - legend/annotation overlap with the actual rendered line path. An overlap exceeding 5% of a series' rendered path length is WARN.
 
 A geometry warning is evidence for review, not permission for an Agent to change scientific layout silently. Automatic changes to axis ranges, data, curve order, or scientific annotations are prohibited.
