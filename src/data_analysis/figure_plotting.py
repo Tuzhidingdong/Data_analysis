@@ -9,6 +9,98 @@ from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 
+def resolve_figure_width(
+    profile: dict[str, Any],
+    *,
+    width_class: str = "auto",
+    series_count: int = 1,
+    panel_count: int = 1,
+    legend_mode: str = "none",
+    axis_labels: Sequence[str] = (),
+    annotation_count: int = 0,
+) -> dict[str, Any]:
+    """Choose one-third, half or full width from explicit figure complexity.
+
+    Explicit width classes always win. Auto selection uses series, panels,
+    visible label lengths, legend placement and annotation count; it never
+    uses the number of raw data points as a reason to enlarge a figure.
+    """
+    if series_count < 1 or panel_count < 1 or annotation_count < 0:
+        raise ValueError("series_count/panel_count must be positive and annotation_count non-negative")
+    aliases = {
+        "third": "one_third",
+        "one-third": "one_third",
+        "1/3": "one_third",
+        "single": "half",
+        "single_column": "half",
+        "half_page": "half",
+        "double": "full",
+        "double_column": "full",
+        "full_page": "full",
+    }
+    selected = aliases.get(width_class, width_class)
+    widths = profile["canvas"]["width_cm"]
+    if selected == "auto":
+        policy = profile["canvas"].get("width_selection", {}).get("automatic", {})
+        max_label_chars = max((len(str(label).strip()) for label in axis_labels), default=0)
+        third = policy.get("one_third", {})
+        half = policy.get("half", {})
+        third_ok = (
+            series_count <= int(third.get("max_series", 2))
+            and panel_count <= int(third.get("max_panels", 1))
+            and max_label_chars <= int(third.get("max_axis_label_chars", 24))
+            and annotation_count <= int(third.get("max_annotations", 0))
+            and (legend_mode != "inside" or bool(third.get("allow_inside_legend", False)))
+        )
+        half_ok = (
+            series_count <= int(half.get("max_series", 4))
+            and panel_count <= int(half.get("max_panels", 2))
+            and max_label_chars <= int(half.get("max_axis_label_chars", 42))
+            and annotation_count <= int(half.get("max_annotations", 3))
+        )
+        if third_ok:
+            selected = "one_third"
+            reason = "simple single-panel figure with at most two series and short labels"
+        elif half_ok:
+            selected = "half"
+            reason = "routine figure with at most four series and two panels"
+        else:
+            selected = "full"
+            reason = "dense figure exceeds half-width series, panel, label or annotation limits"
+    else:
+        if selected == "intermediate":
+            reason = "explicit intermediate-width request"
+        elif selected in {"one_third", "half", "full"}:
+            reason = f"explicit {selected.replace('_', ' ')}-width request"
+        else:
+            raise ValueError("width_class must be auto, one_third, half, intermediate or full")
+        if selected not in widths:
+            raise ValueError(f"figure profile does not define the {selected} width")
+    if selected not in widths:
+        raise ValueError(f"figure profile does not define the {selected} width")
+    return {
+        "width_class": selected,
+        "width_cm": float(widths[selected]),
+        "selection_reason": reason,
+        "series_count": int(series_count),
+        "panel_count": int(panel_count),
+        "max_axis_label_chars": max((len(str(label).strip()) for label in axis_labels), default=0),
+        "legend_mode": legend_mode,
+        "annotation_count": int(annotation_count),
+    }
+
+
+def apply_axis_metadata(axes: Iterable[Any], axis_metadata: Sequence[dict[str, Any]]) -> None:
+    """Apply semantic axis metadata using the project unit-label convention."""
+    from .figure_labels import apply_axis_labels
+
+    axis_list = list(axes)
+    if len(axis_list) != len(axis_metadata):
+        raise ValueError("axis metadata must describe every plotting axis")
+    for axis, metadata in zip(axis_list, axis_metadata):
+        apply_axis_labels(axis, metadata)
+
+
 def create_fixed_figure(
     width_cm: float,
     height_cm: float,
