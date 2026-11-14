@@ -119,9 +119,12 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
         writer.writerow(["frequency_hz", "z_real_ohm", "z_imag_ohm"])
         writer.writerows([(1000, 5, -1), (100, 8, -5), (10, 12, -2)])
     report = plot_eis(source, tmp_path / "plots")
-    assert report["plot_files"] == ["nyquist.png", "bode.png"]
-    assert (tmp_path / "plots" / "nyquist.png").is_file()
-    assert (tmp_path / "plots" / "bode.png").is_file()
+    assert set(report["plot_files"]) == {
+        "nyquist.tiff", "nyquist.svg", "bode.tiff", "bode.svg"
+    }
+    assert all((tmp_path / "plots" / name).is_file() for name in report["plot_files"])
+    assert not list((tmp_path / "plots").glob("*.png"))
+    assert not list((tmp_path / "plots").glob("*.pdf"))
 
 def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
     source = tmp_path / "kilohertz.csv"
