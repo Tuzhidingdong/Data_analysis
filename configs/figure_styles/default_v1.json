@@ -35,7 +35,6 @@
   "rendering": {
     "layout_engine": "constrained",
     "bbox_inches": null,
-    "pdf_fonttype": 42,
     "svg_fonttype": "none",
     "background": "#FFFFFF",
     "axes_linewidth_pt": 0.6,
