@@ -181,7 +181,39 @@ def test_publication_exports_vector_files_and_lzw_tiff(tmp_path: Path):
         plt.close(fig)
 
 
-def test_default_canvas_width_is_single_column_and_configurable():
+def test_content_aware_width_selection_uses_one_third_half_and_full_widths():
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.figure_plotting import resolve_figure_width
+
+    profile = load_style_profile()
+    compact = resolve_figure_width(
+        profile, series_count=1, panel_count=1, legend_mode="none",
+        axis_labels=["Cycle", "Voltage (V)"],
+    )
+    routine = resolve_figure_width(
+        profile, series_count=4, panel_count=1, legend_mode="inside",
+        axis_labels=["Cycle", "End-of-step voltage (V)"],
+    )
+    dense = resolve_figure_width(
+        profile, series_count=12, panel_count=1, legend_mode="inside",
+        axis_labels=["Discharge capacity (mAh)", "Voltage (V)"],
+    )
+    assert (compact["width_class"], compact["width_cm"]) == ("one_third", 5.5)
+    assert (routine["width_class"], routine["width_cm"]) == ("half", 8.5)
+    assert (dense["width_class"], dense["width_cm"]) == ("full", 17.6)
+    assert compact["selection_reason"] and routine["selection_reason"] and dense["selection_reason"]
+
+
+def test_dimensionless_axis_labels_omit_unit_placeholders():
+    from data_analysis.figure_labels import format_axis_label
+
+    assert format_axis_label("Cycle (-)", "-") == "Cycle"
+    assert format_axis_label("Cycle", "dimensionless") == "Cycle"
+    assert format_axis_label("Voltage", "V") == "Voltage (V)"
+    assert format_axis_label("Coulombic efficiency", "%") == "Coulombic efficiency (%)"
+
+
+def test_default_canvas_width_is_half_column_and_has_full_width_option():
     from data_analysis.figure_style import load_style_profile
     profile = load_style_profile()
     assert profile["canvas"]["default_width"] == "single"
