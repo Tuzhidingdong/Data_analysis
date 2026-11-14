@@ -155,13 +155,17 @@ def test_publication_exports_vector_files_and_lzw_tiff(tmp_path: Path):
         style_axes([ax], profile)
         outputs = export_figure(fig, tmp_path / "publication", profile, mode="publication")
         assert set(outputs) == {"tiff", "svg"}
+        import matplotlib.pyplot as plt
         from PIL import Image
         with Image.open(outputs["tiff"]["path"]) as image:
             assert image.tag_v2.get(259) == 5
             assert image.info.get("icc_profile")
             assert image.mode == "RGB"
             assert image.info.get("dpi") and all(abs(v - 600) <= 0.1 for v in image.info["dpi"])
-            assert image.size == (round(8.5 / 2.54 * 600), round(7.0 / 2.54 * 600))
+            assert image.size == (
+                int(8.5 / 2.54 * 600),
+                int(7.0 / 2.54 * 600),
+            )
         svg = Path(outputs["svg"]["path"]).read_text(encoding="utf-8")
         assert "<text" in svg and "<path" in svg
         report = preflight_figure(
