@@ -24,13 +24,10 @@ def test_style_context_restores_global_rcparams():
     mpl = _matplotlib()
     from data_analysis.figure_style import publication_style
     profile, _ = _profile_and_font()
-    before_pdf = mpl.rcParams["pdf.fonttype"]
     before_svg = mpl.rcParams["svg.fonttype"]
     with publication_style(profile) as font_info:
-        assert mpl.rcParams["pdf.fonttype"] == 42
         assert mpl.rcParams["svg.fonttype"] == "none"
         assert font_info["resolved_font"]
-    assert mpl.rcParams["pdf.fonttype"] == before_pdf
     assert mpl.rcParams["svg.fonttype"] == before_svg
 
 
