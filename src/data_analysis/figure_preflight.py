@@ -18,6 +18,52 @@ def _png_dimensions(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", header[16:24])
 
 
+def _raster_resolution_check(
+    pixel_width: int,
+    pixel_height: int,
+    width_in: float,
+    height_in: float,
+    embedded_dpi: Sequence[float] | None,
+    target_dpi: float,
+    minimum_ppi: float,
+) -> dict[str, Any]:
+    """Validate the intended raster grid without failing on sub-pixel canvas rounding.
+
+    Matplotlib rounds the requested physical canvas to integer pixels. The raw
+    pixel_count / requested_inches ratio can therefore be fractionally below
+    target_dpi even when the exact rounded target grid and DPI metadata are correct.
+    """
+    expected_width = int(round(width_in * target_dpi))
+    expected_height = int(round(height_in * target_dpi))
+    actual_ppi = min(pixel_width / width_in, pixel_height / height_in)
+    dpi_values = tuple(float(value) for value in embedded_dpi) if embedded_dpi else ()
+    dpi_ok = len(dpi_values) >= 2 and all(abs(value - target_dpi) <= 0.1 for value in dpi_values[:2])
+    grid_ok = pixel_width == expected_width and pixel_height == expected_height
+    target_ok = target_dpi >= minimum_ppi
+    passed = dpi_ok and grid_ok and target_ok
+    return {
+        "status": "PASS" if passed else "FAIL",
+        "effective_ppi": actual_ppi,
+        "minimum_ppi": minimum_ppi,
+        "target_dpi": target_dpi,
+        "embedded_dpi": list(dpi_values),
+        "expected_pixel_width": expected_width,
+        "expected_pixel_height": expected_height,
+        "pixel_width": pixel_width,
+        "pixel_height": pixel_height,
+        "dpi_metadata_valid": dpi_ok,
+        "pixel_grid_valid": grid_ok,
+        "target_meets_minimum": target_ok,
+        "message": (
+            f"Raster matches the rounded {target_dpi:g}-DPI pixel grid; sub-pixel canvas quantization is accepted."
+            if passed else
+            f"Raster fails the {minimum_ppi:g}-PPI minimum: expected {expected_width}x{expected_height} pixels "
+            f"with {target_dpi:g}-DPI metadata, received {pixel_width}x{pixel_height} pixels "
+            f"and metadata {list(dpi_values)}."
+        ),
+    }
+
+
 def _clip_segment_length(
     x0: float, y0: float, x1: float, y1: float,
     xmin: float, ymin: float, xmax: float, ymax: float,
@@ -174,64 +220,86 @@ def preflight_figure(
     minimum_ppi = int(profile["preflight"]["publication_effective_ppi"]
                       if export_mode == "publication"
                       else profile["preflight"]["minimum_effective_ppi"])
+    required_formats = {"tiff", "svg"}
+    actual_formats = set(outputs)
+    format_ok = actual_formats == required_formats
+    add("output_formats", "PASS" if format_ok else "FAIL",
+        "Figure exports contain TIFF and SVG only." if format_ok
+        else f"Expected exactly TIFF and SVG outputs; found {sorted(actual_formats)}.",
+        expected_formats=sorted(required_formats), actual_formats=sorted(actual_formats))
+
     for extension, record in outputs.items():
         path = Path(record["path"])
         if not path.is_file():
             add(f"asset_exists_{extension}", "FAIL", f"Exported asset is missing: {path}")
             continue
         add(f"asset_exists_{extension}", "PASS", f"Exported {extension.upper()} asset exists.")
-        dpi = record.get("dpi")
-        if extension in {"png", "tiff"} and dpi:
+        if extension in {"png", "tiff"}:
             try:
-                if extension == "png":
-                    pixel_width, pixel_height = _png_dimensions(path)
-                    from PIL import Image
-                    with Image.open(path) as image:
-                        has_srgb_profile = bool(image.info.get("icc_profile"))
+                from PIL import Image
+                with Image.open(path) as image:
+                    pixel_width, pixel_height = image.size
+                    embedded_dpi = image.info.get("dpi")
+                    has_srgb_profile = bool(image.info.get("icc_profile"))
+                    raster_mode = image.mode
+                    compression_tag = image.tag_v2.get(259) if extension == "tiff" else None
+                if extension == "tiff":
+                    add("tiff_lzw_tiff", "PASS" if compression_tag == 5 else "FAIL",
+                        "TIFF uses LZW compression." if compression_tag == 5
+                        else f"TIFF compression tag is {compression_tag}, expected LZW (5).")
+                    add("icc_profile_tiff", "PASS" if has_srgb_profile else "FAIL",
+                        "TIFF embeds an ICC colour profile." if has_srgb_profile
+                        else "TIFF is missing its embedded ICC colour profile.")
+                    add("raster_rgb_tiff", "PASS" if raster_mode == "RGB" else "FAIL",
+                        "TIFF output is RGB." if raster_mode == "RGB"
+                        else f"TIFF colour mode is {raster_mode}, expected RGB.")
+                else:
                     add("icc_profile_png", "PASS" if has_srgb_profile else "FAIL",
                         "PNG embeds an ICC colour profile." if has_srgb_profile
                         else "PNG is missing its embedded ICC colour profile.")
-                else:
-                    from PIL import Image
-                    with Image.open(path) as image:
-                        pixel_width, pixel_height = image.size
-                        compression_tag = image.tag_v2.get(259)
-                        has_srgb_profile = bool(image.info.get("icc_profile"))
-                        raster_mode = image.mode
-                        embedded_dpi = image.info.get("dpi")
-                    expected_compression = 5  # TIFF Compression=LZW
-                    add(f"tiff_lzw_{extension}", "PASS" if compression_tag == expected_compression else "FAIL",
-                        "TIFF uses LZW compression." if compression_tag == expected_compression
-                        else f"TIFF compression tag is {compression_tag}, expected LZW (5).")
-                    add(f"icc_profile_{extension}", "PASS" if has_srgb_profile else "FAIL",
-                        "Raster output embeds an ICC colour profile." if has_srgb_profile
-                        else "Raster output is missing its embedded ICC colour profile.")
-                    add(f"raster_rgb_{extension}", "PASS" if raster_mode == "RGB" else "FAIL",
-                        "Raster output is RGB." if raster_mode == "RGB"
-                        else f"Raster colour mode is {raster_mode}, expected RGB.")
-                    dpi_ok = bool(embedded_dpi) and all(abs(float(value) - float(dpi)) <= 1.0 for value in embedded_dpi)
-                    add(f"raster_dpi_{extension}", "PASS" if dpi_ok else "FAIL",
-                        "Raster DPI metadata matches the export profile." if dpi_ok
-                        else f"Raster DPI metadata {embedded_dpi} does not match expected {dpi}.")
-                actual_width_cm = pixel_width / float(dpi) * 2.54
-                actual_height_cm = pixel_height / float(dpi) * 2.54
+                dpi = float(record.get("dpi") or 0)
+                dpi_ok = bool(embedded_dpi) and len(embedded_dpi) >= 2 and all(
+                    abs(float(value) - dpi) <= 0.1 for value in embedded_dpi[:2]
+                )
+                add(f"raster_dpi_{extension}", "PASS" if dpi_ok else "FAIL",
+                    "Raster DPI metadata matches the export profile." if dpi_ok
+                    else f"Raster DPI metadata {embedded_dpi} does not match expected {dpi:g}.")
+                actual_width_cm = pixel_width / dpi * 2.54 if dpi > 0 else 0.0
+                actual_height_cm = pixel_height / dpi * 2.54 if dpi > 0 else 0.0
                 width_error = abs(actual_width_cm - width_in * 2.54)
                 height_error = abs(actual_height_cm - height_in * 2.54)
-                size_ok = width_error <= tolerance_cm and height_error <= tolerance_cm
+                size_ok = dpi > 0 and width_error <= tolerance_cm and height_error <= tolerance_cm
                 add(f"physical_size_{extension}", "PASS" if size_ok else "FAIL",
                     "Raster dimensions match the fixed physical canvas."
                     if size_ok else "Raster dimensions do not match the fixed physical canvas.",
                     pixel_width=pixel_width, pixel_height=pixel_height, dpi=dpi,
                     actual_width_cm=actual_width_cm, actual_height_cm=actual_height_cm,
                     width_error_cm=width_error, height_error_cm=height_error)
-                effective_ppi = min(pixel_width / width_in, pixel_height / height_in)
-                add(f"effective_ppi_{extension}",
-                    "PASS" if effective_ppi >= minimum_ppi else "FAIL",
-                    f"Effective raster resolution is {effective_ppi:.1f} PPI (minimum {minimum_ppi}).",
-                    effective_ppi=effective_ppi, minimum_ppi=minimum_ppi)
+                resolution = _raster_resolution_check(
+                    pixel_width, pixel_height, float(width_in), float(height_in),
+                    embedded_dpi, dpi, minimum_ppi,
+                )
+                add(f"effective_ppi_{extension}", resolution["status"], resolution["message"],
+                    **{key: value for key, value in resolution.items() if key not in {"status", "message"}})
             except Exception as exc:
                 add(f"raster_metadata_{extension}", "FAIL",
                     f"Could not validate raster dimensions/metadata: {exc}")
+        elif extension == "svg":
+            try:
+                svg_text = path.read_text(encoding="utf-8")
+                has_svg_root = "<svg" in svg_text.lower()
+                has_editable_text = "<text" in svg_text.lower()
+                has_vector_paths = "<path" in svg_text.lower() or "<use" in svg_text.lower()
+                add("svg_document", "PASS" if has_svg_root else "FAIL",
+                    "SVG document root is present." if has_svg_root else "SVG document root is missing.")
+                add("svg_editable_text", "PASS" if has_editable_text else "FAIL",
+                    "SVG retains editable text elements." if has_editable_text
+                    else "SVG has no editable text elements; verify svg.fonttype='none'.")
+                add("svg_vector_content", "PASS" if has_vector_paths else "FAIL",
+                    "SVG contains vector path elements." if has_vector_paths
+                    else "SVG contains no vector path elements.")
+            except Exception as exc:
+                add("svg_validation", "FAIL", f"Could not inspect SVG content: {exc}")
 
     if not any(item["id"].startswith("legend_curve_overlap") or
                item["id"].startswith("annotation_curve_overlap") for item in checks):
@@ -314,6 +382,14 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
         add("fixed_canvas_export", "FAIL", "Manifest records a cropped or variable export bounding box.")
     else:
         add("fixed_canvas_export", "PASS", "Manifest confirms an uncropped fixed canvas.")
+    expected_formats = {"tiff", "svg"}
+    actual_formats = set(manifest.get("outputs", {}))
+    formats_ok = actual_formats == expected_formats
+    add("output_formats", "PASS" if formats_ok else "FAIL",
+        "Manifest records TIFF and SVG only." if formats_ok
+        else f"Manifest must record TIFF and SVG only; found {sorted(actual_formats)}.",
+        expected_formats=sorted(expected_formats), actual_formats=sorted(actual_formats))
+
     for extension, record in manifest.get("outputs", {}).items():
         asset = Path(record["path"])
         if not asset.is_file():
@@ -324,90 +400,72 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
             add(f"asset_hash_{extension}", "FAIL", f"Figure asset hash differs from Manifest: {asset}")
             continue
         add(f"asset_hash_{extension}", "PASS", f"{extension.upper()} asset hash is valid.")
-        dpi = record.get("dpi")
-        if extension == "png" and dpi:
-            try:
-                width_px, height_px = _png_dimensions(asset)
-                from PIL import Image
-                with Image.open(asset) as image:
-                    rgb_ok = image.mode == "RGB"
-                    icc_ok = bool(image.info.get("icc_profile"))
-                    embedded_dpi = image.info.get("dpi")
-                add("raster_rgb_png", "PASS" if rgb_ok else "FAIL",
-                    "PNG is RGB." if rgb_ok else "PNG colour mode is not RGB.")
-                add("icc_profile_png", "PASS" if icc_ok else "FAIL",
-                    "PNG embeds an ICC colour profile." if icc_ok else "PNG is missing its ICC colour profile.")
-                dpi_ok = bool(embedded_dpi) and all(abs(float(value) - float(dpi)) <= 1.0 for value in embedded_dpi)
-                add("raster_dpi_png", "PASS" if dpi_ok else "FAIL",
-                    "PNG DPI metadata matches the Manifest." if dpi_ok
-                    else f"PNG DPI metadata {embedded_dpi} does not match expected {dpi}.")
-                width_cm = width_px / float(dpi) * 2.54
-                height_cm = height_px / float(dpi) * 2.54
-                valid = (abs(width_cm - expected_width) <= tolerance_cm and
-                         abs(height_cm - expected_height) <= tolerance_cm)
-                add("physical_size_png", "PASS" if valid else "FAIL",
-                    "PNG physical dimensions match the Manifest." if valid
-                    else "PNG physical dimensions differ from the Manifest.",
-                    pixel_width=width_px, pixel_height=height_px,
-                    actual_width_cm=width_cm, actual_height_cm=height_cm)
-                if expected_width > 0 and expected_height > 0 and style_profile_data:
-                    effective_ppi = min(
-                        width_px / (expected_width / 2.54),
-                        height_px / (expected_height / 2.54),
-                    )
-                    minimum_ppi = int(
-                        style_profile_data["preflight"]["publication_effective_ppi"]
-                        if manifest.get("export_mode") == "publication"
-                        else style_profile_data["preflight"]["minimum_effective_ppi"]
-                    )
-                    add("effective_ppi_png", "PASS" if effective_ppi >= minimum_ppi else "FAIL",
-                        f"Effective PNG resolution is {effective_ppi:.1f} PPI (minimum {minimum_ppi}).",
-                        effective_ppi=effective_ppi, minimum_ppi=minimum_ppi)
-            except Exception as exc:
-                add("physical_size_png", "FAIL", f"Could not inspect PNG dimensions: {exc}")
-        elif extension == "tiff":
+        if extension in {"tiff", "png"}:
             try:
                 from PIL import Image
                 with Image.open(asset) as image:
                     width_px, height_px = image.size
-                    compression = image.tag_v2.get(259)
-                    has_icc_profile = bool(image.info.get("icc_profile"))
-                    raster_mode = image.mode
                     embedded_dpi = image.info.get("dpi")
-                add("icc_profile_tiff", "PASS" if has_icc_profile else "FAIL",
-                    "TIFF embeds an ICC colour profile." if has_icc_profile
-                    else "TIFF is missing its embedded ICC colour profile.")
-                add("raster_rgb_tiff", "PASS" if raster_mode == "RGB" else "FAIL",
-                    "TIFF is RGB." if raster_mode == "RGB" else f"TIFF colour mode is {raster_mode}, expected RGB.")
-                dpi_ok = bool(embedded_dpi) and all(abs(float(value) - float(dpi)) <= 1.0 for value in embedded_dpi)
-                add("raster_dpi_tiff", "PASS" if dpi_ok else "FAIL",
-                    "TIFF DPI metadata matches the export profile." if dpi_ok
-                    else f"TIFF DPI metadata {embedded_dpi} does not match expected {dpi}.")
-                valid_size = (
-                    abs(width_px / float(dpi) * 2.54 - expected_width) <= tolerance_cm and
-                    abs(height_px / float(dpi) * 2.54 - expected_height) <= tolerance_cm
+                    rgb_ok = image.mode == "RGB"
+                    icc_ok = bool(image.info.get("icc_profile"))
+                    compression = image.tag_v2.get(259) if extension == "tiff" else None
+                if extension == "tiff":
+                    add("raster_rgb_tiff", "PASS" if rgb_ok else "FAIL",
+                        "TIFF is RGB." if rgb_ok else "TIFF colour mode is not RGB.")
+                    add("icc_profile_tiff", "PASS" if icc_ok else "FAIL",
+                        "TIFF embeds an ICC colour profile." if icc_ok else "TIFF is missing its ICC colour profile.")
+                    add("tiff_lzw", "PASS" if compression == 5 else "FAIL",
+                        "TIFF uses LZW compression." if compression == 5
+                        else f"TIFF compression tag is {compression}; expected 5 (LZW).")
+                dpi = float(record.get("dpi") or 0)
+                dpi_ok = bool(embedded_dpi) and len(embedded_dpi) >= 2 and all(
+                    abs(float(value) - dpi) <= 0.1 for value in embedded_dpi[:2]
                 )
-                add("physical_size_tiff", "PASS" if valid_size else "FAIL",
-                    "TIFF physical dimensions match the Manifest." if valid_size
-                    else "TIFF physical dimensions differ from the Manifest.")
+                add(f"raster_dpi_{extension}", "PASS" if dpi_ok else "FAIL",
+                    "Raster DPI metadata matches the Manifest." if dpi_ok
+                    else f"Raster DPI metadata {embedded_dpi} does not match expected {dpi:g}.")
+                actual_width_cm = width_px / dpi * 2.54 if dpi > 0 else 0.0
+                actual_height_cm = height_px / dpi * 2.54 if dpi > 0 else 0.0
+                valid_size = (
+                    dpi > 0 and abs(actual_width_cm - expected_width) <= tolerance_cm
+                    and abs(actual_height_cm - expected_height) <= tolerance_cm
+                )
+                add(f"physical_size_{extension}", "PASS" if valid_size else "FAIL",
+                    "Raster physical dimensions match the Manifest." if valid_size
+                    else "Raster physical dimensions differ from the Manifest.",
+                    pixel_width=width_px, pixel_height=height_px,
+                    actual_width_cm=actual_width_cm, actual_height_cm=actual_height_cm)
                 if expected_width > 0 and expected_height > 0 and style_profile_data:
-                    effective_ppi = min(
-                        width_px / (expected_width / 2.54),
-                        height_px / (expected_height / 2.54),
-                    )
                     minimum_ppi = int(
                         style_profile_data["preflight"]["publication_effective_ppi"]
                         if manifest.get("export_mode") == "publication"
                         else style_profile_data["preflight"]["minimum_effective_ppi"]
                     )
-                    add("effective_ppi_tiff", "PASS" if effective_ppi >= minimum_ppi else "FAIL",
-                        f"Effective TIFF resolution is {effective_ppi:.1f} PPI (minimum {minimum_ppi}).",
-                        effective_ppi=effective_ppi, minimum_ppi=minimum_ppi)
-                add("tiff_lzw", "PASS" if compression == 5 else "FAIL",
-                    "TIFF uses LZW compression." if compression == 5
-                    else f"TIFF compression tag is {compression}; expected 5 (LZW).")
+                    resolution = _raster_resolution_check(
+                        width_px, height_px, expected_width / 2.54, expected_height / 2.54,
+                        embedded_dpi, dpi, minimum_ppi,
+                    )
+                    add(f"effective_ppi_{extension}", resolution["status"], resolution["message"],
+                        **{key: value for key, value in resolution.items() if key not in {"status", "message"}})
             except Exception as exc:
-                add("tiff_metadata", "FAIL", f"Could not inspect TIFF metadata: {exc}")
+                add(f"raster_metadata_{extension}", "FAIL",
+                    f"Could not inspect {extension.upper()} dimensions/metadata: {exc}")
+        elif extension == "svg":
+            try:
+                svg_text = asset.read_text(encoding="utf-8")
+                has_svg_root = "<svg" in svg_text.lower()
+                has_editable_text = "<text" in svg_text.lower()
+                has_vector_paths = "<path" in svg_text.lower() or "<use" in svg_text.lower()
+                add("svg_document", "PASS" if has_svg_root else "FAIL",
+                    "SVG document root is present." if has_svg_root else "SVG document root is missing.")
+                add("svg_editable_text", "PASS" if has_editable_text else "FAIL",
+                    "SVG retains editable text elements." if has_editable_text
+                    else "SVG has no editable text elements; verify svg.fonttype='none'.")
+                add("svg_vector_content", "PASS" if has_vector_paths else "FAIL",
+                    "SVG contains vector path elements." if has_vector_paths
+                    else "SVG contains no vector path elements.")
+            except Exception as exc:
+                add("svg_validation", "FAIL", f"Could not inspect SVG content: {exc}")
 
     statuses = {item["status"] for item in checks}
     overall = "FAIL" if "FAIL" in statuses else "WARN" if "WARN" in statuses else "PASS"
