@@ -37,6 +37,18 @@ def load_style_profile(path: str | Path | None = None) -> dict[str, Any]:
         raise FigureStyleError("standard figure exports must not use bbox_inches='tight'")
     if profile["rendering"].get("layout_engine") != "constrained":
         raise FigureStyleError("v1 requires the constrained layout engine")
+    widths = profile["canvas"].get("width_cm", {})
+    required_widths = {"one_third", "half", "full"}
+    if not required_widths.issubset(widths):
+        raise FigureStyleError(
+            "figure profile must define one_third, half and full physical widths"
+        )
+    default_width = profile["canvas"].get("default_width")
+    if default_width not in widths:
+        raise FigureStyleError("figure profile default_width must name a configured width")
+    width_selection = profile["canvas"].get("width_selection", {})
+    if width_selection.get("mode") != "content_aware":
+        raise FigureStyleError("figure profile must define content-aware width selection")
     required_formats = {"tiff", "svg"}
     for mode in ("draft", "publication"):
         formats = profile["export"].get(mode, {}).get("formats", [])
