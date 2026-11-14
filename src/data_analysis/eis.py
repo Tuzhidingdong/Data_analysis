@@ -377,9 +377,11 @@ def plot_eis(
     from .figure_style import default_style_path, load_style_profile, publication_style
     from .figure_plotting import (
         PaletteRegistry,
+        apply_axis_metadata,
         configure_legend,
         create_fixed_figure,
         export_figure,
+        resolve_figure_width,
         export_standalone_legend,
         style_axes,
     )
@@ -420,9 +422,8 @@ def plot_eis(
     output = _safe_output(output_dir, path)
     style_profile_path = Path(style_path).expanduser().resolve() if style_path else default_style_path()
     profile = load_style_profile(style_profile_path)
-    width_key = profile["canvas"]["default_width"]
-    width_cm = float(profile["canvas"]["width_cm"][width_key])
     heights = profile["canvas"]["default_heights_cm"]
+    canvas_decisions: dict[str, dict[str, Any]] = {}
     nyquist_height_cm = float(heights["single_panel"])
     bode_height_cm = float(heights["two_panel"])
     run_id = analysis_run_id or (
@@ -459,8 +460,8 @@ def plot_eis(
             "name": "nyquist",
             "height_cm": nyquist_height_cm,
             "axis_metadata": [{
-                "x": {"label": "Z' (Ω)", "unit": "Ω"},
-                "y": {"label": "−Z'' (Ω)", "unit": "Ω"},
+                "x": {"label": "Z'", "unit": "Ω"},
+                "y": {"label": "−Z''", "unit": "Ω"},
             }],
         },
         {
@@ -469,12 +470,12 @@ def plot_eis(
             "height_cm": bode_height_cm,
             "axis_metadata": [
                 {
-                    "x": {"label": "Frequency (Hz)", "unit": "Hz"},
-                    "y": {"label": "|Z| (Ω)", "unit": "Ω"},
+                    "x": {"label": "Frequency", "unit": "Hz"},
+                    "y": {"label": "|Z|", "unit": "Ω"},
                 },
                 {
-                    "x": {"label": "Frequency (Hz)", "unit": "Hz"},
-                    "y": {"label": "Phase (°)", "unit": "°"},
+                    "x": {"label": "Frequency", "unit": "Hz"},
+                    "y": {"label": "Phase", "unit": "°"},
                 },
             ],
         },
@@ -482,6 +483,27 @@ def plot_eis(
 
     with publication_style(profile) as font_info:
         for spec in figure_specs:
+            axis_label_bases = [
+                axis.get(dimension, {}).get("label", axis.get(dimension, {}).get("quantity", ""))
+                for axis in spec["axis_metadata"]
+                for dimension in ("x", "y")
+            ]
+            width_decision = resolve_figure_width(
+                profile,
+                width_class="auto",
+                series_count=1,
+                panel_count=len(spec["axis_metadata"]),
+                legend_mode=selected_legend_mode,
+                axis_labels=axis_label_bases,
+                annotation_count=0,
+            )
+            width_cm = float(width_decision["width_cm"])
+            canvas_decisions[spec["name"]] = {
+                "width_class": width_decision["width_class"],
+                "width_cm": width_cm,
+                "height_cm": float(spec["height_cm"]),
+                "selection_reason": width_decision["selection_reason"],
+            }
             figure_directory = output / spec["name"]
             figure_directory.mkdir(parents=True, exist_ok=True)
             if spec["name"] == "nyquist":
@@ -496,8 +518,6 @@ def plot_eis(
                     markersize=float(profile["rendering"]["marker_size_pt"]),
                     label=resolved_sample_id,
                 )
-                axis.set_xlabel("Z' (Ω)")
-                axis.set_ylabel("−Z'' (Ω)")
                 axis.set_aspect("equal", adjustable="datalim")
             else:
                 fig, axes_array = create_fixed_figure(
@@ -523,9 +543,7 @@ def plot_eis(
                     markersize=float(profile["rendering"]["marker_size_pt"]),
                     label=resolved_sample_id,
                 )
-                axes[0].set_ylabel("|Z| (Ω)")
-                axes[1].set_xlabel("Frequency (Hz)")
-                axes[1].set_ylabel("Phase (°)")
+            apply_axis_metadata(axes, spec["axis_metadata"])
             style_axes(axes, profile)
             handles, labels = configure_legend(axes, selected_legend_mode, profile)
             if selected_legend_mode == "standalone":
@@ -554,6 +572,9 @@ def plot_eis(
                 "preset_id": f"eis.{spec['name']}.v1",
                 "sample_id": resolved_sample_id,
                 "legend_mode": selected_legend_mode,
+                "width_class": width_decision["width_class"],
+                "width_cm": width_decision["width_cm"],
+                "width_selection_reason": width_decision["selection_reason"],
                 "frequency_display_order": "increasing" if spec["name"] == "bode" else "source_order",
                 "transformations": (
                     ["sort by increasing frequency for display"]
@@ -631,12 +652,7 @@ def plot_eis(
             "path": str(style_profile_path),
             "sha256": _sha256(style_profile_path),
         },
-        "physical_canvas": {
-            "default_width_key": width_key,
-            "width_cm": width_cm,
-            "nyquist_height_cm": nyquist_height_cm,
-            "bode_height_cm": bode_height_cm,
-        },
+        "physical_canvases": canvas_decisions,
         "plot_files": all_plot_files,
         "output_hashes": output_hashes,
         "figure_summaries": figure_summaries,
