@@ -202,6 +202,30 @@ def preflight_figure(
             else f"Missing quantity labels or units: {', '.join(missing)}.",
             missing=missing)
 
+    dimensionless_label_issues = []
+    if axis_metadata is not None and len(axis_metadata) == len(axes):
+        from .figure_labels import format_axis_label, is_dimensionless_unit
+        for index, (ax, metadata) in enumerate(zip(axes, axis_metadata)):
+            for dimension, visible_label in (
+                ("x", ax.get_xlabel()),
+                ("y", ax.get_ylabel()),
+            ):
+                axis_info = metadata.get(dimension, {})
+                if is_dimensionless_unit(axis_info.get("unit")):
+                    normalized_label = format_axis_label(visible_label, axis_info.get("unit"))
+                    if normalized_label != visible_label.strip():
+                        dimensionless_label_issues.append(
+                            f"axis[{index}].{dimension} displays a dimensionless unit placeholder"
+                        )
+    add(
+        "dimensionless_axis_label",
+        "FAIL" if dimensionless_label_issues else "PASS",
+        "Dimensionless axes do not display fake unit suffixes."
+        if not dimensionless_label_issues
+        else "; ".join(dimensionless_label_issues),
+        issues=dimensionless_label_issues,
+    )
+
     if font_info:
         font_status = font_info.get("font_status", "NOT_CHECKED")
         warn_equivalent = bool(profile["preflight"].get("warn_on_authorized_font_equivalent", False))
@@ -364,6 +388,26 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
     add("layout_engine", "PASS" if layout_name == "constrained" else "FAIL",
         "Manifest confirms constrained layout." if layout_name == "constrained"
         else f"Manifest layout engine is {layout_name}; constrained is required.")
+    dimensionless_label_issues = []
+    from .figure_labels import format_axis_label, is_dimensionless_unit
+    for axis_index, axis_record in enumerate(manifest.get("axes", [])):
+        for dimension in ("x", "y"):
+            axis_info = axis_record.get(dimension, {})
+            label = axis_info.get("label", "")
+            if is_dimensionless_unit(axis_info.get("unit")) and label:
+                if format_axis_label(label, axis_info.get("unit")) != label.strip():
+                    dimensionless_label_issues.append(
+                        f"manifest axes[{axis_index}].{dimension} includes a dimensionless unit placeholder"
+                    )
+    add(
+        "dimensionless_axis_label",
+        "FAIL" if dimensionless_label_issues else "PASS",
+        "Manifest axis labels omit dimensionless unit placeholders."
+        if not dimensionless_label_issues
+        else "; ".join(dimensionless_label_issues),
+        issues=dimensionless_label_issues,
+    )
+
     report_name = manifest.get("preflight", {}).get("report_file")
     report_path = manifest_file.with_name(report_name) if report_name else None
     if report_path and report_path.is_file():
