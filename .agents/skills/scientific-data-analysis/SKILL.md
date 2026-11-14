@@ -187,7 +187,11 @@ Use the shared figure engine for every new Data_analysis scientific plot; do not
          axis_labels=axis_label_texts,
          annotation_count=annotation_count,
      )
-     fig, axes = create_fixed_figure(width["width_cm"], height_cm, profile, ...)
+     fig, axes = create_fixed_figure(
+         width["width_cm"], height_cm, profile,
+         width_decision=width,
+         ...
+     )
      plot_plan.update({
          "width_class": width["width_class"],
          "width_cm": width["width_cm"],
