@@ -168,7 +168,8 @@
             },
             "formats": {
               "const": [
-                "png"
+                "tiff",
+                "svg"
               ]
             }
           }
@@ -185,10 +186,10 @@
               "minimum": 300
             },
             "formats": {
-              "type": "array",
-              "contains": {
-                "const": "tiff"
-              }
+              "const": [
+                "tiff",
+                "svg"
+              ]
             }
           }
         }
