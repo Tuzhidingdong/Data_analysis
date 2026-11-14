@@ -136,6 +136,14 @@
         "allowed_modes",
         "overlap_warn_fraction"
       ],
+      "properties": {
+        "standalone_formats": {
+          "const": [
+            "tiff",
+            "svg"
+          ]
+        }
+      },
       "additionalProperties": true
     },
     "preflight": {
