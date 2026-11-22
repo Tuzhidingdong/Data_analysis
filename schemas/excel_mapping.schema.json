@@ -256,7 +256,10 @@
       }
     },
     "confirmation": {
-      "type": "object",
+      "type": [
+        "object",
+        "null"
+      ],
       "required": [
         "confirmed_by",
         "confirmed_at",
@@ -348,7 +351,12 @@
       "then": {
         "required": [
           "confirmation"
-        ]
+        ],
+        "properties": {
+          "confirmation": {
+            "type": "object"
+          }
+        }
       }
     }
   ]
