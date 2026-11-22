@@ -1941,6 +1941,16 @@ def run_scientific_workflow(
             project_root, artifact_id, mapping_config, parse_dir,
             _record_registry_state=False,
         )
+        # The parse directory is still staged here; rewrite the recorded path
+        # to the final published location before hashing and persisting its manifest.
+        parse_manifest["output_dir"] = str((target.expanduser().resolve() / "parse"))
+        parse_manifest.pop("parse_manifest_sha256", None)
+        parse_manifest["parse_manifest_sha256"] = hashlib.sha256(
+            json.dumps(
+                parse_manifest, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        _atomic_json(parse_dir / "dataset_manifest.json", parse_manifest)
         dataset_paths: list[Path] = []
         statistics_paths: list[Path] = []
         analyzed_region_ids: list[str] = []
@@ -1962,6 +1972,7 @@ def run_scientific_workflow(
         report = {
             "schema_version": SCHEMA_VERSION,
             "status": "COMPLETED",
+            "output_dir": str(target.expanduser().resolve()),
             "source_artifact_id": artifact_id,
             "source_sha256": parse_manifest["source_sha256"],
             "mapping_config_sha256": parse_manifest["mapping_config_sha256"],
