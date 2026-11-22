@@ -46,7 +46,7 @@
     },
     "datasets": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "items": {
         "type": "object",
         "required": [
@@ -55,17 +55,24 @@
           "summary_sha256",
           "columns",
           "row_count",
-          "warnings"
+          "warnings",
+          "source_artifact_ids",
+          "analysis_run_id",
+          "operation_id",
+          "source_hashes",
+          "analysis_parameters",
+          "limitations"
         ],
         "properties": {
           "dataset_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -143,7 +150,10 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -216,7 +226,13 @@
           "summary_sha256",
           "cycle_count",
           "selected_cycles",
-          "capacity_retention_percent_last_vs_first"
+          "capacity_retention_percent_last_vs_first",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
@@ -226,13 +242,14 @@
             ]
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -285,7 +302,10 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -336,7 +356,13 @@
           "source_sha256",
           "summary_sha256",
           "group_count",
-          "groups"
+          "groups",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
@@ -346,13 +372,14 @@
             ]
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -387,7 +414,10 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -442,7 +472,13 @@
           "source_sha256",
           "summary_sha256",
           "peak_count",
-          "selected_peaks"
+          "selected_peaks",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
@@ -452,10 +488,8 @@
             ]
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -486,13 +520,19 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -539,7 +579,13 @@
           "source_sha256",
           "summary_sha256",
           "edge_energy_eV",
-          "edge_step"
+          "edge_step",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
@@ -549,10 +595,8 @@
             ]
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -575,13 +619,19 @@
             "type": "array"
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -630,7 +680,13 @@
           "analysis_run_id",
           "operation_id",
           "source_sha256",
-          "summary_sha256"
+          "summary_sha256",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
@@ -640,10 +696,8 @@
             ]
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -673,13 +727,19 @@
             "type": "number"
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -733,17 +793,22 @@
           "record_count",
           "group_count",
           "matched_group_count",
-          "groups"
+          "groups",
+          "source_artifact_ids",
+          "dataset_id",
+          "analysis_run_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "cross_modal_evidence_id": {
             "type": "string"
           },
           "operation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "study_id": {
             "type": "string"
@@ -799,7 +864,10 @@
             }
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
