@@ -87,7 +87,8 @@
               "required": [
                 "normalized_name",
                 "role",
-                "data_type"
+                "data_type",
+                "unit_original"
               ],
               "properties": {
                 "normalized_name": {
@@ -373,10 +374,23 @@
                 "header_rows",
                 "data_start_row",
                 "column_mappings",
+                "sample_column",
+                "condition_columns",
+                "x_column",
                 "y_columns",
+                "grouping_columns",
+                "replicate_column",
+                "replicate_kind",
+                "replicate_definition",
+                "replicate_independence_confirmed",
+                "time_column",
+                "cycle_column",
+                "channel_column",
                 "observation_type",
                 "missing_value_policy",
-                "formula_value_policy"
+                "formula_value_policy",
+                "merged_cell_policy",
+                "forward_fill_columns"
               ],
               "properties": {
                 "header_rows": {
