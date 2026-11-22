@@ -1316,7 +1316,40 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
             f"- Samples analysed: {analysis.get('sample_count')}; samples with multiple time points: {analysis.get('samples_with_multiple_timepoints')}.",
             "- See the sample observations, sample summary, adjacent-interval and condition-level summary CSV files listed in sample_time_series_summary.json.",
             "- Endpoint changes and fitted linear slopes describe the measured outcome over the observed time window; they are not chemical reaction rates or kinetic constants.",
+            "",
+            "| Sample ID | Sample name | n observations | Time points | Elapsed time | First | Last | Change | Avg. change/min | Trend slope/min | R² |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ])
+        sample_rows = analysis.get("sample_summaries", [])
+        for sample in sample_rows[:100]:
+            elapsed_value = sample.get("elapsed_time_minutes")
+            elapsed_label = f"{elapsed_value} min" if elapsed_value is not None else (
+                f"{sample.get('elapsed_time_in_time_order_scale')} {sample.get('time_order_unit') or 'unscaled'}"
+            )
+            fields = [
+                sample.get("sample_id"), sample.get("sample_name") or "—",
+                sample.get("n_observations"), sample.get("n_distinct_timepoints"),
+                elapsed_label, sample.get("first_outcome_mean"), sample.get("last_outcome_mean"),
+                sample.get("endpoint_change"), sample.get("average_change_per_minute"),
+                sample.get("linear_trend_slope_per_minute"), sample.get("linear_trend_r_squared"),
+            ]
+            lines.append("| " + " | ".join("—" if value is None else str(value).replace("|", "\\|") for value in fields) + " |")
+        if len(sample_rows) > 100:
+            lines.append(f"- The table is limited to the first 100 of {len(sample_rows)} samples; the complete sample table is in the linked CSV output.")
+        condition_rows = analysis.get("condition_summaries", [])
+        if condition_rows:
+            lines.extend([
+                "", "#### Condition-level sample summaries", "",
+                "| Grouping factor | Condition | n samples | Mean sample change | Mean trend slope |",
+                "|---|---|---:|---:|---:|",
+            ])
+            for item in condition_rows[:100]:
+                fields = [
+                    item.get("grouping_factor"), item.get("condition"), item.get("n_samples"),
+                    item.get("mean_sample_endpoint_change"), item.get("mean_sample_linear_trend_slope"),
+                ]
+                lines.append("| " + " | ".join("—" if value is None else str(value).replace("|", "\\|") for value in fields) + " |")
+
     lines.extend(["", "## Generated figures", ""])
     for figure in summary.get("figures", []):
         lines.append(f"- {figure.get('figure_id')}: {figure.get('figure_type')} ({figure.get('status')}); {figure.get('image_path', 'no image')}.")
