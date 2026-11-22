@@ -561,3 +561,23 @@ def test_battery_only_example_has_a_real_schema_validated_generated_shape(tmp_pa
     assert package["xanes_report_count"] == 0
     assert package["eis_report_count"] == 0
     assert package["cross_modal_report_count"] == 0
+
+
+def test_checked_in_battery_only_example_matches_real_builder_output(tmp_path: Path):
+    fixtures = _all_report_fixture_paths(tmp_path)
+    generated = _assert_generated_package_matches_contract(
+        build_evidence_package(battery_reports=[fixtures["battery"]])
+    )
+    example_path = (
+        Path(__file__).parents[1]
+        / "docs" / "examples" / "battery_only_evidence_package.json"
+    )
+    example = json.loads(example_path.read_text(encoding="utf-8"))
+    _assert_generated_package_matches_contract(example)
+    generated_without_timestamp = dict(generated)
+    example_without_timestamp = dict(example)
+    generated_without_timestamp.pop("created_at")
+    example_without_timestamp.pop("created_at")
+    assert example_without_timestamp == generated_without_timestamp
+    assert example["datasets"] == []
+    assert example["battery_report_count"] == 1
