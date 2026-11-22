@@ -95,7 +95,7 @@ Treat Excel interpretation as four independent stages. Success at one stage must
 
 1. **Workbook Reading.** Use `da-excel inspect` after registering the source with `da-register`. Review workbook and sheet structure, visibility, hidden rows/columns, merged ranges, Tables, defined names, formula/cache metadata and the complete `raw_cell_inventory.jsonl`. The inventory preserves non-empty cell values, formula expressions, available cached values, unit text, Sheet/Cell coordinates and source SHA, including cells outside candidate measurement regions.
 2. **Table/Region Detection.** Review every `data_region_candidate`, its bounded `data_preview` (at most 8 rows × 12 columns), alternative header-row candidate and `header_hierarchy_candidate`. The preview carries cell coordinates, raw value/type and separate formula/cache fields so an AI agent can propose candidate semantics from limited evidence. These are proposals only. Do not select the first visible Sheet, first region, first non-empty row or highest-scoring header. For unresolved or competing layouts report `AMBIGUOUS_STRUCTURE`; for one candidate awaiting researcher selection report `NEEDS_MAPPING`.
-3. **Scientific Semantic Mapping.** Create a persistent `mapping_config.json` from `mapping_template.json`. Specify exact Sheet and Range, header rows, data start row, mapped columns with an explicit `unit_original` value (use null when unknown/inapplicable), sample, conditions, replicate column/kind/definition, X/Y/time/cycle/channel axes, formula policy and missing-value policy. Explicitly set absent roles to null, empty arrays or `unknown`; do not silently omit unresolved decisions. Record explicit user confirmation with `mapping_status: "confirmed"` plus `confirmation.confirmed_by`, ISO-8601 `confirmation.confirmed_at`, and `confirmation_method: "explicit_user_review"`. The parser blocks draft/proposed mappings and source-hash mismatches.
+3. **Scientific Semantic Mapping.** Create a persistent `mapping_config.json` from `mapping_template.json`. Specify exact Sheet and Range, header rows, data start row, mapped columns with an explicit `unit_original` value (use null when unknown/inapplicable), stable sample ID, optional sample display name, conditions, replicate column/kind/definition, X/Y/time/cycle/channel axes, formula policy and missing-value policy. Explicitly set absent roles to null, empty arrays or `unknown`; do not silently omit unresolved decisions. Record explicit user confirmation with `mapping_status: "confirmed"` plus `confirmation.confirmed_by`, ISO-8601 `confirmation.confirmed_at`, and `confirmation_method: "explicit_user_review"`. The parser blocks draft/proposed mappings and source-hash mismatches.
 4. **Scientific Analysis.** Only after confirmed mapping, run the numeric analysis and review the QC report. Independent replicate n requires an explicit independence declaration and definition. Use `da-excel workflow` to run parse, Dataset/Observation generation, QC, the existing general descriptive-statistics operation and Evidence Package creation in one traceable output tree.
 
 AI may inspect the workbook structure and bounded preview to propose region/semantic mappings; suggestions may be added to the separate `ai_suggestions` list. Each proposal must say `origin: "ai"`, `status: "unconfirmed"`, and retain source evidence. The Reader never copies suggestions into operational column mappings or Dataset metadata. The user must review and manually promote selected choices into the confirmed mapping fields.
@@ -111,15 +111,23 @@ Use `NEEDS_MAPPING`, `AMBIGUOUS_STRUCTURE` or `UNSUPPORTED_FORMAT` when the corr
 ### Excel semantic and formula safeguards
 
 - Never infer sample identity, conditions, units, replicate independence, variable meanings or causal relationships from filenames, worksheet names, labels or numeric ranges.
+- Map a stable sample identifier separately from an optional human-readable sample name. A display name is not an identity key unless the researcher explicitly confirms it as such.
 - Preserve source labels and user-confirmed normalized labels side by side.
 - Formula text and cached values are stored separately. No formula execution, recalculation, VBA execution or external-link following. A missing cache is not a measured numeric result; cached-only values remain unverified.
 - Blank merged metadata is forward-filled only when the mapping explicitly lists that Sample/Condition/Grouping column. Measurement columns are never silently filled.
-- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing, interpolation or unit conversion.
+- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing or interpolation.
+- Workbook parsing preserves original numeric values and unit strings. Do not apply implicit conversions during Excel parsing; dimensionally valid conversions may be performed later by an analysis operation when the quantity and source/target units are confirmed.
 - Parsing status, QC status and analysis eligibility remain separate. A successful file read is not proof of correct region recognition, semantic mapping or scientific validity.
 
 ## 6. Deterministic data analysis
 
 For grouped descriptive statistics, use da-describe (src/data_analysis/statistics.py) with explicit numeric value columns and grouping columns. Observation-level counts are never labelled as independent experimental n. Replicate means are computed as an independent sample only when the user explicitly declares the replicate mapping independent. See docs/statistics.md.
+
+For repeated measurements, use the confirmed `sample_id` to link observations from the same sample and the optional `sample_name` only as a display label. Generate sample-level observation tables, per-sample summaries, adjacent-timepoint changes, descriptive trends and sample trajectories when the required identity and time fields are available. Never infer identity from a display name, row order or filename. See docs/condition_aware_analysis.md.
+
+For a declared time variable, preserve the original time string/value and parse explicit time-unit suffixes (for example, seconds, minutes, hours or days) into a common canonical scale for comparison and rate denominators. A researcher-confirmed variable-role `unit` is the default only for values without an explicit unit. If a non-zero value has no explicit or declared unit, retain its raw numeric ordering where possible but do not calculate standardized elapsed time or a rate from it. Unsupported units and mixed calendar timestamps/durations must be reported rather than guessed. Record the conversion factor, canonical unit and per-row parse status.
+
+Sample-level endpoint changes, adjacent-interval changes and fitted trend slopes describe the measured response over the observed window. They are not automatically chemical reaction rates, kinetic constants, conversion yields or thermodynamic quantities. Kinetic/thermodynamic interpretation requires suitable measured progress variables, adequate time coverage, relevant conditions and a justified model or equilibrium framework.
 
 For normalized battery step/segment tables, use da-battery-metrics (src/data_analysis/battery.py) with an explicit cycle/mode/capacity mapping and explicit charge/discharge labels. The first implementation uses the last source-order capacity in each segment; summing multiple segments requires segments_additive=true. It does not integrate current-time traces. See docs/battery_analysis.md.
 
@@ -132,7 +140,7 @@ For EIS tables, use da-eis parse to standardize frequency, real impedance and si
 Use scripts and validated numerical libraries for:
 - Schema, dimensions, range and missingness checks.
 - Unit parsing and conversion, while preserving the supplied unit and conversion provenance.
-- Replicate grouping only when independence and sample identity are known.
+- Sample identity tracking and replicate grouping as separate concepts; inferential replicate grouping only when independence is declared.
 - Descriptive statistics, confidence intervals, tests, regression and uncertainty propagation.
 - Baseline correction, smoothing, denoising, peak detection/deconvolution and integration.
 - XRD peak/profile calculations, spectral comparisons, electrochemical calculations and battery metrics.
@@ -140,7 +148,7 @@ Use scripts and validated numerical libraries for:
 - Image calibration and measurement, only when scale and acquisition metadata are available.
 - Plotting and table export with exact input IDs and analysis parameters.
 
-Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering, peak fitting or unit conversion merely because a method is common. Record each operation as a named analysis step. Keep pre- and post-operation data separately.
+Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering or peak fitting merely because a method is common. Convert units only when the physical quantity and source/target units are known to be dimensionally compatible; preserve the original value/unit, record the conversion factor and target unit, and retain pre- and post-conversion values separately. A unitless numeric value is never assigned a unit by guesswork.
 
 Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable. The generic tabular reader accepts --source-artifact-id to preserve registry linkage in its dataset summary.
 
@@ -175,7 +183,8 @@ Use a content-addressed cache key composed of source SHA-256, reader/adapter ID 
 A completed task should report:
 - Scope and files processed.
 - Parse coverage: complete, partial, unsupported and ambiguous.
-- Dataset/sample/condition/replicate mapping, including unresolved links.
+- Dataset/sample/sample-name/condition/replicate mapping, including unresolved links.
+- Time-unit normalization decisions, unconverted values, sample-level trajectories and within-window response descriptors when applicable.
 - QC observations and author decisions still required.
 - Analysis methods and key numeric results.
 - Derived files and provenance references.
