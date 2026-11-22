@@ -408,8 +408,6 @@ def build_sample_time_series(
             sample_summaries: list[dict[str, Any]] = []
             interval_records: list[dict[str, Any]] = []
             point_records: list[dict[str, Any]] = []
-            factor_for_sample: dict[str, dict[str, str]] = {}
-
             for sample_id, sample_records in sorted(grouped.items()):
                 sample_records.sort(key=lambda item: (item["time_value"], item["source_row"]))
                 display_names = sample_names.get(sample_id, set())
@@ -423,8 +421,6 @@ def build_sample_time_series(
                     stable_factors[factor] = next(iter(values)) if len(values) == 1 else (
                         "__MISSING__" if not values else "__VARIES_WITHIN_SAMPLE__"
                     )
-                factor_for_sample[sample_id] = stable_factors
-
                 by_time: dict[float, list[dict[str, Any]]] = defaultdict(list)
                 for record in sample_records:
                     by_time[record["time_value"]].append(record)
@@ -449,15 +445,20 @@ def build_sample_time_series(
                 first, last = points[0], points[-1]
                 delta = last["outcome_mean"] - first["outcome_mean"]
                 elapsed_raw = last["time_value"] - first["time_value"]
+                slope, r_squared = _linear_trend([(p["time_value"], p["outcome_mean"]) for p in points])
                 if time_meta["canonical_unit"] in {"s", "s_from_first_timestamp"}:
                     elapsed_seconds = elapsed_raw
-                    slope, r_squared = _linear_trend([(p["time_value"], p["outcome_mean"]) for p in points])
-                    rate_per_minute = slope * 60.0 if slope is not None else None
+                    average_change_per_minute = (
+                        delta / (elapsed_seconds / 60.0) if elapsed_seconds > 0 else None
+                    )
+                    slope_per_minute = slope * 60.0 if slope is not None else None
+                    slope_per_unscaled_unit = None
                     rate_label = f"{outcome} per minute"
                 else:
                     elapsed_seconds = None
-                    slope, r_squared = _linear_trend([(p["time_value"], p["outcome_mean"]) for p in points])
-                    rate_per_minute = None
+                    average_change_per_minute = None
+                    slope_per_minute = None
+                    slope_per_unscaled_unit = slope
                     rate_label = f"{outcome} per unscaled time unit (unit unknown)"
                 differences = [points[i + 1]["outcome_mean"] - points[i]["outcome_mean"]
                                for i in range(len(points) - 1)]
@@ -489,9 +490,10 @@ def build_sample_time_series(
                     "maximum_outcome": max(p["outcome_mean"] for p in points),
                     "mean_outcome": sum(p["outcome_mean"] for p in points) / len(points),
                     "sd_of_timepoint_means": _std([p["outcome_mean"] for p in points]),
-                    "linear_trend_slope": slope,
+                    "linear_trend_slope_per_minute": slope_per_minute,
+                    "linear_trend_slope_per_unscaled_time_unit": slope_per_unscaled_unit,
                     "linear_trend_r_squared": r_squared,
-                    "average_change_per_minute": rate_per_minute,
+                    "average_change_per_minute": average_change_per_minute,
                     "rate_unit_label": rate_label,
                     "endpoint_change_direction": "INCREASED" if delta > 0 else ("DECREASED" if delta < 0 else "NO_ENDPOINT_CHANGE"),
                     "trajectory_monotonicity": monotonicity,
@@ -548,15 +550,24 @@ def build_sample_time_series(
                 for level in levels:
                     group = [record for record in sample_summaries if record.get(f"condition__{factor}") == level]
                     changes = [float(record["endpoint_change"]) for record in group]
-                    slopes = [float(record["linear_trend_slope"]) for record in group
-                              if record.get("linear_trend_slope") is not None]
+                    slopes = [
+                        float(record["linear_trend_slope_per_minute"])
+                        for record in group if record.get("linear_trend_slope_per_minute") is not None
+                    ] if time_meta["canonical_unit"] in {"s", "s_from_first_timestamp"} else [
+                        float(record["linear_trend_slope_per_unscaled_time_unit"])
+                        for record in group if record.get("linear_trend_slope_per_unscaled_time_unit") is not None
+                    ]
                     condition_summaries.append({
                         "grouping_factor": factor, "condition": level,
                         "n_samples": len(group),
                         "n_observations": sum(int(record["n_observations"]) for record in group),
                         "mean_sample_endpoint_change": sum(changes) / len(changes) if changes else None,
                         "sd_sample_endpoint_change": _std(changes),
-                        "mean_sample_linear_slope": sum(slopes) / len(slopes) if slopes else None,
+                        "mean_sample_linear_trend_slope": sum(slopes) / len(slopes) if slopes else None,
+                        "linear_trend_slope_unit": (
+                            f"{outcome} per minute" if time_meta["canonical_unit"] in {"s", "s_from_first_timestamp"}
+                            else f"{outcome} per unscaled time unit (unit unknown)"
+                        ),
                         "mean_sample_rate_per_minute": (
                             sum(float(record["average_change_per_minute"]) for record in group
                                 if record.get("average_change_per_minute") is not None)
@@ -636,7 +647,6 @@ def build_sample_time_series(
                         "outcome_mean_across_samples": sum(values) / len(values),
                         "n_samples": len(values), "sd_across_sample_means": _std(values),
                     })
-                distinct_group_times = {(item["condition"], item["time_value"]) for item in condition_records}
                 if len(condition_records) >= 2 and len({item["condition"] for item in condition_records}) >= 1:
                     if time_meta["canonical_unit"] == "s":
                         group_plot_x = lambda value: value / 60.0
