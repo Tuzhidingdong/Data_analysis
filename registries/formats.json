@@ -47,7 +47,8 @@
         "table_region_detection": "heuristic_candidates_only",
         "scientific_semantic_mapping": "persistent_explicit_user_confirmation_required",
         "scientific_analysis": "existing_descriptive_statistics_after_confirmed_mapping",
-        "region_identification_recall": "not_measurable_without_annotated_reference_workbooks"
+        "region_identification_recall": "not_measurable_without_annotated_reference_workbooks",
+        "ai_candidate_preview": "bounded_source_cell_preview_max_8_rows_12_columns_non_authoritative"
       },
       "layout_support": {
         "simple_rectangular_table": "candidate_detection_and_confirmed_mapping; synthetic_fixture_authored_not_executed",
