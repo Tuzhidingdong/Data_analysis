@@ -9,7 +9,9 @@ import zipfile
 
 import pytest
 from jsonschema import Draft202012Validator
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.chart import BarChart, Reference
+from openpyxl.comments import Comment
 from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
@@ -240,6 +242,37 @@ def test_inspection_exports_raw_cells_outside_regions_formula_text_and_unit_text
     assert lookup[("Measurements", "H3")]["raw_value"] == "=SUM(E3:E6)"
     assert lookup[("Measurements", "H3")]["cached_value_available"] is False
     assert report["coverage"]["workbook_structure_read_coverage"]["ratio"] == 1.0
+
+
+def test_inspection_flags_charts_and_cell_comments_and_blocks_scientific_parse(tmp_path: Path):
+    source = _make_workbook(tmp_path / "unsupported-components.xlsx")
+    workbook = load_workbook(source)
+    worksheet = workbook["Measurements"]
+    chart = BarChart()
+    chart.add_data(Reference(worksheet, min_col=5, min_row=1, max_row=6), titles_from_data=True)
+    worksheet.add_chart(chart, "J1")
+    worksheet["B9"].comment = Comment("Operator note not represented as cell data", "Synthetic")
+    workbook.save(source)
+    workbook.close()
+
+    project, artifact_id, record = _register(tmp_path, source)
+    inspection_dir = tmp_path / "unsupported-components-inspection"
+    result = inspect_to_directory(source, inspection_dir)
+    inspection = json.loads(
+        (inspection_dir / "workbook_inspection.json").read_text(encoding="utf-8")
+    )
+    assert result["status"] == "UNSUPPORTED_FORMAT"
+    assert "charts" in inspection["unsupported_features"]
+    assert "drawings" in inspection["unsupported_features"]
+    assert "comments_and_threaded_comments" in inspection["unsupported_features"]
+    assert inspection["stages"]["table_region_detection"]["status"] == "BLOCKED_UNSUPPORTED_COMPONENTS"
+    assert (inspection_dir / "raw_cell_inventory.jsonl").is_file()
+
+    with pytest.raises(ValueError, match="unsupported workbook components"):
+        parse_registered_workbook(
+            project, artifact_id, _mapping(record),
+            tmp_path / "derived" / "unsupported-components-parse",
+        )
 
 
 def test_inspect_marks_unsupported_legacy_xls_without_falling_back_to_text(tmp_path: Path):
