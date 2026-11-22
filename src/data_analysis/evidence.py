@@ -56,6 +56,8 @@ ALLOWED_PARAMETER_KEYS = frozenset({
     "delimiter", "x_axis_kind", "wavelength_angstrom", "smoothing",
     "x_column", "y_column", "min_prominence", "scan_mode", "statistics",
     "mode_column", "capacity_column", "charge_labels", "discharge_labels",
+    "response_variables", "group_tests", "factors", "covariates", "block_variables", "time_variables",
+    "models", "comparisons", "causal_question", "experimental_unit", "assignment_unit",
 })
 
 
@@ -245,16 +247,21 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
     report = json.loads(path.read_text(encoding="utf-8"))
     required = {"analysis_run_id", "operation_id", "source_sha256", "groups"}
     if not isinstance(report, dict) or not required.issubset(report):
-        raise ValueError(f"not a supported descriptive-statistics report: {path}")
-    if report.get("operation_id") != "statistics.descriptive":
+        raise ValueError(f"not a supported statistics report: {path}")
+    operation_id = report.get("operation_id")
+    if operation_id not in {"statistics.descriptive", "statistics.inference"}:
         raise ValueError(f"unsupported statistics operation report: {path}")
     groups = report["groups"]
+    if not isinstance(groups, list):
+        raise ValueError(f"statistics groups must be an array: {path}")
     selected_indices = list(range(len(groups)))
     if len(selected_indices) > max_groups:
         selected_indices = sorted({round(i * (len(groups) - 1) / (max_groups - 1)) for i in range(max_groups)}) if max_groups > 1 else [0]
     compact_groups = []
     for index in selected_indices:
         group = groups[index]
+        if not isinstance(group, dict):
+            raise ValueError(f"statistics group entries must be objects: {path}")
         labels = {key: value for key, value in group.items() if key != "variables"}
         variables = []
         for item in group.get("variables", []):
@@ -270,9 +277,9 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
                 "independent_replicate_summary": item.get("independent_replicate_summary"),
             })
         compact_groups.append({**labels, "variables": variables})
-    return {
+    result = {
         "analysis_run_id": report["analysis_run_id"],
-        "operation_id": report["operation_id"],
+        "operation_id": operation_id,
         "source_artifact_ids": report.get("source_artifact_ids", []),
         "source_sha256": report["source_sha256"],
         "summary_sha256": _sha256_file(path),
@@ -288,6 +295,14 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
         ],
         **_standard_provenance(report, path),
     }
+    # The v1.0.0 Statistics Report entity permits additive fields. Preserve
+    # the inferential evidence verbatim rather than reducing it to group means.
+    if operation_id == "statistics.inference":
+        for key in ("comparisons", "group_tests", "models", "effect_estimates", "causal_report",
+                    "model_diagnostics", "independent_unit", "status"):
+            if key in report:
+                result[key] = report[key]
+    return result
 
 def _load_xrd_evidence(path: Path, max_peaks: int = 80) -> dict[str, Any]:
     report = json.loads(path.read_text(encoding="utf-8"))

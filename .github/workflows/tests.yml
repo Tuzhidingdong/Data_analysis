@@ -16,9 +16,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -e ".[dev,eis,tabular]"
+      - run: python -m pip install -e ".[dev,eis,tabular,science-analysis]"
       - run: python -m pytest tests/test_register.py -q
       - run: python -m pytest tests/test_managed_handoff.py -q
       - run: python -m pytest tests/test_evidence.py -q
+      - run: python -m pytest tests/test_scientific_analysis.py -q
       - run: python -m pytest
       - run: python -m compileall -q src

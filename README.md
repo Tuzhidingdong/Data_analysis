@@ -90,6 +90,10 @@ See:
 - schemas/battery_metrics.schema.json
 - schemas/observation.schema.json
 - schemas/decision.schema.json
+- schemas/study_design.schema.json
+- schemas/analysis_plan.schema.json
+- schemas/analysis_result.schema.json
+- schemas/scientific_statistics_report.schema.json
 - schemas/evidence_package.schema.json
 - workflows/intake_parse_analyse.yaml
 - docs/parsing_strategy.md
@@ -161,6 +165,35 @@ The initial foundation includes the Skill, architecture and policy documentation
 ## License
 
 No license has been selected. Until one is added, default copyright rules apply.
+
+
+
+## Condition-aware scientific analysis
+
+Install the optional generic analysis engine:
+
+\`\`\`bash
+python -m pip install -e ".[science-analysis]"
+\`\`\`
+
+Run it on any normalized delimited table, independent of the Reader that produced the table:
+
+\`\`\`bash
+da-science analyze --input PROJECT/data/derived/normalized.csv --study-design PROJECT/metadata/study_design.json --analysis-plan PROJECT/metadata/analysis_plan.json --output-dir PROJECT/results/analysis
+\`\`\`
+
+The Study Design assigns each column a researcher-confirmed role (outcome, factor/exposure, covariate, block, time/axis, sample identity, experimental unit, assignment unit, replicate, pairing or cluster). The Analysis Plan records the research question, response variables, factors, covariates, planned comparisons, model predictors, reference levels, interactions and optional causal estimand. Both records require explicit confirmation. AI suggestions marked proposed or unconfirmed are rejected by the execution layer.
+
+The initial release generates categorical condition distributions, continuous-factor scatter plots, a two-factor categorical interaction exploration and declared time-series plots. It exports plot data, source row locators, figure hashes, an exploratory report and an Analysis Run. It can perform two-group and multi-group Welch comparisons (with Holm-adjusted pairwise contrasts), paired t-tests, and pre-specified OLS models with categorical/continuous predictors and interaction terms. Causal estimates are restricted to explicit randomized two-arm, blocked ANCOVA, paired and covariate-adjusted binary observational contrasts when their recorded assumptions and design gates pass. Unsupported or insufficient designs stop with a status rather than silently treating observations as independent replicates.
+
+Publication figure formatting is not reimplemented. Configure the existing Figure Annotation Skill through the adapter described in docs/condition_aware_analysis.md. A generated PNG is not considered publication-ready until the Skill is invoked and returns qc_status PASS for every generated figure.
+
+See:
+- docs/condition_aware_analysis.md
+- schemas/study_design.schema.json
+- schemas/analysis_plan.schema.json
+- schemas/analysis_result.schema.json
+- schemas/scientific_statistics_report.schema.json
 
 
 ## EIS analysis
