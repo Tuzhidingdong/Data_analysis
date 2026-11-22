@@ -2,132 +2,156 @@
 
 ## 1. Baseline and delivery
 
-- Repository: \`Tuzhidingdong/Data_analysis\`
-- Original branch: \`main\`
-- Original HEAD: \`5684c6a762ac09caf24661c987b2e7a97eb0e2e7\`
-- Development branch: \`feat/managed-data-interoperability\`
-- Final functional implementation commit before this report-only test-status amendment: `e0612877e5bb0d18b187c6dc35a999251ef13bec`. The current branch tip is the subsequent report amendment commit shown in the PR commit history.
-- Scope: this repository only. No Data_manager or Paper_plan repository was changed.
+- Repository: `Tuzhidingdong/Data_analysis`
+- Original branch: `main`
+- Original HEAD: `5684c6a762ac09caf24661c987b2e7a97eb0e2e7`
+- Development branch: `feat/managed-data-interoperability`
+- Final functional implementation commit before this report-only status amendment: `5d7774384101885a03c5c1100497863119df70b7`
+- Scope: only Data_analysis was modified. Data_manager and Paper_plan were read-only/not modified.
 
-## 2. Artifact model and Schema repair
+## 2. Artifact Schema repair
 
-New local registrations declare \`storage_mode: local_copy\`, preserve \`received_relative_path\`, and record \`stored_relative_path\` relative to the Data_analysis project root. The ambiguous common Schema requirement for \`relative_path\` is removed. Conditional schema rules require \`stored_relative_path\` for a local copy and \`external_reference\` for an external managed reference. The existing copy, SHA-256-before/after-copy and directory-preservation behavior remains in the local registration path.
+New local registrations declare `storage_mode: local_copy`, retain `received_relative_path`, and record `stored_relative_path` relative to the Data_analysis project root. The ambiguous common Schema requirement for `relative_path` was removed. Conditional Schema rules require `stored_relative_path` for a local copy and `external_reference` for an externally managed reference.
 
-Managed files declare \`storage_mode: external_managed_reference\`; their source path is recorded only in \`external_reference.relative_path\`, relative to the user-configured \`external_reference.storage_root\`. They have no Data_analysis stored path. Legacy Artifact records remain readable through their historical \`stored_relative_path\` or \`relative_path\`; no Registry migration is required.
+The local intake copy, original directory layout, and SHA-256 verification path are preserved. New local registration records are validated against the formal Artifact Schema in `tests/test_register.py`. Historical records are not migrated; the Artifact resolver still accepts the historical `stored_relative_path` or `relative_path` form.
 
-## 3. Handoff v1.0.0 compatibility and import receipt
+## 3. Data_manager Handoff v1.0.0 compatibility
 
-The importer requires Handoff \`schema_version=1.0.0\`, \`source_system=Data_manager\`, \`target_system=Data_analysis\`, \`read_only=true\`, and an exact \`record_count\`. It consumes manager record/version IDs, \`submission_id\`, raw test/sample labels, \`v6_source\`, and file-level \`managed_file_id\`, \`relative_path\`, \`sha256\`, \`size_bytes\` and \`access_mode\`.
+The implementation was checked read-only against the current Data_manager files `schemas/analysis-handoff.schema.json` and `src/data_manager/handoff.py`. The importer requires:
 
-\`\`\`bash
-da-import-managed --project-root ./analysis-project --handoff ./analysis_handoff.json --storage-root /path/to/managed-storage
-\`\`\`
+- Root: `schema_version=1.0.0`, exact `source_system=Data_manager`, exact `target_system=Data_analysis`, `read_only=true`, and `record_count == len(records)`.
+- Each record: `manager_record_id`, `manager_record_version_id`, `submission_id`, present `test_type_raw` and `sample_id_raw` (string or null), `v6_source` containing `sheet` and `row`, and a `files` array.
+- Each file: `managed_file_id`, upstream `artifact_id` (string or null; ignored and never reused), `relative_path`, `sha256`, and exact `access_mode=read_only`.
 
-The importer verifies size and SHA-256; rejects absolute/drive-qualified paths, traversal, symlinks, missing/non-regular files, unsupported access modes and size/hash mismatches; and never copies, moves, renames or modifies managed originals. Deterministic Artifact identity uses \`managed_file_id\`, \`manager_record_version_id\` and SHA-256. A repeat import skips an existing identity, whereas distinct managed IDs, versions or hashes remain separate. The machine-readable receipt is saved under \`registry/handoffs/\` and includes imported, skipped, failed and mapping arrays.
+The current Data_manager exporter also writes `size_bytes`, which Data_analysis requires for its integrity check, and `original_name`, which is retained as the Artifact's original name. The current upstream `v6_source` carries its workbook name, sheet, and row. Available manager record/version IDs, submission ID, raw test/sample labels, V6 source, and per-file record location are retained.
 
-## 4. External Artifact storage and Reader access
+**Storage-root convention:** Data_manager's `LocalFolderAdapter` emits each `relative_path` relative to its configured `LocalFolderAdapter.root`. The user must supply that same managed-storage root to `--storage-root`; it is never hard-coded in Data_analysis.
 
-The record stores the configured absolute storage root and upstream relative path inside \`external_reference\`; it does not fabricate a Data_analysis local path. \`data_analysis.artifact_store.resolve_artifact_path(project_root, artifact_id)\` resolves local/external Artifacts and rechecks size/SHA-256 before returning a path accepted by existing Reader functions and \`--input\` arguments. \`open_artifact(project_root, artifact_id)\` exposes a read-only stream only after verifying bytes on the opened descriptor.
+## 4. External Artifact storage, safety, and Reader access
 
-## 5. Evidence Package export contract
+External references use `storage_mode=external_managed_reference`. The Artifact stores the configured absolute storage root and upstream relative path only under `external_reference`; no Data_analysis stored path is fabricated.
 
-Evidence Package output adds the optional exchange marker:
+- `src/data_analysis/managed_handoff.py` validates Handoff metadata, managed file identity, read-only mode, relative path, declared size and SHA-256, then persists a machine-readable receipt in `registry/handoffs/`.
+- `src/data_analysis/artifact_store.py` resolves both local and external Artifacts. It rejects absolute/drive-qualified paths, traversal, symlink components, missing/non-regular files and paths outside the configured root.
+- The importer does not copy, move, rename, chmod, modify or delete managed source files.
+- Size and SHA-256 are checked during import and rechecked by the Artifact access interface. `open_artifact(project_root, artifact_id)` opens a read-only stream and verifies the opened bytes before yielding. Existing path-based Readers can receive the verified path returned by `resolve_artifact_path(project_root, artifact_id)`.
+- Artifact IDs are deterministic over `managed_file_id`, `manager_record_version_id` and SHA-256. Identical re-imports are skipped; different managed IDs, upstream versions or hashes remain distinct. The receipt records imported, skipped, failed items and the managed-file-to-Artifact mapping.
 
-\`\`\`json
+CLI:
+
+```bash
+da-import-managed --project-root ./analysis-project --handoff ./analysis_handoff.json --storage-root /path/to/the/data-manager-managed-root
+```
+
+## 5. Evidence Package exchange contract
+
+Evidence Package output adds these top-level fields, independent of the existing `schema_version`:
+
+```json
 {
   "contract_id": "scientific-evidence-export",
   "contract_version": "1.0.0",
   "source_system": "Data_analysis"
 }
-\`\`\`
+```
 
-The existing \`schema_version\` remains \`1.0.0\`. Dataset, Battery, Statistics, XRD, XANES, EIS and cross-modal summaries expose a common vocabulary: \`source_artifact_ids\`, \`dataset_id\`, \`analysis_run_id\`, \`operation_id\`, \`source_sha256\` / \`source_hashes\`, \`summary_sha256\`, \`analysis_parameters\`, \`warnings\` and \`limitations\`. Unavailable fields remain null/empty; no Observation IDs or source locators are invented. Existing report-specific fields and bounded evidence sampling are retained. Full raw measurement arrays, spectra, trajectories, image pixels and large raw tables remain excluded.
+The existing package `schema_version` remains unchanged. Dataset, Battery, Statistics, XRD, XANES, EIS and cross-modal summaries expose a shared provenance vocabulary:
 
-## 6. Complete modified/new file list
+- `source_artifact_ids`
+- `dataset_id`, `analysis_run_id`, `operation_id`
+- `source_sha256` and/or `source_hashes`
+- `summary_sha256`
+- `analysis_parameters`
+- `warnings` and `limitations`
 
-- Added: \`src/data_analysis/artifact_store.py\`, \`src/data_analysis/managed_handoff.py\`, \`tests/test_managed_handoff.py\`.
-- Modified: \`src/data_analysis/register.py\`, \`src/data_analysis/evidence.py\`.
-- Modified: \`schemas/artifact.schema.json\`, \`schemas/evidence_package.schema.json\`.
-- Modified: \`tests/test_register.py\`, \`tests/test_evidence.py\`.
-- Modified: \`pyproject.toml\`, \`README.md\`, \`docs/data_model.md\`, \`docs/provenance.md\`.
-- Modified: \`.agents/skills/scientific-data-analysis/SKILL.md\`, \`AGENTS.md\`.
-- Added: \`docs/INTEROPERABILITY_UPGRADE_REPORT.md\`.
+Values absent from source reports remain null/empty; no Observation IDs, source locators or other missing metadata are invented. Existing report-specific fields, `da-evidence` arguments and all seven report categories are retained. Full raw measurement arrays, spectra, trajectories, image pixels and large raw tables remain excluded.
 
-## 7. Test commands and results
+## 6. Complete changed-file list
 
-Targeted commands:
+Added:
+- `src/data_analysis/artifact_store.py`
+- `src/data_analysis/managed_handoff.py`
+- `tests/test_managed_handoff.py`
+- `docs/INTEROPERABILITY_UPGRADE_REPORT.md`
 
-\`\`\`bash
+Modified:
+- `.agents/skills/scientific-data-analysis/SKILL.md`
+- `.github/workflows/tests.yml`
+- `AGENTS.md`
+- `README.md`
+- `docs/data_model.md`
+- `docs/provenance.md`
+- `pyproject.toml`
+- `schemas/artifact.schema.json`
+- `schemas/evidence_package.schema.json`
+- `src/data_analysis/evidence.py`
+- `src/data_analysis/register.py`
+- `tests/test_evidence.py`
+- `tests/test_register.py`
+
+Total: 18 paths.
+
+## 7. Test commands, case counts, and actual results
+
+The repository CI workflow was amended to run the three focused test modules before the full regression:
+
+```bash
 python -m pytest tests/test_register.py -q
 python -m pytest tests/test_managed_handoff.py -q
 python -m pytest tests/test_evidence.py -q
-\`\`\`
-
-Full CI regression:
-
-\`\`\`bash
-python -m pip install -e ".[dev,eis]"
 python -m pytest
 python -m compileall -q src
-\`\`\`
+```
 
-### Test collection represented in the changed modules
+The changed test modules contain the following cases:
 
-- \`tests/test_register.py\`: 5 test cases in the file; the existing local registration test now validates the complete Artifact record against the formal Schema, and one legacy resolver test was added.
-- \`tests/test_managed_handoff.py\`: 13 cases after expanding the four path-safety parametrizations.
-- \`tests/test_evidence.py\`: 15 test cases; two new checks validate the complete exchange provenance contract and legacy package compatibility.
-- Focused total represented by these three modules: 33 test cases.
+- `tests/test_register.py`: 5 test cases; includes full local Artifact Schema validation and historical Artifact resolver compatibility.
+- `tests/test_managed_handoff.py`: 14 cases after expanding the four path-safety parametrizations; includes valid handoff, no-copy, idempotency, distinct managed IDs, revised version/hash identity, missing files, mismatched hashes, post-import tampering, read-only stream access and symlink/path rejection.
+- `tests/test_evidence.py`: 15 test cases; includes all-category provenance contract validation and legacy Evidence Package compatibility.
+- Total represented by the three focused modules: 34 test cases.
 
-### Actual execution outcome
+**Actual execution status: not run.** GitHub Actions did not allocate a runner for the feature commits. On the latest functional implementation commit, push run `44983910153` and PR run `44983914184` both terminated before job startup with `runner_id=0` and `steps=[]`. Earlier attempts and the report-update push run had the same result. No pytest, dependency installation or compileall command was started; the executed test count is therefore **0**, not a pass and not an assertion failure. There were no runner logs to diagnose further.
 
-No pytest or compileall test case was executed by GitHub Actions in this run. The push workflow run \`44983668379\` failed before runner allocation; its retry (attempt 2) also terminated with \`runner_id=0\` and \`steps=[]\`. The PR-triggered run \`44983676051\` had the same pre-runner failure. The job log endpoint returned no log object. Therefore:
+This is an Actions runner/infrastructure blocker. The code-level pytest result remains unverified until the workflow can obtain a runner or the commands are run in a local Python environment. All added fixtures are synthetic. This session did not run a local checkout or any laboratory data directory.
 
-| Command | Actual result | Executed test count |
-|---|---|---:|
-| \`python -m pytest tests/test_register.py -q\` | Not started: runner unavailable | 0 |
-| \`python -m pytest tests/test_managed_handoff.py -q\` | Not started: runner unavailable | 0 |
-| \`python -m pytest tests/test_evidence.py -q\` | Not started: runner unavailable | 0 |
-| \`python -m pip install -e ".[dev,eis]"\` | Not started: runner unavailable | 0 |
-| \`python -m pytest\` | Not started: runner unavailable | 0 |
-| \`python -m compileall -q src\` | Not started: runner unavailable | 0 |
+## 8. Reproducible synthetic example
 
-These are workflow infrastructure failures, not pytest assertions. The code-level test status is **unverified** until a GitHub Actions runner or a local Python environment executes the commands. The workflow now includes the requested targeted commands before the full suite. All fixtures added for this task are synthetic. This GitHub-connected editing session did not run a local checkout or the user's laboratory paths.
-
-## 8. Reproducible synthetic usage example
-
-Create \`managed/sample.csv\` in a temporary storage directory, calculate its byte size and SHA-256, and create a Handoff v1.0.0 JSON envelope with \`source_system=Data_manager\`, \`target_system=Data_analysis\`, \`read_only=true\`, and \`record_count\` equal to the records array length. Each record contains manager record/version IDs plus a \`files\` array with \`managed_file_id\`, relative path, hash, size and \`access_mode=read_only\`.
+Create a temporary directory `managed/` and write a synthetic file `managed/sample.csv`. Compute its byte size and SHA-256. Create an `analysis_handoff.json` with the v1.0.0 root fields; one record with manager record/version IDs, submission ID, test/sample labels, `v6_source={"workbook_name":"synthetic.xlsx","sheet":"Synthetic","row":2}` and a `files` list; and one file item containing `managed_file_id`, `artifact_id: null`, `original_name`, relative path `sample.csv`, SHA-256, size and `access_mode: read_only`.
 
 Run:
 
-\`\`\`bash
+```bash
 da-import-managed --project-root ./analysis-project --handoff ./analysis_handoff.json --storage-root ./managed
-\`\`\`
+```
 
-The JSON receipt reports the Artifact mapping and \`source_files_copied=false\`. Resolve an Artifact for an existing Reader:
+The JSON receipt reports the new Artifact ID and `source_files_copied=false`. Resolve the Artifact before using an existing Reader:
 
-\`\`\`python
+```python
 from data_analysis.artifact_store import resolve_artifact_path
-source = resolve_artifact_path("./analysis-project", "ART-MNG-...")
-\`\`\`
 
-Any subsequent source modification is rejected by the resolver's hash/size check.
+source_path = resolve_artifact_path("./analysis-project", "ART-MNG-...")
+# Pass source_path to an existing Reader's normal input/path argument.
+```
+
+If the managed source is subsequently changed or removed, resolution rejects it on the size/hash or missing-file check.
 
 ## 9. Compatibility
 
-- Direct file/folder intake remains available and continues copying into \`data/original_received/\`.
-- Existing Readers retain their ordinary path inputs; verified Artifact resolution bridges the Artifact ID to that same input interface.
-- Existing \`da-evidence\` arguments and all report categories remain supported.
-- Legacy Artifact records are readable without rewriting the Registry.
-- Legacy Evidence Packages remain valid without exchange metadata.
-- No Data_manager, Paper_plan, V6 workbook/rules, Reader algorithm or scientific calculation semantics were changed.
+- Direct file/folder intake remains supported and still copies into `data/original_received/`.
+- Existing Reader input/path APIs and analysis algorithms are unchanged; the verified Artifact resolver bridges Artifact IDs to normal Reader paths.
+- Existing `da-evidence` arguments, report fields and report categories remain supported.
+- Legacy Artifact records are read without Registry migration.
+- Legacy Evidence Packages remain readable without exchange metadata.
+- No Data_manager, Paper_plan, V6 workbook/rules or raw-data archive responsibilities were changed.
 
 ## 10. Paper_plan follow-up
 
-Paper_plan should consume \`scientific-evidence-export\` contract version \`1.0.0\`, preserve source IDs and hashes as provenance, interpret null/empty values as unavailable, and not require Data_manager metadata for Evidence Packages produced from direct local files. It should retain the distinction between supplied observations, deterministic derived results and scientific interpretation. It must not infer Observation IDs or source locators absent from source reports.
+Paper_plan should consume `scientific-evidence-export` contract version `1.0.0`, preserve Artifact IDs and hashes as source lineage, interpret null/empty fields as unavailable, and not require Data_manager metadata for packages created solely from direct local files. It should preserve the distinction between supplied observations, deterministic derived results and scientific interpretation; it must not infer Observation IDs or source locators absent from the Evidence Package.
 
 ## 11. Limitations and acceptance boundary
 
-- External references depend on the configured managed storage root remaining accessible; remote transport/replication is not implemented.
-- Size and SHA-256 are revalidated at import and Artifact access. Storage-level permissions, backups and availability remain the managed store's responsibility.
-- A path-based third-party Reader has a small time-of-check/time-of-use window after path resolution; stream-oriented readers should use \`open_artifact\` where feasible.
-- CI is not a substitute for the user's final local-instance acceptance with their own storage configuration.
+- External references require the same configured Data_manager managed-storage root to remain available; remote transport/replication is not implemented.
+- Integrity is checked at import and Artifact access. Storage-level permissions, backups and availability remain the managed store's responsibility.
+- A path-based third-party Reader has a small time-of-check/time-of-use window after path resolution; stream-oriented consumers should use `open_artifact` when feasible.
+- GitHub Actions could not start a runner, so automated test execution remains outstanding.
+- CI and synthetic tests do not substitute for the user's final local-instance acceptance with their actual Data_manager storage root and handoff.
