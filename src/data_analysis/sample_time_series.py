@@ -458,6 +458,9 @@ def build_sample_time_series(
                 )
                 for point in points:
                     point["condition_bundle"] = condition_bundle
+                for point_record in point_records:
+                    if point_record["sample_id"] == sample_id:
+                        point_record["condition_bundle"] = condition_bundle
                 first, last = points[0], points[-1]
                 delta = last["outcome_mean"] - first["outcome_mean"]
                 elapsed_raw = last["time_value"] - first["time_value"]
