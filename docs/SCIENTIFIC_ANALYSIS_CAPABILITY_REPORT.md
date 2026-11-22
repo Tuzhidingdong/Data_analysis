@@ -131,7 +131,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 - Tests authored: 32 Excel test methods.
 - Pytest execution: **not verified as started** on the current branch.
 - Compile check: **not verified as started** on the current branch.
-- An inspected PR #6 Actions attempt: run `44997224305`, job `137130756367`, is marked failed but returned `steps: null` and no job log URL. Earlier branch attempts (`44996518894`, `44996708034`, `44996947328`, `44997027452`) exposed the same no-step/no-log condition. There is no evidence that pytest or compileall started on these attempts. They are recorded as Actions execution/runner blockers with no test assertion result, not as code-test failures or passes.
+- An inspected PR #6 Actions attempt: run `44997446660`, job `137131432989`, is marked failed but returned `steps: null` and no job log URL. Earlier branch attempts (`44996518894`, `44996708034`, `44996947328`, `44997027452`, `44997224305`) exposed the same no-step/no-log condition. There is no evidence that pytest or compileall started on these attempts. They are recorded as Actions execution/runner blockers with no test assertion result, not as code-test failures or passes.
 - Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are also not test failures or passes.
 - Exact local PR checkout and execution were previously blocked by the environment's DNS resolution to github.com. No local execution result is claimed.
 - The new branch's CI must be inspected after each material code change; a job that returns no step records or test logs is not a test result. A new CI run that also fails before allocating a runner must remain an execution blocker, not be reported as a test result.
@@ -152,7 +152,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ## 8. Next validation gates
 
-1. Execute the new 31-method synthetic suite and full repository tests in a functioning CI/local environment; record the exact commit and result.
+1. Execute the new 32-method synthetic suite and full repository tests in a functioning CI/local environment; record the exact commit and result.
 2. Have the user supply representative local research workbooks for acceptance. Keep them outside the Skill and public test fixtures unless explicitly approved for redistribution.
 3. For each supplied workbook, compare the Reader's candidate regions/header hierarchy against a researcher-labelled map; only then calculate region-identification recall/precision.
 4. Add separate fixtures and acceptance gates for interleaved notes, adjacent regions, complex multi-sheet linking, formula cache presence/staleness and each demanded vendor export.
