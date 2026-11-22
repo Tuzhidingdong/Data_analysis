@@ -441,6 +441,7 @@ def build_sample_time_series(
                 sample_name = next(iter(display_names)) if len(display_names) == 1 else ""
                 name_status = (
                     "MULTIPLE_NAMES" if len(display_names) > 1 else
+                    "NOT_MAPPED" if not sample_name_key else
                     "MISSING" if not display_names else
                     "PARTIAL_MISSING" if sample_name_missing_rows.get(sample_id, 0) else
                     "CONFIRMED_SINGLE_NAME"
@@ -767,7 +768,7 @@ def build_sample_time_series(
                 "rows_missing_sample_id": sum(1 for row in rows if not (row.get(sample_key) or "").strip()),
                 "rows_missing_sample_name": (
                     sum(1 for row in rows if not (row.get(sample_name_key) or "").strip())
-                    if sample_name_key else len(rows)
+                    if sample_name_key else None
                 ),
                 "time_normalization": time_meta,
                 "sample_figure_status": sample_figure_status,
