@@ -364,6 +364,7 @@ def build_sample_time_series(
             selected: list[dict[str, Any]] = []
             sample_source_rows: dict[str, list[int]] = defaultdict(list)
             sample_names: dict[str, set[str]] = defaultdict(set)
+            sample_name_missing_rows: dict[str, int] = defaultdict(int)
             sample_factor_values: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
 
             for source_row, row in enumerate(rows, start=2):
@@ -372,14 +373,15 @@ def build_sample_time_series(
                 time_item = by_row[source_row]
                 outcome_value = _number(row.get(outcome))
                 label = f"{sample_id} — {sample_name}" if sample_name else sample_id
-                for factor in categorical_factors:
-                    value = (row.get(factor) or "").strip()
-                    if value:
-                        sample_factor_values[sample_id][factor].add(value)
                 if sample_id:
                     sample_source_rows[sample_id].append(source_row)
                     if sample_name:
                         sample_names[sample_id].add(sample_name)
+                    else:
+                        sample_name_missing_rows[sample_id] += 1
+                    for factor in categorical_factors:
+                        value = (row.get(factor) or "").strip()
+                        sample_factor_values[sample_id][factor].add(value or "__MISSING__")
 
                 record = {
                     "source_row": source_row, "sample_id": sample_id, "sample_name": sample_name,
@@ -418,8 +420,11 @@ def build_sample_time_series(
                 sample_records.sort(key=lambda item: (item["time_value"], item["source_row"]))
                 display_names = sample_names.get(sample_id, set())
                 sample_name = next(iter(display_names)) if len(display_names) == 1 else ""
-                name_status = "CONFIRMED_SINGLE_NAME" if len(display_names) == 1 else (
-                    "MISSING" if not display_names else "MULTIPLE_NAMES"
+                name_status = (
+                    "MULTIPLE_NAMES" if len(display_names) > 1 else
+                    "MISSING" if not display_names else
+                    "PARTIAL_MISSING" if sample_name_missing_rows.get(sample_id, 0) else
+                    "CONFIRMED_SINGLE_NAME"
                 )
                 stable_factors: dict[str, str] = {}
                 for factor in categorical_factors:
@@ -562,13 +567,18 @@ def build_sample_time_series(
 
             # Descriptive comparisons use each sample once; these are not inferential n.
             condition_summaries: list[dict[str, Any]] = []
-            for factor in categorical_factors:
+            condition_summary_groups = [
+                (factor, f"condition__{factor}") for factor in categorical_factors
+            ]
+            if len(categorical_factors) > 1:
+                condition_summary_groups.append(("condition_bundle", "condition_bundle"))
+            for factor, factor_key in condition_summary_groups:
                 levels = sorted({
-                    record.get(f"condition__{factor}", "") for record in sample_summaries
-                    if record.get(f"condition__{factor}") not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
+                    record.get(factor_key, "") for record in sample_summaries
+                    if record.get(factor_key) not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
                 })
                 for level in levels:
-                    group = [record for record in sample_summaries if record.get(f"condition__{factor}") == level]
+                    group = [record for record in sample_summaries if record.get(factor_key) == level]
                     changes = [float(record["endpoint_change"]) for record in group]
                     slopes = [
                         float(record["linear_trend_slope_per_minute"])
