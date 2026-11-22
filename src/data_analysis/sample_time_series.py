@@ -520,7 +520,9 @@ def build_sample_time_series(
                     monotonicity = "NON_MONOTONIC"
                 summary_record = {
                     "sample_id": sample_id, "sample_name": sample_name,
+                    "sample_name_values": ";".join(sorted(display_names)),
                     "sample_name_status": name_status,
+                    "sample_name_missing_rows": sample_name_missing_rows.get(sample_id, 0),
                     "sample_display_name": f"{sample_id} — {sample_name}" if sample_name else sample_id,
                     "n_observations": len(sample_records), "n_distinct_timepoints": len(points),
                     "n_duplicate_timepoint_observations": len(sample_records) - len(points),
