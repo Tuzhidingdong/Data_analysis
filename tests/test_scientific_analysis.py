@@ -134,7 +134,7 @@ def test_p0_refuses_unconfirmed_variable_roles(tmp_path: Path):
         run_scientific_analysis(source, design_path, plan_path, tmp_path / "out")
 
 
-def test_p1_generates_condition_plots_time_series_and_traceable_evidence(tmp_path: Path):
+def test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence(tmp_path: Path):
     source, design_path, plan_path = _p1_inputs(tmp_path)
     output = tmp_path / "analysis"
     design_schema = json.loads((ROOT / "schemas" / "study_design.schema.json").read_text(encoding="utf-8"))
@@ -159,7 +159,7 @@ def test_p1_generates_condition_plots_time_series_and_traceable_evidence(tmp_pat
     Draft202012Validator(manifest_schema, format_checker=FormatChecker()).validate(manifest)
     assert manifest["plot_font_support"]["status"] in {"CJK_FONT_AVAILABLE", "CJK_FONT_NOT_AVAILABLE"}
     kinds = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
-    assert {"strip_box", "scatter", "interaction_means", "time_series"} <= kinds
+    assert {"strip_box", "scatter", "interaction_means", "sample_trajectories"} <= kinds
     for figure in manifest["figures"]:
         if figure.get("status") != "GENERATED":
             continue
