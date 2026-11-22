@@ -131,10 +131,10 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 - Tests authored: 31 Excel test methods.
 - Pytest execution: **not verified as started** on the current branch.
 - Compile check: **not verified as started** on the current branch.
-- Latest PR #6 Actions run: `44996708034`; job `137129180287` is marked failed but returned `steps: null`, no job log URL, and the job-log endpoint has no downloadable log object. There is no evidence that the pytest or compileall commands started. Therefore this is recorded as an Actions execution/runner blocker with no test assertion result, not as a code-test failure or pass.
+- An inspected PR #6 Actions attempt: run `44997224305`, job `137130756367`, is marked failed but returned `steps: null` and no job log URL. Earlier branch attempts (`44996518894`, `44996708034`, `44996947328`, `44997027452`) exposed the same no-step/no-log condition. There is no evidence that pytest or compileall started on these attempts. They are recorded as Actions execution/runner blockers with no test assertion result, not as code-test failures or passes.
 - Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are also not test failures or passes.
 - Exact local PR checkout and execution were previously blocked by the environment's DNS resolution to github.com. No local execution result is claimed.
-- The new branch's CI must be inspected after the push. A new CI run that also fails before allocating a runner must remain an execution blocker, not be reported as a test result.
+- The new branch's CI must be inspected after each material code change; a job that returns no step records or test logs is not a test result. A new CI run that also fails before allocating a runner must remain an execution blocker, not be reported as a test result.
 
 **No test result is inferred from test source code, synthetic fixture construction, code review, or a workflow definition.** Do not change validation status to `synthetic-validated`, `sample-validated` or `vendor-verified` until the corresponding tests or real-file verification actually complete.
 
