@@ -91,24 +91,31 @@ For spectra and trajectories, store arrays in files suitable for numerical acces
 
 ## 5.1 Excel workbook workflow (XLSX / XLSM)
 
-Use `da-excel` only when the optional `tabular` extra (including openpyxl) is available.
+Treat Excel interpretation as four independent stages. Success at one stage must never be used to claim success at a later stage.
 
-1. Register the original workbook with `da-register` so the Artifact record and SHA-256 are established. The reader opens that Artifact through the verified read-only Artifact resolver.
-2. Run `da-excel inspect`. Review `workbook_inspection.json` and `mapping_template.json`; the Reader reports worksheets, hidden states, merged cells, tables, named ranges, formula/cache metadata, and candidate regions/header rows. These are suggestions, not accepted mappings.
-3. Create `mapping_config.json` from the template. Choose the exact Sheet and Range, header row numbers, first data row, semantic column roles, normalized names, types, raw units, sample/condition/group/replicate/X/Y/time/cycle/channel roles, missing-value and formula policies. Change `mapping_status` to `confirmed` only after this review.
-4. Run `da-excel parse` against the registered Artifact. Keep normalized tables, Observations, cell-provenance JSONL, parse report and QC report under derived output. Check Artifact/source hash and exact workbook/sheet/cell locators.
-5. Run `da-excel analyze` only after the mapping marks numeric dependent variables explicitly. This delegates to the existing `statistics.descriptive` operation, preserves grouping, and treats rows as observations; independent replicate summaries require an explicit confirmed replicate declaration.
-6. Use `da-evidence` to make a compact Evidence Package from `dataset.json` and the resulting `statistics_summary.json`. Do not include full raw worksheets or numerical arrays.
+1. **Workbook Reading.** Use `da-excel inspect` after registering the source with `da-register`. Review workbook and sheet structure, visibility, hidden rows/columns, merged ranges, Tables, defined names, formula/cache metadata and the complete `raw_cell_inventory.jsonl`. The inventory preserves non-empty cell values, formula expressions, available cached values, unit text, Sheet/Cell coordinates and source SHA, including cells outside candidate measurement regions.
+2. **Table/Region Detection.** Review every `data_region_candidate`, alternative header-row candidate and `header_hierarchy_candidate`. These are proposals only. Do not select the first visible Sheet, first region, first non-empty row or highest-scoring header. For unresolved or competing layouts report `AMBIGUOUS_STRUCTURE`; for one candidate awaiting researcher selection report `NEEDS_MAPPING`.
+3. **Scientific Semantic Mapping.** Create a persistent `mapping_config.json` from `mapping_template.json`. Specify exact Sheet and Range, header rows, data start row, mapped columns, raw units, sample, conditions, replicate column/kind/definition, X/Y/time/cycle/channel axes, formula policy and missing-value policy. Record explicit user confirmation with `mapping_status: "confirmed"` plus `confirmation.confirmed_by`, ISO-8601 `confirmation.confirmed_at`, and `confirmation_method: "explicit_user_review"`. The parser blocks draft/proposed mappings and source-hash mismatches.
+4. **Scientific Analysis.** Only after confirmed mapping, run the numeric analysis and review the QC report. Independent replicate n requires an explicit independence declaration and definition. Use `da-excel workflow` to run parse, Dataset/Observation generation, QC, the existing general descriptive-statistics operation and Evidence Package creation in one traceable output tree.
+
+AI suggestions may be added to the separate `ai_suggestions` list. Each proposal must say `origin: "ai"`, `status: "unconfirmed"`, and retain source evidence. The Reader never copies suggestions into operational column mappings or Dataset metadata. The user must review and manually promote selected choices into the confirmed mapping fields.
+
+Machine-readable stage states and distinct coverage fields are mandatory:
+- Workbook structure reading: Sheets read / Sheets found.
+- Region identification: report candidate count; true recall remains `NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS` without labelled reference workbooks.
+- Semantic mapping completion: confirmed regions / regions supplied in the mapping config; this is not a claim that every true region in the workbook has been discovered.
+- Scientific analysis completion: analysed regions / confirmed mapped regions.
+
+Use `NEEDS_MAPPING`, `AMBIGUOUS_STRUCTURE` or `UNSUPPORTED_FORMAT` when the corresponding conditions apply. Never drop unresolved content, invent scientific semantics, or silently degrade an unsupported workbook into a plain-text summary.
 
 ### Excel semantic and formula safeguards
 
-- Never infer sample identity, conditions, units, replicate independence, physical variable meanings, or causal relationships from filenames, worksheet names, cell labels or numeric ranges.
+- Never infer sample identity, conditions, units, replicate independence, variable meanings or causal relationships from filenames, worksheet names, labels or numeric ranges.
 - Preserve source labels and user-confirmed normalized labels side by side.
-- Header/region/parenthetical-unit candidates are not semantic confirmation.
-- Formula text and cached values are recorded separately. Excel formulas, VBA macros and external links are not executed; calculation settings do not trigger recalculation. A missing cache is not an observed numeric value. Cached-only formula values remain flagged as unverified/stale.
+- Formula text and cached values are stored separately. No formula execution, recalculation, VBA execution or external-link following. A missing cache is not a measured numeric result; cached-only values remain unverified.
 - Blank merged metadata is forward-filled only when the mapping explicitly lists that Sample/Condition/Grouping column. Measurement columns are never silently filled.
-- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing, interpolation or unit conversion is performed by the Excel reader.
-- Parsing status, QC status and analysis eligibility remain separate. A successful file read is not proof of scientific validity.
+- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing, interpolation or unit conversion.
+- Parsing status, QC status and analysis eligibility remain separate. A successful file read is not proof of correct region recognition, semantic mapping or scientific validity.
 
 ## 6. Deterministic data analysis
 
