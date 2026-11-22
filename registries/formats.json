@@ -41,7 +41,7 @@
       ],
       "adapter_status": "implemented_workbook_reading_only",
       "validation": "synthetic-tests-authored-not-executed",
-      "notes": "XLSX and non-macro-reading XLSM only. This entry does not mean general Excel scientific understanding is supported. Current synthetic test fixtures are authored but not executed; no local real-workbook, sample or vendor validation is claimed.",
+      "notes": "XLSX and non-macro-reading XLSM only. This entry does not mean general Excel scientific understanding is supported. Current synthetic test fixtures are authored but not executed; no local real-workbook, sample or vendor validation is claimed. Workbook packages containing charts, drawings/media, pivots, Excel comments/threaded comments, slicers, data-model/connections/query tables, embedded objects or controls are flagged UNSUPPORTED_FORMAT; ordinary cell inventory is retained where readable and parsing is blocked.",
       "capability_stages": {
         "workbook_reading": "implemented_bounded_xlsx_xlsm",
         "table_region_detection": "heuristic_candidates_only",
@@ -54,7 +54,8 @@
         "multi_sheet_workbook": "all_sheet_structure_and_cell_inventory; cross_sheet_semantics_not_inferred",
         "multi_level_headers": "alternative_header_hierarchy_candidates; explicit_header_rows_required",
         "multiple_regions": "heuristic_candidate_splitting; each region requires review",
-        "experimental_notes": "raw_cell_inventory_preserves_notes; note semantics are not automatically interpreted"
+        "experimental_notes": "raw_cell_inventory_preserves_notes; note semantics are not automatically interpreted",
+        "unsupported_ooxml_objects": "charts_drawings_media_pivots_comments_slicers_data_model_queries_embedded_objects_controls: inspect records components and returns UNSUPPORTED_FORMAT; scientific parse is blocked"
       }
     },
     {
