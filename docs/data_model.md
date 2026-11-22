@@ -32,3 +32,13 @@ The model keeps file custody separate from scientific entities. A physical file 
 - `schemas/decision.schema.json`
 
 Schema validation is structural validation only; it is not scientific validation.
+
+
+## Artifact storage modes
+
+New Artifact records declare one of two storage modes:
+
+- \`local_copy\`: received bytes are copied immutably below \`data/original_received/\`; \`stored_relative_path\` is relative to the Data_analysis project root and \`received_relative_path\` records the intake-relative name.
+- \`external_managed_reference\`: original bytes remain in the upstream managed store. \`external_reference.storage_root\` is the explicitly configured root and \`external_reference.relative_path\` is relative to that root. No Data_analysis stored path is declared.
+
+The common Artifact reader is \`data_analysis.artifact_store.resolve_artifact_path(project_root, artifact_id)\`. It revalidates size and SHA-256 before returning a path usable by existing Readers. \`open_artifact\` offers a read-only verified stream. Legacy registry rows continue to resolve from their historical \`stored_relative_path\` or \`relative_path\`; no rewrite is needed.

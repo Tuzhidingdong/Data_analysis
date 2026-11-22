@@ -8,7 +8,7 @@ This repository defines a reusable, script-first scientific data ingestion and a
 2. Do not spend LLM tokens reading large numeric files, arrays, spectra, trajectories, image pixels or repetitive logs when a reader or script can extract them.
 3. Before choosing a reader, inspect registries/formats.json and registries/readers.json. Prefer an installed, registered, validated reader. Use optional tools only when required; do not install a broad toolchain automatically.
 4. Never guess binary layouts, instrument variants, units, axes, sample identities, calibration, replicate independence or experimental conditions. Use explicit unresolved/ambiguous states.
-5. Preserve every supplied file byte-for-byte in an immutable original_received area. Never overwrite, rename, normalize or resave a source artifact.
+5. Preserve directly supplied files byte-for-byte in an immutable original_received area. Never overwrite, rename, normalize or resave a source artifact. For an explicit Data_manager Handoff v1.0.0, preserve upstream bytes in place and register only a read-only external reference after path, size and SHA-256 verification; never copy or mutate managed originals.
 6. All parsed, converted, cleaned, fitted, filtered and plotted products are new derived artifacts. Record parent IDs, method, parameters, reader/software versions, timestamp, hashes and limitations.
 7. A successful parse does not imply acceptable quality, analysis eligibility, scientific validity or manuscript inclusion.
 8. Never delete or silently exclude bad, failed, duplicated, suspicious, outlier or unused data. Exclusion requires an author decision or a pre-approved documented study rule.

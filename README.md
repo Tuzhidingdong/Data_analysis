@@ -63,6 +63,8 @@ The core currently uses Python's standard library; optional readers are not inst
 ```bash
 python -m pip install -e ".[dev]"
 da-register --project-root ./research_project --input ./incoming --source-class instrument_export
+# Or register read-only references to Data_manager-managed files:
+da-import-managed --project-root ./research_project --handoff ./analysis_handoff.json --storage-root /path/to/managed-storage
 da-inventory --root ./research_project/data/original_received --output ./research_project/metadata/inventory.jsonl
 da-tabular --input ./research_project/data/original_received/example.csv --output-dir ./research_project/data/derived/example
 da-evidence --dataset-json ./research_project/data/derived/example/dataset.json --question "Compare conditions" --output ./research_project/results/evidence.json
@@ -81,6 +83,8 @@ pytest
 ```
 
 Equivalent module entry points are available with python -m data_analysis.register, data_analysis.inventory and data_analysis.tabular.
+
+For managed Artifacts, use `data_analysis.artifact_store.resolve_artifact_path(project_root, artifact_id)` to resolve and re-hash a source before passing the returned path to an existing Reader. Stream-oriented consumers can use `open_artifact(project_root, artifact_id)`. Managed files are not copied into Data_analysis storage.
 
 ## Project workspace layout
 

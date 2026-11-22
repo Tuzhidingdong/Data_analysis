@@ -38,7 +38,7 @@ A registry entry may be planned or candidate only. Do not claim an adapter is im
 
 1. Confirm the active project root and task scope. Do not scan unrelated directories.
 2. Inventory recursively and compute SHA-256 in bounded memory. Do not follow symlinks by default.
-3. Preserve all supplied files in original_received. Keep the original relative path, filename, size, receipt context, hash, file family and sidecar relationships.
+3. Preserve directly supplied files in original_received. Keep the original relative path, filename, size, receipt context, hash, file family and sidecar relationships. For an explicit Data_manager Handoff v1.0.0, register managed files as read-only external references rather than copying them; verify size and SHA-256 at import and again through the Artifact reader.
 4. Use source class separately from custody class. A previously processed author file is still original_as_received by this Skill.
 5. Record exact duplicates by hash, but retain every source location and record. Same filename or similar numeric values are not proof of duplication.
 6. Never modify source files. Write parser outputs and every later transformation into derived.
@@ -158,3 +158,6 @@ Do not force a manuscript draft or full project report when the user asked for o
 ## 10. Optional deep inspection
 
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
+
+
+For Data_manager-managed sources, use \`da-import-managed\` only when the user supplies the Handoff and explicitly configured storage root. Do not modify upstream files. Resolve the Artifact with \`data_analysis.artifact_store.resolve_artifact_path\` before passing it to an existing Reader; missing or hash-mismatched sources must be blocked. Direct user-supplied files and folders continue through \`da-register\`.
