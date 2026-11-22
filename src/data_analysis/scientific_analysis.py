@@ -1337,7 +1337,7 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
                 f"{sample.get('elapsed_time_in_time_order_scale')} {sample.get('time_order_unit') or 'unscaled'}"
             )
             fields = [
-                sample.get("sample_id"), sample.get("sample_name") or "—",
+                sample.get("sample_id"), sample.get("sample_name") or sample.get("sample_name_values") or "—",
                 sample.get("n_observations"), sample.get("n_distinct_timepoints"),
                 elapsed_label, sample.get("first_outcome_mean"), sample.get("last_outcome_mean"),
                 sample.get("endpoint_change"), sample.get("average_change_per_minute"),
