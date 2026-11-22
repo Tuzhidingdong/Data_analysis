@@ -607,6 +607,7 @@ def _explore(
     from .sample_time_series import build_sample_time_series
     sample_time_series = build_sample_time_series(
         rows, roles, design, plan, output, plot_root, counter,
+        plot_font_support=plot_font_support,
     )
     figures.extend(sample_time_series.get("figures", []))
     image_paths.extend(sample_time_series.get("image_paths", []))
