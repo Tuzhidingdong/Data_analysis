@@ -74,7 +74,8 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -168,13 +169,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -239,7 +242,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": "string",
@@ -251,7 +255,8 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -323,7 +328,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -369,7 +375,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": "string",
@@ -381,7 +388,8 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -426,7 +434,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -485,7 +494,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": "string",
@@ -534,14 +544,16 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "dataset_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -592,7 +604,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": "string",
@@ -633,14 +646,16 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "dataset_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -693,7 +708,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "operation_id": {
             "type": "string",
@@ -741,14 +757,16 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "dataset_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "source_hashes": {
             "type": "array",
@@ -870,20 +888,23 @@
               "null"
             ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "dataset_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "analysis_run_id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "analysis_parameters": {
             "type": [
