@@ -800,7 +800,8 @@
           "source_hashes",
           "analysis_parameters",
           "warnings",
-          "limitations"
+          "limitations",
+          "source_sha256"
         ],
         "properties": {
           "cross_modal_evidence_id": {
