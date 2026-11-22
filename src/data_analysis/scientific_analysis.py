@@ -1308,12 +1308,20 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         lines.append(f"- {item['factor']}={item['level']}: n={item['n_observations']}; mean={item['mean']}; SD={item['sample_std']}.")
     for item in summary.get("group_balance", []):
         lines.append(f"- {item['factor']} group counts: {item['level_counts']}.")
-    for analysis in summary.get("sample_time_series", {}).get("analyses", []):
+    sample_time_series = summary.get("sample_time_series", {})
+    if not sample_time_series.get("analyses"):
+        lines.append(
+            f"- Sample/time-series stage: {sample_time_series.get('status')}; "
+            f"{sample_time_series.get('note', 'No sample-linked time analysis was generated.')}"
+        )
+    for analysis in sample_time_series.get("analyses", []):
         lines.extend([
             "", f"### Sample trajectories: {analysis.get('outcome')} over {analysis.get('time_variable')}", "",
             f"- Sample identity: {analysis.get('sample_identity_variable')}; display name: {analysis.get('sample_name_variable')}.",
             f"- Time normalization: {analysis.get('time_normalization', {}).get('status')}; canonical unit: {analysis.get('time_normalization', {}).get('canonical_unit')}.",
             f"- Samples analysed: {analysis.get('sample_count')}; samples with multiple time points: {analysis.get('samples_with_multiple_timepoints')}.",
+            f"- Rows missing sample IDs: {analysis.get('rows_missing_sample_id')}; rows missing sample names: {analysis.get('rows_missing_sample_name')}.",
+            "- The sample table reports no endpoint change or rate for samples with only one time point.",
             "- See the sample observations, sample summary, adjacent-interval and condition-level summary CSV files listed in sample_time_series_summary.json.",
             "- Endpoint changes and fitted linear slopes describe the measured outcome over the observed time window; they are not chemical reaction rates or kinetic constants.",
             "",
@@ -1324,6 +1332,8 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         for sample in sample_rows[:100]:
             elapsed_value = sample.get("elapsed_time_minutes")
             elapsed_label = f"{elapsed_value} min" if elapsed_value is not None else (
+                "not estimable (one time point)"
+                if sample.get("n_distinct_timepoints", 0) < 2 else
                 f"{sample.get('elapsed_time_in_time_order_scale')} {sample.get('time_order_unit') or 'unscaled'}"
             )
             fields = [
