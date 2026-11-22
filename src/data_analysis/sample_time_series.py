@@ -721,16 +721,19 @@ def build_sample_time_series(
                 group_plot_x = lambda value: value
                 group_x_label = f"{time_name} (unit not declared)"
             for factor, factor_key in condition_plot_groups:
-                condition_points: dict[tuple[str, float], list[float]] = defaultdict(list)
-                for point in eligible_point_records:
-                    level = point.get(factor_key, "")
-                    if level and level not in {"__MISSING__", "__VARIES_WITHIN_SAMPLE__"}:
-                        condition_points[(str(level), float(point["time_value"]))].append(float(point["outcome_mean"]))
+                # Select eligible longitudinal samples independently for each factor.
+                # Filtering after aggregation would either reference an unbound variable
+                # on the first pass or reuse the previous factor's eligible records.
                 eligible_point_records = [
                     point for point in point_records
                     if point["sample_id"] in longitudinal_sample_ids
                     and point.get(factor_key, "") not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
                 ]
+                condition_points: dict[tuple[str, float], list[float]] = defaultdict(list)
+                for point in eligible_point_records:
+                    level = point.get(factor_key, "")
+                    if level and level not in {"__MISSING__", "__VARIES_WITHIN_SAMPLE__"}:
+                        condition_points[(str(level), float(point["time_value"]))].append(float(point["outcome_mean"]))
                 condition_records: list[dict[str, Any]] = []
                 for (level, time_value), values in sorted(condition_points.items(), key=lambda item: (item[0][0], item[0][1])):
                     condition_records.append({
