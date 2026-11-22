@@ -14,7 +14,7 @@ The complete, authoritative production Schema is:
 
 This JSON file is the sole production contract definition. Do not copy it into a second editable Schema, narrow its properties, or construct a Paper_plan-only substitute. Pin or record the Schema SHA-256 when implementing the consumer.
 
-- Schema SHA-256: \`c80c1bcd14564f5389dbe377d96aaa22d17c660a790aa328f45ec3c28bd71fd2\`
+- Schema SHA-256: \`e0cbca0c4d43848deea4530c9322f17eb8761b6b959cd2777b3fd3e241d442bc\`
 - Schema contract: JSON Schema Draft 2020-12
 - Exchange metadata is optional for legacy packages. New Data_analysis exports always contain the three contract identity fields above.
 
