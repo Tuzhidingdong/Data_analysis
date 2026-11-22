@@ -229,6 +229,39 @@ def test_inspect_emits_draft_mapping_template_not_an_approved_mapping(tmp_path: 
     assert all(item["column_mappings"] == {} for item in template["regions"])
 
 
+def test_ai_preview_is_bounded_and_retains_source_coordinates_and_formula_cache_fields(tmp_path: Path):
+    source = _make_workbook(
+        tmp_path / "bounded-preview.xlsx",
+        formula_in_measurement=True,
+    )
+    inspection_dir = tmp_path / "bounded-preview-inspection"
+    inspect_to_directory(source, inspection_dir)
+    inspection = json.loads(
+        (inspection_dir / "workbook_inspection.json").read_text(encoding="utf-8")
+    )
+    mapping_template = json.loads(
+        (inspection_dir / "mapping_template.json").read_text(encoding="utf-8")
+    )
+    region = inspection["sheets"][0]["data_region_candidates"][0]
+    preview = region["data_preview"]
+    assert preview["proposal_only"] is True
+    assert len(preview["rows"]) <= 8
+    assert all(len(row["cells"]) <= 12 for row in preview["rows"])
+    preview_cells = {
+        item["cell"]: item
+        for row in preview["rows"]
+        for item in row["cells"]
+    }
+    assert preview_cells["E6"]["raw_value"] == "=1+0.5"
+    assert preview_cells["E6"]["formula"] == "=1+0.5"
+    assert preview_cells["E6"]["cached_value_available"] is False
+    assert "E6" in {
+        item["cell"]
+        for row in mapping_template["regions"][0]["data_preview"]["rows"]
+        for item in row["cells"]
+    }
+
+
 def test_inspection_exports_raw_cells_outside_regions_formula_text_and_unit_text(tmp_path: Path):
     source = _make_workbook(tmp_path / "raw-inventory.xlsx")
     output = tmp_path / "inventory"
