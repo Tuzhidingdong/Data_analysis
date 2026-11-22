@@ -532,7 +532,7 @@ def test_report_provenance_schema_models_actual_nullable_fields(tmp_path: Path):
         assert item["analysis_parameters"] is None or isinstance(item["analysis_parameters"], dict)
         assert item["warnings"] is None
         assert item["limitations"] is None
-        assert item["source_artifact_ids"] == []
+        assert item["source_artifact_ids"] is None
 
 
 def test_generated_dataset_id_is_nonempty_and_not_synthesized(tmp_path: Path):
