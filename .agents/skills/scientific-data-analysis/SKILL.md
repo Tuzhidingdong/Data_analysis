@@ -106,7 +106,7 @@ Machine-readable stage states and distinct coverage fields are mandatory:
 - Semantic mapping completion: confirmed regions / regions supplied in the mapping config; this is not a claim that every true region in the workbook has been discovered.
 - Scientific analysis completion: analysed regions / confirmed mapped regions.
 
-Use `NEEDS_MAPPING`, `AMBIGUOUS_STRUCTURE` or `UNSUPPORTED_FORMAT` when the corresponding conditions apply. Never drop unresolved content, invent scientific semantics, or silently degrade an unsupported workbook into a plain-text summary.
+Use `NEEDS_MAPPING`, `AMBIGUOUS_STRUCTURE` or `UNSUPPORTED_FORMAT` when the corresponding conditions apply. OOXML charts/drawings/media, pivots, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls are not interpreted; when detected, inspect marks `UNSUPPORTED_FORMAT`, preserves ordinary cell inventory where possible and blocks scientific parsing. Never drop unresolved content, invent scientific semantics, or silently degrade an unsupported workbook into a plain-text summary.
 
 ### Excel semantic and formula safeguards
 
