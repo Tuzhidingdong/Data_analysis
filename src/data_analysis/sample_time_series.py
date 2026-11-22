@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 _NUMBER_UNIT = re.compile(
-    r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-zµμ]+)?\s*$"
+    r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-zµμ\u4e00-\u9fff]+)?\s*$"
 )
 
 # Exact, dimensionally unambiguous time units. "m" is deliberately excluded.
@@ -29,6 +29,9 @@ _TIME_UNITS_SECONDS = {
     "min": 60.0, "mins": 60.0, "minute": 60.0, "minutes": 60.0,
     "h": 3600.0, "hr": 3600.0, "hrs": 3600.0, "hour": 3600.0, "hours": 3600.0,
     "d": 86400.0, "day": 86400.0, "days": 86400.0,
+    "week": 604800.0, "weeks": 604800.0, "wk": 604800.0, "wks": 604800.0,
+    "秒": 1.0, "秒钟": 1.0, "分钟": 60.0,
+    "小时": 3600.0, "天": 86400.0, "日": 86400.0,
 }
 
 
@@ -360,6 +363,7 @@ def build_sample_time_series(
         by_row = {item["source_row"]: item for item in normalized}
 
         for outcome in plan.get("response_variables", []):
+            analysis_file_start = len(all_file_paths)
             observation_records: list[dict[str, Any]] = []
             selected: list[dict[str, Any]] = []
             sample_names: dict[str, set[str]] = defaultdict(set)
@@ -752,7 +756,7 @@ def build_sample_time_series(
                 "sample_figure_status": sample_figure_status,
                 "files": [
                     {"path": str(path.relative_to(output)), "sha256": _sha256(path)}
-                    for path in all_file_paths if path.is_file()
+                    for path in all_file_paths[analysis_file_start:] if path.is_file()
                 ],
                 "notes": [
                     "n_samples counts distinct declared sample identifiers; it is not an independent-replicate count.",
