@@ -23,6 +23,51 @@ def _sha256_file(path: Path) -> str:
             digest.update(block)
     return digest.hexdigest()
 
+
+def _analysis_parameters(report: dict[str, Any]) -> dict[str, Any] | None:
+    for key in ("analysis_parameters", "parameters", "configuration"):
+        value = report.get(key)
+        if isinstance(value, dict):
+            return value
+    parameter_keys = (
+        "energy_column", "mu_column", "input_energy_unit", "analysis_energy_unit",
+        "edge_energy_eV", "edge_energy_method", "edge_search_range_eV",
+        "pre_edge_range_eV", "post_edge_range_eV", "initial_guess", "circuit",
+        "weighting",
+    )
+    selected = {key: report[key] for key in parameter_keys if key in report}
+    return selected or None
+
+
+def _standard_provenance(
+    report: dict[str, Any],
+    path: Path,
+    *,
+    source_hashes: list[str] | None = None,
+) -> dict[str, Any]:
+    source_sha256 = report.get("source_sha256")
+    if source_hashes is None:
+        supplied_hashes = report.get("source_hashes")
+        if isinstance(supplied_hashes, list):
+            source_hashes = supplied_hashes
+        elif isinstance(source_sha256, str):
+            source_hashes = [source_sha256]
+        else:
+            source_hashes = []
+    return {
+        "source_artifact_ids": report.get("source_artifact_ids", []),
+        "dataset_id": report.get("dataset_id"),
+        "analysis_run_id": report.get("analysis_run_id"),
+        "operation_id": report.get("operation_id"),
+        "source_sha256": source_sha256,
+        "source_hashes": sorted(set(x for x in source_hashes if isinstance(x, str))),
+        "summary_sha256": _sha256_file(path),
+        "analysis_parameters": _analysis_parameters(report),
+        "warnings": report.get("warnings"),
+        "limitations": report.get("limitations"),
+    }
+
+
 def _load_summary(path: Path) -> dict[str, Any]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("columns"), list):
@@ -96,6 +141,7 @@ def _load_battery_evidence(path: Path, max_cycles: int = 40) -> dict[str, Any]:
             "Capacity retention uses the first complete cycle as denominator; verify that this is the intended baseline for the study.",
             "This summary does not establish cell-to-cell reproducibility or independent replicate count.",
         ],
+        **_standard_provenance(report, path),
     }
 
 def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, Any]:
@@ -143,6 +189,7 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
             "Independent replicate summaries appear only when the analysis report records an explicit independent-replicate declaration.",
             "Raw observations are not included in this evidence package.",
         ],
+        **_standard_provenance(report, path),
     }
 
 def _load_xrd_evidence(path: Path, max_peaks: int = 80) -> dict[str, Any]:
@@ -171,6 +218,7 @@ def _load_xrd_evidence(path: Path, max_peaks: int = 80) -> dict[str, Any]:
             "No phase identification or Rietveld refinement is implied.",
             "d-spacing is included only when the analysis explicitly declared a 2theta axis and wavelength.",
         ],
+        **_standard_provenance(report, path),
     }
 
 def _load_xanes_evidence(path: Path) -> dict[str, Any]:
@@ -203,6 +251,7 @@ def _load_xanes_evidence(path: Path) -> dict[str, Any]:
             "Derivative-maximum edge estimates can be noise-sensitive because no smoothing is applied.",
             "Compare spectra only after checking energy calibration and consistent analysis windows.",
         ],
+        **_standard_provenance(report, path),
     }
 
 def _load_eis_evidence(path: Path) -> dict[str, Any]:
@@ -223,6 +272,7 @@ def _load_eis_evidence(path: Path) -> dict[str, Any]:
             "phase_degree_range": report.get("phase_degree_range"),
             "modulus_ohm_range": report.get("modulus_ohm_range"),
             "warnings": report.get("warnings", []),
+            **_standard_provenance(report, path),
         }
     if operation == "eis.equivalent_circuit_fit":
         required = {"analysis_run_id", "source_sha256", "circuit", "fitted_parameters", "rmse_complex_ohm"}
@@ -236,6 +286,7 @@ def _load_eis_evidence(path: Path) -> dict[str, Any]:
             "parameter_standard_errors_approximate": report.get("parameter_standard_errors_approximate"),
             "weighting": report.get("weighting"), "success": report.get("success"),
             "rmse_complex_ohm": report["rmse_complex_ohm"], "warnings": report.get("warnings", []),
+            **_standard_provenance(report, path),
         }
     raise ValueError(f"unsupported EIS report operation: {operation!r}")
 
@@ -268,6 +319,7 @@ def _load_cross_modal_evidence(path: Path, max_groups: int = 60) -> dict[str, An
         "groups": selected,
         "link_policy": report.get("link_policy", []),
         "interpretation_prompt_guidance": report.get("interpretation_prompt_guidance", []),
+        **_standard_provenance(report, path, source_hashes=source_hashes),
     }
 
 def build_evidence_package(
@@ -333,6 +385,7 @@ def build_evidence_package(
                 "Column summaries are parser screening statistics, not scientific QC or hypothesis tests.",
                 "Raw rows and large numerical arrays are intentionally omitted from this evidence package.",
             ],
+            **_standard_provenance(summary, path),
         })
 
     for supplied in battery_reports:
@@ -356,6 +409,9 @@ def build_evidence_package(
 
     identity = {
         "schema_version": "1.0.0",
+        "contract_id": "scientific-evidence-export",
+        "contract_version": "1.0.0",
+        "source_system": "Data_analysis",
         "question": question,
         "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports] + [source_hash for item in compact_cross_modal_reports for source_hash in item["source_hashes"]]),
         "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports] + [item["summary_sha256"] for item in compact_cross_modal_reports]),
@@ -374,6 +430,9 @@ def build_evidence_package(
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {
         "schema_version": "1.0.0",
+        "contract_id": "scientific-evidence-export",
+        "contract_version": "1.0.0",
+        "source_system": "Data_analysis",
         "evidence_package_id": package_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "question": question,

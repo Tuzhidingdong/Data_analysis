@@ -59,7 +59,10 @@
         ],
         "properties": {
           "dataset_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_artifact_ids": {
             "type": "array",
@@ -150,6 +153,40 @@
             "items": {
               "type": "string"
             }
+          },
+          "analysis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -183,10 +220,16 @@
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operation_id": {
-            "const": "battery.cycle_metrics"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_artifact_ids": {
             "type": "array",
@@ -248,10 +291,32 @@
             }
           },
           "limitations": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "additionalProperties": true
@@ -275,10 +340,16 @@
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operation_id": {
-            "const": "statistics.descriptive"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_artifact_ids": {
             "type": "array",
@@ -320,6 +391,34 @@
             "items": {
               "type": "string"
             }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -347,10 +446,16 @@
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operation_id": {
-            "const": "xrd.profile"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_sha256": {
             "type": "string",
@@ -385,6 +490,40 @@
             "items": {
               "type": "string"
             }
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -404,10 +543,16 @@
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operation_id": {
-            "const": "xas.xanes_normalization"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_sha256": {
             "type": "string",
@@ -434,6 +579,40 @@
             "items": {
               "type": "string"
             }
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -455,12 +634,15 @@
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "operation_id": {
-            "enum": [
-              "eis.screening_metrics",
-              "eis.equivalent_circuit_fit"
+            "type": [
+              "string",
+              "null"
             ]
           },
           "source_sha256": {
@@ -495,6 +677,40 @@
             "items": {
               "type": "string"
             }
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": true
@@ -524,7 +740,10 @@
             "type": "string"
           },
           "operation_id": {
-            "const": "evidence.cross_modal_link"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "study_id": {
             "type": "string"
@@ -578,10 +797,68 @@
             "items": {
               "type": "string"
             }
+          },
+          "source_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "analysis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
           }
         },
         "additionalProperties": true
       }
+    },
+    "contract_id": {
+      "const": "scientific-evidence-export"
+    },
+    "contract_version": {
+      "const": "1.0.0"
+    },
+    "source_system": {
+      "const": "Data_analysis"
     }
   },
   "additionalProperties": true,

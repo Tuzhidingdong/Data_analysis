@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import jsonschema
 
 from data_analysis.evidence import build_evidence_package
 
@@ -66,7 +67,8 @@ def test_evidence_package_id_changes_when_summary_content_changes(tmp_path: Path
 
 def _battery_report(path: Path):
     path.write_text(json.dumps({
-        "analysis_run_id": "BA-ABC",
+        "analysis_run_id": "BA-ABC", "source_artifact_ids": ["ART-BAT"], "dataset_id": "DS-BAT",
+        "configuration": {"capacity_unit": "mAh"},
         "operation_id": "battery.cycle_metrics",
         "source_sha256": "d" * 64,
         "cycle_count": 3,
@@ -113,7 +115,8 @@ def test_battery_evidence_sampling_is_bounded(tmp_path: Path):
 
 def _statistics_report(path: Path):
     path.write_text(json.dumps({
-        "analysis_run_id": "ST-ABC",
+        "analysis_run_id": "ST-ABC", "source_artifact_ids": ["ART-STAT"], "dataset_id": "DS-STAT",
+        "configuration": {"replicate_kind": "independent"},
         "operation_id": "statistics.descriptive",
         "source_sha256": "e" * 64,
         "input_row_count": 6,
@@ -163,6 +166,7 @@ def _xrd_report(path: Path):
     path.write_text(json.dumps({
         "analysis_run_id": "XRD-ABC", "operation_id": "xrd.profile",
         "source_sha256": "f" * 64, "point_count": 1000, "peak_count": 3,
+        "source_artifact_ids": ["ART-XRD"], "dataset_id": "DS-XRD",
         "configuration": {"x_axis_kind": "two_theta", "wavelength_angstrom": 1.5406},
         "peaks": [
             {"x_position": 10.0, "x_axis_kind": "two_theta", "intensity": 5.0, "d_spacing_angstrom": 8.8},
@@ -176,6 +180,7 @@ def _xanes_report(path: Path):
     path.write_text(json.dumps({
         "analysis_run_id": "XAS-ABC", "operation_id": "xas.xanes_normalization",
         "source_sha256": "9" * 64, "point_count": 1000,
+        "source_artifact_ids": ["ART-XANES"], "dataset_id": "DS-XANES",
         "edge_energy_eV": 9659.5, "edge_energy_method": "maximum_central_first_derivative_in_user_window",
         "edge_search_range_eV": [9640, 9670], "edge_step": 2.5,
         "pre_edge_range_eV": [9600, 9630], "post_edge_range_eV": [9700, 9740],
@@ -208,7 +213,8 @@ def test_xrd_evidence_peak_sampling_is_bounded(tmp_path: Path):
 def _eis_report(path: Path):
     path.write_text(json.dumps({
         "analysis_run_id": "EIS-ABC", "operation_id": "eis.screening_metrics",
-        "source_sha256": "a" * 64, "point_count": 20,
+        "source_sha256": "a" * 64, "source_artifact_ids": ["ART-EIS"], "dataset_id": "DS-EIS",
+        "configuration": {"fixture_parameter": 20}, "point_count": 20,
         "frequency_min_hz": 0.1, "frequency_max_hz": 100000,
         "high_frequency_point": {"frequency_hz": 100000, "z_real_ohm": 4.0, "z_imag_ohm": -0.1},
         "low_frequency_point": {"frequency_hz": 0.1, "z_real_ohm": 20.0, "z_imag_ohm": -1.0},
@@ -269,3 +275,52 @@ def test_cross_modal_evidence_group_sampling_is_bounded(tmp_path: Path):
     assert len(compact["groups"]) == 60
     assert compact["omitted_group_count"] == 140
     assert all(item["cross_modal_match"] for item in compact["groups"])
+
+
+def test_evidence_exchange_contract_and_uniform_report_provenance(tmp_path: Path):
+    dataset = tmp_path / "dataset.json"
+    _summary(dataset, "DS-ALL", "1" * 64)
+    battery = tmp_path / "battery.json"
+    _battery_report(battery)
+    statistics = tmp_path / "statistics.json"
+    _statistics_report(statistics)
+    xrd = tmp_path / "xrd.json"
+    _xrd_report(xrd)
+    xanes = tmp_path / "xanes.json"
+    _xanes_report(xanes)
+    eis = tmp_path / "eis.json"
+    _eis_report(eis)
+    cross = tmp_path / "cross.json"
+    _cross_modal_report(cross)
+    package = build_evidence_package(
+        [dataset], battery_reports=[battery], statistics_reports=[statistics],
+        xrd_reports=[xrd], xanes_reports=[xanes], eis_reports=[eis],
+        cross_modal_reports=[cross], question="Synthetic provenance contract check",
+    )
+    assert package["contract_id"] == "scientific-evidence-export"
+    assert package["contract_version"] == "1.0.0"
+    assert package["source_system"] == "Data_analysis"
+    for section in ("datasets", "battery_reports", "statistics_reports", "xrd_reports",
+                    "xanes_reports", "eis_reports", "cross_modal_reports"):
+        item = package[section][0]
+        for field in ("source_artifact_ids", "dataset_id", "analysis_run_id", "operation_id",
+                      "source_sha256", "source_hashes", "summary_sha256",
+                      "analysis_parameters", "warnings", "limitations"):
+            assert field in item
+        assert item["summary_sha256"]
+    assert package["xrd_reports"][0]["source_artifact_ids"] == ["ART-XRD"]
+    assert package["xrd_reports"][0]["analysis_parameters"]["wavelength_angstrom"] == 1.5406
+    assert package["cross_modal_reports"][0]["analysis_run_id"] is None
+    schema = json.loads((Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(package)
+
+
+def test_legacy_evidence_package_without_exchange_fields_remains_valid(tmp_path: Path):
+    summary = tmp_path / "dataset.json"
+    _summary(summary, "DS-LEGACY", "2" * 64)
+    package = build_evidence_package([summary])
+    package.pop("contract_id")
+    package.pop("contract_version")
+    package.pop("source_system")
+    schema = json.loads((Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(package)
