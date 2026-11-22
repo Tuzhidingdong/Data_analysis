@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from data_analysis.scientific_analysis import run_scientific_analysis
+from data_analysis.scientific_analysis import _figure_annotation_state, run_scientific_analysis
 
 
 ROOT = Path(__file__).parents[1]
@@ -164,11 +164,15 @@ def test_p1_generates_condition_plots_time_series_and_traceable_evidence(tmp_pat
         assert image.is_file() and data.is_file()
         assert hashlib.sha256(image.read_bytes()).hexdigest() == figure["image_sha256"]
         assert hashlib.sha256(data.read_bytes()).hexdigest() == figure["plot_data_sha256"]
+        if figure["figure_type"] in {"strip_box", "scatter"}:
+            with data.open("r", encoding="utf-8", newline="") as stream:
+                assert "facet" not in next(csv.reader(stream))
         assert figure["analysis_run_id"] == result["analysis_run_id"]
     analysis_run = json.loads((output / "analysis_run.json").read_text(encoding="utf-8"))
     assert analysis_run["input_artifact_ids"] == ["ART-SYNTHETIC-001"]
     assert analysis_run["input_dataset_ids"] == ["DATASET-SYNTHETIC-001"]
     assert analysis_run["output_hashes"]["figures/plot_manifest.json"]
+    assert all("\\\\" not in key for key in analysis_run["output_hashes"])
     package = json.loads((output / "evidence_package.json").read_text(encoding="utf-8"))
     assert package["contract_id"] == "scientific-evidence-export"
     assert package["contract_version"] == "1.0.0"
@@ -682,3 +686,57 @@ def test_p3_observational_no_covariate_overlap_is_not_identifiable(tmp_path: Pat
     causal = json.loads((output / "causal_report.json").read_text(encoding="utf-8"))
     assert causal["status"] == "NOT_IDENTIFIABLE"
     assert "no empirical overlap" in causal["warnings"][0]
+
+
+
+def test_figure_annotation_adapter_uses_explicit_manifest_flag_and_requires_per_figure_qc(tmp_path: Path, monkeypatch):
+    import subprocess
+
+    skill = tmp_path / "existing-skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("# Existing Skill", encoding="utf-8")
+    manifest = tmp_path / "plot_manifest.json"
+    manifest.write_text(json.dumps({
+        "figures": [{"figure_id": "FIG-001", "status": "GENERATED"}]
+    }), encoding="utf-8")
+    captured = {}
+
+    def fake_run(argv, **kwargs):
+        captured["argv"] = argv
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["figures"][0]["qc_status"] = "PASS"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
+
+    monkeypatch.setattr("data_analysis.scientific_analysis.subprocess.run", fake_run)
+    state = _figure_annotation_state(str(skill), "wrapper --safe", manifest)
+    assert state["status"] == "QC_PASS"
+    assert state["per_figure_qc_verified"] is True
+    assert captured["argv"][-2] == "--manifest"
+    assert Path(captured["argv"][-1]) == manifest.resolve()
+
+
+def test_figure_annotation_adapter_does_not_accept_partial_qc(tmp_path: Path, monkeypatch):
+    import subprocess
+
+    skill = tmp_path / "existing-skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("# Existing Skill", encoding="utf-8")
+    manifest = tmp_path / "plot_manifest.json"
+    manifest.write_text(json.dumps({
+        "figures": [
+            {"figure_id": "FIG-001", "status": "GENERATED"},
+            {"figure_id": "FIG-002", "status": "GENERATED"},
+        ]
+    }), encoding="utf-8")
+
+    def fake_run(argv, **kwargs):
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["figures"][0]["qc_status"] = "PASS"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, stdout="partial", stderr="")
+
+    monkeypatch.setattr("data_analysis.scientific_analysis.subprocess.run", fake_run)
+    state = _figure_annotation_state(str(skill), "wrapper", manifest)
+    assert state["status"] == "INVOKED_QC_UNVERIFIED"
+    assert state["per_figure_qc_verified"] is False
