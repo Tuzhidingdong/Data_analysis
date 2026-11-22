@@ -155,3 +155,127 @@ Paper_plan should consume `scientific-evidence-export` contract version `1.0.0`,
 - A path-based third-party Reader has a small time-of-check/time-of-use window after path resolution; stream-oriented consumers should use `open_artifact` when feasible.
 - GitHub Actions could not start a runner, so automated test execution remains outstanding.
 - CI and synthetic tests do not substitute for the user's final local-instance acceptance with their actual Data_manager storage root and handoff.
+
+
+---
+
+# 12. Evidence Export v1.0.0 contract defect correction (PR #4 addendum, 2026-11-22)
+
+## Files changed by this addendum
+
+- Modified: \`schemas/evidence_package.schema.json\`.
+- Modified: \`src/data_analysis/evidence.py\`.
+- Modified: \`tests/test_evidence.py\`.
+- Added: \`docs/examples/dataset_only_evidence_package.json\`.
+- Added: \`docs/examples/battery_only_evidence_package.json\`.
+- Added: \`docs/PAPER_PLAN_EVIDENCE_EXPORT_HANDOFF.md\`.
+- Updated: this engineering report.
+
+No Data_manager or Paper_plan files were modified. No analysis algorithm or \`da-evidence\` CLI argument changed.
+
+## Schema difference before and after
+
+### Dataset-only and report-only packages
+
+Before this addendum, \`schemas/evidence_package.schema.json\` declared \`datasets.minItems=1\`. That incorrectly rejected real Battery-only, XRD-only, and other report-only outputs, even though \`build_evidence_package()\` accepted those combinations and emitted \`datasets=[]\`.
+
+Now:
+
+- \`datasets.minItems=0\`.
+- The existing top-level \`allOf/anyOf\` remains and includes all seven count fields, each requiring a minimum of one in at least one branch.
+- A package with all seven counts zero is rejected by the Schema; \`build_evidence_package()\` also continues to raise \`ValueError\` when all seven inputs are empty.
+- No synthetic Dataset is injected.
+
+### Seven-category count/array contract
+
+The seven count fields remain required. The Schema now documents the matching array for every count in both \`$comment\` and the count property's \`description\`. The generator builds each count directly from \`len(output_array)\`; production tests assert all seven equalities, including a case with two entries in every category.
+
+JSON Schema Draft 2020-12 does not provide a standard way to compare a scalar property with the length of a sibling array. For that reason this contract uses a standard Schema plus an explicit producer/consumer invariant, not a non-standard \`$data\` extension. Paper_plan must check each count against its corresponding array length at ingestion.
+
+## Provenance Schema aligned with actual generation
+
+The production Schema and \`_standard_provenance()\` now use consistent semantics across all seven item arrays:
+
+- \`source_artifact_ids\`: array or null. A missing source field remains null; an explicitly supplied empty array remains empty.
+- \`dataset_id\`: non-empty string for a Dataset summary; string or null for an analysis report.
+- \`analysis_run_id\`: non-empty string or null. Cross-modal and Dataset summaries may legitimately have no run ID.
+- \`operation_id\`: null for a Dataset summary when no operation applies; non-empty string for each of the six report categories.
+- \`source_sha256\`: SHA-256 for a single source data file when applicable. Cross-modal evidence uses null because it has no single source-file SHA slot.
+- \`source_hashes\`: array of available SHA-256 source hashes.
+- \`summary_sha256\`: SHA-256 of the exact JSON summary/report file read by Evidence Export.
+- \`analysis_parameters\`: object or null, preserving absence.
+- \`warnings\` and \`limitations\`: array of strings or null. Missing is not converted into an asserted empty list.
+
+The provenance helper rejects malformed IDs, malformed source hashes, and invalid warning/limitation types rather than silently emitting a package that contradicts the Schema. The code does not create Observation IDs, source locators, run IDs, parameters, or hash values that were not supplied or calculable from the actual input file.
+
+\`source_sha256\` and \`source_hashes\` describe source data/source lineage. \`summary_sha256\` is the hash of the input JSON report/summary file. Neither field is the hash of the final serialized Evidence Package. The \`evidence_package_id\` is an identity derived from package identity inputs, not a file checksum.
+
+## Production-generated contract tests
+
+\`tests/test_evidence.py\` now contains 27 test functions (12 newly added contract tests). The new tests call the real \`build_evidence_package()\`, then validate the returned object with the production \`schemas/evidence_package.schema.json\`. They cover:
+
+| Required scenario | Test coverage |
+|---|---|
+| Dataset-only | \`test_production_schema_accepts_dataset_only_package\` |
+| Battery-only, \`datasets=[]\` | \`test_production_schema_accepts_battery_only_package_with_empty_datasets\` |
+| XRD-only, \`datasets=[]\` | \`test_production_schema_accepts_xrd_only_package_with_empty_datasets\` |
+| Statistics + XANES | \`test_production_schema_accepts_statistics_and_xanes_combination\` |
+| All seven categories together | \`test_production_schema_accepts_all_seven_evidence_categories\` |
+| All seven counts equal their array lengths | \`test_all_seven_count_fields_equal_actual_array_lengths\` |
+| All seven categories empty | \`test_empty_evidence_package_is_rejected_by_builder_and_schema\` |
+| Nullable/absent source metadata | \`test_report_provenance_schema_models_actual_nullable_fields\` |
+| Non-empty Dataset identity and non-invented Dataset IDs | \`test_generated_dataset_id_is_nonempty_and_not_synthesized\` |
+| Legacy package without exchange metadata | \`test_legacy_evidence_package_without_exchange_fields_remains_valid\` |
+| Checked-in Dataset-only and Battery-only examples | Corresponding \`test_checked_in_*_example_matches_real_builder_output\` tests |
+
+The test helper \`_assert_generated_package_matches_contract()\` validates with the production Schema and asserts all seven count/array length invariants. The checked-in examples are compared against real builder output, ignoring only the generated \`created_at\` timestamp.
+
+These are implemented test assertions and coverage; because the runner was not allocated (see actual execution status below), they must not be represented as executed PASS results.
+
+## Dataset-only and Battery-only examples
+
+- Dataset-only: [\`docs/examples/dataset_only_evidence_package.json\`](examples/dataset_only_evidence_package.json). It contains \`dataset_count=1\` and six empty report arrays.
+- Battery-only: [\`docs/examples/battery_only_evidence_package.json\`](examples/battery_only_evidence_package.json). It has exactly \`datasets=[]\`, \`dataset_count=0\`, \`battery_report_count=1\`, and zero/empty values for the other five report categories.
+
+The Battery-only example retains its Battery \`analysis_run_id\`, \`operation_id\`, \`dataset_id\`, \`source_artifact_ids\`, source SHA, input report SHA, parameter object, warnings and limitations. It does not contain a fabricated Dataset or raw battery measurement array.
+
+## Paper_plan contract handoff
+
+The consumer-facing handoff is documented in [\`docs/PAPER_PLAN_EVIDENCE_EXPORT_HANDOFF.md\`](PAPER_PLAN_EVIDENCE_EXPORT_HANDOFF.md). It provides the full production Schema by reference to the sole authoritative JSON file, schema checksum, seven array/count field pairs, report identity fields, null semantics, source-vs-summary hash semantics, and the two compact examples.
+
+Frozen identity:
+- \`contract_id=scientific-evidence-export\`
+- \`contract_version=1.0.0\`
+- \`source_system=Data_analysis\`
+
+Final production Schema:
+- Path: \`schemas/evidence_package.schema.json\`
+- SHA-256: \`d6a925f608044fad0ed7bfe350de6485d4098d7804c72a77a8021fe6ab847a14\`
+
+Paper_plan must consume the whole Schema unchanged, accept \`datasets=[]\` when another category is present, check the seven count/array equalities, accept legacy packages without the three exchange metadata keys, preserve null as unavailable, and not invent Observation IDs or source locators.
+
+## Commands and actual execution status
+
+Targeted Evidence tests:
+
+\`\`\`bash
+python -m pytest tests/test_evidence.py -q
+\`\`\`
+
+Other required targeted and full regression commands:
+
+\`\`\`bash
+python -m pytest tests/test_register.py -q
+python -m pytest tests/test_managed_handoff.py -q
+python -m pytest
+python -m compileall -q src
+\`\`\`
+
+**Actual result: none of these commands has executed in this session.** GitHub Actions runs on the addendum commits continue to fail before runner allocation. The latest PR/push runs for branch tip \`a8731944763363b138b7e3ebbdf3c55851a7e19c\` both show \`runner_id=0\` and \`steps=[]\`; therefore the test runner did not start and executed test count is zero. An independent local checkout was also unavailable because the container could not resolve \`github.com\` (\`git ls-remote\` returned \`Could not resolve host: github.com\`). The code-level status remains unverified, not PASS and not a pytest assertion failure.
+
+## Implementation and PR reference
+
+- Final functional Schema/code change commit: \`d7f480e8d36d25572d7b03fa9469e74a0df0a0f7\` (followed by handoff/report documentation commits).
+- PR: https://github.com/Tuzhidingdong/Data_analysis/pull/4
+- PR remains open and unmerged.
+- The final branch HEAD is the authoritative final commit SHA shown on PR #4; the report-update commit itself cannot embed its own hash without creating a self-reference.
