@@ -79,13 +79,13 @@ def test_confirmed_default_time_unit_applies_only_to_unitless_values():
 def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_path: Path):
     pytest.importorskip("matplotlib")
     rows = [
-        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "elapsed": "0", "signal": "2.0"},
-        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "elapsed": "20 min", "signal": "3.0"},
-        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "elapsed": "390 s", "signal": "2.8"},
-        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "elapsed": "2.5 h", "signal": "5.0"},
-        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "elapsed": "0", "signal": "1.0"},
-        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "elapsed": "30 min", "signal": "1.5"},
-        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "elapsed": "1 h", "signal": "2.0"},
+        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "catalyst": "X", "elapsed": "0", "signal": "2.0"},
+        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "catalyst": "X", "elapsed": "20 min", "signal": "3.0"},
+        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "catalyst": "X", "elapsed": "390 s", "signal": "2.8"},
+        {"specimen_id": "S-A", "specimen_name": "Specimen Alpha", "condition": "A", "catalyst": "X", "elapsed": "2.5 h", "signal": "5.0"},
+        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "0", "signal": "1.0"},
+        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "30 min", "signal": "1.5"},
+        {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "1 h", "signal": "2.0"},
     ]
     source = tmp_path / "normalized.csv"
     digest = _write_csv(source, rows)
@@ -97,6 +97,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
             _role("specimen_id", "sample_id", "identifier"),
             _role("specimen_name", "sample_name", "categorical"),
             _role("condition", "factor", "categorical"),
+            _role("catalyst", "factor", "categorical"),
             _role("elapsed", "time", "continuous"),
             _role("signal", "outcome", "continuous"),
         ],
@@ -108,7 +109,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     plan = {
         "schema_version": "1.0.0", "plan_id": "SYNTHETIC-PLAN",
         "status": "confirmed", "research_question": "Describe sample trajectories",
-        "response_variables": ["signal"], "factors": ["condition"],
+        "response_variables": ["signal"], "factors": ["condition", "catalyst"],
         "covariates": [], "block_variables": [], "time_variables": ["elapsed"],
         "comparisons": [], "models": [], "confirmation": _confirmation(),
     }
@@ -142,6 +143,12 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     types = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
     assert {"sample_trajectories", "condition_time_series"} <= types
+    condition_bundle_figures = [
+        item for item in manifest["figures"]
+        if item.get("figure_type") == "condition_time_series"
+        and item.get("grouping_factor") == "condition_bundle"
+    ]
+    assert condition_bundle_figures
     for figure in manifest["figures"]:
         if figure.get("figure_type") not in {"sample_trajectories", "condition_time_series"}:
             continue
