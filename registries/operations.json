@@ -459,6 +459,87 @@
         "Bode display order is increasing frequency",
         "No fitted overlay or correction is applied"
       ]
+    },
+    {
+      "operation_id": "excel.inspect",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "registered_or_user_supplied_xlsx_xlsm"
+      ],
+      "outputs": [
+        "workbook_inspection",
+        "mapping_template"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Structure and header suggestions are candidates only",
+        "No formulas/macros/external links are executed",
+        "Optional openpyxl via tabular extra"
+      ]
+    },
+    {
+      "operation_id": "excel.parse",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "registered_excel_artifact",
+        "researcher_confirmed_mapping_config"
+      ],
+      "outputs": [
+        "dataset_json",
+        "normalized_table",
+        "observations_jsonl",
+        "cell_provenance_jsonl",
+        "parse_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Preserves exact workbook/sheet/cell/range provenance",
+        "Formula policy is explicit; no formula execution",
+        "Synthetic-validated; no vendor sample validation"
+      ]
+    },
+    {
+      "operation_id": "excel.qc",
+      "family": "quality_control",
+      "status": "implemented",
+      "inputs": [
+        "parsed_excel_region",
+        "explicit_qc_limits"
+      ],
+      "outputs": [
+        "excel_qc_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Missing/invalid/duplicate rows, axis ordering and explicit numeric-bound checks",
+        "Findings are reported; source values are never removed or modified"
+      ]
+    },
+    {
+      "operation_id": "excel.descriptive_statistics",
+      "family": "statistics",
+      "status": "implemented",
+      "inputs": [
+        "excel_parsed_normalized_table",
+        "explicit_value_columns",
+        "explicit_group_columns",
+        "optional_confirmed_replicate_mapping"
+      ],
+      "outputs": [
+        "statistics_summary",
+        "descriptive_statistics_csv"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Delegates to existing statistics.descriptive implementation",
+        "No independent n unless the mapping explicitly confirms independent replicates"
+      ]
     }
   ]
 }

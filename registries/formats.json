@@ -39,9 +39,9 @@
       "reader_candidates": [
         "openpyxl"
       ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated",
-      "notes": "Formula values, hidden sheets, merged cells and macros require explicit handling."
+      "adapter_status": "implemented",
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": "Optional openpyxl>=3.1 reader supports XLSX and non-macro-reading XLSM; inspection and parsing require a researcher-confirmed mapping. Synthetic tests are authored but have not executed because GitHub Actions has not allocated a runner. No real vendor workbook sample or vendor reference comparison has been validated. Formula text/cache are kept separate; no formulas, macros or external links are executed."
     },
     {
       "format_id": "legacy_excel",

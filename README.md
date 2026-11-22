@@ -4,6 +4,33 @@ A script-first scientific data ingestion, structuring, quality-control and analy
 
 The project is designed for researcher-supplied experimental, computational and machine-learning data. It is independent of manuscript generation: it prepares trustworthy, traceable data and analysis outputs that can later be consumed by a scientist or by scientific-paper-agent.
 
+
+## Excel scientific measurement ingestion
+
+Install the existing optional Excel dependency group:
+
+```bash
+python -m pip install -e ".[tabular]"
+```
+
+Register a workbook, then inspect it without assuming its scientific meaning:
+
+```bash
+da-register --project-root PROJECT --input /path/to/measurements.xlsx --source-class instrument_export
+da-excel inspect --input /path/to/measurements.xlsx --output-dir PROJECT/data/derived/excel-inspection
+```
+
+Review `workbook_inspection.json` and copy `mapping_template.json` to `mapping_config.json`. Explicitly select the sheet/range, header rows and data start row, and map each used column to a researcher-confirmed normalized name, role, data type and original unit. Set `mapping_status` to `confirmed` only after review. Then parse the registered Artifact:
+
+```bash
+da-excel parse --project-root PROJECT --artifact-id ART-... --mapping mapping_config.json --output-dir PROJECT/data/derived/excel-parse
+da-excel analyze --parse-dir PROJECT/data/derived/excel-parse --region-id R001 --output-dir PROJECT/data/derived/excel-analysis
+da-evidence --dataset-json PROJECT/data/derived/excel-parse/regions/R001/dataset.json --statistics-json PROJECT/data/derived/excel-analysis/statistics_summary.json --output PROJECT/data/derived/excel-evidence.json
+```
+
+The reader supports XLSX and XLSM as non-macro-reading OOXML workbooks. It does not execute formulas, VBA or external links, and it does not recalculate formulas or convert units. Formula text and cached values remain separate. Header, region and unit candidates require researcher confirmation. Missing/invalid values and QC observations are retained, not deleted. Numeric analysis delegates to the existing replicate-aware descriptive statistics implementation; independent replicate n is only produced after explicit independent-replicate declaration. See `docs/SCIENTIFIC_ANALYSIS_CAPABILITY_REPORT.md` for current assurance and limitations.
+
+
 ## Core principles
 
 1. **Scripts before LLMs.** Inventory, hashing, parsing, conversion, numerical calculations, statistics, signal processing, fitting and plotting are deterministic operations whenever a reliable programmatic route exists.
