@@ -152,7 +152,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     sample_summary = output / "sample_time_series" / "sample_summary_002.csv"
     with sample_summary.open("r", encoding="utf-8-sig", newline="") as stream:
         sample_rows = list(csv.DictReader(stream))
-    assert {row["sample_id"] for row in sample_rows} == {"S-A", "S-B"}
+    assert {row["sample_id"] for row in sample_rows} == {"S-A", "S-B", "S-C"}
     alpha = next(row for row in sample_rows if row["sample_id"] == "S-A")
     assert alpha["sample_name"] == "Specimen Alpha"
     assert float(alpha["elapsed_time_seconds"]) == 9000
