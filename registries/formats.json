@@ -39,9 +39,25 @@
       "reader_candidates": [
         "openpyxl"
       ],
-      "adapter_status": "implemented",
+      "adapter_status": "implemented_workbook_reading_only",
       "validation": "synthetic-tests-authored-not-executed",
-      "notes": "Optional openpyxl>=3.1 reader supports XLSX and non-macro-reading XLSM; inspection and parsing require a researcher-confirmed mapping. Synthetic tests are authored but have not executed because GitHub Actions has not allocated a runner. No real vendor workbook sample or vendor reference comparison has been validated. Formula text/cache are kept separate; no formulas, macros or external links are executed."
+      "notes": "XLSX and non-macro-reading XLSM only. This entry does not mean general Excel scientific understanding is supported. Current synthetic test fixtures are authored but not executed; no local real-workbook, sample or vendor validation is claimed. Workbook packages containing charts, drawings/media, pivots, Excel comments/threaded comments, slicers, data-model/connections/query tables, embedded objects or controls are flagged UNSUPPORTED_FORMAT; ordinary cell inventory is retained where readable and parsing is blocked.",
+      "capability_stages": {
+        "workbook_reading": "implemented_bounded_xlsx_xlsm",
+        "table_region_detection": "heuristic_candidates_only",
+        "scientific_semantic_mapping": "persistent_explicit_user_confirmation_required",
+        "scientific_analysis": "existing_descriptive_statistics_after_confirmed_mapping",
+        "region_identification_recall": "not_measurable_without_annotated_reference_workbooks",
+        "ai_candidate_preview": "bounded_source_cell_preview_max_8_rows_12_columns_non_authoritative"
+      },
+      "layout_support": {
+        "simple_rectangular_table": "candidate_detection_and_confirmed_mapping; synthetic_fixture_authored_not_executed",
+        "multi_sheet_workbook": "all_sheet_structure_and_cell_inventory; cross_sheet_semantics_not_inferred",
+        "multi_level_headers": "alternative_header_hierarchy_candidates; explicit_header_rows_required",
+        "multiple_regions": "heuristic_candidate_splitting; each region requires review",
+        "experimental_notes": "raw_cell_inventory_preserves_notes; note semantics are not automatically interpreted",
+        "unsupported_ooxml_objects": "charts_drawings_media_pivots_comments_slicers_data_model_queries_embedded_objects_controls: inspect records components and returns UNSUPPORTED_FORMAT; scientific parse is blocked"
+      }
     },
     {
       "format_id": "legacy_excel",

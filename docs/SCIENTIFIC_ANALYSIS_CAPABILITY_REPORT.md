@@ -1,94 +1,160 @@
 # Scientific Data Analysis Capability Report
 
-## Scope and baseline
+## 1. Scope and assurance boundary
 
 - Repository: `Tuzhidingdong/Data_analysis`
-- Development branch: `feat/scientific-measurement-analysis`
-- Base: PR #4 head `a19c98a51c574b6d2abb4c6debae8aa4d51b39d0` on `feat/managed-data-interoperability`
-- Dependency: existing optional `tabular` extra already declares `openpyxl>=3.1`; no duplicate dependency was introduced.
-- All new fixtures are synthetic and generated inside tests. No user research data or local project paths were accessed.
+- Layered Excel development branch: `feat/excel-layered-understanding`
+- Parent implementation: PR #5, branch `feat/scientific-measurement-analysis`
+- Original integration baseline: PR #4, branch `feat/managed-data-interoperability`
+- Excel dependency: the existing optional `tabular` extra declares `openpyxl>=3.1`.
+- No real user workbook or research dataset was accessed or used as a test fixture.
+- This report distinguishes code implemented, synthetic test fixtures authored, tests executed, local real-workbook acceptance and vendor verification. These are not interchangeable.
 
-The pre-existing `tabular.py` reader handles delimited text with bounded-memory parsing and summary statistics. The registry described Excel as candidate only and `openpyxl` as a candidate. Existing `statistics.descriptive`, Battery, XRD, XAS, EIS and Evidence Package implementations were reused rather than rewritten.
+**Current assurance status:** implementation is present; 32 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
 
-## Added XLSX/XLSM capability
+## 2. Four independent stages
 
-The new `src/data_analysis/excel.py` exposes `da-excel inspect`, `da-excel parse` and `da-excel analyze`.
+A successful earlier stage is not evidence that a later stage succeeded.
 
-- Inspection reports workbook metadata, sheets and visibility, hidden rows/columns, dimensions, merged cells, Excel Tables, defined names, cell type counts, formula/cache counts and samples, error cells, region candidates, header candidates and possible unit strings.
-- Region and header proposals remain candidates. `mapping_template.json` is draft-only; parsing requires a source-hash-matched mapping whose `mapping_status` is explicitly `confirmed`.
-- Mapping records exact worksheet/range, multirow header rows and data start, normalized labels, semantic roles, data types, original units, optional X/Y, sample, condition, grouping, replicate, time/cycle/channel columns, missing policy and formula policy.
-- Parsing creates per-region `dataset.json`, `normalized_table.csv`, `observations.jsonl`, `cell_provenance.jsonl`, `qc_report.json` and `parse_report.json`, with an overall `dataset_manifest.json`.
-- Source Artifact resolution uses the existing verified read-only Artifact store. The workbook SHA is checked before and after parsing. Source bytes are never written or saved by openpyxl.
-- Observation IDs are deterministic from source SHA, sheet/cell locator and mapped variable. Sample/Condition/Experiment IDs are not invented; original labels remain in Observation metadata.
-- `da-excel analyze` delegates to the existing `statistics.summarize_table` (operation `statistics.descriptive`) using explicit numeric value columns and grouping. Independent replicate summaries require explicit mapping confirmation.
-- Dataset output contains compact column summaries and source locators and can be passed directly to `da-evidence`; full worksheet arrays are not embedded in the Evidence Package.
+### Stage A — Workbook Reading
 
-## Formula, macro and source safety
+The bounded XLSX/XLSM reader performs OOXML preflight and reads workbook metadata, sheet names/states, dimensions, hidden rows/columns, merged ranges, Tables, defined names, data types, formula expressions and available cached-value views.
 
-- XLSX and XLSM are accepted as OOXML containers; XLSM uses `keep_vba=False` and is never saved. VBA projects are detected, not executed or rewritten.
-- Formula source text and cached-value views are read separately. No formulas are executed or recalculated. Mapping must select `exclude`, `cached_only` or `reject`. Cached values are flagged as unverified and may be stale; missing cache is parse-failed, not measured.
-- External links are not followed; `keep_links=False`.
-- ZIP member paths, duplicate members, entry count, uncompressed bytes, compression ratios, worksheet cell counts, cell coordinates and maximum scanned worksheet rectangle (2,000,000 cells) are bounded and checked before loading.
-- Symlink sources are refused; Artifact paths use the existing safe resolver. Derived output cannot be placed under `raw` or `original_received`; output directories are staged and never silently overwritten.
-- Missing and invalid values, duplicates, repeated/non-monotonic axes and explicit numeric-bound violations are reported without deleting or modifying source values.
-- No automatic unit conversion, smoothing, interpolation, outlier removal or statistical inference is performed.
+The `da-excel inspect` output directory contains:
 
-## Use example
+- `workbook_inspection.json`: workbook and per-sheet structure, region candidates, header candidates, header-hierarchy candidates, unit-text candidates, formula/cache counts and stage statuses.
+- `raw_cell_inventory.jsonl`: one record for every non-empty cell across every worksheet, not only selected measurement regions. Records retain the original typed value as exposed by openpyxl, formula expression, available cached-value view, cell data type, number format, Sheet/Cell coordinate and original source SHA-256. Text cells containing units and experimental notes are retained as cell values.
+- `mapping_template.json`: an unconfirmed draft generated from the inspection.
 
-Install the optional group:
+The source workbook is not saved or modified by openpyxl. It is hash-checked before and after reading. The byte-identical registered Artifact remains the source of truth; the inventory is a source-linked representation, not a replacement for that original file.
 
-```bash
-python -m pip install -e ".[tabular]"
-```
+### Stage B — Table/Region Detection
 
-Register and inspect:
+Detection is heuristic. It groups occupied row/column spans and emits candidates; it does not prove that each candidate is a scientific table or that no true table was missed. It does not select the first worksheet, first region, first non-empty row or highest-scoring header.
+
+Each candidate includes a proposed range, non-empty cell count, an 8-row × 12-column maximum cell preview, candidate header rows, alternative multi-row header hierarchies with per-column cell coordinates, and unit-text candidates. Preview values retain raw cell type, formula expression, available cache and source coordinates for AI suggestions; the preview is proposal-only and never a parsed Dataset. All remain unconfirmed.
+
+Machine-readable inspection status:
+- `NEEDS_MAPPING`: exactly one candidate was identified, but a researcher must still select/confirm the region and meaning.
+- `AMBIGUOUS_STRUCTURE`: there are zero or multiple candidate regions; the output preserves the candidate set and does not choose one.
+- `UNSUPPORTED_FORMAT`: the file extension/container or a bounded structural preflight cannot be processed by this Reader.
+
+### Stage C — Scientific Semantic Mapping
+
+A persistent `mapping_config.json` must explicitly bind a source SHA-256 and specify exact Sheet, Range, Header rows, data start row, column names/roles/types/units, X and Y axes, sample, experimental conditions, grouping, replicate kind/definition, time/cycle/channel fields, missing-value policy, formula policy and merged-cell policy.
+
+The mapping must set `mapping_status: "confirmed"` and include a separate confirmation record:
+- `confirmed_by`
+- ISO-8601 `confirmed_at`
+- `confirmation_method: "explicit_user_review"`
+
+The parse operation saves the exact mapping content used as `mapping_config.json` and records its SHA-256 and confirmation record in each Dataset and the parse manifest. This makes the applied semantic choices inspectable and reproducible. The confirmation record is an explicit audit assertion, not a cryptographic identity service.
+
+AI may inspect the workbook structure plus the bounded `data_preview` to propose candidate regions and semantic mappings. Proposals are carried separately in `ai_suggestions`. Each suggestion must declare `origin: "ai"`, `status: "unconfirmed"` and source evidence. Suggestions do not populate or override the operational `regions`/column mapping fields. This implementation provides a place for runtime AI proposals to be recorded, but it does not itself invoke an LLM. A researcher must review selected choices, copy them into the confirmed mapping fields and explicitly confirm the resulting configuration.
+
+### Stage D — Scientific Analysis
+
+After confirmed mapping, the parser creates per-region:
+- `dataset.json`
+- `normalized_table.csv`
+- `observations.jsonl`
+- `cell_provenance.jsonl`
+- `parse_report.json`
+- `qc_report.json`
+
+Each Observation has a deterministic ID tied to source SHA, sheet/cell locator and mapped variable. Sample/Condition/Experiment entity IDs are not invented. Cell provenance carries raw values, formulas, available caches, effective value origin, coordinates and source hash. Formula expressions are never executed. Formula cache values are only accepted with explicit `cached_only` policy and remain unverified; absent caches are not measurements.
+
+Numeric analysis delegates to the existing `statistics.summarize_table` implementation. It requires explicitly numeric dependent-variable columns. Grouping and units come from the confirmed mapping. Independent replicate n requires a declared independent replicate design, an explicit confirmation and a definition. No hypothesis tests, smoothing, interpolation, unit conversion or outlier deletion are performed by this operation.
+
+## 3. One-command executable workflow
+
+The new `da-excel workflow` command orchestrates the actual closed loop:
 
 ```bash
 da-register --project-root PROJECT --input measurements.xlsx --source-class instrument_export
 da-excel inspect --input measurements.xlsx --output-dir PROJECT/data/derived/excel-inspection
+# Researcher reviews and completes a persistent mapping_config.json.
+da-excel workflow --project-root PROJECT --artifact-id ART-... --mapping mapping_config.json --output-dir PROJECT/data/derived/excel-workflow
 ```
 
-Review `workbook_inspection.json` and `mapping_template.json`; save an explicitly reviewed `mapping_config.json` with `mapping_status: confirmed`, the exact sheet/range/header/data rows and semantic column mapping. Then:
+The workflow output includes:
+- `parse/mapping_config.json` and `parse/dataset_manifest.json`
+- per-region Dataset, Observation JSONL, normalized table, cell provenance, parse report and QC report
+- `analysis/<region_id>/statistics_summary.json`
+- `evidence_package.json`
+- `workflow_report.json` with the independent stage states and coverage measures
 
-```bash
-da-excel parse --project-root PROJECT --artifact-id ART-... --mapping mapping_config.json --output-dir PROJECT/data/derived/excel-parse
-da-excel analyze --parse-dir PROJECT/data/derived/excel-parse --region-id R001 --output-dir PROJECT/data/derived/excel-analysis
-da-evidence --dataset-json PROJECT/data/derived/excel-parse/regions/R001/dataset.json --statistics-json PROJECT/data/derived/excel-analysis/statistics_summary.json --output PROJECT/data/derived/excel-evidence.json
-```
+A parse success does not imply analysis success. The workflow marks these stages independently and publishes the Evidence Package only after the per-region analysis step completes. Existing lower-level `parse`, `analyze` and `da-evidence` commands remain available.
 
-## Capability status matrix at this commit
+## 4. Coverage metrics — no blended Excel support percentage
 
-| Family | Existing implementation / reuse | Test assurance at this stage | Not claimed |
-|---|---|---|---|
-| Excel XLSX/XLSM | New openpyxl inspection, confirmed mapping, parsing, provenance and QC | 19 synthetic tests authored; not executed (runner not allocated) | No real vendor workbook validation, no XLS support |
-| CSV/TSV/text | Existing streaming `tabular.py` | Existing `tests/test_tabular.py` | No automatic scientific semantics |
-| Statistics | Existing Welford descriptive statistics; explicit groups and replicate policy | Existing tests plus Excel pipeline synthetic integration | No automatic independent n, no hypothesis tests in this operation |
-| Battery | Existing explicit cycle/mode/capacity mapping | Existing battery tests | No current-time integration or automatic segment assumptions |
-| XRD | Existing XRDML/XY parser and local-maximum peak screening | Existing XRD tests | No phase identification or Rietveld refinement |
-| XAS/XANES | Existing XDI parser and explicit-window normalization | Existing XAS tests | No Athena project or general EXAFS fitting |
-| EIS | Existing Gamry DTA/generic table parsing, metrics, explicit Randles RC/CPE fitting and plots | Existing EIS tests | No automatic circuit selection or Kramers-Kronig validation |
-| Evidence Package | Existing v1.0.0 builder reuses Dataset and Statistics compact summaries | Excel-to-Evidence synthetic integration test | No raw arrays or scientific conclusion auto-promotion |
+| Measure | Operational definition | Current report semantics |
+|---|---|---|
+| Workbook structure read coverage | Sheets successfully read / OOXML worksheets found | Measured for each inspected workbook |
+| Data-region identification coverage | True regions detected / annotated true regions | `NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS`; there is no labelled real-workbook denominator |
+| Semantic mapping completion rate | Confirmed regions / regions included in the submitted mapping config | Measured for the explicitly submitted mapping only; it is not workbook-wide discovery recall |
+| Scientific analysis completion rate | Analysed regions / confirmed mapped regions | Measured by `da-excel workflow` |
 
-For this branch, Excel is marked `implemented` because the Reader code exists; its Registry validation field is `synthetic-tests-authored-not-executed`. It is **not yet synthetic-validated**, sample-validated or vendor-verified. Other registry statuses remain grounded in their source code and existing tests; Candidate and Planned entries are not upgraded.
+A candidate count is not a recall score. A 100% mapping completion rate for one supplied mapping does not prove every true data region in that workbook was discovered. This Reader must not publish one blended “Excel supported” percentage.
 
-## Next format roadmap
+## 5. Layout-specific capability levels
 
-1. XLSX/XLSM real vendor workbook fixtures and reference comparison, subject to supplied/redistributable examples.
-2. Expand FTIR/Raman, XPS and thermal table readers through explicit vendor-neutral exports, each with format-specific fixtures and semantics.
-3. Improve XRD background/fit capability only with reference fixtures and separate it from current peak screening.
-4. Expand XAS EXAFS and calibration workflows after explicit instrument metadata/reference validation.
-5. Extend multidimensional HDF5/NeXus/NetCDF and computational output readers based on actual demand and bounded-memory design.
-6. Prioritize microscopy calibration/metadata-preserving image analysis and simulation trajectory readers only when representative test fixtures are available.
+| Layout family | Current bounded behavior | Assurance boundary |
+|---|---|---|
+| Simple rectangular measurement table | Candidate detection; exact range and semantics still require confirmed mapping; numeric analysis and QC after mapping | Synthetic fixture authored; not executed |
+| Multi-sheet workbook | Reads and inventories each worksheet, including hidden sheets; detects candidates per sheet; does not infer relationships between sheets | Synthetic fixture authored; not executed |
+| Multi-level / merged headers | Emits alternative header hierarchies with source coordinates; user selects exact header rows; parser preserves header path | Synthetic fixture authored; not executed |
+| Multiple data regions | Heuristic contiguous row/column spans become separate candidates; every region requires review and explicit mapping | Synthetic fixture includes separated note/table regions; not executed |
+| Workbook with experimental notes | Raw cell inventory preserves note cells and coordinates, including cells outside candidate regions; note meaning is not automatically interpreted or silently converted into dataset metadata | Only a separated note-region fixture is authored; interleaved experimental narratives are not validated |
+| Cross-sheet / multi-table scientific relationships | No automatic sample/condition linking, joins or semantic inference | Not supported; explicit mapping and a future linking contract required |
+| PivotTables, dashboards, charts, embedded images, shapes, Excel cell/threaded comments, connections/query tables, slicers, controls and Excel Data Model | Not converted into measurements by this Reader | Not covered |
+| Legacy binary XLS, XLSB, encrypted/protected or vendor-specific workbook extensions | No parser fallback to text summary | Unsupported unless a separate validated adapter is added |
 
-## Validation status and limitations
+## 6. Synthetic fixture inventory and test execution
 
-The branch adds synthetic tests only; the Reader currently has 19 Excel-focused synthetic test methods, but they have not executed because no GitHub Actions runner was allocated. These fixtures do not constitute real-world sample or vendor validation. Formula caches can be absent or stale. `openpyxl` reads cell values but does not reproduce Excel's calculation engine. The current parser requires explicit range and column mapping, does not implement unit conversion, does not invent sample/condition entities, and does not run statistical inference. The source-path workflow refuses symbolic-link inputs and derived-output paths so symlink targets are not silently followed.
+The current test file contains **32 synthetic Excel test methods**. The workbook fixture authoring covers:
+- multiple worksheets, including a hidden worksheet;
+- hidden rows and columns;
+- merged cells and two-row hierarchical headers;
+- an Excel Table and a defined name;
+- a separated secondary region and note cells;
+- formula expressions with no available cached result;
+- missing and invalid values, QC findings and explicit replicate semantics;
+- source-hash, provenance, source mutation, symlink and output-path safeguards;
+- register → confirmed mapping → Dataset/Observation → descriptive statistics → Evidence Package;
+- the new single-command workflow, mapping persistence, AI-suggestion separation and stage-specific inspection statuses.
 
+These are **authored synthetic fixture cases**, not completed test results. No real instrument/vendor workbook was used. In particular, this fixture set does not establish support for interleaved experimental notes, complex cross-sheet layouts, pivot/dashboard workbooks, embedded visual objects, cached formula results generated by Excel, or vendor-specific workbook behavior.
 
-## Test execution record
+### Execution record
 
-- Added `tests/test_excel.py` with 19 synthetic test methods covering workbook inspection, multi-sheet/hidden sheet metadata, merged and multirow headers, Tables and named ranges, formula/cache handling, mapping confirmation, missing/invalid values, QC, explicit replicate identity, two-workbook isolation, Evidence Package generation, source hash preservation and symlink guards.
-- The configured CI commands are: `python -m pip install -e ".[dev,eis,tabular]"`, the existing focused register/managed-handoff/evidence tests, `python -m pytest`, and `python -m compileall -q src`.
-- GitHub Actions runs `44995261226`, `44995422287`, `44995418398`, `44995483090` and `44995633892` completed before runner allocation. The latest job (`137125939824`) has `runner_id=0` and `steps=[]`; the earlier attempts show the same state. A failed-job retry also returned to runner ID 0 with zero steps. Thus pytest and compileall did **not** start; there is no execution result to report.
-- A local checkout attempt was blocked because the execution environment could not resolve `github.com`. Although pytest, openpyxl and jsonschema packages are present in the container, the exact PR source tree was not available locally, so no local test run is claimed.
-- This is a runner-allocation/environment blocker, not a test assertion failure. Re-run the full suite when GitHub Actions assigns a runner. Until then, this PR is an implementation candidate awaiting source review and executable CI, not an accepted scientific-data workflow.
+- Tests authored: 32 Excel test methods.
+- Pytest execution: **not verified as started** on the current branch.
+- Compile check: **not verified as started** on the current branch.
+- An inspected PR #6 Actions attempt: run `44997446660`, job `137131432989`, is marked failed but returned `steps: null` and no job log URL. Earlier branch attempts (`44996518894`, `44996708034`, `44996947328`, `44997027452`, `44997224305`) exposed the same no-step/no-log condition. There is no evidence that pytest or compileall started on these attempts. They are recorded as Actions execution/runner blockers with no test assertion result, not as code-test failures or passes.
+- Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are also not test failures or passes.
+- Exact local PR checkout and execution were previously blocked by the environment's DNS resolution to github.com. No local execution result is claimed.
+- The new branch's CI must be inspected after each material code change; a job that returns no step records or test logs is not a test result. A new CI run that also fails before allocating a runner must remain an execution blocker, not be reported as a test result.
+
+**No test result is inferred from test source code, synthetic fixture construction, code review, or a workflow definition.** Do not change validation status to `synthetic-validated`, `sample-validated` or `vendor-verified` until the corresponding tests or real-file verification actually complete.
+
+## 7. Safety and known technical limits
+
+- Preflight explicitly detects chart/drawing/media, pivot, comment/threaded-comment, slicer, data-model/connections/query, embedded-object and control OOXML members. Inspection preserves ordinary cell inventory where readable but marks such workbooks `UNSUPPORTED_FORMAT`; scientific parsing is blocked.
+
+- XLSX and non-macro-reading XLSM are the only supported containers; `.xls` remains unsupported.
+- VBA projects are detected but not executed or preserved by this reader; workbook files are not re-saved.
+- Formula expressions and cached values are read from separate openpyxl views; Excel's formula engine is never invoked. A cache may be missing or stale.
+- External links are not followed.
+- The Reader does not convert units, infer scientific meanings, fabricate sample/condition/replicate identifiers, remove outliers, interpolate, smooth or perform hypothesis testing.
+- Region grouping is heuristic and may split or join regions incorrectly when tables have no separating blank rows/columns, when notes are interleaved, or when a workbook uses visual layout rather than rectangular cell structure.
+- Cell inventory is a typed, source-hash-linked interpretation of the stored workbook, not a replacement for the byte-identical raw workbook.
+
+## 8. Next validation gates
+
+1. Execute the new 32-method synthetic suite and full repository tests in a functioning CI/local environment; record the exact commit and result.
+2. Have the user supply representative local research workbooks for acceptance. Keep them outside the Skill and public test fixtures unless explicitly approved for redistribution.
+3. For each supplied workbook, compare the Reader's candidate regions/header hierarchy against a researcher-labelled map; only then calculate region-identification recall/precision.
+4. Add separate fixtures and acceptance gates for interleaved notes, adjacent regions, complex multi-sheet linking, formula cache presence/staleness and each demanded vendor export.
+5. Only after those independent gates pass, upgrade the matching stage/layout validation status. Do not upgrade unrelated Excel layout families.
+

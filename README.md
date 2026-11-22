@@ -7,29 +7,46 @@ The project is designed for researcher-supplied experimental, computational and 
 
 ## Excel scientific measurement ingestion
 
-Install the existing optional Excel dependency group:
+Install the optional dependency group:
 
 ```bash
 python -m pip install -e ".[tabular]"
 ```
 
-Register a workbook, then inspect it without assuming its scientific meaning:
+Register the original workbook and inspect it without assigning scientific meaning:
 
 ```bash
 da-register --project-root PROJECT --input /path/to/measurements.xlsx --source-class instrument_export
 da-excel inspect --input /path/to/measurements.xlsx --output-dir PROJECT/data/derived/excel-inspection
 ```
 
-Review `workbook_inspection.json` and copy `mapping_template.json` to `mapping_config.json`. Explicitly select the sheet/range, header rows and data start row, and map each used column to a researcher-confirmed normalized name, role, data type and original unit. Set `mapping_status` to `confirmed` only after review. Then parse the registered Artifact:
+Inspection writes:
+- `workbook_inspection.json`: workbook/sheet structure, candidate regions with bounded previews (maximum 8 rows × 12 columns), alternative header hierarchies, unit-text candidates, formulas/caches and stage states.
+- `raw_cell_inventory.jsonl`: every non-empty source cell across every sheet, with original cell coordinate, value/type, formula, available cached value, number format and source hash. This includes cells outside candidate measurement regions, such as notes.
+- `mapping_template.json`: draft-only region and column map. It never selects a sheet, region or header automatically.
+
+A detected candidate is not a parsed dataset. A single candidate returns `NEEDS_MAPPING`; multiple or absent candidates return `AMBIGUOUS_STRUCTURE`; unsupported extensions/layouts return `UNSUPPORTED_FORMAT`. Review all candidate regions and select exactly what should be analysed. Copy the template to a persistent `mapping_config.json`, then explicitly fill in exact Sheet, Range, Header rows, data start row, mapped columns and each column's `unit_original` (use `null` when unknown or inapplicable), sample/condition/replicate choices, X/Y/time/cycle/channel axes, and missing/formula policies. For unavailable roles, explicitly use `null`, an empty array or `unknown`; do not omit the decision. Set `mapping_status: "confirmed"` and provide `confirmation` with `confirmed_by`, an ISO-8601 `confirmed_at`, and `confirmation_method: "explicit_user_review"`.
+
+AI may use the bounded cell preview and structural candidates to contribute proposals in `ai_suggestions`; each proposal must carry `origin: "ai"`, `status: "unconfirmed"`, and its source evidence. Suggestions are kept separate from confirmed `regions`; the Reader never consumes them as operational mappings. The user must transfer selected choices into the mapping fields and record confirmation.
+
+One command runs the confirmed mapping through parsing, QC, general descriptive statistics and Evidence Package generation:
 
 ```bash
-da-excel parse --project-root PROJECT --artifact-id ART-... --mapping mapping_config.json --output-dir PROJECT/data/derived/excel-parse
-da-excel analyze --parse-dir PROJECT/data/derived/excel-parse --region-id R001 --output-dir PROJECT/data/derived/excel-analysis
-da-evidence --dataset-json PROJECT/data/derived/excel-parse/regions/R001/dataset.json --statistics-json PROJECT/data/derived/excel-analysis/statistics_summary.json --output PROJECT/data/derived/excel-evidence.json
+da-excel workflow --project-root PROJECT --artifact-id ART-... --mapping mapping_config.json --output-dir PROJECT/data/derived/excel-workflow
 ```
 
-The reader supports XLSX and XLSM as non-macro-reading OOXML workbooks. It does not execute formulas, VBA or external links, and it does not recalculate formulas or convert units. Formula text and cached values remain separate. Header, region and unit candidates require researcher confirmation. Missing/invalid values and QC observations are retained, not deleted. Numeric analysis delegates to the existing replicate-aware descriptive statistics implementation; independent replicate n is only produced after explicit independent-replicate declaration. See `docs/SCIENTIFIC_ANALYSIS_CAPABILITY_REPORT.md` for current assurance and limitations.
+It produces the persistent mapping copy, Dataset, Observation JSONL, normalized table, full cell provenance, per-region parse/QC reports, descriptive-statistics reports, Evidence Package and a stage/coverage report. The lower-level `parse`, `analyze` and `da-evidence` commands remain available separately.
 
+### Four independent stage contracts
+
+1. **Workbook Reading** reads OOXML workbook structure and preserves original cell records. A successful read does not prove that measurement regions were correctly identified.
+2. **Table/Region Detection** emits candidates only. The current detector is conservative and heuristic; it does not claim recall or select the first sheet/region/header.
+3. **Scientific Semantic Mapping** requires persistent, source-hash-matched, explicitly user-confirmed mapping. AI suggestions are non-authoritative.
+4. **Scientific Analysis** runs only after mapping, numeric type, axis/group/replicate declarations and QC policies are explicit. It delegates descriptive statistics to the existing implementation and does not imply hypothesis testing.
+
+Stage coverage is reported separately. Workbook structure read coverage is the exact Sheet count read divided by the OOXML Sheet count. Region-identification recall is `not_measurable` until annotated reference workbooks exist. Mapping completion is measured against the regions included in the confirmed mapping, not against an unknown count of true regions in the workbook. Analysis completion is measured against confirmed mapped regions.
+
+XLSX and non-macro-reading XLSM are the only implemented workbook containers. Preflight detects charts/drawings/media, pivots, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls; such workbooks are marked `UNSUPPORTED_FORMAT` and scientific parsing is blocked. No formula, VBA or external-link execution, recalculation, unit conversion, outlier deletion, interpolation or smoothing is performed. Formula expressions and cached results remain separate; cached-only results may be missing or stale. No sample, experiment or condition entities are invented. See `docs/SCIENTIFIC_ANALYSIS_CAPABILITY_REPORT.md` for the layout-specific support matrix and validation boundaries.
 
 ## Core principles
 

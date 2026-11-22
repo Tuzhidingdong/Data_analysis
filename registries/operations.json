@@ -469,14 +469,21 @@
       ],
       "outputs": [
         "workbook_inspection",
-        "mapping_template"
+        "mapping_template",
+        "raw_cell_inventory_jsonl",
+        "stage_statuses",
+        "coverage_report",
+        "bounded_data_preview_max_8_rows_12_columns"
       ],
       "deterministic": true,
       "model_required": false,
       "notes": [
         "Structure and header suggestions are candidates only",
         "No formulas/macros/external links are executed",
-        "Optional openpyxl via tabular extra"
+        "Optional openpyxl via tabular extra",
+        "No implicit first-sheet/region/header selection; emits NEEDS_MAPPING or AMBIGUOUS_STRUCTURE.",
+        "Detects unsupported chart/drawing/media/pivot/comment/slicer/query/data-model/embedded/control components and marks the workbook UNSUPPORTED_FORMAT while preserving ordinary cells when readable.",
+        "Each region has a bounded source-coordinate cell preview for optional AI proposals; it is not automatically accepted or promoted."
       ]
     },
     {
@@ -499,8 +506,10 @@
       "notes": [
         "Preserves exact workbook/sheet/cell/range provenance",
         "Formula policy is explicit; no formula execution",
-        "Synthetic-validated; no vendor sample validation"
-      ]
+        "Synthetic tests authored but not executed; no real-workbook acceptance.",
+        "Blocks parse when unsupported OOXML components are detected; no cell-only downgrade."
+      ],
+      "validation": "synthetic-tests-authored-not-executed"
     },
     {
       "operation_id": "excel.qc",
@@ -517,7 +526,8 @@
       "model_required": false,
       "notes": [
         "Missing/invalid/duplicate rows, axis ordering and explicit numeric-bound checks",
-        "Findings are reported; source values are never removed or modified"
+        "Findings are reported; source values are never removed or modified",
+        "QC is a distinct parse-stage output; it does not imply analysis completion."
       ]
     },
     {
@@ -539,6 +549,87 @@
       "notes": [
         "Delegates to existing statistics.descriptive implementation",
         "No independent n unless the mapping explicitly confirms independent replicates"
+      ]
+    },
+    {
+      "operation_id": "excel.workbook_reading",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "xlsx_or_xlsm_ooxml_workbook"
+      ],
+      "outputs": [
+        "workbook_structure",
+        "raw_cell_inventory_jsonl"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Preserves non-empty source cell records across all worksheets, including formulas, cached values, units and coordinates.",
+        "Does not infer table or scientific semantics."
+      ]
+    },
+    {
+      "operation_id": "excel.region_detection",
+      "family": "tabular",
+      "status": "candidate_only",
+      "inputs": [
+        "workbook_structure"
+      ],
+      "outputs": [
+        "candidate_data_regions",
+        "header_hierarchy_candidates",
+        "unit_text_candidates"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Heuristic proposals only; no first-region or first-header fallback.",
+        "True recall cannot be measured without annotated reference workbooks."
+      ]
+    },
+    {
+      "operation_id": "excel.semantic_mapping",
+      "family": "tabular",
+      "status": "explicit_user_confirmation_required",
+      "inputs": [
+        "candidate_regions",
+        "persistent_mapping_config"
+      ],
+      "outputs": [
+        "confirmed_mapping_config",
+        "mapping_confirmation_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "AI suggestions are stored separately as unconfirmed proposals.",
+        "Mapping is bound to source SHA-256 and persisted with the parsed outputs."
+      ]
+    },
+    {
+      "operation_id": "excel.scientific_workflow",
+      "family": "scientific_analysis",
+      "status": "implemented_not_executed",
+      "inputs": [
+        "registered_excel_artifact",
+        "user_confirmed_mapping_config"
+      ],
+      "outputs": [
+        "dataset_and_observations",
+        "qc_reports",
+        "descriptive_statistics",
+        "evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Single command orchestrates parse, QC, existing descriptive statistics and Evidence Package.",
+        "No real sample or vendor workbook validation is claimed."
       ]
     }
   ]

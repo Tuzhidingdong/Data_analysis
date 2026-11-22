@@ -38,6 +38,8 @@ MAX_ROW_INDEX = 200_000
 MAX_COLUMN_INDEX = 512
 MAX_MERGED_AREA = 1_000_000
 MAX_FORMULA_SAMPLES = 100
+MAX_REGION_PREVIEW_ROWS = 8
+MAX_REGION_PREVIEW_COLUMNS = 12
 CELL_REF = re.compile(r"^([A-Z]{1,3})([1-9][0-9]*)$")
 NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
@@ -47,6 +49,24 @@ VALID_ROLES = {
     "sample", "condition", "independent_variable", "dependent_variable",
     "replicate", "time", "cycle", "channel", "group", "metadata", "ignore",
 }
+
+
+class ExcelStageStatusError(ValueError):
+    """Machine-readable stage stop; later stages must not run after this status."""
+
+    def __init__(self, status: str, stage: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.stage = stage
+        self.message = message
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "failed_stage": self.stage,
+            "message": self.message,
+            "later_stages_run": False,
+        }
 
 
 def _sha256(path: Path) -> str:
@@ -119,7 +139,7 @@ def _range_bounds(ref: str) -> tuple[int, int, int, int]:
     if max_row > MAX_ROW_INDEX or max_col > MAX_COLUMN_INDEX:
         raise ValueError(f"worksheet range exceeds reader limits: {ref!r}")
     if max_row * max_col > MAX_INSPECT_GRID_CELLS:
-        raise ValueError(f"worksheet range exceeds the bounded grid-scan limit: {ref!r}")
+        raise ValueError(f"worksheet range exceeds the bounded worksheet grid-scan limit: {ref!r}")
     return min_col, min_row, max_col, max_row
 
 
@@ -132,6 +152,31 @@ def _require_openpyxl():
             "python -m pip install -e .[tabular]"
         ) from exc
     return openpyxl
+
+
+def _unsupported_ooxml_features(member_names: list[str]) -> dict[str, list[str]]:
+    """Return workbook components whose semantics this cell-based Reader does not parse."""
+    feature_rules = {
+        "charts": lambda name: name.startswith("xl/charts/"),
+        "drawings": lambda name: name.startswith("xl/drawings/"),
+        "media": lambda name: name.startswith("xl/media/"),
+        "pivot_tables_and_caches": lambda name: name.startswith(("xl/pivotTables/", "xl/pivotCache/")),
+        "comments_and_threaded_comments": lambda name: (
+            name.startswith(("xl/comments", "xl/threadedComments/", "xl/persons/"))
+        ),
+        "slicers": lambda name: name.startswith(("xl/slicers/", "xl/slicerCaches/")),
+        "data_model": lambda name: name.startswith(("xl/model/", "xl/connections.xml")),
+        "query_tables": lambda name: name.startswith("xl/queryTables/"),
+        "embedded_objects": lambda name: name.startswith(("xl/embeddings/", "xl/activeX/")),
+        "controls_and_web_extensions": lambda name: name.startswith(
+            ("xl/ctrlProps/", "xl/webExtensions/")
+        ),
+    }
+    return {
+        feature: sorted(name for name in member_names if predicate(name))
+        for feature, predicate in feature_rules.items()
+        if any(predicate(name) for name in member_names)
+    }
 
 
 def _preflight_workbook(path: Path) -> dict[str, Any]:
@@ -157,6 +202,7 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
         if len(infos) > MAX_ZIP_ENTRIES:
             raise ValueError(f"workbook contains too many ZIP members ({len(infos)})")
         names = [info.filename for info in infos]
+        unsupported_features = _unsupported_ooxml_features(names)
         if len(names) != len(set(names)):
             raise ValueError("workbook ZIP contains duplicate member names")
         required = {"[Content_Types].xml", "xl/workbook.xml"}
@@ -234,6 +280,7 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
             "uncompressed_size_bytes": total_uncompressed,
             "worksheet_xml_stats": sheet_xml_stats,
             "total_cells": total_cells,
+            "unsupported_features": unsupported_features,
             "vba_project_present": "xl/vbaProject.bin" in names,
             "external_link_member_count": sum(name.startswith("xl/externalLinks/") for name in names),
             "macros_executed": False,
@@ -344,7 +391,56 @@ def _header_candidates(ws: Any, min_col: int, min_row: int, max_col: int, max_ro
     return sorted(candidates, key=lambda item: (-item["candidate_score"], item["row"]))
 
 
-def _detect_data_regions(ws: Any) -> list[dict[str, Any]]:
+def _header_hierarchy_candidates(
+    ws: Any, min_col: int, min_row: int, max_col: int, max_row: int
+) -> list[dict[str, Any]]:
+    """Expose plausible header layers with source coordinates; never choose one."""
+    from openpyxl.utils import get_column_letter
+
+    candidates: list[dict[str, Any]] = []
+    top = min(max_row, min_row + 5)
+    max_depth = min(3, top - min_row + 1)
+    for depth in range(1, max_depth + 1):
+        last_start = min(top - depth + 1, min_row + 3)
+        for start in range(min_row, last_start + 1):
+            header_rows = list(range(start, start + depth))
+            columns = []
+            for col in range(min_col, max_col + 1):
+                cells = []
+                for row in header_rows:
+                    cell = ws.cell(row, col)
+                    value = cell.value
+                    merged_parent = None
+                    if _is_blank(value):
+                        for merged in ws.merged_cells.ranges:
+                            if merged.min_row <= row <= merged.max_row and merged.min_col <= col <= merged.max_col:
+                                merged_parent = f"{get_column_letter(merged.min_col)}{merged.min_row}"
+                                if row == merged.min_row:
+                                    value = ws.cell(merged.min_row, merged.min_col).value
+                                break
+                    cells.append({
+                        "cell": cell.coordinate,
+                        "value": _json_value(value),
+                        "merged_parent_cell": merged_parent,
+                    })
+                if any(not _is_blank(item["value"]) for item in cells):
+                    columns.append({
+                        "column": get_column_letter(col),
+                        "cells": cells,
+                        "composite_label_candidate": _header_label(
+                            [item["value"] for item in cells]
+                        ),
+                    })
+            if columns:
+                candidates.append({
+                    "header_rows": header_rows,
+                    "columns": columns,
+                    "decision": "candidate_only_user_confirmation_required",
+                })
+    return candidates[:24]
+
+
+def _detect_data_regions(ws: Any, cached_ws: Any | None = None) -> list[dict[str, Any]]:
     if ws.max_row * ws.max_column > MAX_INSPECT_GRID_CELLS:
         raise ValueError("worksheet dimensions exceed the bounded grid-scan limit")
     occupied_rows: list[int] = []
@@ -388,12 +484,51 @@ def _detect_data_regions(ws: Any) -> list[dict[str, Any]]:
                                 "unit_text_candidate": match.group(1).strip(),
                                 "not_confirmed": True,
                             })
+            preview_rows = []
+            preview_end_row = min(max_row, min_row + MAX_REGION_PREVIEW_ROWS - 1)
+            preview_end_col = min(max_col, min_col + MAX_REGION_PREVIEW_COLUMNS - 1)
+            for preview_row in range(min_row, preview_end_row + 1):
+                preview_cells = []
+                for preview_col in range(min_col, preview_end_col + 1):
+                    cell = ws.cell(preview_row, preview_col)
+                    if _is_blank(cell.value) and getattr(cell, "data_type", None) != "f":
+                        continue
+                    raw = _cell_json_record(
+                        cell,
+                        cached_ws.cell(preview_row, preview_col) if cached_ws is not None else None,
+                    )
+                    preview_cells.append({
+                        "cell": cell.coordinate,
+                        "raw_value": raw["value"],
+                        "data_type": raw["data_type"],
+                        "value_kind": raw["value_kind"],
+                        "formula": raw["formula"],
+                        "cached_value": raw["cached_value"],
+                        "cached_value_available": raw["cached_value_available"],
+                        "number_format": raw["number_format"],
+                    })
+                if preview_cells:
+                    preview_rows.append({
+                        "row_index": preview_row,
+                        "cells": preview_cells,
+                    })
             regions.append({
                 "source_range": ref,
+                "data_preview": {
+                    "rows": preview_rows,
+                    "row_limit": MAX_REGION_PREVIEW_ROWS,
+                    "column_limit": MAX_REGION_PREVIEW_COLUMNS,
+                    "rows_truncated": max_row - min_row + 1 > MAX_REGION_PREVIEW_ROWS,
+                    "columns_truncated": max_col - min_col + 1 > MAX_REGION_PREVIEW_COLUMNS,
+                    "proposal_only": True,
+                },
                 "min_row": min_row, "max_row": max_row,
                 "min_column": min_col, "max_column": max_col,
                 "non_empty_cell_count": cell_count,
                 "header_candidates": _header_candidates(
+                    ws, min_col, min_row, max_col, max_row
+                ),
+                "header_hierarchy_candidates": _header_hierarchy_candidates(
                     ws, min_col, min_row, max_col, max_row
                 ),
                 "unit_text_candidates": units[:100],
@@ -528,13 +663,82 @@ def inspect_workbook(
                 "formula_samples": formula_samples,
                 "error_cell_count": error_count,
                 "error_cell_samples": error_samples,
-                "data_region_candidates": _detect_data_regions(ws),
+                "data_region_candidates": _detect_data_regions(ws, cached_ws),
             })
     hash_after = _sha256(path)
     if hash_before != hash_after:
         raise RuntimeError("source workbook changed during inspection")
+    expected_sheet_count = len(preflight["worksheet_xml_stats"])
+    candidate_region_count = sum(len(sheet["data_region_candidates"]) for sheet in sheets)
+    unsupported_features = preflight.get("unsupported_features", {})
+    has_unsupported_features = bool(unsupported_features)
+    if has_unsupported_features:
+        inspection_status = "UNSUPPORTED_FORMAT"
+        region_status = "BLOCKED_UNSUPPORTED_COMPONENTS"
+    elif candidate_region_count == 1:
+        inspection_status = "NEEDS_MAPPING"
+        region_status = "ONE_CANDIDATE_REQUIRES_CONFIRMATION"
+    else:
+        inspection_status = "AMBIGUOUS_STRUCTURE"
+        region_status = "AMBIGUOUS_CANDIDATE_SET"
+    workbook_coverage = len(sheets) / expected_sheet_count if expected_sheet_count else None
     return {
         "schema_version": SCHEMA_VERSION,
+        "status": inspection_status,
+        "stages": {
+            "workbook_reading": {
+                "status": "PARTIAL_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "COMPLETED",
+                "sheets_read": len(sheets),
+                "sheets_expected": expected_sheet_count,
+            },
+            "table_region_detection": {
+                "status": region_status,
+                "candidate_region_count": candidate_region_count,
+                "does_not_select_a_region": True,
+                "unsupported_components": unsupported_features,
+            },
+            "scientific_semantic_mapping": {
+                "status": "BLOCKED_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NEEDS_MAPPING",
+                "confirmed_region_count": 0,
+                "ai_suggestions_are_non_authoritative": True,
+            },
+            "scientific_analysis": {
+                "status": "NOT_RUN_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NOT_RUN",
+                "reason": (
+                    "Unsupported OOXML components block reliable downstream interpretation."
+                    if has_unsupported_features else
+                    "Analysis is a later stage and cannot be inferred from successful workbook reading."
+                ),
+            },
+        },
+        "coverage": {
+            "workbook_structure_read_coverage": {
+                "numerator": len(sheets),
+                "denominator": expected_sheet_count,
+                "ratio": workbook_coverage,
+                "status": "MEASURED_WITH_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "MEASURED",
+            },
+            "data_region_identification_coverage": {
+                "ratio": None,
+                "status": (
+                    "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features
+                    else "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS"
+                ),
+                "candidate_region_count": candidate_region_count,
+            },
+            "semantic_mapping_completion_rate": {
+                "numerator": 0,
+                "denominator": candidate_region_count,
+                "ratio": 0.0 if candidate_region_count else None,
+                "status": "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "AWAITING_USER_CONFIRMATION",
+            },
+            "scientific_analysis_completion_rate": {
+                "numerator": 0,
+                "denominator": 0,
+                "ratio": None,
+                "status": "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NOT_STARTED",
+            },
+        },
         "reader_id": READER_ID,
         "reader_version": importlib.metadata.version("openpyxl"),
         "format_id": "excel_workbook",
@@ -543,11 +747,16 @@ def inspect_workbook(
         "source_sha256": hash_before,
         "source_artifact_ids": [source_artifact_id] if source_artifact_id else [],
         "preflight": preflight,
+        "unsupported_features": unsupported_features,
         "workbook_metadata": workbook_metadata,
         "defined_names": defined_names,
         "sheets": sheets,
         "warnings": [
             "Header and data-region proposals are candidates only; confirm them in mapping_config.json.",
+            *(
+                [f"Unsupported OOXML components detected: {', '.join(sorted(unsupported_features))}"]
+                if has_unsupported_features else []
+            ),
             "Workbook formulas, VBA macros and external links are not executed or followed.",
             "Formula text and cached values are recorded separately; cached values may be absent or stale.",
             "Hidden sheets, rows and columns are reported and are not silently discarded.",
@@ -567,7 +776,9 @@ def build_mapping_template(inspection: dict[str, Any]) -> dict[str, Any]:
                 "sheet_name": sheet["sheet_name"],
                 "sheet_state_at_inspection": sheet["sheet_state"],
                 "source_range": candidate["source_range"],
+                "data_preview": candidate.get("data_preview", {"rows": [], "proposal_only": True}),
                 "header_candidates": candidate["header_candidates"],
+                "header_hierarchy_candidates": candidate.get("header_hierarchy_candidates", []),
                 "header_rows": [],
                 "data_start_row": None,
                 "column_mappings": {},
@@ -594,6 +805,9 @@ def build_mapping_template(inspection: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "mapping_status": "draft",
+        "confirmation": None,
+        "ai_suggestion_state": "not_requested",
+        "ai_suggestions": [],
         "source_workbook": inspection["source_workbook"],
         "source_sha256": inspection["source_sha256"],
         "source_artifact_ids": inspection["source_artifact_ids"],
@@ -628,11 +842,57 @@ def _header_label(path: list[Any]) -> str | None:
     return " / ".join(pieces) if pieces else None
 
 
+def _validate_mapping_confirmation(mapping: dict[str, Any]) -> dict[str, Any]:
+    """Require explicit human confirmation; AI proposals remain non-operational."""
+    if mapping.get("mapping_status") != "confirmed":
+        raise ExcelStageStatusError(
+            "NEEDS_MAPPING", "scientific_semantic_mapping",
+            "mapping_config is draft/proposed; review candidates and explicitly confirm the semantic mapping",
+        )
+    confirmation = mapping.get("confirmation")
+    required = ("confirmed_by", "confirmed_at", "confirmation_method")
+    if not isinstance(confirmation, dict) or any(
+        not isinstance(confirmation.get(key), str) or not confirmation[key].strip()
+        for key in required
+    ):
+        raise ExcelStageStatusError(
+            "NEEDS_MAPPING", "scientific_semantic_mapping",
+            "confirmed mapping requires confirmation.confirmed_by, confirmed_at and confirmation_method",
+        )
+    if confirmation["confirmation_method"] != "explicit_user_review":
+        raise ExcelStageStatusError(
+            "NEEDS_MAPPING", "scientific_semantic_mapping",
+            "confirmation_method must be explicit_user_review",
+        )
+    try:
+        datetime.fromisoformat(confirmation["confirmed_at"].replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ExcelStageStatusError(
+            "NEEDS_MAPPING", "scientific_semantic_mapping",
+            "confirmation.confirmed_at must be an ISO-8601 timestamp",
+        ) from exc
+    suggestions = mapping.get("ai_suggestions", [])
+    if not isinstance(suggestions, list):
+        raise ValueError("ai_suggestions must be an array separate from confirmed regions")
+    for index, suggestion in enumerate(suggestions):
+        if not isinstance(suggestion, dict) or suggestion.get("status") != "unconfirmed":
+            raise ValueError(
+                f"ai_suggestions[{index}] must remain an object with status='unconfirmed'; "
+                "AI proposals are never consumed as confirmed mappings"
+            )
+        if suggestion.get("origin") != "ai":
+            raise ValueError(f"ai_suggestions[{index}] must declare origin='ai'")
+    return confirmation
+
+
 def _validate_region_mapping(region: dict[str, Any]) -> dict[str, Any]:
     required = (
         "region_id", "sheet_name", "source_range", "header_rows", "data_start_row",
-        "column_mappings", "y_columns", "observation_type", "missing_value_policy",
-        "formula_value_policy",
+        "column_mappings", "sample_column", "condition_columns", "x_column", "y_columns",
+        "grouping_columns", "replicate_column", "replicate_kind", "replicate_definition",
+        "replicate_independence_confirmed", "time_column", "cycle_column", "channel_column",
+        "observation_type", "missing_value_policy", "formula_value_policy",
+        "merged_cell_policy", "forward_fill_columns",
     )
     missing = [key for key in required if key not in region]
     if missing:
@@ -674,7 +934,12 @@ def _validate_region_mapping(region: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{region_id}: column {letter} role must be one of {sorted(VALID_ROLES)}")
         if data_type not in VALID_DATA_TYPES:
             raise ValueError(f"{region_id}: column {letter} data_type must be one of {sorted(VALID_DATA_TYPES)}")
-        unit = mapping.get("unit_original")
+        if "unit_original" not in mapping:
+            raise ValueError(
+                f"{region_id}: column {letter} must explicitly declare unit_original "
+                "(use null when no unit applies or the unit is unknown)"
+            )
+        unit = mapping["unit_original"]
         normalized_unit = mapping.get("unit_normalized")
         if unit is not None and not isinstance(unit, str):
             raise ValueError(f"{region_id}: unit_original for {letter} must be a string or null")
@@ -831,6 +1096,103 @@ def _staging_directory(target: Path) -> Iterator[Path]:
         raise
 
 
+def _write_raw_cell_inventory(
+    source: Path,
+    output_path: Path,
+    expected_hash: str,
+    candidate_ranges: list[tuple[str, str]] | None = None,
+) -> int:
+    """Preserve every non-empty cell across all sheets, including cells outside candidate regions.
+
+    Merged cells carry their anchor cell's value into the covered coordinates so
+    that multi-row headers remain auditable; the anchor is recorded explicitly.
+    Candidate-region membership is annotation only and never causes removal.
+    """
+    ranges = list(candidate_ranges or [])
+    count = 0
+    with _loaded_workbooks(source) as (formula_book, cached_book):
+        with output_path.open("w", encoding="utf-8", newline="\n") as stream:
+            for ws in formula_book.worksheets:
+                cached_ws = cached_book[ws.title]
+                from openpyxl.utils import get_column_letter
+
+                merged_lookup: dict[str, str] = {}
+                for merged in ws.merged_cells.ranges:
+                    min_c, min_r, max_c, max_r = _range_bounds(
+                        str(merged.coord).replace("$", "")
+                    )
+                    anchor = f"{get_column_letter(min_c)}{min_r}"
+                    for row_number in range(min_r, max_r + 1):
+                        for column_number in range(min_c, max_c + 1):
+                            merged_lookup[f"{get_column_letter(column_number)}{row_number}"] = anchor
+                for row in ws.iter_rows(
+                    min_row=1, max_row=ws.max_row, min_col=1, max_col=ws.max_column
+                ):
+                    for cell in row:
+                        raw = _cell_json_record(cell, cached_ws.cell(cell.row, cell.column))
+                        merged_parent = None
+                        if _is_blank(raw["value"]) and raw["formula"] is None:
+                            anchor = merged_lookup.get(cell.coordinate)
+                            if anchor is None or anchor == cell.coordinate:
+                                continue
+                            parent = ws[anchor]
+                            raw = _cell_json_record(parent, cached_ws.cell(parent.row, parent.column))
+                            merged_parent = anchor
+                        outside = not any(
+                            sheet == ws.title
+                            and _range_bounds(ref)[0] <= cell.column <= _range_bounds(ref)[2]
+                            and _range_bounds(ref)[1] <= cell.row <= _range_bounds(ref)[3]
+                            for sheet, ref in ranges
+                        )
+                        record = {
+                            "source_sha256": expected_hash,
+                            "sheet_name": ws.title,
+                            "sheet_state": ws.sheet_state,
+                            "cell": cell.coordinate,
+                            "row_index": cell.row,
+                            "column_index": cell.column,
+                            "raw_value": raw["value"],
+                            "raw_data_type": raw["data_type"],
+                            "raw_value_kind": raw["value_kind"],
+                            "formula": raw["formula"],
+                            "cached_value": raw["cached_value"],
+                            "cached_value_available": raw["cached_value_available"],
+                            "number_format": raw["number_format"],
+                            "merged_parent_cell": merged_parent,
+                            "outside_candidate_regions": outside if ranges else None,
+                        }
+                        stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
+                        count += 1
+    if _sha256(source) != expected_hash:
+        raise RuntimeError("source workbook changed during raw cell inventory export")
+    return count
+
+
+def _unsupported_inspection(source_path: Path, output_dir: Path, message: str) -> dict[str, Any]:
+    result = {
+        "schema_version": SCHEMA_VERSION,
+        "status": "UNSUPPORTED_FORMAT",
+        "source_workbook": source_path.name,
+        "source_sha256": _sha256(source_path) if source_path.is_file() else None,
+        "message": message,
+        "stages": {
+            "workbook_reading": {"status": "UNSUPPORTED_FORMAT"},
+            "table_region_detection": {"status": "NOT_RUN"},
+            "scientific_semantic_mapping": {"status": "NOT_RUN"},
+            "scientific_analysis": {"status": "NOT_RUN"},
+        },
+        "coverage": {
+            "workbook_structure_read_coverage": {"ratio": None, "status": "NOT_MEASURABLE"},
+            "data_region_identification_coverage": {"ratio": None, "status": "NOT_RUN"},
+            "semantic_mapping_completion_rate": {"ratio": None, "status": "NOT_RUN"},
+            "scientific_analysis_completion_rate": {"ratio": None, "status": "NOT_RUN"},
+        },
+    }
+    with _staging_directory(output_dir) as staging:
+        _atomic_json(staging / "workbook_inspection.json", result)
+    return result
+
+
 def inspect_to_directory(
     source: str | Path,
     output_dir: str | Path,
@@ -841,18 +1203,47 @@ def inspect_to_directory(
     if source_path.is_symlink():
         raise ValueError("refusing to inspect a symbolic-link source")
     path = source_path.resolve(strict=True)
-    inspection = inspect_workbook(path, source_artifact_id=source_artifact_id)
+    if path.suffix.lower() not in {".xlsx", ".xlsm"}:
+        return _unsupported_inspection(
+            path, Path(output_dir),
+            "Only XLSX and non-macro-reading XLSM OOXML workbooks are implemented; legacy XLS is unsupported.",
+        )
+    try:
+        inspection = inspect_workbook(path, source_artifact_id=source_artifact_id)
+    except ValueError as exc:
+        return _unsupported_inspection(path, Path(output_dir), str(exc))
     template = build_mapping_template(inspection)
     with _staging_directory(Path(output_dir)) as staging:
+        inventory_path = staging / "raw_cell_inventory.jsonl"
+        candidate_ranges = [
+            (sheet["sheet_name"], candidate["source_range"])
+            for sheet in inspection["sheets"]
+            for candidate in sheet.get("data_region_candidates", [])
+        ]
+        inventory_count = _write_raw_cell_inventory(
+            path, inventory_path, inspection["source_sha256"], candidate_ranges
+        )
+        inspection["raw_cell_inventory"] = {
+            "path": "raw_cell_inventory.jsonl",
+            "non_empty_cell_count": inventory_count,
+            "sha256": _sha256(inventory_path),
+            "preserves_values_formulas_caches_units_and_cell_coordinates": True,
+        }
         _atomic_json(staging / "workbook_inspection.json", inspection)
         _atomic_json(staging / "mapping_template.json", template)
     return {
-        "status": "INSPECTED",
+        "status": inspection["status"],
         "source_sha256": inspection["source_sha256"],
         "sheet_count": len(inspection["sheets"]),
         "region_candidate_count": len(template["regions"]),
         "output_dir": str(Path(output_dir).expanduser().resolve()),
-        "mapping_status": "draft_requires_researcher_confirmation",
+        "mapping_status": (
+            "blocked_unsupported_components"
+            if inspection["status"] == "UNSUPPORTED_FORMAT"
+            else "draft_requires_researcher_confirmation"
+        ),
+        "stage_statuses": inspection["stages"],
+        "coverage": inspection["coverage"],
     }
 
 
@@ -873,6 +1264,8 @@ def _parse_region(
     output_dir: Path,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     from openpyxl.utils import get_column_letter
+
+    from .evidence import strip_preview_fields
 
     validated = _validate_region_mapping(region)
     min_col, min_row, max_col, max_row = validated["bounds"]
@@ -1336,7 +1729,10 @@ def _parse_region(
         "analysis_run_id": None,
         "operation_id": OPERATION_PARSE,
         "analysis_parameters": {
-            "region_mapping": region,
+            # Strip inspection-only previews/candidates before the mapping
+            # becomes formal Dataset provenance (defence in depth with the
+            # whitelist applied again by evidence._analysis_parameters()).
+            "region_mapping": strip_preview_fields(region),
             "formula_policy": formula_policy,
             "missing_value_policy": region["missing_value_policy"],
             "source_worksheet_state": ws.sheet_state,
@@ -1387,24 +1783,62 @@ def _parse_region(
     return dataset, qc
 
 
+def _record_parse_completion(
+    project_root: str | Path,
+    artifact_id: str,
+    record: dict[str, Any],
+    source_hash: str,
+    parser_version: str,
+    summary_regions: list[dict[str, Any]],
+    warnings: list[str],
+) -> None:
+    """Commit registry state only after the corresponding parse artifacts exist."""
+    record_path = Path(project_root).expanduser().resolve() / "registry" / "artifacts" / f"{artifact_id}.json"
+    updated_record = dict(record)
+    updated_record.update({
+        "parse_status": "partial" if any(item["parse_status"] == "partial" for item in summary_regions) else "parsed",
+        "parse_assurance": "structurally_validated",
+        "parser_id": READER_ID,
+        "parser_version": parser_version,
+        "quality_status": "acceptable_with_caveat" if warnings else "acceptable",
+        "analysis_eligibility": "pending_author_decision",
+        "warnings": list(dict.fromkeys(warnings)),
+    })
+    _atomic_json(record_path, updated_record)
+    event_path = Path(project_root).expanduser().resolve() / "registry" / "events" / "events.jsonl"
+    event_path.parent.mkdir(parents=True, exist_ok=True)
+    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps({
+            "event_type": "artifact_parsed",
+            "timestamp": datetime.now().astimezone().isoformat(),
+            "artifact_id": artifact_id,
+            "source_sha256": source_hash,
+            "reader_id": READER_ID,
+            "parser_version": parser_version,
+            "parse_status": updated_record["parse_status"],
+            "dataset_ids": [item["dataset_id"] for item in summary_regions],
+        }, ensure_ascii=False, sort_keys=True) + "\n")
+
+
 def parse_registered_workbook(
     project_root: str | Path,
     artifact_id: str,
     mapping_config: str | Path | dict[str, Any],
     output_dir: str | Path,
+    *,
+    _record_registry_state: bool = True,
 ) -> dict[str, Any]:
     source_path, record = _resolve_source(project_root, artifact_id)
     if isinstance(mapping_config, (str, Path)):
-        mapping = json.loads(Path(mapping_config).read_text(encoding="utf-8"))
+        mapping_text = Path(mapping_config).read_text(encoding="utf-8")
+        mapping = json.loads(mapping_text)
     else:
         mapping = mapping_config
+        mapping_text = json.dumps(mapping, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if not isinstance(mapping, dict) or mapping.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("mapping_config must be a v1.0.0 JSON object")
-    if mapping.get("mapping_status") != "confirmed":
-        raise ValueError(
-            "mapping_config is not confirmed; review mapping_template.json and set "
-            "mapping_status='confirmed' only after explicit semantic mapping"
-        )
+    confirmation = _validate_mapping_confirmation(mapping)
+    mapping_config_sha256 = hashlib.sha256(mapping_text.encode("utf-8")).hexdigest()
     if mapping.get("source_sha256") != record.get("sha256"):
         raise ValueError("mapping source_sha256 does not match the registered Artifact")
     supplied_ids = mapping.get("source_artifact_ids")
@@ -1418,6 +1852,13 @@ def parse_registered_workbook(
         raise ValueError("region mappings must be objects with unique region_id values")
 
     preflight = _preflight_workbook(source_path)
+    if preflight.get("unsupported_features"):
+        feature_names = ", ".join(sorted(preflight["unsupported_features"]))
+        raise ExcelStageStatusError(
+            "UNSUPPORTED_FORMAT",
+            "workbook_reading",
+            f"unsupported workbook components block scientific parsing: {feature_names}",
+        )
     source_hash_before = _sha256(source_path)
     if source_hash_before != record["sha256"]:
         raise ValueError("registered Artifact SHA-256 mismatch before parsing")
@@ -1425,6 +1866,10 @@ def parse_registered_workbook(
     warnings: list[str] = []
     with _loaded_workbooks(source_path) as (formula_book, cached_book):
         with _staging_directory(Path(output_dir)) as staging:
+            (staging / "mapping_config.json").write_text(
+                mapping_text if mapping_text.endswith("\n") else mapping_text + "\n",
+                encoding="utf-8",
+            )
             for region in regions:
                 if region.get("sheet_name") not in formula_book.sheetnames:
                     raise ValueError(f"unknown worksheet in mapping: {region.get('sheet_name')!r}")
@@ -1435,6 +1880,12 @@ def parse_registered_workbook(
                     record,
                     source_hash_before,
                     staging,
+                )
+                dataset["mapping_config_sha256"] = mapping_config_sha256
+                dataset["mapping_confirmation"] = confirmation
+                _atomic_json(
+                    staging / "regions" / region["region_id"] / "dataset.json",
+                    dataset,
                 )
                 summary_regions.append({
                     "region_id": region["region_id"],
@@ -1461,6 +1912,58 @@ def parse_registered_workbook(
                 "reader_id": READER_ID,
                 "reader_version": parser_version,
                 "preflight": preflight,
+                "mapping_status": "confirmed",
+                "mapping_config_path": "mapping_config.json",
+                "mapping_config_sha256": mapping_config_sha256,
+                "mapping_confirmation": confirmation,
+                "stages": {
+                    "workbook_reading": {
+                        "status": "COMPLETED",
+                        "sheets_read": len(formula_book.sheetnames),
+                        "sheets_expected": len(preflight["worksheet_xml_stats"]),
+                    },
+                    "table_region_detection": {
+                        "status": "RESEARCHER_CONFIRMED_REGION_SET",
+                        "confirmed_region_count": len(regions),
+                        "recall_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
+                    },
+                    "scientific_semantic_mapping": {
+                        "status": "CONFIRMED",
+                        "confirmed_region_count": len(regions),
+                        "confirmation_method": confirmation["confirmation_method"],
+                    },
+                    "scientific_analysis": {
+                        "status": "NOT_RUN",
+                        "reason": "Parsing/QC completion does not imply scientific analysis completion.",
+                    },
+                },
+                "coverage": {
+                    "workbook_structure_read_coverage": {
+                        "numerator": len(formula_book.sheetnames),
+                        "denominator": len(preflight["worksheet_xml_stats"]),
+                        "ratio": (
+                            len(formula_book.sheetnames) / len(preflight["worksheet_xml_stats"])
+                            if preflight["worksheet_xml_stats"] else None
+                        ),
+                        "status": "MEASURED",
+                    },
+                    "data_region_identification_coverage": {
+                        "ratio": None,
+                        "status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
+                    },
+                    "semantic_mapping_completion_rate": {
+                        "numerator": len(regions),
+                        "denominator": len(regions),
+                        "ratio": 1.0,
+                        "status": "CONFIRMED_MAPPING_CONFIG",
+                    },
+                    "scientific_analysis_completion_rate": {
+                        "numerator": 0,
+                        "denominator": len(regions),
+                        "ratio": 0.0 if regions else None,
+                        "status": "NOT_STARTED",
+                    },
+                },
                 "regions": summary_regions,
                 "warnings": list(dict.fromkeys(warnings)),
                 "raw_file_modified": False,
@@ -1471,31 +1974,11 @@ def parse_registered_workbook(
             ).hexdigest()
             _atomic_json(staging / "dataset_manifest.json", result)
 
-    record_path = Path(project_root).expanduser().resolve() / "registry" / "artifacts" / f"{artifact_id}.json"
-    updated_record = dict(record)
-    updated_record.update({
-        "parse_status": "partial" if any(item["parse_status"] == "partial" for item in summary_regions) else "parsed",
-        "parse_assurance": "structurally_validated",
-        "parser_id": READER_ID,
-        "parser_version": parser_version,
-        "quality_status": "acceptable_with_caveat" if warnings else "acceptable",
-        "analysis_eligibility": "pending_author_decision",
-        "warnings": list(dict.fromkeys(warnings)),
-    })
-    _atomic_json(record_path, updated_record)
-    event_path = Path(project_root).expanduser().resolve() / "registry" / "events" / "events.jsonl"
-    event_path.parent.mkdir(parents=True, exist_ok=True)
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps({
-            "event_type": "artifact_parsed",
-            "timestamp": datetime.now().astimezone().isoformat(),
-            "artifact_id": artifact_id,
-            "source_sha256": source_hash_before,
-            "reader_id": READER_ID,
-            "parser_version": parser_version,
-            "parse_status": updated_record["parse_status"],
-            "dataset_ids": [item["dataset_id"] for item in summary_regions],
-        }, ensure_ascii=False, sort_keys=True) + "\n")
+    if _record_registry_state:
+        _record_parse_completion(
+            project_root, artifact_id, record, source_hash_before, parser_version,
+            summary_regions, list(dict.fromkeys(warnings)),
+        )
     return result
 
 
@@ -1581,6 +2064,186 @@ def analyze_parsed_region(
         "Source sample/condition labels remain the grouping keys; no Sample or Condition entity IDs are created.",
     ]
     _atomic_json(Path(output_dir).expanduser().resolve() / "statistics_summary.json", report)
+    report["stage_status"] = "COMPLETED"
+    return report
+
+
+def run_scientific_workflow(
+    project_root: str | Path,
+    artifact_id: str,
+    mapping_config: str | Path,
+    output_dir: str | Path,
+) -> dict[str, Any]:
+    """Run confirmed mapping through Dataset/Observation, QC, statistics and Evidence."""
+    target = Path(output_dir)
+    with _staging_directory(target) as staging:
+        parse_dir = staging / "parse"
+        parse_manifest = parse_registered_workbook(
+            project_root, artifact_id, mapping_config, parse_dir,
+            _record_registry_state=False,
+        )
+        # The parse directory is still staged here; rewrite the recorded path
+        # to the final published location before hashing and persisting its manifest.
+        parse_manifest["output_dir"] = str((target.expanduser().resolve() / "parse"))
+        parse_manifest.pop("parse_manifest_sha256", None)
+        parse_manifest["parse_manifest_sha256"] = hashlib.sha256(
+            json.dumps(
+                parse_manifest, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        _atomic_json(parse_dir / "dataset_manifest.json", parse_manifest)
+        dataset_paths: list[Path] = []
+        statistics_paths: list[Path] = []
+        analyzed_region_ids: list[str] = []
+        for region in parse_manifest["regions"]:
+            rid = region["region_id"]
+            dataset_path = parse_dir / region["dataset_json"]
+            analysis_dir = staging / "analysis" / rid
+            analyze_parsed_region(parse_dir, analysis_dir, region_id=rid)
+            dataset_paths.append(dataset_path)
+            statistics_paths.append(analysis_dir / "statistics_summary.json")
+            analyzed_region_ids.append(rid)
+        from .evidence import build_evidence_package
+
+        evidence = build_evidence_package(
+            dataset_paths,
+            statistics_reports=statistics_paths,
+        )
+        _atomic_json(staging / "evidence_package.json", evidence)
+
+        # Workflow status must inherit real parse/QC state. A partial region or
+        # a missing formula cache must never be reported as a clean COMPLETED.
+        region_states: list[dict[str, Any]] = []
+        for region in parse_manifest["regions"]:
+            rid = region["region_id"]
+            qc_path = parse_dir / "regions" / rid / "qc_report.json"
+            parse_report_path = parse_dir / "regions" / rid / "parse_report.json"
+            qc = json.loads(qc_path.read_text(encoding="utf-8")) if qc_path.is_file() else {}
+            parse_report = (
+                json.loads(parse_report_path.read_text(encoding="utf-8"))
+                if parse_report_path.is_file() else {}
+            )
+            region_states.append({
+                "region_id": rid,
+                "parse_status": qc.get("parse_status", parse_report.get("parse_status", "unknown")),
+                "parsed_record_count": qc.get("parsed_row_count", region.get("row_count", 0)),
+                "skipped_record_count": qc.get("skipped_row_count", 0),
+                "unparsed_record_count": sum(
+                    int(value) for value in qc.get("invalid_counts_by_column", {}).values()
+                ) + int(qc.get("skipped_row_count", 0)),
+                "missing_value_count": sum(
+                    int(value) for value in qc.get("missing_counts_by_column", {}).values()
+                ),
+                "formula_cell_count": qc.get("formula_cell_count_in_selected_columns", 0),
+                "formula_missing_cached_value_count": qc.get("formula_missing_cached_value_count", 0),
+                "qc_warning_count": len(qc.get("warnings", [])),
+                "qc_error_count": len(qc.get("errors", [])),
+                "warnings": list(qc.get("warnings", [])),
+            })
+        any_partial = any(item["parse_status"] == "partial" for item in region_states)
+        any_failed = any(item["parse_status"] in {"failed", "error"} for item in region_states)
+        workflow_status = "FAILED" if any_failed else ("PARTIAL" if any_partial else "COMPLETED")
+        analysis_status = "COMPLETED" if workflow_status == "COMPLETED" else "PARTIAL"
+
+        report = {
+            "schema_version": SCHEMA_VERSION,
+            "status": workflow_status,
+            "output_dir": str(target.expanduser().resolve()),
+            "source_artifact_id": artifact_id,
+            "source_sha256": parse_manifest["source_sha256"],
+            "mapping_config_sha256": parse_manifest["mapping_config_sha256"],
+            "mapping_confirmation": parse_manifest["mapping_confirmation"],
+            "parse_status": parse_manifest.get("status", "PARSED"),
+            "region_statuses": region_states,
+            "totals": {
+                "parsed_record_count": sum(item["parsed_record_count"] for item in region_states),
+                "unparsed_record_count": sum(item["unparsed_record_count"] for item in region_states),
+                "qc_warning_count": sum(item["qc_warning_count"] for item in region_states),
+                "qc_error_count": sum(item["qc_error_count"] for item in region_states),
+                "formula_missing_cached_value_count": sum(
+                    item["formula_missing_cached_value_count"] for item in region_states
+                ),
+            },
+            "stages": {
+                "workbook_reading": {
+                    "status": "COMPLETED",
+                    "sheets_read": parse_manifest["stages"]["workbook_reading"]["sheets_read"],
+                    "sheets_expected": parse_manifest["stages"]["workbook_reading"]["sheets_expected"],
+                },
+                "table_region_detection": {
+                    "status": "RESEARCHER_CONFIRMED_REGION_SET",
+                    "candidate_detection_recall": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
+                },
+                "scientific_semantic_mapping": {
+                    "status": "CONFIRMED",
+                    "confirmed_region_count": len(parse_manifest["regions"]),
+                },
+                "scientific_analysis": {
+                    "status": analysis_status,
+                    "analyzed_region_count": len(analyzed_region_ids),
+                    "region_ids": analyzed_region_ids,
+                },
+                "quality_control": {
+                    "status": "COMPLETED_WITH_WARNINGS" if any(
+                        item["qc_warning_count"] for item in region_states
+                    ) else "COMPLETED",
+                    "report_paths": [
+                        f"parse/regions/{item['region_id']}/qc_report.json"
+                        for item in parse_manifest["regions"]
+                    ],
+                },
+                "evidence_package": {
+                    "status": "COMPLETED",
+                    "path": "evidence_package.json",
+                    "evidence_package_id": evidence["evidence_package_id"],
+                },
+            },
+            "coverage": {
+                "workbook_structure_read_coverage": parse_manifest["coverage"]["workbook_structure_read_coverage"],
+                "data_region_identification_coverage": {
+                    "ratio": None,
+                    "status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
+                },
+                "semantic_mapping_completion_rate": {
+                    "numerator": len(parse_manifest["regions"]),
+                    "denominator": len(parse_manifest["regions"]),
+                    "ratio": 1.0,
+                    "status": "COMPLETED",
+                },
+                "scientific_analysis_completion_rate": {
+                    "numerator": len(analyzed_region_ids),
+                    "denominator": len(parse_manifest["regions"]),
+                    "ratio": (
+                        len(analyzed_region_ids) / len(parse_manifest["regions"])
+                        if parse_manifest["regions"] else None
+                    ),
+                    "status": "COMPLETED",
+                },
+            },
+            "artifacts": {
+                "parse_manifest": "parse/dataset_manifest.json",
+                "mapping_config": "parse/mapping_config.json",
+                "dataset_ids": [item["dataset_id"] for item in parse_manifest["regions"]],
+                "statistics_reports": [
+                    f"analysis/{rid}/statistics_summary.json" for rid in analyzed_region_ids
+                ],
+                "evidence_package": "evidence_package.json",
+            },
+            "limitations": [
+                "Region-detection recall is not quantified without annotated workbook ground truth.",
+                "Unsupported structures are not downgraded to plain-text summaries.",
+                "AI suggestions, if present in the mapping file, remain unconfirmed and are never read as operational mappings.",
+                "Formula expressions are never executed; cached formula values remain explicitly unverified.",
+            ],
+        }
+        _atomic_json(staging / "workflow_report.json", report)
+    _, source_record = _resolve_source(project_root, artifact_id)
+    _record_parse_completion(
+        project_root, artifact_id, source_record,
+        parse_manifest["source_sha256"], parse_manifest["reader_version"],
+        parse_manifest["regions"], parse_manifest["warnings"],
+    )
+    report["output_dir"] = str(target.expanduser().resolve())
     return report
 
 
@@ -1603,6 +2266,15 @@ def main() -> int:
     analyze.add_argument("--output-dir", required=True, type=Path)
     analyze.add_argument("--region-id")
 
+    workflow = sub.add_parser(
+        "workflow",
+        help="run user-confirmed mapping through Dataset, Observation, QC, statistics and Evidence Package",
+    )
+    workflow.add_argument("--project-root", required=True, type=Path)
+    workflow.add_argument("--artifact-id", required=True)
+    workflow.add_argument("--mapping", required=True, type=Path)
+    workflow.add_argument("--output-dir", required=True, type=Path)
+
     args = parser.parse_args()
     try:
         if args.command == "inspect":
@@ -1611,9 +2283,13 @@ def main() -> int:
             result = parse_registered_workbook(
                 args.project_root, args.artifact_id, args.mapping, args.output_dir
             )
-        else:
+        elif args.command == "analyze":
             result = analyze_parsed_region(
                 args.parse_dir, args.output_dir, region_id=args.region_id
+            )
+        else:
+            result = run_scientific_workflow(
+                args.project_root, args.artifact_id, args.mapping, args.output_dir
             )
         if args.command == "analyze":
             display = {
@@ -1629,6 +2305,9 @@ def main() -> int:
             display = result
         print(json.dumps(display, ensure_ascii=False, indent=2))
         return 0
+    except ExcelStageStatusError as exc:
+        print(json.dumps(exc.as_dict(), ensure_ascii=False, indent=2))
+        return 2
     except Exception as exc:
         parser.error(str(exc))
     return 2

@@ -130,17 +130,17 @@
         "excel_workbook"
       ],
       "capabilities": [
-        "XLSX/XLSM OOXML preflight with bounded file/ZIP/cell limits",
-        "workbook metadata, defined names, worksheet states, hidden rows/columns",
-        "merged cells, Excel Tables, formula text and cached-value inspection",
-        "multi-row header and candidate data-region inspection",
-        "researcher-confirmed mapping to normalized Dataset and Observation records",
-        "exact source workbook/sheet/cell/range provenance",
-        "QC report without modifying source data"
+        "XLSX/XLSM OOXML workbook structure reading with bounded resources",
+        "complete non-empty cell inventory across sheets with values, formulas, available caches, unit text and coordinates",
+        "heuristic candidate detection for table regions, alternative multi-level headers and unit text",
+        "persistent source-hash-bound researcher-confirmed semantic mapping",
+        "Dataset/Observation construction with cell-level provenance",
+        "QC reporting and handoff to existing general descriptive statistics",
+        "one-command parse-to-Evidence workflow"
       ],
       "validation": "synthetic-tests-authored-not-executed",
       "optional_dependency": "tabular",
-      "notes": "Synthetic tests are present but not yet executed due GitHub Actions runner allocation failure. No real sample validation. No formula, VBA or external-link execution. No Excel calculation or automatic unit conversion."
+      "notes": "Workbook structure reader is implemented, but region detection remains heuristic/candidate-only. Semantic mapping requires explicit user confirmation. Scientific analysis runs only after mapping. Synthetic tests are authored but not executed; no real workbook/sample/vendor acceptance. .xls, formula evaluation, macros and external links are not supported. Preflight explicitly flags charts, drawings/media, pivot objects, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls as unsupported; scientific parse is blocked for those workbooks."
     },
     {
       "reader_id": "h5py",
