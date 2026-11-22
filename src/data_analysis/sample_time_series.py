@@ -487,13 +487,15 @@ def build_sample_time_series(
                     if point_record["sample_id"] == sample_id:
                         point_record["condition_bundle"] = condition_bundle
                 first, last = points[0], points[-1]
-                delta = last["outcome_mean"] - first["outcome_mean"]
-                elapsed_raw = last["time_value"] - first["time_value"]
+                has_repeated_timepoints = len(points) >= 2
+                delta = last["outcome_mean"] - first["outcome_mean"] if has_repeated_timepoints else None
+                elapsed_raw = last["time_value"] - first["time_value"] if has_repeated_timepoints else None
                 slope, r_squared = _linear_trend([(p["time_value"], p["outcome_mean"]) for p in points])
                 if time_meta["canonical_unit"] in {"s", "s_from_first_timestamp"}:
                     elapsed_seconds = elapsed_raw
                     average_change_per_minute = (
-                        delta / (elapsed_seconds / 60.0) if elapsed_seconds > 0 else None
+                        delta / (elapsed_seconds / 60.0)
+                        if delta is not None and elapsed_seconds is not None and elapsed_seconds > 0 else None
                     )
                     slope_per_minute = slope * 60.0 if slope is not None else None
                     slope_per_unscaled_unit = None
@@ -542,7 +544,11 @@ def build_sample_time_series(
                     "linear_trend_r_squared": r_squared,
                     "average_change_per_minute": average_change_per_minute,
                     "rate_unit_label": rate_label,
-                    "endpoint_change_direction": "INCREASED" if delta > 0 else ("DECREASED" if delta < 0 else "NO_ENDPOINT_CHANGE"),
+                    "endpoint_change_direction": (
+                        "INSUFFICIENT_TIMEPOINTS" if delta is None else
+                        "INCREASED" if delta > 0 else
+                        "DECREASED" if delta < 0 else "NO_ENDPOINT_CHANGE"
+                    ),
                     "trajectory_monotonicity": monotonicity,
                     "source_rows": ";".join(str(item["source_row"]) for item in sample_records),
                     **{f"condition__{key}": value for key, value in stable_factors.items()},
@@ -602,7 +608,10 @@ def build_sample_time_series(
                 })
                 for level in levels:
                     group = [record for record in sample_summaries if record.get(factor_key) == level]
-                    changes = [float(record["endpoint_change"]) for record in group]
+                    changes = [
+                        float(record["endpoint_change"]) for record in group
+                        if record.get("endpoint_change") is not None
+                    ]
                     slopes = [
                         float(record["linear_trend_slope_per_minute"])
                         for record in group if record.get("linear_trend_slope_per_minute") is not None
@@ -613,6 +622,7 @@ def build_sample_time_series(
                     condition_summaries.append({
                         "grouping_factor": factor, "condition": level,
                         "n_samples": len(group),
+                        "n_samples_with_observed_change": len(changes),
                         "n_observations": sum(int(record["n_observations"]) for record in group),
                         "mean_sample_endpoint_change": sum(changes) / len(changes) if changes else None,
                         "sd_sample_endpoint_change": _std(changes),
@@ -639,8 +649,15 @@ def build_sample_time_series(
 
             # Build one sample-level trajectory plot. The legend is suppressed for
             # large sample counts; the corresponding IDs/names remain in the tables.
-            sample_figure_status = "INSUFFICIENT_DATA"
-            if len(point_records) >= 2:
+            longitudinal_sample_ids = {
+                record["sample_id"] for record in sample_summaries
+                if record["n_distinct_timepoints"] >= 2
+            }
+            sample_figure_status = "INSUFFICIENT_REPEATED_TIMEPOINTS"
+            trajectory_points = [
+                point for point in point_records if point["sample_id"] in longitudinal_sample_ids
+            ]
+            if len(trajectory_points) >= 2:
                 if time_meta["canonical_unit"] == "s":
                     plot_x = lambda value: value / 60.0
                     x_label = "Elapsed time (min)"
@@ -651,7 +668,7 @@ def build_sample_time_series(
                     plot_x = lambda value: value
                     x_label = f"{time_name} (unit not declared)"
                 trajectory_records = []
-                for point in point_records:
+                for point in trajectory_points:
                     trajectory_records.append({
                         **point, "plot_time": plot_x(float(point["time_value"])),
                         "plot_series": point["sample_display_name"],
@@ -671,7 +688,10 @@ def build_sample_time_series(
                         "outcome": outcome, "time_variable": time_name,
                         "sample_identity_variable": sample_key,
                         "sample_name_variable": sample_name_key,
-                        "sample_count": len(grouped),
+                        "sample_count": len(longitudinal_sample_ids),
+                        "samples_with_one_timepoint": sum(
+                            1 for record in sample_summaries if record["n_distinct_timepoints"] == 1
+                        ),
                         "time_normalization_status": time_meta["status"],
                         "time_canonical_unit": time_meta["canonical_unit"],
                         "plot_font_support": plot_font_support,
@@ -685,7 +705,7 @@ def build_sample_time_series(
                 sample_figure_status = "GENERATED"
 
             # Condition-level trajectories first average repeat records within each
-            # sample/time, then average sample means so dense samples do not dominate.
+            # longitudinal sample/time, then average sample means so dense samples do not dominate.
             condition_plot_groups = [(factor, f"condition__{factor}") for factor in categorical_factors]
             if len(categorical_factors) > 1:
                 condition_plot_groups.append(("condition_bundle", "condition_bundle"))
@@ -700,13 +720,14 @@ def build_sample_time_series(
                 group_x_label = f"{time_name} (unit not declared)"
             for factor, factor_key in condition_plot_groups:
                 condition_points: dict[tuple[str, float], list[float]] = defaultdict(list)
-                for point in point_records:
+                for point in eligible_point_records:
                     level = point.get(factor_key, "")
                     if level and level not in {"__MISSING__", "__VARIES_WITHIN_SAMPLE__"}:
                         condition_points[(str(level), float(point["time_value"]))].append(float(point["outcome_mean"]))
                 eligible_point_records = [
                     point for point in point_records
-                    if point.get(factor_key, "") not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
+                    if point["sample_id"] in longitudinal_sample_ids
+                    and point.get(factor_key, "") not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
                 ]
                 condition_records: list[dict[str, Any]] = []
                 for (level, time_value), values in sorted(condition_points.items(), key=lambda item: (item[0][0], item[0][1])):
