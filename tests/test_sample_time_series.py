@@ -156,7 +156,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     ]
     assert condition_bundle_figures
     assert condition_bundle_figures[0]["plot_font_support"] is not None
-    summary_table = output / "sample_time_series" / "condition_sample_summary_004.csv"
+    summary_table = output / "sample_time_series" / "condition_sample_summary_003.csv"
     with summary_table.open("r", encoding="utf-8-sig", newline="") as stream:
         condition_groups = list(csv.DictReader(stream))
     bundle_rows = [row for row in condition_groups if row["grouping_factor"] == "condition_bundle"]
