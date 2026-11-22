@@ -129,9 +129,10 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 ### Execution record
 
 - Tests authored: 29 Excel test methods.
-- Pytest execution: **not run** on the current branch at the time this report was prepared.
-- Compile check: **not run** on the current branch at the time this report was prepared.
-- Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are not test failures or passes.
+- Pytest execution: **not verified as started** on the current branch.
+- Compile check: **not verified as started** on the current branch.
+- Latest PR #6 Actions run: `44996708034`; job `137129180287` is marked failed but returned `steps: null`, no job log URL, and the job-log endpoint has no downloadable log object. There is no evidence that the pytest or compileall commands started. Therefore this is recorded as an Actions execution/runner blocker with no test assertion result, not as a code-test failure or pass.
+- Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are also not test failures or passes.
 - Exact local PR checkout and execution were previously blocked by the environment's DNS resolution to github.com. No local execution result is claimed.
 - The new branch's CI must be inspected after the push. A new CI run that also fails before allocating a runner must remain an execution blocker, not be reported as a test result.
 
