@@ -472,7 +472,8 @@
         "mapping_template",
         "raw_cell_inventory_jsonl",
         "stage_statuses",
-        "coverage_report"
+        "coverage_report",
+        "bounded_data_preview_max_8_rows_12_columns"
       ],
       "deterministic": true,
       "model_required": false,
@@ -481,7 +482,8 @@
         "No formulas/macros/external links are executed",
         "Optional openpyxl via tabular extra",
         "No implicit first-sheet/region/header selection; emits NEEDS_MAPPING or AMBIGUOUS_STRUCTURE.",
-        "Detects unsupported chart/drawing/media/pivot/comment/slicer/query/data-model/embedded/control components and marks the workbook UNSUPPORTED_FORMAT while preserving ordinary cells when readable."
+        "Detects unsupported chart/drawing/media/pivot/comment/slicer/query/data-model/embedded/control components and marks the workbook UNSUPPORTED_FORMAT while preserving ordinary cells when readable.",
+        "Each region has a bounded source-coordinate cell preview for optional AI proposals; it is not automatically accepted or promoted."
       ]
     },
     {
