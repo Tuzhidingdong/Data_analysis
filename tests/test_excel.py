@@ -217,6 +217,25 @@ def test_inspect_reports_header_hierarchy_candidates_without_selecting_one(tmp_p
     )
 
 
+def test_mapping_schema_accepts_draft_template_and_requires_complete_confirmed_regions(tmp_path: Path):
+    source = _make_workbook(tmp_path / "schema-draft.xlsx")
+    inspection_dir = tmp_path / "schema-inspection"
+    inspect_to_directory(source, inspection_dir)
+    template = json.loads((inspection_dir / "mapping_template.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (Path(__file__).parents[1] / "schemas" / "excel_mapping.schema.json").read_text(encoding="utf-8")
+    )
+    validator = Draft202012Validator(schema)
+    assert validator.is_valid(template)
+
+    project, artifact_id, record = _register(tmp_path, source)
+    confirmed = _mapping(record)
+    assert validator.is_valid(confirmed)
+    incomplete = _mapping(record)
+    incomplete["regions"][0]["header_rows"] = []
+    assert not validator.is_valid(incomplete)
+
+
 def test_xlsm_non_macro_reading_uses_same_inspection_without_saving_or_executing(tmp_path: Path):
     xlsx = _make_workbook(tmp_path / "same.xlsx")
     xlsm = tmp_path / "same.xlsm"
