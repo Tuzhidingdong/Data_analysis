@@ -89,7 +89,7 @@ Modified:
 - `tests/test_evidence.py`
 - `tests/test_register.py`
 
-Total: 18 paths.
+Total: 17 paths.
 
 ## 7. Test commands, case counts, and actual results
 
