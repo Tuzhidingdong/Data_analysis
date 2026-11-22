@@ -44,7 +44,7 @@ The current plotting and initial numeric inference engine expects continuous out
 
 - Categorical factor: strip/scatter distribution and box plot; violin overlay only when each group has at least five numeric observations.
 - Continuous factor: scatter plot.
-- Exactly two categorical factors: a descriptive cell-mean interaction plot (not a fitted interaction model).
+- The first two declared factors, when both are categorical: a descriptive cell-mean interaction plot (not a fitted interaction model).
 - No faceting API is exposed in this release; the former unused `second_factor` plotting argument has been removed. Continuous × categorical and continuous × continuous faceting are not implemented.
 - Explicit time/axis variable: time-series plot, grouped by a declared sample or experimental-unit identifier when available.
 - Numerical profiles include observation count, missing count, invalid count and basic range/mean. Group balance is reported.
