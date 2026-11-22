@@ -2032,6 +2032,15 @@ def main() -> int:
     analyze.add_argument("--output-dir", required=True, type=Path)
     analyze.add_argument("--region-id")
 
+    workflow = sub.add_parser(
+        "workflow",
+        help="run user-confirmed mapping through Dataset, Observation, QC, statistics and Evidence Package",
+    )
+    workflow.add_argument("--project-root", required=True, type=Path)
+    workflow.add_argument("--artifact-id", required=True)
+    workflow.add_argument("--mapping", required=True, type=Path)
+    workflow.add_argument("--output-dir", required=True, type=Path)
+
     args = parser.parse_args()
     try:
         if args.command == "inspect":
@@ -2040,9 +2049,13 @@ def main() -> int:
             result = parse_registered_workbook(
                 args.project_root, args.artifact_id, args.mapping, args.output_dir
             )
-        else:
+        elif args.command == "analyze":
             result = analyze_parsed_region(
                 args.parse_dir, args.output_dir, region_id=args.region_id
+            )
+        else:
+            result = run_scientific_workflow(
+                args.project_root, args.artifact_id, args.mapping, args.output_dir
             )
         if args.command == "analyze":
             display = {
@@ -2058,6 +2071,9 @@ def main() -> int:
             display = result
         print(json.dumps(display, ensure_ascii=False, indent=2))
         return 0
+    except ExcelStageStatusError as exc:
+        print(json.dumps(exc.as_dict(), ensure_ascii=False, indent=2))
+        return 2
     except Exception as exc:
         parser.error(str(exc))
     return 2
