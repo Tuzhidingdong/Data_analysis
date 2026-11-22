@@ -104,6 +104,9 @@
       "items": {
         "type": "string"
       }
+    },
+    "group_tests": {
+      "type": "array"
     }
   },
   "additionalProperties": true

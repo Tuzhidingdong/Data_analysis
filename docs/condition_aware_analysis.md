@@ -56,23 +56,26 @@ The first implementation does not yet generate every proposed chart family (for 
 
 Implemented initial estimators:
 
-- Two-group independent-sample Welch t-test with group counts, mean difference, standard error, degrees of freedom, p-value and 95% confidence interval.
+- Two-group independent-sample Welch t-test with group counts, mean difference, standard error, degrees of freedom, p-value, 95% confidence interval and Hedges’ g.
+- Multi-group Welch one-way ANOVA; optional pairwise Welch contrasts receive Holm step-down adjusted p-values.
+- Paired t-test when the confirmed paired design provides complete pairs under a declared pairing_id.
 - OLS with continuous/categorical predictors, explicit categorical reference levels and pre-specified two-variable interactions; coefficients, standard errors, confidence intervals, p-values, R-squared, adjusted R-squared, residual summaries, matrix rank and condition number are reported.
 - Rank-deficient or underdetermined models are rejected instead of silently dropping predictors.
 
-Not implemented in this first release: multi-group ANOVA/post-hoc testing, multiple-comparison correction, robust/clustered standard errors, repeated-measures models, mixed-effects models, general non-linear regression, full distribution/normality diagnostics or a general standardized effect-size library. A p-value is not an independent scientific conclusion. OLS standard errors retain the usual independent-error and model-specification assumptions; inspect residual and condition-number warnings.
+Not implemented in this first release: Tukey/Games–Howell post-hoc procedures, robust/clustered standard errors, repeated-measures or mixed-effects models, general non-linear regression, full distribution/normality diagnostics or a general standardized effect-size library. Holm adjustment is currently limited to pairwise contrasts within each requested multi-group test. A p-value is not an independent scientific conclusion. OLS standard errors retain the usual independent-error and model-specification assumptions; inspect residual and condition-number warnings.
 
 ### Causal P3
 
 Initial estimator paths:
 
-- Randomized two-arm contrast when the randomization method and assignment unit are explicitly confirmed and required assumptions are evidence-backed.
+- Randomized two-arm contrast, optionally adjusted by a pre-specified ANCOVA covariate set.
+- Blocked randomized contrast adjusted for the explicitly confirmed block variables through ANCOVA.
 - Paired two-condition mean difference when a confirmed pairing_id identifies complete pairs.
 - Binary categorical observational contrast with confirmed adjustment covariates, evidence-backed assumptions, empirical overlap screening and an adjusted linear model.
 
 Required assumption records include consistency, no interference and temporal order; observational studies additionally require explicit no-unmeasured-confounding and positivity assumptions. An assumption requires both confirmed true and a non-empty evidence description. This is a recorded researcher assertion, not proof that the assumption is true.
 
-Blocked, repeated-measures, cluster-randomized and propensity-score estimators are not implemented. Empirical overlap screening cannot prove positivity. Unsupported or unconfirmed causal questions return ASSOCIATION_ONLY, NOT_IDENTIFIABLE, DESIGN_INFORMATION_MISSING or INSUFFICIENT_DATA, with a warning. No ordinary association/regression result is automatically called causal.
+Repeated-measures, cluster-randomized and propensity-score estimators are not implemented. Empirical overlap screening cannot prove positivity. Unsupported or unconfirmed causal questions return ASSOCIATION_ONLY, NOT_IDENTIFIABLE, DESIGN_INFORMATION_MISSING or INSUFFICIENT_DATA, with a warning. No ordinary association/regression result is automatically called causal.
 
 ## Figure Annotation Skill integration
 

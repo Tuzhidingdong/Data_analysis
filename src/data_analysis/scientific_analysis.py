@@ -156,10 +156,17 @@ def _validate_design(design: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if item.get("status", "proposed") != "confirmed":
             raise ValueError(f"variable role for {name!r} is proposed/unconfirmed")
         roles[name] = item
-    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable"):
+    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable", "sample_id"):
         value = design.get(field)
         if value is not None and (not isinstance(value, str) or value not in roles):
             raise ValueError(f"study_design.{field} must name a declared variable role")
+    if design.get("sample_id") is not None and roles[design["sample_id"]]["role"] != "sample_id":
+        raise ValueError("study_design.sample_id must reference a variable with role sample_id")
+    replicate_kind = design.get("replicate_kind")
+    if replicate_kind not in (None, "independent", "technical", "unknown"):
+        raise ValueError("study_design.replicate_kind must be independent, technical, unknown or null")
+    if design.get("replicate_id") is None and replicate_kind not in (None, "unknown"):
+        raise ValueError("replicate_kind cannot be declared without a replicate_id variable")
     for field, expected in (
         ("experimental_unit", "experimental_unit"),
         ("assignment_unit", "assignment_unit"),
@@ -227,9 +234,23 @@ def _validate_plan(plan: dict[str, Any], roles: dict[str, dict[str, Any]], heade
                 raise ValueError(f"time variable {name!r} must have confirmed time/axis role")
     if not response:
         raise ValueError("at least one confirmed response variable is required")
-    for key in ("comparisons", "models"):
+    for key in ("comparisons", "models", "group_tests"):
         if not isinstance(plan.get(key, []), list):
             raise ValueError(f"analysis_plan.{key} must be an array")
+    for spec in plan.get("group_tests", []):
+        if not isinstance(spec, dict):
+            raise ValueError("each group_tests entry must be an object")
+        factor, outcome = spec.get("factor"), spec.get("outcome")
+        if factor not in headers or outcome not in headers:
+            raise ValueError("group_tests must reference existing factor and outcome columns")
+        if factor not in roles or roles[factor]["role"] not in {"factor", "exposure"}:
+            raise ValueError("group_tests factor must have a confirmed factor/exposure role")
+        if roles[factor]["data_type"] != "categorical":
+            raise ValueError("initial multi-group test requires a categorical factor")
+        if outcome not in response:
+            raise ValueError("group_tests outcome must be a confirmed response variable")
+        if spec.get("correction", "holm") not in {"holm"}:
+            raise ValueError("initial group_tests supports Holm correction only")
 
 
 def _rows_with_numeric(rows: Sequence[dict[str, str]], variable: str) -> tuple[list[tuple[int, float, dict[str, str]]], int, int]:
@@ -711,7 +732,134 @@ def _welch(values_a: Sequence[float], values_b: Sequence[float], label_a: str, l
         "p_value": p_value, "confidence_level": 0.95,
         "confidence_interval_95": [difference - critical * math.sqrt(se2), difference + critical * math.sqrt(se2)],
         "variance_assumption": "unequal variances allowed",
+        "standardized_mean_difference_hedges_g": (
+            (difference / math.sqrt(((len(a) - 1) * va + (len(b) - 1) * vb) / (len(a) + len(b) - 2)))
+            * (1 - 3 / (4 * (len(a) + len(b) - 2) - 1))
+            if len(a) + len(b) > 3 and ((len(a) - 1) * va + (len(b) - 1) * vb) > 0
+            else None
+        ),
+        "standardized_effect_name": "Hedges_g_pooled_within_group_SD",
     }
+
+
+def _welch_anova(groups: dict[str, list[float]]) -> dict[str, Any]:
+    """Welch one-way ANOVA; requires at least three groups with non-zero within-group variance."""
+    usable = {name: values for name, values in groups.items() if values}
+    k = len(usable)
+    if k < 3 or any(len(values) < 2 for values in usable.values()):
+        return {"status": "INSUFFICIENT_DATA", "group_count": k,
+                "group_sizes": {name: len(values) for name, values in usable.items()}}
+    try:
+        import numpy as np
+        from scipy import stats
+    except ImportError:
+        return {"status": "DEPENDENCY_MISSING", "required": "numpy and scipy"}
+    details = {}
+    weights = {}
+    for name, values in usable.items():
+        arr = np.asarray(values, dtype=float)
+        variance = float(np.var(arr, ddof=1))
+        if not math.isfinite(variance) or variance <= 0:
+            return {"status": "NOT_ESTIMABLE", "reason": f"zero or invalid within-group variance for level {name!r}"}
+        n = len(arr)
+        mean = float(np.mean(arr))
+        weight = n / variance
+        details[name] = {"n": n, "mean": mean, "sample_variance": variance, "weight": weight}
+        weights[name] = weight
+    total_weight = sum(weights.values())
+    weighted_mean = sum(weights[name] * details[name]["mean"] for name in usable) / total_weight
+    correction = sum(
+        (1 - weights[name] / total_weight) ** 2 / (details[name]["n"] - 1)
+        for name in usable
+    )
+    if correction <= 0:
+        return {"status": "NOT_ESTIMABLE", "reason": "Welch ANOVA denominator correction is zero"}
+    numerator = sum(
+        weights[name] * (details[name]["mean"] - weighted_mean) ** 2
+        for name in usable
+    ) / (k - 1)
+    denominator = 1 + (2 * (k - 2) / (k * k - 1)) * correction
+    statistic = numerator / denominator
+    df1 = k - 1
+    df2 = (k * k - 1) / (3 * correction)
+    p_value = float(stats.f.sf(statistic, df1, df2))
+    return {
+        "status": "COMPLETED", "method": "Welch_one_way_ANOVA",
+        "group_count": k, "groups": details,
+        "f_statistic": statistic, "df_between": df1, "df_within_approx": df2,
+        "p_value": p_value,
+        "variance_assumption": "unequal variances allowed",
+    }
+
+
+def _paired_ttest(
+    rows: Sequence[dict[str, str]], pairing_id: str, factor: str, outcome: str,
+    control: str, treatment: str,
+) -> dict[str, Any]:
+    pairs: dict[str, dict[str, float]] = defaultdict(dict)
+    incomplete_rows = 0
+    for row in rows:
+        pair = row.get(pairing_id, "")
+        value = _number(row.get(outcome))
+        level = row.get(factor, "")
+        if not pair or value is None or level not in {control, treatment}:
+            incomplete_rows += 1
+            continue
+        if level in pairs[pair]:
+            return {"status": "NOT_ESTIMABLE", "reason": f"duplicate {level!r} observation within pair {pair!r}"}
+        pairs[pair][level] = value
+    differences = [
+        values[treatment] - values[control]
+        for values in pairs.values()
+        if set(values) == {control, treatment}
+    ]
+    incomplete_pairs = len(pairs) - len(differences)
+    if len(differences) < 2:
+        return {"status": "INSUFFICIENT_DATA", "n_complete_pairs": len(differences),
+                "n_incomplete_pairs": incomplete_pairs}
+    try:
+        import numpy as np
+        from scipy import stats
+    except ImportError:
+        return {"status": "DEPENDENCY_MISSING", "required": "numpy and scipy"}
+    array = np.asarray(differences, dtype=float)
+    mean_diff = float(np.mean(array))
+    sd = float(np.std(array, ddof=1))
+    se = sd / math.sqrt(len(array))
+    if se <= 0:
+        return {"status": "NOT_ESTIMABLE", "reason": "paired differences have zero estimated variance"}
+    df = len(array) - 1
+    t_value = mean_diff / se
+    critical = float(stats.t.ppf(0.975, df))
+    return {
+        "status": "COMPLETED", "method": "paired_t_test",
+        "control_label": control, "treatment_label": treatment,
+        "n_complete_pairs": len(differences), "n_incomplete_pairs": incomplete_pairs,
+        "mean_difference_treatment_minus_control": mean_diff,
+        "standard_deviation_of_paired_differences": sd, "standard_error": se,
+        "degrees_of_freedom": df, "t_statistic": t_value,
+        "p_value": float(2 * stats.t.sf(abs(t_value), df)),
+        "confidence_level": 0.95,
+        "confidence_interval_95": [mean_diff - critical * se, mean_diff + critical * se],
+        "pairing_variable": pairing_id,
+    }
+
+
+def _holm_adjust(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Attach Holm step-down adjusted p-values without changing raw p-values."""
+    valid = [(index, item.get("p_value")) for index, item in enumerate(results)
+             if isinstance(item.get("p_value"), (int, float))]
+    ordered = sorted(valid, key=lambda pair: pair[1])
+    m = len(ordered)
+    previous = 0.0
+    adjusted: dict[int, float] = {}
+    for rank, (index, p_value) in enumerate(ordered):
+        current = min(1.0, (m - rank) * float(p_value))
+        previous = max(previous, current)
+        adjusted[index] = previous
+    for index, item in enumerate(results):
+        item["p_value_holm_adjusted"] = adjusted.get(index)
+    return results
 
 
 def _design_matrix(
@@ -837,13 +985,23 @@ def _inference(
     design: dict[str, Any], plan: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     comparisons: list[dict[str, Any]] = []
+    group_tests: list[dict[str, Any]] = []
     models: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
-    eligible_rows, stop_reason = _independent_rows(rows, design, roles)
+    paired_design = design.get("design_type") == "paired_design"
+    if paired_design:
+        pairing = design.get("pairing_id")
+        if not pairing or roles.get(pairing, {}).get("role") != "pairing_id":
+            stop_reason = "DESIGN_INFORMATION_MISSING: paired comparisons require a confirmed pairing_id"
+            eligible_rows = None
+        else:
+            stop_reason, eligible_rows = None, rows
+    else:
+        eligible_rows, stop_reason = _independent_rows(rows, design, roles)
     if stop_reason:
         status = "DESIGN_INFORMATION_MISSING" if stop_reason.startswith("DESIGN_INFORMATION_MISSING") else "NOT_ESTIMABLE"
         return (
-            {"schema_version": "1.0.0", "status": status, "comparisons": [], "warnings": [stop_reason]},
+            {"schema_version": "1.0.0", "status": status, "comparisons": [], "group_tests": [], "warnings": [stop_reason]},
             {"schema_version": "1.0.0", "status": status, "models": []},
             {"schema_version": "1.0.0", "status": status, "diagnostics": []},
         )
@@ -856,18 +1014,55 @@ def _inference(
         if roles[factor]["data_type"] != "categorical":
             comparisons.append({"status": "NOT_ESTIMABLE", "reason": "initial group comparison requires a categorical factor"})
             continue
+        if paired_design:
+            result = _paired_ttest(rows, design["pairing_id"], factor, outcome, control, treatment)
+            result.update({"factor": factor, "outcome": outcome, "independent_unit": design.get("experimental_unit")})
+        else:
+            groups: dict[str, list[float]] = defaultdict(list)
+            for row in eligible_rows or []:
+                value = _number(row.get(outcome))
+                if value is not None and row.get(factor) in {control, treatment}:
+                    groups[row[factor]].append(value)
+            result = _welch(groups.get(control, []), groups.get(treatment, []), control, treatment)
+            result.update({"factor": factor, "outcome": outcome, "independent_unit": design.get("experimental_unit")})
+        comparisons.append(result)
+    for spec in plan.get("group_tests", []):
+        factor, outcome = spec["factor"], spec["outcome"]
+        if paired_design:
+            group_tests.append({"status": "NOT_ESTIMABLE", "factor": factor, "outcome": outcome,
+                                "reason": "multi-group Welch ANOVA does not support paired observations"})
+            continue
         groups: dict[str, list[float]] = defaultdict(list)
         for row in eligible_rows or []:
             value = _number(row.get(outcome))
-            if value is not None and row.get(factor) in {control, treatment}:
-                groups[row[factor]].append(value)
-        result = _welch(groups.get(control, []), groups.get(treatment, []), control, treatment)
-        result.update({"factor": factor, "outcome": outcome, "independent_unit": design.get("experimental_unit")})
-        comparisons.append(result)
+            level = row.get(factor, "")
+            if value is not None and level:
+                groups[level].append(value)
+        result = _welch_anova(groups)
+        pairwise: list[dict[str, Any]] = []
+        if result.get("status") == "COMPLETED" and spec.get("pairwise", False):
+            levels = sorted(groups)
+            for left_index in range(len(levels)):
+                for right_index in range(left_index + 1, len(levels)):
+                    left, right = levels[left_index], levels[right_index]
+                    contrast = _welch(groups[left], groups[right], left, right)
+                    contrast.update({"control_label": left, "treatment_label": right})
+                    pairwise.append(contrast)
+            _holm_adjust(pairwise)
+        result.update({
+            "factor": factor, "outcome": outcome,
+            "pairwise_method": "pairwise_Welch_with_Holm" if spec.get("pairwise", False) else None,
+            "pairwise_comparisons": pairwise,
+            "correction": "holm" if spec.get("pairwise", False) else None,
+        })
+        group_tests.append(result)
     for spec in plan.get("models", []):
         outcome = spec.get("outcome")
         predictors = spec.get("predictors", [])
         interactions = spec.get("interactions", [])
+        if paired_design:
+            models.append({"status": "NOT_ESTIMABLE", "reason": "ordinary OLS is not used for paired/repeated observations"})
+            continue
         if outcome not in plan.get("response_variables", []) or not isinstance(predictors, list) or not predictors:
             models.append({"status": "NOT_ESTIMABLE", "reason": "model outcome/predictors must be explicitly listed in the confirmed plan"})
             continue
@@ -882,20 +1077,25 @@ def _inference(
         models.append(result)
         if "diagnostics" in result:
             diagnostics.append({"model_id": spec.get("model_id"), **result["diagnostics"]})
-    overall = "COMPLETED" if any(item.get("status") == "COMPLETED" for item in comparisons + models) else (
-        "NOT_ESTIMABLE" if any(item.get("status") == "NOT_ESTIMABLE" for item in comparisons + models) else
-        "DEPENDENCY_MISSING" if any(item.get("status") == "DEPENDENCY_MISSING" for item in comparisons + models) else
-        "INSUFFICIENT_DATA" if comparisons or models else "NOT_REQUESTED"
+    all_results = comparisons + group_tests + models
+    overall = "COMPLETED" if any(item.get("status") == "COMPLETED" for item in all_results) else (
+        "NOT_ESTIMABLE" if any(item.get("status") == "NOT_ESTIMABLE" for item in all_results) else
+        "DEPENDENCY_MISSING" if any(item.get("status") == "DEPENDENCY_MISSING" for item in all_results) else
+        "INSUFFICIENT_DATA" if all_results else "NOT_REQUESTED"
     )
     return (
         {"schema_version": "1.0.0", "status": overall, "comparisons": comparisons,
-         "independent_unit": design.get("experimental_unit"),
-         "warnings": ["Inference is blocked for repeated observations or clustered units until a matching model is implemented.",
-                      "No multiplicity correction is implemented in this initial inference adapter; separate confirmatory testing requires a pre-specified correction.",
-                      "P-values do not by themselves establish scientific importance."]},
+         "group_tests": group_tests, "independent_unit": design.get("experimental_unit"),
+         "warnings": [
+             "Inference requires the confirmed experimental unit; independent n is not inferred from observation rows.",
+             "Repeated/clustered observations are rejected unless an explicit paired design and pairing_id support the requested paired test.",
+             "Holm correction is applied to pairwise comparisons within each requested multi-group test only.",
+             "P-values do not by themselves establish scientific importance.",
+         ]},
         {"schema_version": "1.0.0", "status": overall, "models": models},
         {"schema_version": "1.0.0", "status": overall, "diagnostics": diagnostics},
     )
+
 
 
 def _causal(
@@ -913,6 +1113,9 @@ def _causal(
     outcome = question["outcome_variable"]
     if treatment not in roles or outcome not in roles or roles[treatment]["role"] not in {"factor", "exposure"} or roles[outcome]["role"] != "outcome":
         return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [], "warnings": ["treatment/outcome roles are not researcher-confirmed"]}
+    if roles[treatment]["data_type"] != "categorical":
+        return {"schema_version": "1.0.0", "status": "NOT_IDENTIFIABLE", "effects": [],
+                "warnings": ["initial causal estimators require an explicit categorical two-level treatment contrast"]}
     assumptions = question.get("assumptions", {})
     required_assumptions = {"consistency", "no_interference", "temporal_order"}
     if design.get("design_type") == "observational_study":
@@ -943,29 +1146,81 @@ def _causal(
         control: [_number(row[outcome]) for row in usable if row[treatment] == control],
         treated: [_number(row[outcome]) for row in usable if row[treatment] == treated],
     }
-    if design.get("design_type") == "randomized_experiment":
+    if design.get("design_type") in {"randomized_experiment", "blocked_experiment"}:
+        design_type = design.get("design_type")
         randomization = design.get("randomization", {})
-        if (not design.get("assignment_unit")
-                or roles.get(design.get("assignment_unit"), {}).get("role") not in (
-                    {"experimental_unit", "assignment_unit"}
-                    if design.get("assignment_unit") == design.get("experimental_unit")
-                    else {"assignment_unit"}
-                )
+        assignment = design.get("assignment_unit")
+        assignment_role_ok = bool(assignment) and (
+            roles.get(assignment, {}).get("role") in (
+                {"experimental_unit", "assignment_unit"}
+                if assignment == design.get("experimental_unit")
+                else {"assignment_unit"}
+            )
+        )
+        if (not assignment_role_ok
                 or randomization.get("status") != "confirmed"
-                or randomization.get("assignment_unit") != design.get("assignment_unit")
+                or randomization.get("assignment_unit") != assignment
                 or not randomization.get("method")):
             return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [],
                     "warnings": ["randomization method and assignment unit must be explicitly confirmed"]}
-        result = _welch(groups[control], groups[treated], control, treated)
-        if result.get("status") != "COMPLETED":
-            return {"schema_version": "1.0.0", "status": "INSUFFICIENT_DATA", "effects": [], "warnings": [str(result)]}
+        block_variables = plan.get("block_variables", [])
+        if design_type == "blocked_experiment" and not block_variables:
+            return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [],
+                    "warnings": ["blocked_experiment requires confirmed block_variables in the Analysis Plan"]}
+        adjustment_covariates = question.get("adjustment_covariates", [])
+        if not isinstance(adjustment_covariates, list):
+            return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [],
+                    "warnings": ["adjustment_covariates must be an explicit array"]}
+        if design_type == "blocked_experiment":
+            adjustment_covariates = list(dict.fromkeys([*block_variables, *adjustment_covariates]))
+        planned_covariates = set(plan.get("covariates", []) + plan.get("block_variables", []))
+        if any(name not in roles or roles[name]["role"] not in {"covariate", "block"}
+               or name not in planned_covariates for name in adjustment_covariates):
+            return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [],
+                    "warnings": ["causal adjustment covariates must have confirmed roles and appear in the Analysis Plan"]}
+        references = dict(question.get("reference_levels", {}))
+        references[treatment] = control
+        for name in adjustment_covariates:
+            if roles[name]["data_type"] not in {"continuous", "categorical"}:
+                return {"schema_version": "1.0.0", "status": "NOT_IDENTIFIABLE", "effects": [],
+                        "warnings": [f"unsupported adjustment variable type for {name}"]}
+            if roles[name]["data_type"] == "categorical" and references.get(name) in (None, ""):
+                return {"schema_version": "1.0.0", "status": "DESIGN_INFORMATION_MISSING", "effects": [],
+                        "warnings": [f"categorical adjustment variable {name!r} requires an explicit reference_levels entry"]}
+        if adjustment_covariates:
+            model = _fit_ols(
+                usable, roles, outcome, [treatment, *adjustment_covariates], (),
+                reference_levels=references,
+            )
+            term = f"{treatment}[{treated}]"
+            coefficient = next((item for item in model.get("coefficients", []) if item["term"] == term), None)
+            if model.get("status") != "COMPLETED" or coefficient is None:
+                return {"schema_version": "1.0.0", "status": "NOT_IDENTIFIABLE", "effects": [],
+                        "warnings": ["pre-specified ANCOVA/block-adjusted model failed or treatment contrast is not estimable",
+                                     str(model)]}
+            method = "blocked_ANCOVA" if design_type == "blocked_experiment" else "ANCOVA"
+            effect = {
+                "method": method, **coefficient,
+                "n_independent_units": model["n_observations"],
+                "adjustment_covariates": adjustment_covariates,
+                "model_diagnostics": model.get("diagnostics"),
+                "model_r_squared": model.get("r_squared"),
+            }
+            identification = "researcher-confirmed randomized assignment with pre-specified covariate/block adjustment"
+        else:
+            result = _welch(groups[control], groups[treated], control, treated)
+            if result.get("status") != "COMPLETED":
+                return {"schema_version": "1.0.0", "status": "INSUFFICIENT_DATA", "effects": [], "warnings": [str(result)]}
+            effect = result
+            identification = "researcher-confirmed randomized assignment"
         return {
             "schema_version": "1.0.0", "status": "CAUSAL_EFFECT_ESTIMATED",
             "estimand": question["estimand"], "treatment_variable": treatment, "outcome_variable": outcome,
-            "target_population": question["target_population"], "design_type": design["design_type"],
-            "effect": result, "identification_basis": "researcher-confirmed randomized assignment",
+            "target_population": question["target_population"], "design_type": design_type,
+            "effect": effect, "identification_basis": identification,
             "assumptions": assumptions,
-            "warnings": ["Estimate is valid only under the recorded randomization, consistency and no-interference assumptions."],
+            "warnings": ["Estimate is conditional on the recorded randomization, consistency and no-interference assumptions.",
+                         "ANCOVA additionally depends on the specified functional form and covariate/reference-level configuration."],
         }
     if design.get("design_type") == "paired_design":
         pair = design.get("pairing_id")
@@ -1071,6 +1326,8 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
     ]
     for item in summary.get("continuous_associations", []):
         lines.append(f"- {item['factor']} vs {item['outcome']}: r={item.get('correlation')} (n={item['n_observations']}; {item['status']}).")
+    for item in summary.get("group_summaries", []):
+        lines.append(f"- {item['factor']}={item['level']}: n={item['n_observations']}; mean={item['mean']}; SD={item['sample_std']}.")
     for item in summary.get("group_balance", []):
         lines.append(f"- {item['factor']} group counts: {item['level_counts']}.")
     lines.extend(["", "## Generated figures", ""])
@@ -1079,6 +1336,10 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
     lines.extend(["", "## Statistical inference", "", f"Status: {inference.get('status')}."])
     for item in inference.get("comparisons", []):
         lines.append(f"- {item.get('outcome')} by {item.get('factor')}: {item.get('status')}; mean difference={item.get('mean_difference_treatment_minus_control')}; 95% CI={item.get('confidence_interval_95')}; p={item.get('p_value')}.")
+    for item in inference.get("group_tests", []):
+        lines.append(f"- Welch ANOVA {item.get('outcome')} by {item.get('factor')}: {item.get('status')}; F={item.get('f_statistic')}; p={item.get('p_value')}.")
+        for contrast in item.get("pairwise_comparisons", []):
+            lines.append(f"  - {contrast.get('control_label')} vs {contrast.get('treatment_label')}: raw p={contrast.get('p_value')}; Holm-adjusted p={contrast.get('p_value_holm_adjusted')}.")
     for model in models.get("models", []):
         lines.append(f"- Model {model.get('model_id')}: {model.get('status')}; R²={model.get('r_squared')}; coefficients={model.get('coefficients')}.")
     lines.extend(["", "## Causal identification", "", f"Status: {causal.get('status')}."])
@@ -1146,6 +1407,7 @@ def run_scientific_analysis(
             "schema_version": "1.0.0",
             "status": "COMPLETED" if inference.get("status") == "COMPLETED" else inference.get("status"),
             "comparisons": inference.get("comparisons", []),
+            "group_tests": inference.get("group_tests", []),
             "model_coefficients": [
                 {"model_id": item.get("model_id"), "outcome": item.get("outcome"),
                  "coefficients": item.get("coefficients", []), "status": item.get("status")}
@@ -1176,7 +1438,8 @@ def run_scientific_analysis(
                                     "block_variables": plan.get("block_variables", []),
                                     "time_variables": plan.get("time_variables", []),
                                     "models": plan.get("models", []),
-                                    "comparisons": plan.get("comparisons", [])},
+                                    "comparisons": plan.get("comparisons", []),
+                                    "group_tests": plan.get("group_tests", [])},
             "warnings": inference.get("warnings", []),
             "limitations": ["No raw observation rows are included in the Evidence Package."],
         })

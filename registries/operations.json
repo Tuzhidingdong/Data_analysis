@@ -91,6 +91,10 @@
       ],
       "outputs": [
         "Welch_two_group_comparisons",
+        "Welch_multigroup_ANOVA",
+        "pairwise_Welch_Holm_adjustment",
+        "paired_t_test",
+        "Hedges_g",
         "OLS_coefficients_and_interactions",
         "confidence_intervals",
         "model_diagnostics"
@@ -99,9 +103,9 @@
       "model_required": false,
       "notes": [
         "Rows are not treated as independent experimental units unless the confirmed design identifies unique units.",
-        "Initial comparisons are two-group Welch tests; multi-group ANOVA, post-hoc contrasts and multiplicity correction are not yet implemented.",
+        "Initial comparisons include two-group Welch, multi-group Welch ANOVA with optional Holm-adjusted pairwise Welch contrasts, and paired t-tests when a pairing_id is confirmed.",
         "OLS requires explicit categorical reference levels and pre-specified interaction terms.",
-        "Repeated-measure and cluster-dependent inference is stopped until a matching estimator is implemented."
+        "Repeated-measure and clustered inference is stopped until a matching estimator is implemented."
       ]
     },
     {
@@ -702,14 +706,17 @@
         "normalized_table"
       ],
       "outputs": [
-        "causal_effect_or_nonidentification_status",
+        "randomized_or_block_adjusted_effect",
+        "paired_effect",
+        "observational_adjusted_effect",
+        "causal_or_nonidentification_status",
         "identification_warnings"
       ],
       "deterministic": true,
       "model_required": false,
       "notes": [
-        "Initial estimators cover simple randomized two-arm, paired and adjusted binary categorical observational contrasts.",
-        "Blocked, repeated-measures, cluster-randomized and propensity-score estimators are not implemented.",
+        "Initial estimators cover randomized two-arm contrasts, blocked ANCOVA, paired contrasts and adjusted binary categorical observational contrasts.",
+        "Repeated-measures, cluster-randomized and propensity-score estimators are not implemented.",
         "Unconfirmed or unsupported designs return non-causal or non-identifiable statuses rather than forcing an estimate."
       ]
     }

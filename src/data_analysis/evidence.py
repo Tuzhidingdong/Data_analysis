@@ -56,7 +56,7 @@ ALLOWED_PARAMETER_KEYS = frozenset({
     "delimiter", "x_axis_kind", "wavelength_angstrom", "smoothing",
     "x_column", "y_column", "min_prominence", "scan_mode", "statistics",
     "mode_column", "capacity_column", "charge_labels", "discharge_labels",
-    "response_variables", "factors", "covariates", "block_variables", "time_variables",
+    "response_variables", "group_tests", "factors", "covariates", "block_variables", "time_variables",
     "models", "comparisons", "causal_question", "experimental_unit", "assignment_unit",
 })
 
@@ -298,7 +298,7 @@ def _load_statistics_evidence(path: Path, max_groups: int = 100) -> dict[str, An
     # The v1.0.0 Statistics Report entity permits additive fields. Preserve
     # the inferential evidence verbatim rather than reducing it to group means.
     if operation_id == "statistics.inference":
-        for key in ("comparisons", "models", "effect_estimates", "causal_report",
+        for key in ("comparisons", "group_tests", "models", "effect_estimates", "causal_report",
                     "model_diagnostics", "independent_unit", "status"):
             if key in report:
                 result[key] = report[key]

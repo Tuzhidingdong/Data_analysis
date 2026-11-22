@@ -243,7 +243,8 @@ def test_p2_welch_effect_and_multifactor_interaction_are_numerically_estimated(t
     assert coefficients["dose"] == pytest.approx(0.3, abs=0.08)
     assert coefficients["treatment[treated]:dose"] == pytest.approx(0.2, abs=0.08)
     assert model["diagnostics"]["matrix_rank"] == model["parameter_count"]
-    assert "No multiplicity correction" in " ".join(inference["warnings"])
+    assert "Holm correction is applied" in " ".join(inference["warnings"])
+    assert comparison["standardized_mean_difference_hedges_g"] is not None
 
 
 def test_p2_refuses_duplicate_rows_per_experimental_unit(tmp_path: Path):
@@ -384,6 +385,8 @@ def test_p3_paired_design_estimates_complete_pair_differences(tmp_path: Path):
     plan_path = tmp_path / "analysis_plan.json"
     _write_plan(
         plan_path, factors=["treatment"],
+        comparisons=[{"factor": "treatment", "outcome": "outcome",
+                      "control": "control", "treatment": "treated"}],
         causal_question={
             "treatment_variable": "treatment", "outcome_variable": "outcome",
             "control_value": "control", "treated_value": "treated",
@@ -401,6 +404,9 @@ def test_p3_paired_design_estimates_complete_pair_differences(tmp_path: Path):
     assert causal["effect"]["method"] == "paired_mean_difference"
     assert causal["effect"]["n_complete_pairs"] == 18
     assert causal["effect"]["mean_difference_treated_minus_control"] == pytest.approx(1.8, abs=0.06)
+    inference = json.loads((output / "statistics_inference.json").read_text(encoding="utf-8"))
+    assert inference["comparisons"][0]["method"] == "paired_t_test"
+    assert inference["comparisons"][0]["n_complete_pairs"] == 18
 
 
 def test_p3_observational_adjustment_estimates_effect_only_with_confirmed_assumptions_and_overlap(tmp_path: Path):
@@ -449,3 +455,230 @@ def test_p3_observational_adjustment_estimates_effect_only_with_confirmed_assump
     assert causal["effect"]["method"] == "covariate_adjusted_linear_standardization"
     assert causal["effect"]["estimate"] == pytest.approx(2.4, abs=0.08)
     assert "untestable" in " ".join(causal["warnings"])
+
+
+def test_p2_welch_multigroup_and_holm_posthoc_correction(tmp_path: Path):
+    rows = []
+    for group_index, group in enumerate(("A", "B", "C")):
+        for index in range(15):
+            noise = ((index % 5) - 2) * 0.12 * (1 + group_index * 0.35)
+            rows.append({
+                "unit": f"{group}-{index}", "condition": group,
+                "outcome": 8.0 + group_index * 1.75 + noise,
+            })
+    source = tmp_path / "multigroup.csv"
+    digest = _write_csv(source, rows)
+    design_path = tmp_path / "study_design.json"
+    _write_design(
+        design_path, digest=digest, design_type="unknown",
+        roles=[
+            _role("unit", "experimental_unit", "identifier"),
+            _role("condition", "factor", "categorical"),
+            _role("outcome", "outcome", "continuous"),
+        ],
+        experimental_unit="unit",
+    )
+    plan_path = tmp_path / "analysis_plan.json"
+    plan = _write_plan(
+        plan_path, factors=["condition"],
+        group_tests=[{"factor": "condition", "outcome": "outcome",
+                      "pairwise": True, "correction": "holm"}],
+    )
+    plan_schema = json.loads((ROOT / "schemas" / "analysis_plan.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator(plan_schema, format_checker=FormatChecker()).validate(plan)
+    output = tmp_path / "analysis"
+    run_scientific_analysis(source, design_path, plan_path, output)
+    inference = json.loads((output / "statistics_inference.json").read_text(encoding="utf-8"))
+    assert inference["status"] == "COMPLETED"
+    test = inference["group_tests"][0]
+    assert test["status"] == "COMPLETED"
+    assert test["method"] == "Welch_one_way_ANOVA"
+    assert test["group_count"] == 3
+    assert len(test["pairwise_comparisons"]) == 3
+    for comparison in test["pairwise_comparisons"]:
+        assert comparison["p_value_holm_adjusted"] >= comparison["p_value"]
+        assert comparison["p_value_holm_adjusted"] <= 1.0
+    statistics_schema = json.loads((ROOT / "schemas" / "scientific_statistics_report.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator(statistics_schema, format_checker=FormatChecker()).validate(inference)
+
+
+def test_p3_blocked_randomized_design_uses_confirmed_block_adjusted_ancova(tmp_path: Path):
+    rows = []
+    for block in ("B1", "B2"):
+        for treatment in ("control", "treated"):
+            for index in range(12):
+                noise = ((index % 5) - 2) * 0.06
+                outcome = 9.0 + 2.5 * (treatment == "treated") + 1.7 * (block == "B2") + noise
+                rows.append({
+                    "unit": f"{block}-{treatment}-{index}",
+                    "allocation": f"{block}-{treatment}-{index}",
+                    "block": block, "treatment": treatment, "outcome": outcome,
+                })
+    source = tmp_path / "blocked.csv"
+    digest = _write_csv(source, rows)
+    design_path = tmp_path / "study_design.json"
+    _write_design(
+        design_path, digest=digest, design_type="blocked_experiment",
+        roles=[
+            _role("unit", "experimental_unit", "identifier"),
+            _role("allocation", "assignment_unit", "identifier"),
+            _role("block", "block", "categorical"),
+            _role("treatment", "factor", "categorical"),
+            _role("outcome", "outcome", "continuous"),
+        ],
+        experimental_unit="unit", assignment_unit="allocation",
+        randomization={"status": "confirmed", "assignment_unit": "allocation",
+                       "method": "synthetic randomized allocation within blocks"},
+    )
+    plan_path = tmp_path / "analysis_plan.json"
+    _write_plan(
+        plan_path, factors=["treatment"], block_variables=["block"],
+        causal_question={
+            "treatment_variable": "treatment", "outcome_variable": "outcome",
+            "control_value": "control", "treated_value": "treated",
+            "estimand": "block_adjusted_ATE", "target_population": "synthetic blocked population",
+            "reference_levels": {"block": "B1"},
+            "assumptions": {
+                name: {"confirmed": True, "evidence": "explicit synthetic blocked allocation"}
+                for name in ("consistency", "no_interference", "temporal_order")
+            },
+        },
+    )
+    output = tmp_path / "analysis"
+    run_scientific_analysis(source, design_path, plan_path, output)
+    causal = json.loads((output / "causal_report.json").read_text(encoding="utf-8"))
+    assert causal["status"] == "CAUSAL_EFFECT_ESTIMATED"
+    assert causal["effect"]["method"] == "blocked_ANCOVA"
+    assert causal["effect"]["estimate"] == pytest.approx(2.5, abs=0.08)
+    assert causal["effect"]["adjustment_covariates"] == ["block"]
+
+
+def test_p2_unbalanced_groups_and_missing_outcomes_report_effective_n(tmp_path: Path):
+    rows = []
+    for index in range(8):
+        rows.append({"unit": f"C{index}", "treatment": "control",
+                     "outcome": "" if index == 0 else 5.0 + index * 0.05})
+    for index in range(20):
+        rows.append({"unit": f"T{index}", "treatment": "treated",
+                     "outcome": "" if index in {2, 9} else 7.0 + index * 0.04})
+    source = tmp_path / "unbalanced_missing.csv"
+    digest = _write_csv(source, rows)
+    design_path = tmp_path / "study_design.json"
+    _write_design(
+        design_path, digest=digest, design_type="unknown",
+        roles=[
+            _role("unit", "experimental_unit", "identifier"),
+            _role("treatment", "factor", "categorical"),
+            _role("outcome", "outcome", "continuous"),
+        ],
+        experimental_unit="unit",
+    )
+    plan_path = tmp_path / "analysis_plan.json"
+    _write_plan(
+        plan_path, factors=["treatment"],
+        comparisons=[{"factor": "treatment", "outcome": "outcome",
+                      "control": "control", "treatment": "treated"}],
+    )
+    output = tmp_path / "analysis"
+    run_scientific_analysis(source, design_path, plan_path, output)
+    inference = json.loads((output / "statistics_inference.json").read_text(encoding="utf-8"))
+    comparison = inference["comparisons"][0]
+    assert comparison["status"] == "COMPLETED"
+    assert comparison["n_control_independent_units"] == 7
+    assert comparison["n_treatment_independent_units"] == 18
+    assert comparison["mean_difference_treatment_minus_control"] > 1.0
+
+
+def test_p3_observational_treatment_correlated_with_outcome_proxy_but_adjusted_effect_is_zero(tmp_path: Path):
+    rows = []
+    for severity in range(20):
+        for replicate in range(4):
+            # Treatment is more common at high severity, while both arms remain
+            # represented at every severity value (empirical common support).
+            treated = (replicate > 0) if severity >= 10 else (replicate == 0)
+            rows.append({
+                "unit": f"S{severity}-R{replicate}",
+                "treatment": "treated" if treated else "control",
+                "severity": float(severity),
+                "outcome": 5.0 + 1.4 * severity,
+            })
+    source = tmp_path / "no_treatment_effect.csv"
+    digest = _write_csv(source, rows)
+    design_path = tmp_path / "study_design.json"
+    _write_design(
+        design_path, digest=digest, design_type="observational_study",
+        roles=[
+            _role("unit", "experimental_unit", "identifier"),
+            _role("treatment", "exposure", "categorical"),
+            _role("severity", "covariate", "continuous"),
+            _role("outcome", "outcome", "continuous"),
+        ],
+        experimental_unit="unit",
+    )
+    plan_path = tmp_path / "analysis_plan.json"
+    _write_plan(
+        plan_path, factors=["treatment"], covariates=["severity"],
+        comparisons=[{"factor": "treatment", "outcome": "outcome",
+                      "control": "control", "treatment": "treated"}],
+        causal_question={
+            "treatment_variable": "treatment", "outcome_variable": "outcome",
+            "control_value": "control", "treated_value": "treated",
+            "estimand": "ATE", "target_population": "synthetic overlap population",
+            "adjustment_covariates": ["severity"],
+            "assumptions": {
+                name: {"confirmed": True, "evidence": "explicit synthetic causal assumption"}
+                for name in ("consistency", "no_interference", "temporal_order",
+                             "no_unmeasured_confounding", "positivity")
+            },
+        },
+    )
+    output = tmp_path / "analysis"
+    run_scientific_analysis(source, design_path, plan_path, output)
+    causal = json.loads((output / "causal_report.json").read_text(encoding="utf-8"))
+    inference = json.loads((output / "statistics_inference.json").read_text(encoding="utf-8"))
+    assert inference["comparisons"][0]["mean_difference_treatment_minus_control"] > 3.0
+    assert causal["status"] == "CAUSAL_EFFECT_ESTIMATED"
+    assert abs(causal["effect"]["estimate"]) < 0.03
+
+
+def test_p3_observational_no_covariate_overlap_is_not_identifiable(tmp_path: Path):
+    rows = []
+    for index in range(20):
+        rows.append({"unit": f"C{index}", "treatment": "control",
+                     "severity": float(index % 5), "outcome": 5.0 + index % 5})
+    for index in range(20):
+        rows.append({"unit": f"T{index}", "treatment": "treated",
+                     "severity": float(10 + index % 5), "outcome": 8.0 + index % 5})
+    source = tmp_path / "no_overlap.csv"
+    digest = _write_csv(source, rows)
+    design_path = tmp_path / "study_design.json"
+    _write_design(
+        design_path, digest=digest, design_type="observational_study",
+        roles=[
+            _role("unit", "experimental_unit", "identifier"),
+            _role("treatment", "exposure", "categorical"),
+            _role("severity", "covariate", "continuous"),
+            _role("outcome", "outcome", "continuous"),
+        ],
+        experimental_unit="unit",
+    )
+    plan_path = tmp_path / "analysis_plan.json"
+    _write_plan(
+        plan_path, factors=["treatment"], covariates=["severity"],
+        causal_question={
+            "treatment_variable": "treatment", "outcome_variable": "outcome",
+            "control_value": "control", "treated_value": "treated",
+            "estimand": "ATE", "target_population": "synthetic population",
+            "adjustment_covariates": ["severity"],
+            "assumptions": {
+                name: {"confirmed": True, "evidence": "explicit synthetic causal assumption"}
+                for name in ("consistency", "no_interference", "temporal_order",
+                             "no_unmeasured_confounding", "positivity")
+            },
+        },
+    )
+    output = tmp_path / "analysis"
+    run_scientific_analysis(source, design_path, plan_path, output)
+    causal = json.loads((output / "causal_report.json").read_text(encoding="utf-8"))
+    assert causal["status"] == "NOT_IDENTIFIABLE"
+    assert "no empirical overlap" in causal["warnings"][0]

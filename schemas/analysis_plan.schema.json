@@ -204,12 +204,45 @@
               }
             }
           }
+        },
+        "reference_levels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": true
     },
     "confirmation": {
       "$ref": "#/$defs/confirmation"
+    },
+    "group_tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "factor",
+          "outcome"
+        ],
+        "properties": {
+          "factor": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "pairwise": {
+            "type": "boolean"
+          },
+          "correction": {
+            "enum": [
+              "holm"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "$defs": {
