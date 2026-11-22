@@ -86,6 +86,7 @@ def _normalize_time_values(
     parsed: list[dict[str, Any]] = []
     kinds: set[str] = set()
     errors: dict[str, int] = defaultdict(int)
+    datetime_awareness: set[str] = set()
     default_factor = _unit_seconds(default_unit)
     default_unit_invalid = bool(default_unit and default_factor is None)
 
@@ -146,6 +147,10 @@ def _normalize_time_values(
 
         datetime_seconds = _parse_datetime(raw)
         if datetime_seconds is not None:
+            parsed_datetime = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+            datetime_awareness.add(
+                "aware" if parsed_datetime.tzinfo is not None and parsed_datetime.utcoffset() is not None else "naive"
+            )
             kinds.add("datetime")
             item.update({
                 "time_order_value": datetime_seconds,
@@ -164,6 +169,18 @@ def _normalize_time_values(
             "status": "BLOCKED", "time_variable": time_name, "default_unit": default_unit,
             "canonical_unit": None, "parsed_count": 0, "excluded_count": len(rows),
             "errors": dict(errors), "note": "No non-empty time values were supplied.",
+        }
+
+    if "datetime" in kinds and len(datetime_awareness) > 1:
+        for item in parsed:
+            if item["time_raw"]:
+                item.update({"time_order_value": None, "time_seconds": None, "time_minutes": None,
+                             "time_parse_status": "MIXED_TIMEZONE_AWARENESS"})
+        return parsed, {
+            "status": "BLOCKED", "time_variable": time_name, "default_unit": default_unit,
+            "canonical_unit": None, "parsed_count": 0, "excluded_count": len(rows),
+            "errors": {"MIXED_TIMEZONE_AWARENESS": len(nonempty)},
+            "note": "Naive and timezone-aware calendar timestamps cannot be combined without an explicit timezone policy.",
         }
 
     if "datetime" in kinds and (len(kinds) > 1):
@@ -186,7 +203,7 @@ def _normalize_time_values(
             item["time_minutes"] = item["time_seconds"] / 60.0
             item["time_order_value"] = item["time_seconds"]
         return parsed, {
-            "status": "COMPLETED" if len(valid) == len(nonempty) else "PARTIAL",
+            "status": "COMPLETED" if len(valid) == len(rows) else "PARTIAL",
             "time_variable": time_name, "default_unit": default_unit,
             "canonical_unit": "s_from_first_timestamp", "plot_unit": "day",
             "parsed_count": len(valid), "excluded_count": len(rows) - len(valid),
@@ -215,7 +232,7 @@ def _normalize_time_values(
                 item["time_minutes"] = item["time_seconds"] / 60.0
         valid = [item for item in parsed if item["time_order_value"] is not None]
         return parsed, {
-            "status": "COMPLETED" if len(valid) == len(nonempty) else ("PARTIAL" if valid else "BLOCKED"),
+            "status": "COMPLETED" if len(valid) == len(rows) else ("PARTIAL" if valid else "BLOCKED"),
             "time_variable": time_name, "default_unit": default_unit,
             "canonical_unit": "s", "plot_unit": "min",
             "parsed_count": len(valid), "excluded_count": len(rows) - len(valid),
