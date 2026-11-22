@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/excel_mapping.schema.json",
+  "title": "Researcher-confirmed Excel workbook semantic mapping",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "mapping_status",
+    "source_workbook",
+    "source_sha256",
+    "regions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "mapping_status": {
+      "enum": [
+        "draft",
+        "confirmed"
+      ]
+    },
+    "source_workbook": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "source_artifact_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "instructions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "region_id",
+          "sheet_name",
+          "source_range",
+          "header_rows",
+          "data_start_row",
+          "column_mappings",
+          "y_columns",
+          "observation_type",
+          "missing_value_policy",
+          "formula_value_policy"
+        ],
+        "properties": {
+          "region_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,80}$"
+          },
+          "sheet_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_range": {
+            "type": "string",
+            "minLength": 1
+          },
+          "header_rows": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "uniqueItems": true
+          },
+          "data_start_row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "column_mappings": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "normalized_name",
+                "role",
+                "data_type"
+              ],
+              "properties": {
+                "normalized_name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "enum": [
+                    "sample",
+                    "condition",
+                    "independent_variable",
+                    "dependent_variable",
+                    "replicate",
+                    "time",
+                    "cycle",
+                    "channel",
+                    "group",
+                    "metadata",
+                    "ignore"
+                  ]
+                },
+                "data_type": {
+                  "enum": [
+                    "number",
+                    "integer",
+                    "string",
+                    "datetime",
+                    "boolean",
+                    "unknown"
+                  ]
+                },
+                "unit_original": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit_normalized": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "sample_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "x_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "y_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "grouping_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replicate_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replicate_kind": {
+            "enum": [
+              "unknown",
+              "technical",
+              "independent"
+            ]
+          },
+          "replicate_definition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replicate_independence_confirmed": {
+            "type": "boolean"
+          },
+          "time_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cycle_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observation_type": {
+            "enum": [
+              "measured",
+              "calculated",
+              "image_derived",
+              "model_prediction",
+              "simulation",
+              "reference",
+              "unknown"
+            ]
+          },
+          "missing_value_policy": {
+            "enum": [
+              "preserve_as_missing",
+              "skip_row"
+            ]
+          },
+          "formula_value_policy": {
+            "enum": [
+              "exclude",
+              "cached_only",
+              "reject"
+            ]
+          },
+          "merged_cell_policy": {
+            "enum": [
+              "preserve_blanks",
+              "forward_fill_metadata"
+            ]
+          },
+          "forward_fill_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "numeric_limits": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

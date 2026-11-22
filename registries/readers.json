@@ -125,13 +125,22 @@
     {
       "reader_id": "openpyxl",
       "kind": "optional_python",
-      "status": "candidate",
+      "status": "implemented",
       "formats": [
         "excel_workbook"
       ],
       "capabilities": [
-        "XLSX/XLSM sheets and cell metadata"
-      ]
+        "XLSX/XLSM OOXML preflight with bounded file/ZIP/cell limits",
+        "workbook metadata, defined names, worksheet states, hidden rows/columns",
+        "merged cells, Excel Tables, formula text and cached-value inspection",
+        "multi-row header and candidate data-region inspection",
+        "researcher-confirmed mapping to normalized Dataset and Observation records",
+        "exact source workbook/sheet/cell/range provenance",
+        "QC report without modifying source data"
+      ],
+      "validation": "synthetic-validated",
+      "optional_dependency": "tabular",
+      "notes": "No formula, VBA or external-link execution. No Excel calculation or automatic unit conversion. Real vendor/sample validation remains outstanding."
     },
     {
       "reader_id": "h5py",

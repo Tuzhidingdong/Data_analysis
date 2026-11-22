@@ -88,6 +88,28 @@ For spectra and trajectories, store arrays in files suitable for numerical acces
 - Detect header presence conservatively and report uncertainty. Do not invent column labels as if they came from the source.
 - Record all irregular row widths and do not silently shift columns or discard overflow cells.
 
+
+## 5.1 Excel workbook workflow (XLSX / XLSM)
+
+Use `da-excel` only when the optional `tabular` extra (including openpyxl) is available.
+
+1. Register the original workbook with `da-register` so the Artifact record and SHA-256 are established. The reader opens that Artifact through the verified read-only Artifact resolver.
+2. Run `da-excel inspect`. Review `workbook_inspection.json` and `mapping_template.json`; the Reader reports worksheets, hidden states, merged cells, tables, named ranges, formula/cache metadata, and candidate regions/header rows. These are suggestions, not accepted mappings.
+3. Create `mapping_config.json` from the template. Choose the exact Sheet and Range, header row numbers, first data row, semantic column roles, normalized names, types, raw units, sample/condition/group/replicate/X/Y/time/cycle/channel roles, missing-value and formula policies. Change `mapping_status` to `confirmed` only after this review.
+4. Run `da-excel parse` against the registered Artifact. Keep normalized tables, Observations, cell-provenance JSONL, parse report and QC report under derived output. Check Artifact/source hash and exact workbook/sheet/cell locators.
+5. Run `da-excel analyze` only after the mapping marks numeric dependent variables explicitly. This delegates to the existing `statistics.descriptive` operation, preserves grouping, and treats rows as observations; independent replicate summaries require an explicit confirmed replicate declaration.
+6. Use `da-evidence` to make a compact Evidence Package from `dataset.json` and the resulting `statistics_summary.json`. Do not include full raw worksheets or numerical arrays.
+
+### Excel semantic and formula safeguards
+
+- Never infer sample identity, conditions, units, replicate independence, physical variable meanings, or causal relationships from filenames, worksheet names, cell labels or numeric ranges.
+- Preserve source labels and user-confirmed normalized labels side by side.
+- Header/region/parenthetical-unit candidates are not semantic confirmation.
+- Formula text and cached values are recorded separately. Excel formulas, VBA macros and external links are not executed; calculation settings do not trigger recalculation. A missing cache is not an observed numeric value. Cached-only formula values remain flagged as unverified/stale.
+- Blank merged metadata is forward-filled only when the mapping explicitly lists that Sample/Condition/Grouping column. Measurement columns are never silently filled.
+- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing, interpolation or unit conversion is performed by the Excel reader.
+- Parsing status, QC status and analysis eligibility remain separate. A successful file read is not proof of scientific validity.
+
 ## 6. Deterministic data analysis
 
 For grouped descriptive statistics, use da-describe (src/data_analysis/statistics.py) with explicit numeric value columns and grouping columns. Observation-level counts are never labelled as independent experimental n. Replicate means are computed as an independent sample only when the user explicitly declares the replicate mapping independent. See docs/statistics.md.
