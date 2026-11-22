@@ -699,6 +699,7 @@ def build_sample_time_series(
                             "outcome": outcome, "time_variable": time_name,
                             "grouping_factor": factor, "sample_identity_variable": sample_key,
                             "condition_factors": categorical_factors if factor == "condition_bundle" else [factor],
+                            "plot_font_support": plot_font_support,
                             "aggregation": "mean of sample-time means; each sample contributes at most once per time point",
                             "n_samples_by_time": [
                                 {"condition": item["condition"], "time_value": item["time_value"],
