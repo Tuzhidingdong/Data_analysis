@@ -384,7 +384,6 @@ def _figure_annotation_state(skill_path: str | None, command: str | None, manife
                 text=True, capture_output=True, check=False, timeout=300, shell=False,
             )
             qc_pass = False
-            returned_manifest = None
             if completed.returncode == 0 and manifest_path.is_file():
                 returned_manifest = _json(manifest_path)
                 returned_figures = {
