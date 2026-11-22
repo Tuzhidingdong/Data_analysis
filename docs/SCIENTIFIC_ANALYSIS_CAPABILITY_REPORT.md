@@ -10,7 +10,7 @@
 - No real user workbook or research dataset was accessed or used as a test fixture.
 - This report distinguishes code implemented, synthetic test fixtures authored, tests executed, local real-workbook acceptance and vendor verification. These are not interchangeable.
 
-**Current assurance status:** implementation is present; 30 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
+**Current assurance status:** implementation is present; 31 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
 
 ## 2. Four independent stages
 
@@ -107,12 +107,12 @@ A candidate count is not a recall score. A 100% mapping completion rate for one 
 | Multiple data regions | Heuristic contiguous row/column spans become separate candidates; every region requires review and explicit mapping | Synthetic fixture includes separated note/table regions; not executed |
 | Workbook with experimental notes | Raw cell inventory preserves note cells and coordinates, including cells outside candidate regions; note meaning is not automatically interpreted or silently converted into dataset metadata | Only a separated note-region fixture is authored; interleaved experimental narratives are not validated |
 | Cross-sheet / multi-table scientific relationships | No automatic sample/condition linking, joins or semantic inference | Not supported; explicit mapping and a future linking contract required |
-| PivotTables, dashboards, charts, embedded images, shapes and Excel Data Model | Not converted into measurements by this Reader | Not covered |
+| PivotTables, dashboards, charts, embedded images, shapes, Excel cell/threaded comments, connections/query tables, slicers, controls and Excel Data Model | Not converted into measurements by this Reader | Not covered |
 | Legacy binary XLS, XLSB, encrypted/protected or vendor-specific workbook extensions | No parser fallback to text summary | Unsupported unless a separate validated adapter is added |
 
 ## 6. Synthetic fixture inventory and test execution
 
-The current test file contains **30 synthetic Excel test methods**. The workbook fixture authoring covers:
+The current test file contains **31 synthetic Excel test methods**. The workbook fixture authoring covers:
 - multiple worksheets, including a hidden worksheet;
 - hidden rows and columns;
 - merged cells and two-row hierarchical headers;
@@ -128,7 +128,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ### Execution record
 
-- Tests authored: 30 Excel test methods.
+- Tests authored: 31 Excel test methods.
 - Pytest execution: **not verified as started** on the current branch.
 - Compile check: **not verified as started** on the current branch.
 - Latest PR #6 Actions run: `44996708034`; job `137129180287` is marked failed but returned `steps: null`, no job log URL, and the job-log endpoint has no downloadable log object. There is no evidence that the pytest or compileall commands started. Therefore this is recorded as an Actions execution/runner blocker with no test assertion result, not as a code-test failure or pass.
@@ -154,5 +154,6 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 2. Have the user supply representative local research workbooks for acceptance. Keep them outside the Skill and public test fixtures unless explicitly approved for redistribution.
 3. For each supplied workbook, compare the Reader's candidate regions/header hierarchy against a researcher-labelled map; only then calculate region-identification recall/precision.
 4. Add separate fixtures and acceptance gates for interleaved notes, adjacent regions, complex multi-sheet linking, formula cache presence/staleness and each demanded vendor export.
+5. Unsupported OOXML chart/drawing/media/pivot/comment/slicer/data-model/query/embedded/control members are explicitly detected during preflight; inspect preserves ordinary cell inventory but marks the workbook UNSUPPORTED_FORMAT, and parse blocks it.
 5. Only after those independent gates pass, upgrade the matching stage/layout validation status. Do not upgrade unrelated Excel layout families.
 
