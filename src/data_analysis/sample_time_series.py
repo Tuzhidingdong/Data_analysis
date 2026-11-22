@@ -91,6 +91,7 @@ def _normalize_time_values(
         item: dict[str, Any] = {
             "source_row": source_row, "time_raw": raw, "time_seconds": None,
             "time_minutes": None, "time_order_value": None, "time_unit_detected": "",
+            "time_conversion_factor_to_seconds": None,
             "time_parse_status": "MISSING" if not raw else "UNPARSED",
             "time_kind": "",
         }
@@ -113,6 +114,7 @@ def _normalize_time_values(
                     item.update({
                         "time_seconds": numeric * factor,
                         "time_unit_detected": suffix,
+                        "time_conversion_factor_to_seconds": factor,
                         "time_parse_status": "CONVERTED_EXPLICIT_UNIT",
                         "time_kind": "duration",
                     })
@@ -125,6 +127,7 @@ def _normalize_time_values(
                     item.update({
                         "time_seconds": numeric * float(default_factor),
                         "time_unit_detected": default_unit,
+                        "time_conversion_factor_to_seconds": default_factor,
                         "time_parse_status": "CONVERTED_DECLARED_UNIT",
                         "time_kind": "duration",
                     })
@@ -144,6 +147,7 @@ def _normalize_time_values(
             item.update({
                 "time_order_value": datetime_seconds,
                 "time_parse_status": "PARSED_DATETIME",
+                "time_conversion_factor_to_seconds": 1.0,
                 "time_kind": "datetime",
             })
         else:
@@ -196,6 +200,7 @@ def _normalize_time_values(
                     item.update({
                         "time_seconds": 0.0, "time_minutes": 0.0,
                         "time_unit_detected": "zero_origin",
+                        "time_conversion_factor_to_seconds": 1.0,
                         "time_parse_status": "ZERO_ORIGIN",
                         "time_kind": "duration",
                     })
@@ -382,6 +387,7 @@ def build_sample_time_series(
                     "time_order_value": time_item["time_order_value"],
                     "time_seconds": time_item["time_seconds"], "time_minutes": time_item["time_minutes"],
                     "time_unit_detected": time_item["time_unit_detected"],
+                    "time_conversion_factor_to_seconds": time_item["time_conversion_factor_to_seconds"],
                     "time_parse_status": time_item["time_parse_status"],
                     "outcome_variable": outcome, "outcome_value": outcome_value,
                 }
