@@ -336,6 +336,12 @@ def _pearson(rows: Sequence[dict[str, str]], x_name: str, y_name: str) -> dict[s
 
 
 def _figure_annotation_state(skill_path: str | None, command: str | None, manifest_path: Path) -> dict[str, Any]:
+    """Invoke an explicitly configured wrapper for the existing annotation Skill.
+
+    The wrapper contract is argv: WRAPPER --manifest ABSOLUTE_PATH. The wrapper
+    must update the same manifest and set qc_status=PASS for every generated
+    figure only after its own checks have succeeded.
+    """
     selected = skill_path or os.environ.get("DA_FIGURE_ANNOTATION_SKILL")
     located = False
     resolved = None
@@ -348,33 +354,46 @@ def _figure_annotation_state(skill_path: str | None, command: str | None, manife
         elif path.is_file():
             located, resolved = True, str(path.resolve())
     raw_command = command or os.environ.get("DA_FIGURE_ANNOTATION_COMMAND")
+    raw_command_json = os.environ.get("DA_FIGURE_ANNOTATION_COMMAND_JSON")
     state: dict[str, Any] = {
         "skill_path": resolved,
         "skill_located": located,
         "skill_version": os.environ.get("DA_FIGURE_ANNOTATION_VERSION"),
-        "invocation_interface": "manifest_path_positional_argument",
+        "invocation_interface": "wrapper_argv_with_--manifest",
+        "contract_version": "1.0.0",
         "status": "SKILL_NOT_LOCATED" if not located else "LOCATED_NOT_INVOKED",
-        "details": "No typography, size, journal or annotation rules are duplicated in Data_analysis.",
+        "details": "The wrapper adapts the existing Skill; Data_analysis does not duplicate its styling or QC rules.",
     }
-    if raw_command and located:
-        argv = shlex.split(raw_command)
-        if not argv:
-            state["status"] = "INVOCATION_CONFIG_INVALID"
-            return state
+    if (raw_command or raw_command_json) and located:
         try:
+            if raw_command_json:
+                argv = json.loads(raw_command_json)
+                if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+                    raise ValueError("DA_FIGURE_ANNOTATION_COMMAND_JSON must be a non-empty JSON string array")
+            else:
+                argv = shlex.split(raw_command, posix=(os.name != "nt"))
+            if not argv:
+                raise ValueError("figure annotation wrapper command is empty")
+            before = _json(manifest_path)
+            expected_ids = {
+                item.get("figure_id") for item in before.get("figures", [])
+                if item.get("status") == "GENERATED"
+            }
             completed = subprocess.run(
-                [*argv, str(manifest_path)],
+                [*argv, "--manifest", str(manifest_path.resolve())],
                 text=True, capture_output=True, check=False, timeout=300, shell=False,
             )
             qc_pass = False
+            returned_manifest = None
             if completed.returncode == 0 and manifest_path.is_file():
                 returned_manifest = _json(manifest_path)
-                figure_states = [
-                    item for item in returned_manifest.get("figures", [])
+                returned_figures = {
+                    item.get("figure_id"): item for item in returned_manifest.get("figures", [])
                     if item.get("status") == "GENERATED"
-                ]
-                qc_pass = bool(figure_states) and all(
-                    item.get("qc_status") == "PASS" for item in figure_states
+                }
+                qc_pass = bool(expected_ids) and expected_ids.issubset(returned_figures) and all(
+                    returned_figures[figure_id].get("qc_status") == "PASS"
+                    for figure_id in expected_ids
                 )
             state.update({
                 "status": "QC_PASS" if qc_pass else (
@@ -382,15 +401,43 @@ def _figure_annotation_state(skill_path: str | None, command: str | None, manife
                 ),
                 "return_code": completed.returncode,
                 "per_figure_qc_verified": qc_pass,
+                "expected_figure_ids": sorted(expected_ids),
                 "stdout": completed.stdout[-4000:],
                 "stderr": completed.stderr[-4000:],
             })
-        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        except (OSError, subprocess.TimeoutExpired, ValueError, json.JSONDecodeError) as exc:
             state.update({"status": "INVOCATION_FAILED", "error": str(exc)})
-    elif raw_command and not located:
+    elif (raw_command or raw_command_json) and not located:
         state["status"] = "BLOCKED_SKILL_NOT_LOCATED"
         state["details"] = "Invocation is blocked until the existing Skill file is located."
     return state
+
+
+def _configure_plot_fonts() -> dict[str, Any]:
+    """Prefer installed CJK-capable fonts without changing the annotation Skill's styling."""
+    try:
+        import matplotlib
+        from matplotlib import font_manager
+    except ImportError:
+        return {"status": "MATPLOTLIB_UNAVAILABLE", "cjk_fonts": []}
+    candidates = [
+        "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Noto Sans SC",
+        "WenQuanYi Micro Hei", "Arial Unicode MS",
+    ]
+    available = []
+    for name in candidates:
+        try:
+            font_manager.findfont(font_manager.FontProperties(family=name), fallback_to_default=False)
+            available.append(name)
+        except (ValueError, RuntimeError):
+            continue
+    matplotlib.rcParams["font.family"] = "sans-serif"
+    matplotlib.rcParams["font.sans-serif"] = [*available, "DejaVu Sans"]
+    return {
+        "status": "CJK_FONT_AVAILABLE" if available else "CJK_FONT_NOT_AVAILABLE",
+        "cjk_fonts": available,
+        "fallback": "DejaVu Sans",
+    }
 
 
 def _plot_one(
@@ -403,6 +450,7 @@ def _plot_one(
         import matplotlib.pyplot as plt
     except ImportError as exc:
         raise RuntimeError("matplotlib is required; install the science-analysis extra") from exc
+    font_support = _configure_plot_fonts()
     selected = []
     for source_row, row in enumerate(rows, start=2):
         y = _number(row.get(outcome))
@@ -410,7 +458,7 @@ def _plot_one(
         z = row.get(second_factor, "") if second_factor else None
         if y is None or x is None or x == "":
             continue
-        selected.append({"source_row": source_row, "x": x, "y": y, "facet": z})
+        selected.append({"source_row": source_row, "x": x, "y": y})
     if not selected:
         return {"figure_id": figure_id, "status": "INSUFFICIENT_DATA", "outcome": outcome, "factor": factor}, ""
     fig, ax = plt.subplots()
@@ -439,7 +487,7 @@ def _plot_one(
         ax.set_title(f"{outcome} by {factor} (exploratory)")
     data_path = plot_dir / f"{figure_id.lower()}_plot_data.csv"
     with data_path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["source_row", "x", "y", "facet"])
+        writer = csv.DictWriter(stream, fieldnames=["source_row", "x", "y"])
         writer.writeheader()
         writer.writerows(selected)
     figure_path = plot_dir.parent / f"{figure_id.lower()}.png"
@@ -450,6 +498,7 @@ def _plot_one(
         "figure_id": figure_id, "status": "GENERATED", "figure_type": "strip_box" if factor_type == "categorical" else "scatter",
         "outcome": outcome, "factor": factor, "factor_type": factor_type,
         "included_rows": len(selected), "excluded_rows": len(rows) - len(selected),
+        "plot_font_support": font_support,
         "plot_data_path": str(data_path.relative_to(plot_dir.parent.parent)), "plot_data_sha256": _sha256(data_path),
         "image_path": str(figure_path.relative_to(plot_dir.parent.parent)), "image_sha256": digest,
         "source_row_locators": [item["source_row"] for item in selected],
@@ -469,6 +518,7 @@ def _plot_time_series(
     except ImportError:
         return {"figure_id": figure_id, "status": "DEPENDENCY_MISSING",
                 "outcome": outcome, "time_variable": time_name}
+    font_support = _configure_plot_fonts()
     series_key = design.get("experimental_unit") or design.get("sample_id")
     selected: list[dict[str, Any]] = []
     for source_row, row in enumerate(rows, start=2):
@@ -557,6 +607,7 @@ def _explore(
             })
     figures: list[dict[str, Any]] = []
     image_paths: list[str] = []
+    plot_font_support = _configure_plot_fonts()
     plot_root = output / "figures"
     plot_data = plot_root / "plot_data"
     plot_data.mkdir(parents=True, exist_ok=True)
@@ -637,8 +688,10 @@ def _explore(
             counter += 1
     annotation_manifest_path = output / "figures" / "plot_manifest.json"
     manifest = {
-        "schema_version": "1.0.0", "dataset_id": design["dataset_id"],
+        "schema_version": "1.0.0", "annotation_contract_version": "1.0.0",
+        "dataset_id": design["dataset_id"],
         "source_sha256": design.get("source_sha256"), "figures": figures,
+        "plot_font_support": plot_font_support,
         "figure_annotation": {"adapter": "external_existing_skill", "status": "PENDING"},
         "image_files": image_paths,
     }
@@ -1512,7 +1565,7 @@ def run_scientific_analysis(
         _write_json(evidence_path, package)
         output_hashes = {}
         for path in sorted(p for p in staging.rglob("*") if p.is_file()):
-            output_hashes[str(path.relative_to(staging))] = _sha256(path)
+            output_hashes[path.relative_to(staging).as_posix()] = _sha256(path)
         run_record = {
             "schema_version": "1.0.0", "analysis_run_id": run_id,
             "operation_id": "scientific_analysis.condition_response", "operation_version": VERSION,
