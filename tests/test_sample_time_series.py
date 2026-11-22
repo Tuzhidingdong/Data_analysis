@@ -56,6 +56,23 @@ def test_explicit_time_units_are_converted_to_seconds_and_zero_is_origin():
     assert normalized[-1]["time_parse_status"] == "ZERO_ORIGIN"
 
 
+def test_common_chinese_time_units_are_normalized():
+    rows = [{"elapsed": "20分钟"}, {"elapsed": "390秒"}, {"elapsed": "2.5小时"}]
+    normalized, meta = _normalize_time_values(rows, "elapsed", None)
+
+    assert meta["status"] == "COMPLETED"
+    assert [item["time_seconds"] for item in normalized] == [1200.0, 390.0, 9000.0]
+
+
+def test_unitless_numeric_axis_keeps_order_but_does_not_report_physical_rates():
+    rows = [{"elapsed": "0"}, {"elapsed": "5"}, {"elapsed": "20"}]
+    normalized, meta = _normalize_time_values(rows, "elapsed", None)
+
+    assert meta["status"] == "UNIT_UNDECLARED_ORDER_ONLY"
+    assert [item["time_order_value"] for item in normalized] == [0.0, 5.0, 20.0]
+    assert all(item["time_seconds"] is None for item in normalized)
+
+
 def test_unitless_nonzero_values_are_not_guessed_in_mixed_time_column():
     rows = [{"elapsed": "0"}, {"elapsed": "5"}, {"elapsed": "20 min"}]
     normalized, meta = _normalize_time_values(rows, "elapsed", None)
