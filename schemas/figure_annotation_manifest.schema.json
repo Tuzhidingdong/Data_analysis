@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/blob/main/schemas/figure_annotation_manifest.schema.json",
+  "title": "Figure Annotation Manifest",
+  "description": "Transport contract between Data_analysis and an adapter for the researcher's existing Figure Annotation Skill. This schema defines provenance and QC status fields only; it does not define figure styling rules.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "annotation_contract_version",
+    "dataset_id",
+    "figures",
+    "figure_annotation",
+    "image_files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "annotation_contract_version": {
+      "const": "1.0.0"
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "plot_font_support": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "figure_id",
+          "status"
+        ],
+        "properties": {
+          "figure_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "GENERATED",
+              "INSUFFICIENT_DATA",
+              "DEPENDENCY_MISSING",
+              "FAILED"
+            ]
+          },
+          "image_path": {
+            "type": "string"
+          },
+          "image_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "plot_data_path": {
+            "type": "string"
+          },
+          "plot_data_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "qc_status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED",
+              "NOT_RUN"
+            ]
+          },
+          "qc_report": {
+            "type": [
+              "string",
+              "object",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "figure_annotation": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "image_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}
