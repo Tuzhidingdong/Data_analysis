@@ -10,7 +10,7 @@
 - No real user workbook or research dataset was accessed or used as a test fixture.
 - This report distinguishes code implemented, synthetic test fixtures authored, tests executed, local real-workbook acceptance and vendor verification. These are not interchangeable.
 
-**Current assurance status:** implementation is present; 25 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
+**Current assurance status:** implementation is present; 26 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
 
 ## 2. Four independent stages
 
@@ -112,7 +112,7 @@ A candidate count is not a recall score. A 100% mapping completion rate for one 
 
 ## 6. Synthetic fixture inventory and test execution
 
-The current test file contains **25 synthetic Excel test methods**. The workbook fixture authoring covers:
+The current test file contains **26 synthetic Excel test methods**. The workbook fixture authoring covers:
 - multiple worksheets, including a hidden worksheet;
 - hidden rows and columns;
 - merged cells and two-row hierarchical headers;
@@ -128,7 +128,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ### Execution record
 
-- Tests authored: 25 Excel test methods.
+- Tests authored: 26 Excel test methods.
 - Pytest execution: **not run** on the current branch at the time this report was prepared.
 - Compile check: **not run** on the current branch at the time this report was prepared.
 - Earlier Actions attempts on the parent PR failed before runner allocation (`runner_id=0`, zero executed steps); those attempts are not test failures or passes.
