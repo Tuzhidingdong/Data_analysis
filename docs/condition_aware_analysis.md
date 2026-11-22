@@ -44,11 +44,14 @@ The current plotting and initial numeric inference engine expects continuous out
 
 - Categorical factor: strip/scatter distribution and box plot; violin overlay only when each group has at least five numeric observations.
 - Continuous factor: scatter plot.
-- Two categorical factors: interaction-mean exploration.
+- Exactly two categorical factors: a descriptive cell-mean interaction plot (not a fitted interaction model).
+- No faceting API is exposed in this release; the former unused `second_factor` plotting argument has been removed. Continuous × categorical and continuous × continuous faceting are not implemented.
 - Explicit time/axis variable: time-series plot, grouped by a declared sample or experimental-unit identifier when available.
 - Numerical profiles include observation count, missing count, invalid count and basic range/mean. Group balance is reported.
 
 Each generated figure records the response/factor, included and excluded rows, source table row locators, bottom-level plot-data CSV path/hash, image path/hash, Dataset ID, source Artifact IDs and Analysis Run ID. plot_manifest.json contains the annotation Skill status. The report labels all patterns as exploratory and non-causal.
+
+CJK-capable fonts are detected from the host's installed font set and preferred for rendering when available; otherwise DejaVu Sans remains the fallback and the manifest records `CJK_FONT_NOT_AVAILABLE`. A missing CJK font is a rendering limitation, not a successful publication QC.
 
 The first implementation does not yet generate every proposed chart family (for example, all possible faceting layouts, all distribution/diagnostic charts, fitted trend curves or prediction intervals). It generates plots only for explicitly declared variables.
 
@@ -83,8 +86,13 @@ Data_analysis does not define or duplicate typography, font sizes, annotation ru
 
 The adapter accepts:
 - DA_FIGURE_ANNOTATION_SKILL: absolute path to the existing Skill's SKILL.md or its directory containing SKILL.md;
-- DA_FIGURE_ANNOTATION_COMMAND: optional explicit wrapper command. The adapter appends the absolute figures/plot_manifest.json path as the final positional argument. The wrapper should invoke the existing Skill and update each generated figure entry with qc_status PASS or a clear failure state;
+- DA_FIGURE_ANNOTATION_COMMAND_JSON: preferred wrapper command as a JSON string array (for example, `["python","path/to/skill_adapter.py"]`). This avoids shell quoting and Windows path parsing ambiguity;
+- DA_FIGURE_ANNOTATION_COMMAND: legacy command string, parsed with platform-appropriate quoting when the JSON form is absent;
 - DA_FIGURE_ANNOTATION_VERSION: the Skill version to record when known.
+
+The wrapper contract is exactly `WRAPPER --manifest ABSOLUTE_PATH`. It must read and update the same manifest, preserve every generated figure ID, and set `qc_status: "PASS"` on every generated figure only after the existing Skill has completed its own review. A zero exit code, missing figure, partial QC, or absent per-figure status is not a pass. The manifest uses `annotation_contract_version: "1.0.0"`; see `schemas/figure_annotation_manifest.schema.json`. Data_analysis owns only this transport contract, not the Skill's visual rules.
+
+On Windows, prefer the JSON argv variable rather than a shell-like command string.
 
 Equivalent CLI options are --figure-annotation-skill and --figure-annotation-command. Commands are executed without a shell. If the Skill path or wrapper is unavailable, the run remains usable for exploratory analysis, but figure_qc_status is BLOCKED and the final run status is COMPLETED_WITH_FIGURE_QC_BLOCK. A zero exit code without per-figure QC attestations is not a QC pass. No local Skill path is hardcoded.
 
