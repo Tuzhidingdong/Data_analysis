@@ -138,9 +138,9 @@
         "exact source workbook/sheet/cell/range provenance",
         "QC report without modifying source data"
       ],
-      "validation": "synthetic-validated",
+      "validation": "synthetic-tests-authored-not-executed",
       "optional_dependency": "tabular",
-      "notes": "No formula, VBA or external-link execution. No Excel calculation or automatic unit conversion. Real vendor/sample validation remains outstanding."
+      "notes": "Synthetic tests are present but not yet executed due GitHub Actions runner allocation failure. No real sample validation. No formula, VBA or external-link execution. No Excel calculation or automatic unit conversion."
     },
     {
       "reader_id": "h5py",

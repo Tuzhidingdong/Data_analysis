@@ -60,7 +60,7 @@ da-evidence --dataset-json PROJECT/data/derived/excel-parse/regions/R001/dataset
 
 | Family | Existing implementation / reuse | Test assurance at this stage | Not claimed |
 |---|---|---|---|
-| Excel XLSX/XLSM | New openpyxl inspection, confirmed mapping, parsing, provenance and QC | Synthetic-validated by `tests/test_excel.py` | No real vendor workbook validation, no XLS support |
+| Excel XLSX/XLSM | New openpyxl inspection, confirmed mapping, parsing, provenance and QC | 19 synthetic tests authored; not executed (runner not allocated) | No real vendor workbook validation, no XLS support |
 | CSV/TSV/text | Existing streaming `tabular.py` | Existing `tests/test_tabular.py` | No automatic scientific semantics |
 | Statistics | Existing Welford descriptive statistics; explicit groups and replicate policy | Existing tests plus Excel pipeline synthetic integration | No automatic independent n, no hypothesis tests in this operation |
 | Battery | Existing explicit cycle/mode/capacity mapping | Existing battery tests | No current-time integration or automatic segment assumptions |
@@ -69,7 +69,7 @@ da-evidence --dataset-json PROJECT/data/derived/excel-parse/regions/R001/dataset
 | EIS | Existing Gamry DTA/generic table parsing, metrics, explicit Randles RC/CPE fitting and plots | Existing EIS tests | No automatic circuit selection or Kramers-Kronig validation |
 | Evidence Package | Existing v1.0.0 builder reuses Dataset and Statistics compact summaries | Excel-to-Evidence synthetic integration test | No raw arrays or scientific conclusion auto-promotion |
 
-For this branch, Excel is marked `implemented` and `synthetic-validated`, not sample-validated or vendor-verified. Other registry statuses remain grounded in their source code and existing tests; Candidate and Planned entries are not upgraded.
+For this branch, Excel is marked `implemented` because the Reader code exists; its Registry validation field is `synthetic-tests-authored-not-executed`. It is **not yet synthetic-validated**, sample-validated or vendor-verified. Other registry statuses remain grounded in their source code and existing tests; Candidate and Planned entries are not upgraded.
 
 ## Next format roadmap
 
