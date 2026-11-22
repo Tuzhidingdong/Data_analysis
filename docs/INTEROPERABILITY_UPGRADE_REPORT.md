@@ -6,7 +6,7 @@
 - Original branch: \`main\`
 - Original HEAD: \`5684c6a762ac09caf24661c987b2e7a97eb0e2e7\`
 - Development branch: \`feat/managed-data-interoperability\`
-- Final commit: recorded in the PR after all report and test follow-up edits.
+- Final functional implementation commit before this report-only test-status amendment: `e0612877e5bb0d18b187c6dc35a999251ef13bec`. The current branch tip is the subsequent report amendment commit shown in the PR commit history.
 - Scope: this repository only. No Data_manager or Paper_plan repository was changed.
 
 ## 2. Artifact model and Schema repair
@@ -71,7 +71,27 @@ python -m pytest
 python -m compileall -q src
 \`\`\`
 
-The exact test counts and outcomes will be filled from the GitHub Actions run after the implementation commit is pushed. This GitHub-connected editing session did not run a local checkout or the user's laboratory paths. All fixtures added for this task are synthetic.
+### Test collection represented in the changed modules
+
+- \`tests/test_register.py\`: 5 test cases in the file; the existing local registration test now validates the complete Artifact record against the formal Schema, and one legacy resolver test was added.
+- \`tests/test_managed_handoff.py\`: 13 cases after expanding the four path-safety parametrizations.
+- \`tests/test_evidence.py\`: 15 test cases; two new checks validate the complete exchange provenance contract and legacy package compatibility.
+- Focused total represented by these three modules: 33 test cases.
+
+### Actual execution outcome
+
+No pytest or compileall test case was executed by GitHub Actions in this run. The push workflow run \`44983668379\` failed before runner allocation; its retry (attempt 2) also terminated with \`runner_id=0\` and \`steps=[]\`. The PR-triggered run \`44983676051\` had the same pre-runner failure. The job log endpoint returned no log object. Therefore:
+
+| Command | Actual result | Executed test count |
+|---|---|---:|
+| \`python -m pytest tests/test_register.py -q\` | Not started: runner unavailable | 0 |
+| \`python -m pytest tests/test_managed_handoff.py -q\` | Not started: runner unavailable | 0 |
+| \`python -m pytest tests/test_evidence.py -q\` | Not started: runner unavailable | 0 |
+| \`python -m pip install -e ".[dev,eis]"\` | Not started: runner unavailable | 0 |
+| \`python -m pytest\` | Not started: runner unavailable | 0 |
+| \`python -m compileall -q src\` | Not started: runner unavailable | 0 |
+
+These are workflow infrastructure failures, not pytest assertions. The code-level test status is **unverified** until a GitHub Actions runner or a local Python environment executes the commands. The workflow now includes the requested targeted commands before the full suite. All fixtures added for this task are synthetic. This GitHub-connected editing session did not run a local checkout or the user's laboratory paths.
 
 ## 8. Reproducible synthetic usage example
 
