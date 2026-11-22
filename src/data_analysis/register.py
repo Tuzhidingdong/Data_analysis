@@ -107,7 +107,10 @@ def register_inputs(
     if source_class not in SOURCE_CLASSES:
         raise ValueError(f"unsupported source_class: {source_class}")
     root = Path(project_root).expanduser().resolve()
-    source = Path(input_path).expanduser().resolve()
+    source_input = Path(input_path).expanduser()
+    if source_input.is_symlink():
+        raise ValueError("refusing to register a symlink as a source")
+    source = source_input.resolve()
     if not root.exists():
         root.mkdir(parents=True)
     if not root.is_dir():

@@ -82,5 +82,13 @@ For this branch, Excel is marked `implemented` and `synthetic-validated`, not sa
 
 ## Validation status and limitations
 
-The branch adds synthetic tests only; they do not constitute real-world sample or vendor validation. Formula caches can be absent or stale. `openpyxl` reads cell values but does not reproduce Excel's calculation engine. The current parser requires explicit range and column mapping, does not implement unit conversion, does not invent sample/condition entities, and does not run statistical inference. Full pytest, compileall and GitHub Actions results are recorded after actual execution; do not infer them from the presence of tests.
+The branch adds synthetic tests only; they do not constitute real-world sample or vendor validation. Formula caches can be absent or stale. `openpyxl` reads cell values but does not reproduce Excel's calculation engine. The current parser requires explicit range and column mapping, does not implement unit conversion, does not invent sample/condition entities, and does not run statistical inference. The source-path workflow refuses symbolic-link inputs and derived-output paths so symlink targets are not silently followed.
 
+
+## Test execution record
+
+- Added `tests/test_excel.py` with 18 synthetic test methods covering workbook inspection, multi-sheet/hidden sheet metadata, merged and multirow headers, Tables and named ranges, formula/cache handling, mapping confirmation, missing/invalid values, QC, explicit replicate identity, two-workbook isolation, Evidence Package generation, source hash preservation and symlink guards.
+- The configured CI commands are: `python -m pip install -e ".[dev,eis,tabular]"`, the existing focused register/managed-handoff/evidence tests, `python -m pytest`, and `python -m compileall -q src`.
+- GitHub Actions run `44995261226` for implementation commit `687dc710545a15e012d1880693616388c67f604c` completed before runner allocation: the job has `runner_id=0` and `steps=[]`. A failed-job retry likewise returned to a completed failure with runner ID 0 and zero steps. Thus pytest and compileall did **not** start; there is no execution result to report.
+- A local checkout attempt was blocked because the execution environment could not resolve `github.com`. Although pytest, openpyxl and jsonschema packages are present in the container, the exact PR source tree was not available locally, so no local test run is claimed.
+- This is a runner-allocation/environment blocker, not a test assertion failure. Re-run the full suite when GitHub Actions assigns a runner. Until then, this PR is an implementation candidate awaiting source review and executable CI, not an accepted scientific-data workflow.

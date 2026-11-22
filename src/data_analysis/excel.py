@@ -801,7 +801,11 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
 
 @contextmanager
 def _staging_directory(target: Path) -> Iterator[Path]:
-    target = target.expanduser().resolve()
+    raw_target = target.expanduser().absolute()
+    for ancestor in (raw_target, *raw_target.parents):
+        if ancestor.exists() and ancestor.is_symlink():
+            raise ValueError(f"refusing output through a symbolic link: {ancestor}")
+    target = raw_target.resolve()
     if target.exists():
         raise FileExistsError(f"refusing to overwrite an existing output directory: {target}")
     if any(part.casefold() in {"raw", "original_received"} for part in target.parts):
@@ -824,7 +828,10 @@ def inspect_to_directory(
     *,
     source_artifact_id: str | None = None,
 ) -> dict[str, Any]:
-    path = Path(source).expanduser().resolve(strict=True)
+    source_path = Path(source).expanduser()
+    if source_path.is_symlink():
+        raise ValueError("refusing to inspect a symbolic-link source")
+    path = source_path.resolve(strict=True)
     inspection = inspect_workbook(path, source_artifact_id=source_artifact_id)
     template = build_mapping_template(inspection)
     with _staging_directory(Path(output_dir)) as staging:

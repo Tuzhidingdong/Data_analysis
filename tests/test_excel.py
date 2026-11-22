@@ -180,6 +180,32 @@ def test_xlsm_non_macro_reading_uses_same_inspection_without_saving_or_executing
     assert __import__("hashlib").sha256(xlsm.read_bytes()).hexdigest() == original_hash
 
 
+def test_inspection_and_registration_refuse_symlink_sources(tmp_path: Path):
+    source = _make_workbook(tmp_path / "real.xlsx")
+    link = tmp_path / "linked.xlsx"
+    try:
+        link.symlink_to(source)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    with pytest.raises(ValueError, match="symbolic-link"):
+        inspect_workbook(link)
+    with pytest.raises(ValueError, match="symlink"):
+        register_inputs(tmp_path / "project", link)
+
+
+def test_derived_output_refuses_symlinked_directory(tmp_path: Path):
+    source = _make_workbook(tmp_path / "output-link.xlsx")
+    target = tmp_path / "real-derived"
+    target.mkdir()
+    link = tmp_path / "linked-derived"
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    with pytest.raises(ValueError, match="symbolic link"):
+        inspect_to_directory(source, link / "inspect")
+
+
 def test_preflight_rejects_corrupt_or_non_ooxml_files(tmp_path: Path):
     corrupt = tmp_path / "bad.xlsx"
     corrupt.write_bytes(b"not an OOXML workbook")
