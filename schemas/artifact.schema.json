@@ -9,7 +9,6 @@
     "custody_class",
     "source_class",
     "original_name",
-    "relative_path",
     "size_bytes",
     "sha256",
     "parse_status",
@@ -167,7 +166,142 @@
       "items": {
         "type": "string"
       }
+    },
+    "storage_mode": {
+      "enum": [
+        "local_copy",
+        "external_managed_reference"
+      ]
+    },
+    "stored_relative_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "received_relative_path": {
+      "type": "string"
+    },
+    "external_reference": {
+      "type": "object",
+      "required": [
+        "source_system",
+        "managed_file_id",
+        "storage_root",
+        "relative_path",
+        "access_mode",
+        "read_only"
+      ],
+      "properties": {
+        "source_system": {
+          "const": "Data_manager"
+        },
+        "handoff_id": {
+          "type": "string"
+        },
+        "managed_file_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manager_record_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager_record_version_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "submission_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "test_type_raw": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sample_id_raw": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "v6_source": {},
+        "storage_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access_mode": {
+          "enum": [
+            "read_only",
+            "read-only",
+            "readonly",
+            "ro",
+            "r",
+            "read"
+          ]
+        },
+        "read_only": {
+          "const": true
+        }
+      },
+      "additionalProperties": true
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "storage_mode"
+        ],
+        "properties": {
+          "storage_mode": {
+            "const": "local_copy"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "stored_relative_path"
+        ],
+        "not": {
+          "required": [
+            "external_reference"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "storage_mode"
+        ],
+        "properties": {
+          "storage_mode": {
+            "const": "external_managed_reference"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "external_reference"
+        ],
+        "not": {
+          "required": [
+            "stored_relative_path"
+          ]
+        }
+      }
+    }
+  ]
 }

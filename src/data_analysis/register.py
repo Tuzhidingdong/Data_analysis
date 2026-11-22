@@ -153,6 +153,7 @@ def register_inputs(
                 "artifact_id": artifact_id,
                 "batch_id": batch_id,
                 "custody_class": "original_as_received",
+                "storage_mode": "local_copy",
                 "source_class": source_class,
                 "original_name": original.name,
                 "received_relative_path": relative,
