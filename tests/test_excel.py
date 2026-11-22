@@ -587,6 +587,14 @@ def test_one_command_workflow_completes_parse_analysis_qc_and_evidence_package(t
     assert result["stages"]["quality_control"]["status"] == "COMPLETED"
     assert result["stages"]["evidence_package"]["status"] == "COMPLETED"
     assert (output / "parse" / "mapping_config.json").is_file()
+    parse_manifest = json.loads(
+        (output / "parse" / "dataset_manifest.json").read_text(encoding="utf-8")
+    )
+    workflow_report = json.loads(
+        (output / "workflow_report.json").read_text(encoding="utf-8")
+    )
+    assert parse_manifest["output_dir"] == str((output / "parse").resolve())
+    assert workflow_report["output_dir"] == str(output.resolve())
     assert (output / "parse" / "regions" / "R001" / "observations.jsonl").is_file()
     assert (output / "parse" / "regions" / "R001" / "qc_report.json").is_file()
     assert (output / "analysis" / "R001" / "statistics_summary.json").is_file()
