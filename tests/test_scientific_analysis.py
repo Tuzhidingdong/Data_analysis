@@ -176,7 +176,7 @@ def test_p1_generates_condition_plots_time_series_and_traceable_evidence(tmp_pat
     assert analysis_run["input_artifact_ids"] == ["ART-SYNTHETIC-001"]
     assert analysis_run["input_dataset_ids"] == ["DATASET-SYNTHETIC-001"]
     assert analysis_run["output_hashes"]["figures/plot_manifest.json"]
-    assert all("\\\\" not in key for key in analysis_run["output_hashes"])
+    assert all("\\" not in key for key in analysis_run["output_hashes"])
     package = json.loads((output / "evidence_package.json").read_text(encoding="utf-8"))
     assert package["contract_id"] == "scientific-evidence-export"
     assert package["contract_version"] == "1.0.0"
