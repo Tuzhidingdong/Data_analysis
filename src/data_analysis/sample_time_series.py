@@ -317,7 +317,7 @@ def _figure(
 def build_sample_time_series(
     rows: Sequence[dict[str, str]], roles: dict[str, dict[str, Any]],
     design: dict[str, Any], plan: dict[str, Any], output: Path, plot_root: Path,
-    figure_start: int,
+    figure_start: int, plot_font_support: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create sample-linked observations, interval descriptors and trajectory plots."""
     sample_key = design.get("sample_id") or design.get("experimental_unit")
@@ -448,6 +448,16 @@ def build_sample_time_series(
                         **{f"condition__{key}": value for key, value in stable_factors.items()},
                     })
 
+                condition_values_complete = all(
+                    value not in {"", "__MISSING__", "__VARIES_WITHIN_SAMPLE__"}
+                    for value in stable_factors.values()
+                )
+                condition_bundle = (
+                    json.dumps(stable_factors, ensure_ascii=False, sort_keys=True)
+                    if stable_factors and condition_values_complete else ""
+                )
+                for point in points:
+                    point["condition_bundle"] = condition_bundle
                 first, last = points[0], points[-1]
                 delta = last["outcome_mean"] - first["outcome_mean"]
                 elapsed_raw = last["time_value"] - first["time_value"]
@@ -494,7 +504,8 @@ def build_sample_time_series(
                     "last_outcome_mean": last["outcome_mean"],
                     "endpoint_change": delta, "minimum_outcome": min(p["outcome_mean"] for p in points),
                     "maximum_outcome": max(p["outcome_mean"] for p in points),
-                    "mean_outcome": sum(p["outcome_mean"] for p in points) / len(points),
+                    "mean_timepoint_outcome": sum(p["outcome_mean"] for p in points) / len(points),
+                    "condition_bundle": condition_bundle,
                     "sd_of_timepoint_means": _std([p["outcome_mean"] for p in points]),
                     "linear_trend_slope_per_minute": slope_per_minute,
                     "linear_trend_slope_per_unscaled_time_unit": slope_per_unscaled_unit,
@@ -627,6 +638,7 @@ def build_sample_time_series(
                         "sample_count": len(grouped),
                         "time_normalization_status": time_meta["status"],
                         "time_canonical_unit": time_meta["canonical_unit"],
+                        "plot_font_support": plot_font_support,
                     },
                 )
                 figure["image_path"] = str(fig_path.relative_to(output))
@@ -638,8 +650,19 @@ def build_sample_time_series(
 
             # Condition-level trajectories first average repeat records within each
             # sample/time, then average sample means so dense samples do not dominate.
-            for factor in categorical_factors:
-                factor_key = f"condition__{factor}"
+            condition_plot_groups = [(factor, f"condition__{factor}") for factor in categorical_factors]
+            if len(categorical_factors) > 1:
+                condition_plot_groups.append(("condition_bundle", "condition_bundle"))
+            if time_meta["canonical_unit"] == "s":
+                group_plot_x = lambda value: value / 60.0
+                group_x_label = "Elapsed time (min)"
+            elif time_meta["canonical_unit"] == "s_from_first_timestamp":
+                group_plot_x = lambda value: value / 86400.0
+                group_x_label = "Elapsed time (day)"
+            else:
+                group_plot_x = lambda value: value
+                group_x_label = f"{time_name} (unit not declared)"
+            for factor, factor_key in condition_plot_groups:
                 condition_points: dict[tuple[str, float], list[float]] = defaultdict(list)
                 for point in point_records:
                     level = point.get(factor_key, "")
@@ -649,22 +672,11 @@ def build_sample_time_series(
                 for (level, time_value), values in sorted(condition_points.items(), key=lambda item: (item[0][0], item[0][1])):
                     condition_records.append({
                         "condition": level, "time_value": time_value,
-                        "plot_time": plot_x(time_value) if "plot_x" in locals() else time_value,
+                        "plot_time": group_plot_x(time_value),
                         "outcome_mean_across_samples": sum(values) / len(values),
                         "n_samples": len(values), "sd_across_sample_means": _std(values),
                     })
                 if len(condition_records) >= 2 and len({item["condition"] for item in condition_records}) >= 1:
-                    if time_meta["canonical_unit"] == "s":
-                        group_plot_x = lambda value: value / 60.0
-                        group_x_label = "Elapsed time (min)"
-                    elif time_meta["canonical_unit"] == "s_from_first_timestamp":
-                        group_plot_x = lambda value: value / 86400.0
-                        group_x_label = "Elapsed time (day)"
-                    else:
-                        group_plot_x = lambda value: value
-                        group_x_label = f"{time_name} (unit not declared)"
-                    for item in condition_records:
-                        item["plot_time"] = group_plot_x(item["time_value"])
                     fig_id = f"FIG-{figure_counter:03d}"
                     figure_counter += 1
                     fig_path = plot_root / f"{fig_id.lower()}.png"
@@ -674,11 +686,16 @@ def build_sample_time_series(
                         figure_id=fig_id, figure_type="condition_time_series",
                         x_key="plot_time", y_key="outcome_mean_across_samples",
                         x_label=group_x_label, y_label=outcome,
-                        title=f"Sample-averaged trajectories by {factor}: {outcome}",
+                        title=(
+                            f"Sample-averaged trajectories by condition combination: {outcome}"
+                            if factor == "condition_bundle"
+                            else f"Sample-averaged trajectories by {factor}: {outcome}"
+                        ),
                         group_key="condition", source_rows=[int(item["source_row"]) for item in selected],
                         metadata={
                             "outcome": outcome, "time_variable": time_name,
                             "grouping_factor": factor, "sample_identity_variable": sample_key,
+                            "condition_factors": categorical_factors if factor == "condition_bundle" else [factor],
                             "aggregation": "mean of sample-time means; each sample contributes at most once per time point",
                             "n_samples_by_time": [
                                 {"condition": item["condition"], "time_value": item["time_value"],
