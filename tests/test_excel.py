@@ -118,7 +118,7 @@ def _register(tmp_path: Path, workbook_path: Path) -> tuple[Path, str, dict]:
     project = tmp_path / "project"
     manifest = register_inputs(project, workbook_path, source_class="instrument_export")
     artifact_id = manifest["artifact_ids"][0]
-    record = json.loads((project / "registry" / "artifacts" / f"{artifact_id}.json").read_text())
+    record = json.loads((project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8"))
     return project, artifact_id, record
 
 
@@ -647,10 +647,13 @@ def test_one_command_workflow_completes_parse_analysis_qc_and_evidence_package(t
     project, artifact_id, record = _register(tmp_path, source)
     output = tmp_path / "derived" / "workflow"
     result = run_scientific_workflow(project, artifact_id, _mapping(record), output)
-    assert result["status"] == "COMPLETED"
+    # The standard fixture contains an invalid numeric cell ("bad"), so the
+    # workflow must now report a truthful partial status instead of COMPLETED.
+    assert result["status"] == "PARTIAL"
+    assert result["region_statuses"][0]["parse_status"] == "partial"
     assert result["stages"]["scientific_semantic_mapping"]["status"] == "CONFIRMED"
-    assert result["stages"]["scientific_analysis"]["status"] == "COMPLETED"
-    assert result["stages"]["quality_control"]["status"] == "COMPLETED"
+    assert result["stages"]["scientific_analysis"]["status"] == "PARTIAL"
+    assert result["stages"]["quality_control"]["status"] == "COMPLETED_WITH_WARNINGS"
     assert result["stages"]["evidence_package"]["status"] == "COMPLETED"
     assert (output / "parse" / "mapping_config.json").is_file()
     parse_manifest = json.loads(
@@ -733,14 +736,73 @@ def test_parser_refuses_raw_directory_output_and_existing_output(tmp_path: Path)
 def test_two_workbooks_can_be_registered_and_parsed_without_shared_state(tmp_path: Path):
     source_a = _make_workbook(tmp_path / "first.xlsx")
     source_b = _make_workbook(tmp_path / "second.xlsx")
+    # Make the second workbook genuinely different so deterministic dataset IDs
+    # derived from the source hash must differ.
+    from openpyxl import load_workbook as _load_workbook
+
+    workbook_b = _load_workbook(source_b)
+    workbook_b["Measurements"]["B9"] = "Different second workbook"
+    workbook_b.save(source_b)
     project_a, artifact_a, record_a = _register(tmp_path / "a", source_a)
     project_b, artifact_b, record_b = _register(tmp_path / "b", source_b)
     out_a = tmp_path / "derived" / "first"
     out_b = tmp_path / "derived" / "second"
     parse_registered_workbook(project_a, artifact_a, _mapping(record_a), out_a)
     parse_registered_workbook(project_b, artifact_b, _mapping(record_b), out_b)
-    dataset_a = json.loads((out_a / "regions" / "R001" / "dataset.json").read_text())
-    dataset_b = json.loads((out_b / "regions" / "R001" / "dataset.json").read_text())
+    dataset_a = json.loads((out_a / "regions" / "R001" / "dataset.json").read_text(encoding="utf-8"))
+    dataset_b = json.loads((out_b / "regions" / "R001" / "dataset.json").read_text(encoding="utf-8"))
     assert dataset_a["source_sha256"] == record_a["sha256"]
     assert dataset_b["source_sha256"] == record_b["sha256"]
     assert dataset_a["dataset_id"] != dataset_b["dataset_id"]
+
+
+SENTINEL = "LEAK_SENTINEL_7f3a9c"
+
+
+def test_evidence_export_strips_nested_preview_sentinels(tmp_path: Path):
+    """Preview content in a draft-style mapping must not reach a formal package."""
+    source = _make_workbook(tmp_path / "preview-leak.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    mapping = _mapping(record)
+    region = mapping["regions"][0]
+    region["data_preview"] = {"rows": [{"cell": "X1", "raw_value": SENTINEL}]}
+    region["header_candidates"] = [{"row": 1, "note": SENTINEL}]
+    region["header_hierarchy_candidates"] = [{"columns": [{"note": SENTINEL}]}]
+    region["region_mapping_nested_preview"] = {"deep": [{"data_preview": {"rows": [SENTINEL]}}]}
+    output = tmp_path / "derived" / "preview-leak"
+    run_scientific_workflow(project, artifact_id, mapping, output)
+    dataset = json.loads(
+        (output / "parse" / "regions" / "R001" / "dataset.json").read_text(encoding="utf-8")
+    )
+    package = json.loads((output / "evidence_package.json").read_text(encoding="utf-8"))
+    assert SENTINEL not in json.dumps(dataset, ensure_ascii=False)
+    assert SENTINEL not in json.dumps(package, ensure_ascii=False)
+    assert "data_preview" not in json.dumps(package, ensure_ascii=False)
+    assert "header_candidates" not in json.dumps(package, ensure_ascii=False)
+
+
+def test_workflow_reports_partial_when_formula_cache_is_missing(tmp_path: Path):
+    source = _make_workbook(tmp_path / "no-cache.xlsx", formula_in_measurement=True)
+    project, artifact_id, record = _register(tmp_path, source)
+    output = tmp_path / "derived" / "no-cache"
+    report = run_scientific_workflow(
+        project, artifact_id, _mapping(record, formula_policy="cached_only"), output
+    )
+    assert report["status"] != "COMPLETED"
+    assert report["region_statuses"][0]["parse_status"] == "partial"
+    assert report["totals"]["formula_missing_cached_value_count"] >= 1
+    assert report["stages"]["scientific_analysis"]["status"] != "COMPLETED"
+
+
+def test_workflow_reports_partial_when_values_are_invalid(tmp_path: Path):
+    source = _make_workbook(tmp_path / "invalid-values.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    output = tmp_path / "derived" / "invalid-values"
+    report = run_scientific_workflow(project, artifact_id, _mapping(record), output)
+    assert report["status"] == "PARTIAL"
+    assert report["region_statuses"][0]["parse_status"] == "partial"
+    assert report["totals"]["unparsed_record_count"] >= 1
+    stored = json.loads(
+        (project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8")
+    )
+    assert stored["parse_status"] == "partial"

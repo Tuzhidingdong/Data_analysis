@@ -25,11 +25,67 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+# Pure preview / detection artifacts are never part of the formal scientific
+# provenance exported in an Evidence Package. They may exist in inspection
+# templates or draft mappings, but must be stripped from Dataset summaries and
+# again at Evidence export time (defence in depth).
+PREVIEW_KEYS = frozenset({
+    "data_preview",
+    "header_candidates",
+    "header_hierarchy_candidates",
+    "numeric_limits",
+    "region_review_required",
+})
+
+# Formal parameter keys that are allowed to reach an Evidence Package.
+ALLOWED_PARAMETER_KEYS = frozenset({
+    "region_id", "dataset_id", "sheet", "sheet_name", "source_range",
+    "header_rows", "data_start_row", "column_mappings", "unit_original",
+    "units", "sample_column", "condition_columns", "grouping_columns",
+    "value_columns", "x_column", "y_columns", "replicate_column",
+    "replicate_kind", "replicate_definition", "time_column", "cycle_column",
+    "channel_column", "observation_type", "formula_policy",
+    "formula_value_policy", "missing_value_policy", "merged_cell_policy",
+    "forward_fill_columns", "source_worksheet_state", "reader_id",
+    "reader_version", "operation_id", "analysis_run_id", "energy_column",
+    "mu_column", "input_energy_unit", "analysis_energy_unit", "edge_energy_eV",
+    "edge_energy_method", "edge_search_range_eV", "pre_edge_range_eV",
+    "post_edge_range_eV", "initial_guess", "circuit", "weighting",
+    "region_mapping", "source_artifact_ids", "source_sha256",
+    "capacity_unit", "segment_column", "segments_additive", "energy_unit",
+    "delimiter", "x_axis_kind", "wavelength_angstrom", "smoothing",
+    "x_column", "y_column", "min_prominence", "scan_mode", "statistics",
+    "mode_column", "capacity_column", "charge_labels", "discharge_labels",
+})
+
+
+def strip_preview_fields(value: Any) -> Any:
+    """Recursively remove preview/detection-only fields from a mapping payload."""
+    if isinstance(value, dict):
+        return {
+            key: strip_preview_fields(item)
+            for key, item in value.items()
+            if key not in PREVIEW_KEYS
+        }
+    if isinstance(value, list):
+        return [strip_preview_fields(item) for item in value]
+    return value
+
+
 def _analysis_parameters(report: dict[str, Any]) -> dict[str, Any] | None:
+    requested: dict[str, Any] | None = None
     for key in ("analysis_parameters", "parameters", "configuration"):
         value = report.get(key)
         if isinstance(value, dict):
-            return value
+            requested = value
+            break
+    if requested is not None:
+        cleaned = {
+            key: strip_preview_fields(item)
+            for key, item in requested.items()
+            if key in ALLOWED_PARAMETER_KEYS
+        }
+        return cleaned or None
     parameter_keys = (
         "energy_column", "mu_column", "input_energy_unit", "analysis_energy_unit",
         "edge_energy_eV", "edge_energy_method", "edge_search_range_eV",
@@ -37,7 +93,7 @@ def _analysis_parameters(report: dict[str, Any]) -> dict[str, Any] | None:
         "weighting",
     )
     selected = {key: report[key] for key in parameter_keys if key in report}
-    return selected or None
+    return strip_preview_fields(selected) or None
 
 
 def _standard_provenance(

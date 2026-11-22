@@ -139,7 +139,7 @@ def _range_bounds(ref: str) -> tuple[int, int, int, int]:
     if max_row > MAX_ROW_INDEX or max_col > MAX_COLUMN_INDEX:
         raise ValueError(f"worksheet range exceeds reader limits: {ref!r}")
     if max_row * max_col > MAX_INSPECT_GRID_CELLS:
-        raise ValueError(f"worksheet range exceeds the bounded grid-scan limit: {ref!r}")
+        raise ValueError(f"worksheet range exceeds the bounded worksheet grid-scan limit: {ref!r}")
     return min_col, min_row, max_col, max_row
 
 
@@ -1096,20 +1096,54 @@ def _staging_directory(target: Path) -> Iterator[Path]:
         raise
 
 
-def _write_raw_cell_inventory(source: Path, output_path: Path, expected_hash: str) -> int:
-    """Preserve every non-empty cell across all sheets, including cells outside candidate regions."""
+def _write_raw_cell_inventory(
+    source: Path,
+    output_path: Path,
+    expected_hash: str,
+    candidate_ranges: list[tuple[str, str]] | None = None,
+) -> int:
+    """Preserve every non-empty cell across all sheets, including cells outside candidate regions.
+
+    Merged cells carry their anchor cell's value into the covered coordinates so
+    that multi-row headers remain auditable; the anchor is recorded explicitly.
+    Candidate-region membership is annotation only and never causes removal.
+    """
+    ranges = list(candidate_ranges or [])
     count = 0
     with _loaded_workbooks(source) as (formula_book, cached_book):
         with output_path.open("w", encoding="utf-8", newline="\n") as stream:
             for ws in formula_book.worksheets:
                 cached_ws = cached_book[ws.title]
+                from openpyxl.utils import get_column_letter
+
+                merged_lookup: dict[str, str] = {}
+                for merged in ws.merged_cells.ranges:
+                    min_c, min_r, max_c, max_r = _range_bounds(
+                        str(merged.coord).replace("$", "")
+                    )
+                    anchor = f"{get_column_letter(min_c)}{min_r}"
+                    for row_number in range(min_r, max_r + 1):
+                        for column_number in range(min_c, max_c + 1):
+                            merged_lookup[f"{get_column_letter(column_number)}{row_number}"] = anchor
                 for row in ws.iter_rows(
                     min_row=1, max_row=ws.max_row, min_col=1, max_col=ws.max_column
                 ):
                     for cell in row:
                         raw = _cell_json_record(cell, cached_ws.cell(cell.row, cell.column))
+                        merged_parent = None
                         if _is_blank(raw["value"]) and raw["formula"] is None:
-                            continue
+                            anchor = merged_lookup.get(cell.coordinate)
+                            if anchor is None or anchor == cell.coordinate:
+                                continue
+                            parent = ws[anchor]
+                            raw = _cell_json_record(parent, cached_ws.cell(parent.row, parent.column))
+                            merged_parent = anchor
+                        outside = not any(
+                            sheet == ws.title
+                            and _range_bounds(ref)[0] <= cell.column <= _range_bounds(ref)[2]
+                            and _range_bounds(ref)[1] <= cell.row <= _range_bounds(ref)[3]
+                            for sheet, ref in ranges
+                        )
                         record = {
                             "source_sha256": expected_hash,
                             "sheet_name": ws.title,
@@ -1124,6 +1158,8 @@ def _write_raw_cell_inventory(source: Path, output_path: Path, expected_hash: st
                             "cached_value": raw["cached_value"],
                             "cached_value_available": raw["cached_value_available"],
                             "number_format": raw["number_format"],
+                            "merged_parent_cell": merged_parent,
+                            "outside_candidate_regions": outside if ranges else None,
                         }
                         stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
                         count += 1
@@ -1179,8 +1215,13 @@ def inspect_to_directory(
     template = build_mapping_template(inspection)
     with _staging_directory(Path(output_dir)) as staging:
         inventory_path = staging / "raw_cell_inventory.jsonl"
+        candidate_ranges = [
+            (sheet["sheet_name"], candidate["source_range"])
+            for sheet in inspection["sheets"]
+            for candidate in sheet.get("data_region_candidates", [])
+        ]
         inventory_count = _write_raw_cell_inventory(
-            path, inventory_path, inspection["source_sha256"]
+            path, inventory_path, inspection["source_sha256"], candidate_ranges
         )
         inspection["raw_cell_inventory"] = {
             "path": "raw_cell_inventory.jsonl",
@@ -1223,6 +1264,8 @@ def _parse_region(
     output_dir: Path,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     from openpyxl.utils import get_column_letter
+
+    from .evidence import strip_preview_fields
 
     validated = _validate_region_mapping(region)
     min_col, min_row, max_col, max_row = validated["bounds"]
@@ -1686,7 +1729,10 @@ def _parse_region(
         "analysis_run_id": None,
         "operation_id": OPERATION_PARSE,
         "analysis_parameters": {
-            "region_mapping": region,
+            # Strip inspection-only previews/candidates before the mapping
+            # becomes formal Dataset provenance (defence in depth with the
+            # whitelist applied again by evidence._analysis_parameters()).
+            "region_mapping": strip_preview_fields(region),
             "formula_policy": formula_policy,
             "missing_value_policy": region["missing_value_policy"],
             "source_worksheet_state": ws.sheet_state,
@@ -2064,14 +2110,60 @@ def run_scientific_workflow(
             statistics_reports=statistics_paths,
         )
         _atomic_json(staging / "evidence_package.json", evidence)
+
+        # Workflow status must inherit real parse/QC state. A partial region or
+        # a missing formula cache must never be reported as a clean COMPLETED.
+        region_states: list[dict[str, Any]] = []
+        for region in parse_manifest["regions"]:
+            rid = region["region_id"]
+            qc_path = parse_dir / "regions" / rid / "qc_report.json"
+            parse_report_path = parse_dir / "regions" / rid / "parse_report.json"
+            qc = json.loads(qc_path.read_text(encoding="utf-8")) if qc_path.is_file() else {}
+            parse_report = (
+                json.loads(parse_report_path.read_text(encoding="utf-8"))
+                if parse_report_path.is_file() else {}
+            )
+            region_states.append({
+                "region_id": rid,
+                "parse_status": qc.get("parse_status", parse_report.get("parse_status", "unknown")),
+                "parsed_record_count": qc.get("parsed_row_count", region.get("row_count", 0)),
+                "skipped_record_count": qc.get("skipped_row_count", 0),
+                "unparsed_record_count": sum(
+                    int(value) for value in qc.get("invalid_counts_by_column", {}).values()
+                ) + int(qc.get("skipped_row_count", 0)),
+                "missing_value_count": sum(
+                    int(value) for value in qc.get("missing_counts_by_column", {}).values()
+                ),
+                "formula_cell_count": qc.get("formula_cell_count_in_selected_columns", 0),
+                "formula_missing_cached_value_count": qc.get("formula_missing_cached_value_count", 0),
+                "qc_warning_count": len(qc.get("warnings", [])),
+                "qc_error_count": len(qc.get("errors", [])),
+                "warnings": list(qc.get("warnings", [])),
+            })
+        any_partial = any(item["parse_status"] == "partial" for item in region_states)
+        any_failed = any(item["parse_status"] in {"failed", "error"} for item in region_states)
+        workflow_status = "FAILED" if any_failed else ("PARTIAL" if any_partial else "COMPLETED")
+        analysis_status = "COMPLETED" if workflow_status == "COMPLETED" else "PARTIAL"
+
         report = {
             "schema_version": SCHEMA_VERSION,
-            "status": "COMPLETED",
+            "status": workflow_status,
             "output_dir": str(target.expanduser().resolve()),
             "source_artifact_id": artifact_id,
             "source_sha256": parse_manifest["source_sha256"],
             "mapping_config_sha256": parse_manifest["mapping_config_sha256"],
             "mapping_confirmation": parse_manifest["mapping_confirmation"],
+            "parse_status": parse_manifest.get("status", "PARSED"),
+            "region_statuses": region_states,
+            "totals": {
+                "parsed_record_count": sum(item["parsed_record_count"] for item in region_states),
+                "unparsed_record_count": sum(item["unparsed_record_count"] for item in region_states),
+                "qc_warning_count": sum(item["qc_warning_count"] for item in region_states),
+                "qc_error_count": sum(item["qc_error_count"] for item in region_states),
+                "formula_missing_cached_value_count": sum(
+                    item["formula_missing_cached_value_count"] for item in region_states
+                ),
+            },
             "stages": {
                 "workbook_reading": {
                     "status": "COMPLETED",
@@ -2087,12 +2179,14 @@ def run_scientific_workflow(
                     "confirmed_region_count": len(parse_manifest["regions"]),
                 },
                 "scientific_analysis": {
-                    "status": "COMPLETED",
+                    "status": analysis_status,
                     "analyzed_region_count": len(analyzed_region_ids),
                     "region_ids": analyzed_region_ids,
                 },
                 "quality_control": {
-                    "status": "COMPLETED",
+                    "status": "COMPLETED_WITH_WARNINGS" if any(
+                        item["qc_warning_count"] for item in region_states
+                    ) else "COMPLETED",
                     "report_paths": [
                         f"parse/regions/{item['region_id']}/qc_report.json"
                         for item in parse_manifest["regions"]
