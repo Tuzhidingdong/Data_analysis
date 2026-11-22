@@ -206,6 +206,10 @@
             ]
           },
           "observation_type": {
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "measured",
               "calculated",
@@ -213,20 +217,31 @@
               "model_prediction",
               "simulation",
               "reference",
-              "unknown"
+              "unknown",
+              null
             ]
           },
           "missing_value_policy": {
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "preserve_as_missing",
-              "skip_row"
+              "skip_row",
+              null
             ]
           },
           "formula_value_policy": {
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "exclude",
               "cached_only",
-              "reject"
+              "reject",
+              null
             ]
           },
           "merged_cell_policy": {
@@ -375,6 +390,33 @@
                 },
                 "y_columns": {
                   "minItems": 1
+                },
+                "observation_type": {
+                  "type": "string",
+                  "enum": [
+                    "measured",
+                    "calculated",
+                    "image_derived",
+                    "model_prediction",
+                    "simulation",
+                    "reference",
+                    "unknown"
+                  ]
+                },
+                "missing_value_policy": {
+                  "type": "string",
+                  "enum": [
+                    "preserve_as_missing",
+                    "skip_row"
+                  ]
+                },
+                "formula_value_policy": {
+                  "type": "string",
+                  "enum": [
+                    "exclude",
+                    "cached_only",
+                    "reject"
+                  ]
                 }
               }
             }
