@@ -38,6 +38,8 @@ MAX_ROW_INDEX = 200_000
 MAX_COLUMN_INDEX = 512
 MAX_MERGED_AREA = 1_000_000
 MAX_FORMULA_SAMPLES = 100
+MAX_REGION_PREVIEW_ROWS = 8
+MAX_REGION_PREVIEW_COLUMNS = 12
 CELL_REF = re.compile(r"^([A-Z]{1,3})([1-9][0-9]*)$")
 NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
@@ -438,7 +440,7 @@ def _header_hierarchy_candidates(
     return candidates[:24]
 
 
-def _detect_data_regions(ws: Any) -> list[dict[str, Any]]:
+def _detect_data_regions(ws: Any, cached_ws: Any | None = None) -> list[dict[str, Any]]:
     if ws.max_row * ws.max_column > MAX_INSPECT_GRID_CELLS:
         raise ValueError("worksheet dimensions exceed the bounded grid-scan limit")
     occupied_rows: list[int] = []
@@ -482,8 +484,44 @@ def _detect_data_regions(ws: Any) -> list[dict[str, Any]]:
                                 "unit_text_candidate": match.group(1).strip(),
                                 "not_confirmed": True,
                             })
+            preview_rows = []
+            preview_end_row = min(max_row, min_row + MAX_REGION_PREVIEW_ROWS - 1)
+            preview_end_col = min(max_col, min_col + MAX_REGION_PREVIEW_COLUMNS - 1)
+            for preview_row in range(min_row, preview_end_row + 1):
+                preview_cells = []
+                for preview_col in range(min_col, preview_end_col + 1):
+                    cell = ws.cell(preview_row, preview_col)
+                    if _is_blank(cell.value) and getattr(cell, "data_type", None) != "f":
+                        continue
+                    raw = _cell_json_record(
+                        cell,
+                        cached_ws.cell(preview_row, preview_col) if cached_ws is not None else None,
+                    )
+                    preview_cells.append({
+                        "cell": cell.coordinate,
+                        "raw_value": raw["value"],
+                        "data_type": raw["data_type"],
+                        "value_kind": raw["value_kind"],
+                        "formula": raw["formula"],
+                        "cached_value": raw["cached_value"],
+                        "cached_value_available": raw["cached_value_available"],
+                        "number_format": raw["number_format"],
+                    })
+                if preview_cells:
+                    preview_rows.append({
+                        "row_index": preview_row,
+                        "cells": preview_cells,
+                    })
             regions.append({
                 "source_range": ref,
+                "data_preview": {
+                    "rows": preview_rows,
+                    "row_limit": MAX_REGION_PREVIEW_ROWS,
+                    "column_limit": MAX_REGION_PREVIEW_COLUMNS,
+                    "rows_truncated": max_row - min_row + 1 > MAX_REGION_PREVIEW_ROWS,
+                    "columns_truncated": max_col - min_col + 1 > MAX_REGION_PREVIEW_COLUMNS,
+                    "proposal_only": True,
+                },
                 "min_row": min_row, "max_row": max_row,
                 "min_column": min_col, "max_column": max_col,
                 "non_empty_cell_count": cell_count,
@@ -625,7 +663,7 @@ def inspect_workbook(
                 "formula_samples": formula_samples,
                 "error_cell_count": error_count,
                 "error_cell_samples": error_samples,
-                "data_region_candidates": _detect_data_regions(ws),
+                "data_region_candidates": _detect_data_regions(ws, cached_ws),
             })
     hash_after = _sha256(path)
     if hash_before != hash_after:
@@ -738,6 +776,7 @@ def build_mapping_template(inspection: dict[str, Any]) -> dict[str, Any]:
                 "sheet_name": sheet["sheet_name"],
                 "sheet_state_at_inspection": sheet["sheet_state"],
                 "source_range": candidate["source_range"],
+                "data_preview": candidate.get("data_preview", {"rows": [], "proposal_only": True}),
                 "header_candidates": candidate["header_candidates"],
                 "header_hierarchy_candidates": candidate.get("header_hierarchy_candidates", []),
                 "header_rows": [],
