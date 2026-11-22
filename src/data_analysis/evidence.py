@@ -78,8 +78,8 @@ def _standard_provenance(
 
     for field in ("dataset_id", "analysis_run_id", "operation_id"):
         value = report.get(field)
-        if value is not None and not isinstance(value, str):
-            raise ValueError(f"{field} must be a string or null: {path}")
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"{field} must be a non-empty string or null: {path}")
 
     warnings = report.get("warnings")
     limitations = report.get("limitations")
