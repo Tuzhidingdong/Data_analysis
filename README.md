@@ -46,7 +46,7 @@ It produces the persistent mapping copy, Dataset, Observation JSONL, normalized 
 
 Stage coverage is reported separately. Workbook structure read coverage is the exact Sheet count read divided by the OOXML Sheet count. Region-identification recall is `not_measurable` until annotated reference workbooks exist. Mapping completion is measured against the regions included in the confirmed mapping, not against an unknown count of true regions in the workbook. Analysis completion is measured against confirmed mapped regions.
 
-XLSX and non-macro-reading XLSM are the only implemented workbook containers. No formula, VBA or external-link execution, recalculation, unit conversion, outlier deletion, interpolation or smoothing is performed. Formula expressions and cached results remain separate; cached-only results may be missing or stale. No sample, experiment or condition entities are invented. See `docs/SCIENTIFIC_ANALYSIS_CAPABILITY_REPORT.md` for the layout-specific support matrix and validation boundaries.
+XLSX and non-macro-reading XLSM are the only implemented workbook containers. Preflight detects charts/drawings/media, pivots, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls; such workbooks are marked `UNSUPPORTED_FORMAT` and scientific parsing is blocked. No formula, VBA or external-link execution, recalculation, unit conversion, outlier deletion, interpolation or smoothing is performed. Formula expressions and cached results remain separate; cached-only results may be missing or stale. No sample, experiment or condition entities are invented. See `docs/SCIENTIFIC_ANALYSIS_CAPABILITY_REPORT.md` for the layout-specific support matrix and validation boundaries.
 
 ## Core principles
 
