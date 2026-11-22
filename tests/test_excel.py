@@ -120,6 +120,8 @@ def _mapping(record: dict, *, formula_policy: str = "exclude", body_fill: bool =
         "replicate_definition": None,
         "replicate_independence_confirmed": False,
         "time_column": "G",
+        "cycle_column": None,
+        "channel_column": None,
         "observation_type": "measured",
         "missing_value_policy": "preserve_as_missing",
         "formula_value_policy": formula_policy,
@@ -326,6 +328,27 @@ def test_confirmed_mapping_is_copied_and_ai_suggestions_remain_unconfirmed(tmp_p
     assert persisted["ai_suggestions"][0]["status"] == "unconfirmed"
     assert dataset["mapping_confirmation"]["confirmation_method"] == "explicit_user_review"
     assert dataset["mapping_config_sha256"]
+
+
+def test_mapping_requires_explicit_metadata_axis_and_unit_decisions(tmp_path: Path):
+    source = _make_workbook(tmp_path / "explicit-metadata.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+
+    missing_axis_decision = _mapping(record)
+    del missing_axis_decision["regions"][0]["sample_column"]
+    with pytest.raises(ValueError, match="missing required fields"):
+        parse_registered_workbook(
+            project, artifact_id, missing_axis_decision,
+            tmp_path / "derived" / "missing-axis-decision",
+        )
+
+    missing_unit_decision = _mapping(record)
+    del missing_unit_decision["regions"][0]["column_mappings"]["E"]["unit_original"]
+    with pytest.raises(ValueError, match="must explicitly declare unit_original"):
+        parse_registered_workbook(
+            project, artifact_id, missing_unit_decision,
+            tmp_path / "derived" / "missing-unit-decision",
+        )
 
 
 def test_parse_requires_confirmation_record_not_only_mapping_status(tmp_path: Path):
