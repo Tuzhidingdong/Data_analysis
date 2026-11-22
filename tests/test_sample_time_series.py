@@ -105,6 +105,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
         {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "1 h", "signal": "2.0"},
         {"specimen_id": "S-C", "specimen_name": "Specimen Gamma", "condition": "C", "catalyst": "X", "elapsed": "0", "signal": "3.0"},
         {"specimen_id": "S-C", "specimen_name": "Specimen Gamma", "condition": "C", "catalyst": "", "elapsed": "60 min", "signal": "3.5"},
+        {"specimen_id": "S-D", "specimen_name": "Specimen Delta", "condition": "D", "catalyst": "Z", "elapsed": "15 min", "signal": "4.0"},
     ]
     source = tmp_path / "normalized.csv"
     digest = _write_csv(source, rows)
@@ -144,7 +145,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     sample_analysis = summary["sample_time_series"]["analyses"][0]
 
     assert result["input_rows"] == len(rows)
-    assert sample_analysis["sample_count"] == 3
+    assert sample_analysis["sample_count"] == 4
     assert sample_analysis["samples_with_multiple_timepoints"] == 3
     assert sample_analysis["time_normalization"]["canonical_unit"] == "s"
     assert sample_analysis["time_normalization"]["status"] == "COMPLETED"
@@ -152,7 +153,7 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     sample_summary = output / "sample_time_series" / "sample_summary_002.csv"
     with sample_summary.open("r", encoding="utf-8-sig", newline="") as stream:
         sample_rows = list(csv.DictReader(stream))
-    assert {row["sample_id"] for row in sample_rows} == {"S-A", "S-B", "S-C"}
+    assert {row["sample_id"] for row in sample_rows} == {"S-A", "S-B", "S-C", "S-D"}
     alpha = next(row for row in sample_rows if row["sample_id"] == "S-A")
     assert alpha["sample_name"] == "Specimen Alpha"
     assert float(alpha["elapsed_time_seconds"]) == 9000
@@ -162,6 +163,10 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     assert gamma["sample_name"] == "Specimen Gamma"
     assert gamma["condition__catalyst"] == "__VARIES_WITHIN_SAMPLE__"
     assert gamma["condition_bundle"] == ""
+    delta_sample = next(row for row in sample_rows if row["sample_id"] == "S-D")
+    assert delta_sample["endpoint_change"] == ""
+    assert delta_sample["endpoint_change_direction"] == "INSUFFICIENT_TIMEPOINTS"
+    assert delta_sample["average_change_per_minute"] == ""
 
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     types = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
@@ -173,6 +178,9 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     ]
     assert condition_bundle_figures
     assert condition_bundle_figures[0]["plot_font_support"] is not None
+    sample_figure = next(item for item in manifest["figures"] if item.get("figure_type") == "sample_trajectories")
+    assert sample_figure["sample_count"] == 3
+    assert sample_figure["samples_with_one_timepoint"] == 1
     summary_table = output / "sample_time_series" / "condition_sample_summary_003.csv"
     with summary_table.open("r", encoding="utf-8-sig", newline="") as stream:
         condition_groups = list(csv.DictReader(stream))
