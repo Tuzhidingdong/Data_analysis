@@ -28,7 +28,7 @@ The new `src/data_analysis/excel.py` exposes `da-excel inspect`, `da-excel parse
 - XLSX and XLSM are accepted as OOXML containers; XLSM uses `keep_vba=False` and is never saved. VBA projects are detected, not executed or rewritten.
 - Formula source text and cached-value views are read separately. No formulas are executed or recalculated. Mapping must select `exclude`, `cached_only` or `reject`. Cached values are flagged as unverified and may be stale; missing cache is parse-failed, not measured.
 - External links are not followed; `keep_links=False`.
-- ZIP member paths, duplicate members, entry count, uncompressed bytes, compression ratios, worksheet cell counts and cell coordinates are bounded and checked before loading.
+- ZIP member paths, duplicate members, entry count, uncompressed bytes, compression ratios, worksheet cell counts, cell coordinates and maximum scanned worksheet rectangle (2,000,000 cells) are bounded and checked before loading.
 - Symlink sources are refused; Artifact paths use the existing safe resolver. Derived output cannot be placed under `raw` or `original_received`; output directories are staged and never silently overwritten.
 - Missing and invalid values, duplicates, repeated/non-monotonic axes and explicit numeric-bound violations are reported without deleting or modifying source values.
 - No automatic unit conversion, smoothing, interpolation, outlier removal or statistical inference is performed.

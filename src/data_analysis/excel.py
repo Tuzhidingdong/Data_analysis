@@ -32,6 +32,7 @@ MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
 MAX_ZIP_ENTRIES = 10_000
 MAX_TOTAL_CELLS = 300_000
+MAX_INSPECT_GRID_CELLS = 2_000_000
 MAX_SHEET_CELLS = 250_000
 MAX_ROW_INDEX = 200_000
 MAX_COLUMN_INDEX = 512
@@ -117,6 +118,8 @@ def _range_bounds(ref: str) -> tuple[int, int, int, int]:
         raise ValueError(f"reversed worksheet range: {ref!r}")
     if max_row > MAX_ROW_INDEX or max_col > MAX_COLUMN_INDEX:
         raise ValueError(f"worksheet range exceeds reader limits: {ref!r}")
+    if max_row * max_col > MAX_INSPECT_GRID_CELLS:
+        raise ValueError(f"worksheet range exceeds the bounded grid-scan limit: {ref!r}")
     return min_col, min_row, max_col, max_row
 
 
@@ -203,6 +206,8 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
                                     _, _, dim_col, dim_row = _range_bounds(ref)
                                     if dim_row > MAX_ROW_INDEX or dim_col > MAX_COLUMN_INDEX:
                                         raise ValueError(f"{member} has an oversized worksheet dimension")
+                                    if dim_row * dim_col > MAX_INSPECT_GRID_CELLS:
+                                        raise ValueError(f"{member} exceeds the bounded worksheet grid-scan limit")
                             elif local == "mergeCell":
                                 ref = element.attrib.get("ref")
                                 if ref and ":" in ref:
@@ -214,6 +219,8 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
                             element.clear()
             except ET.ParseError as exc:
                 raise ValueError(f"invalid worksheet XML in {member}: {exc}") from exc
+            if max_row * max_col > MAX_INSPECT_GRID_CELLS:
+                raise ValueError(f"{member} exceeds the bounded worksheet grid-scan limit")
             total_cells += count
             sheet_xml_stats[member] = {
                 "cell_count": count, "max_row": max_row, "max_column": max_col,
@@ -338,6 +345,8 @@ def _header_candidates(ws: Any, min_col: int, min_row: int, max_col: int, max_ro
 
 
 def _detect_data_regions(ws: Any) -> list[dict[str, Any]]:
+    if ws.max_row * ws.max_column > MAX_INSPECT_GRID_CELLS:
+        raise ValueError("worksheet dimensions exceed the bounded grid-scan limit")
     occupied_rows: list[int] = []
     row_columns: dict[int, list[int]] = {}
     for row_index in range(1, ws.max_row + 1):

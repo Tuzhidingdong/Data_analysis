@@ -206,6 +206,17 @@ def test_derived_output_refuses_symlinked_directory(tmp_path: Path):
         inspect_to_directory(source, link / "inspect")
 
 
+def test_preflight_rejects_a_sparse_workbook_with_an_excessive_scan_rectangle(tmp_path: Path):
+    workbook = Workbook()
+    ws = workbook.active
+    ws["A1"] = "small table"
+    ws["SR5000"] = 1
+    source = tmp_path / "sparse-large-grid.xlsx"
+    workbook.save(source)
+    with pytest.raises(ValueError, match="bounded worksheet grid-scan limit"):
+        inspect_workbook(source)
+
+
 def test_preflight_rejects_corrupt_or_non_ooxml_files(tmp_path: Path):
     corrupt = tmp_path / "bad.xlsx"
     corrupt.write_bytes(b"not an OOXML workbook")
