@@ -804,8 +804,11 @@ def _validate_mapping_confirmation(mapping: dict[str, Any]) -> dict[str, Any]:
 def _validate_region_mapping(region: dict[str, Any]) -> dict[str, Any]:
     required = (
         "region_id", "sheet_name", "source_range", "header_rows", "data_start_row",
-        "column_mappings", "y_columns", "observation_type", "missing_value_policy",
-        "formula_value_policy",
+        "column_mappings", "sample_column", "condition_columns", "x_column", "y_columns",
+        "grouping_columns", "replicate_column", "replicate_kind", "replicate_definition",
+        "replicate_independence_confirmed", "time_column", "cycle_column", "channel_column",
+        "observation_type", "missing_value_policy", "formula_value_policy",
+        "merged_cell_policy", "forward_fill_columns",
     )
     missing = [key for key in required if key not in region]
     if missing:
@@ -847,7 +850,12 @@ def _validate_region_mapping(region: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{region_id}: column {letter} role must be one of {sorted(VALID_ROLES)}")
         if data_type not in VALID_DATA_TYPES:
             raise ValueError(f"{region_id}: column {letter} data_type must be one of {sorted(VALID_DATA_TYPES)}")
-        unit = mapping.get("unit_original")
+        if "unit_original" not in mapping:
+            raise ValueError(
+                f"{region_id}: column {letter} must explicitly declare unit_original "
+                "(use null when no unit applies or the unit is unknown)"
+            )
+        unit = mapping["unit_original"]
         normalized_unit = mapping.get("unit_normalized")
         if unit is not None and not isinstance(unit, str):
             raise ValueError(f"{region_id}: unit_original for {letter} must be a string or null")
