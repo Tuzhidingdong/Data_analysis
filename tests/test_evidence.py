@@ -581,3 +581,27 @@ def test_checked_in_battery_only_example_matches_real_builder_output(tmp_path: P
     assert example_without_timestamp == generated_without_timestamp
     assert example["datasets"] == []
     assert example["battery_report_count"] == 1
+
+
+def test_checked_in_dataset_only_example_matches_real_builder_output(tmp_path: Path):
+    fixtures = _all_report_fixture_paths(tmp_path)
+    summary = json.loads(fixtures["dataset"].read_text(encoding="utf-8"))
+    summary["dataset_id"] = "DS-EXAMPLE"
+    summary["source_sha256"] = "a" * 64
+    fixtures["dataset"].write_text(json.dumps(summary), encoding="utf-8")
+    generated = _assert_generated_package_matches_contract(
+        build_evidence_package([fixtures["dataset"]])
+    )
+    example_path = (
+        Path(__file__).parents[1]
+        / "docs" / "examples" / "dataset_only_evidence_package.json"
+    )
+    example = json.loads(example_path.read_text(encoding="utf-8"))
+    _assert_generated_package_matches_contract(example)
+    generated_without_timestamp = dict(generated)
+    example_without_timestamp = dict(example)
+    generated_without_timestamp.pop("created_at")
+    example_without_timestamp.pop("created_at")
+    assert example_without_timestamp == generated_without_timestamp
+    assert example["dataset_count"] == 1
+    assert example["battery_reports"] == []
