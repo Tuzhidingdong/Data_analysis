@@ -140,6 +140,8 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ## 7. Safety and known technical limits
 
+- Preflight explicitly detects chart/drawing/media, pivot, comment/threaded-comment, slicer, data-model/connections/query, embedded-object and control OOXML members. Inspection preserves ordinary cell inventory where readable but marks such workbooks `UNSUPPORTED_FORMAT`; scientific parsing is blocked.
+
 - XLSX and non-macro-reading XLSM are the only supported containers; `.xls` remains unsupported.
 - VBA projects are detected but not executed or preserved by this reader; workbook files are not re-saved.
 - Formula expressions and cached values are read from separate openpyxl views; Excel's formula engine is never invoked. A cache may be missing or stale.
@@ -150,10 +152,9 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ## 8. Next validation gates
 
-1. Execute the new 25-method synthetic suite and full repository tests in a functioning CI/local environment; record the exact commit and result.
+1. Execute the new 31-method synthetic suite and full repository tests in a functioning CI/local environment; record the exact commit and result.
 2. Have the user supply representative local research workbooks for acceptance. Keep them outside the Skill and public test fixtures unless explicitly approved for redistribution.
 3. For each supplied workbook, compare the Reader's candidate regions/header hierarchy against a researcher-labelled map; only then calculate region-identification recall/precision.
 4. Add separate fixtures and acceptance gates for interleaved notes, adjacent regions, complex multi-sheet linking, formula cache presence/staleness and each demanded vendor export.
-5. Unsupported OOXML chart/drawing/media/pivot/comment/slicer/data-model/query/embedded/control members are explicitly detected during preflight; inspect preserves ordinary cell inventory but marks the workbook UNSUPPORTED_FORMAT, and parse blocks it.
 5. Only after those independent gates pass, upgrade the matching stage/layout validation status. Do not upgrade unrelated Excel layout families.
 
