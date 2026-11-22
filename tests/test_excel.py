@@ -18,6 +18,7 @@ from data_analysis.excel import (
     inspect_to_directory,
     inspect_workbook,
     parse_registered_workbook,
+    run_scientific_workflow,
 )
 from data_analysis.register import register_inputs
 
@@ -129,6 +130,14 @@ def _mapping(record: dict, *, formula_policy: str = "exclude", body_fill: bool =
     return {
         "schema_version": "1.0.0",
         "mapping_status": "confirmed",
+        "confirmation": {
+            "confirmed_by": "synthetic-test-reviewer",
+            "confirmed_at": "2026-01-01T00:00:00+00:00",
+            "confirmation_method": "explicit_user_review",
+            "notes": "Synthetic test fixture; no real research workbook.",
+        },
+        "ai_suggestion_state": "not_requested",
+        "ai_suggestions": [],
         "source_workbook": record["original_name"],
         "source_sha256": record["sha256"],
         "source_artifact_ids": [record["artifact_id"]],
@@ -161,12 +170,51 @@ def test_inspect_emits_draft_mapping_template_not_an_approved_mapping(tmp_path: 
     output = tmp_path / "inspection"
     result = inspect_to_directory(source, output)
     template = json.loads((output / "mapping_template.json").read_text(encoding="utf-8"))
-    assert result["status"] == "INSPECTED"
+    assert result["status"] == "AMBIGUOUS_STRUCTURE"
     assert result["mapping_status"] == "draft_requires_researcher_confirmation"
+    assert result["stage_statuses"]["scientific_semantic_mapping"]["status"] == "NEEDS_MAPPING"
+    assert result["coverage"]["data_region_identification_coverage"]["ratio"] is None
+    assert (output / "raw_cell_inventory.jsonl").is_file()
     assert template["mapping_status"] == "draft"
     assert template["regions"]
     assert all(item["region_review_required"] for item in template["regions"])
     assert all(item["column_mappings"] == {} for item in template["regions"])
+
+
+def test_inspection_exports_raw_cells_outside_regions_formula_text_and_unit_text(tmp_path: Path):
+    source = _make_workbook(tmp_path / "raw-inventory.xlsx")
+    output = tmp_path / "inventory"
+    report = inspect_to_directory(source, output)
+    inventory = _jsonl(output / "raw_cell_inventory.jsonl")
+    lookup = {(item["sheet_name"], item["cell"]): item for item in inventory}
+    assert report["stage_statuses"]["workbook_reading"]["status"] == "COMPLETED"
+    assert lookup[("Measurements", "B9")]["raw_value"] == "Separate region candidate"
+    assert lookup[("Measurements", "E2")]["raw_value"] == "Response (a.u.)"
+    assert lookup[("Measurements", "H3")]["formula"] == "=SUM(E3:E6)"
+    assert lookup[("Measurements", "H3")]["raw_value"] == "=SUM(E3:E6)"
+    assert lookup[("Measurements", "H3")]["cached_value_available"] is False
+    assert report["coverage"]["workbook_structure_read_coverage"]["ratio"] == 1.0
+
+
+def test_inspect_marks_unsupported_legacy_xls_without_falling_back_to_text(tmp_path: Path):
+    legacy = tmp_path / "legacy.xls"
+    legacy.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+    output = tmp_path / "legacy-inspection"
+    result = inspect_to_directory(legacy, output)
+    saved = json.loads((output / "workbook_inspection.json").read_text(encoding="utf-8"))
+    assert result["status"] == "UNSUPPORTED_FORMAT"
+    assert saved["stages"]["scientific_analysis"]["status"] == "NOT_RUN"
+
+
+def test_inspect_reports_header_hierarchy_candidates_without_selecting_one(tmp_path: Path):
+    source = _make_workbook(tmp_path / "hierarchy.xlsx")
+    report = inspect_workbook(source)
+    region = report["sheets"][0]["data_region_candidates"][0]
+    assert region["header_hierarchy_candidates"]
+    assert all(
+        item["decision"] == "candidate_only_user_confirmation_required"
+        for item in region["header_hierarchy_candidates"]
+    )
 
 
 def test_xlsm_non_macro_reading_uses_same_inspection_without_saving_or_executing(tmp_path: Path):
@@ -234,9 +282,40 @@ def test_parse_rejects_unconfirmed_mapping_before_output_creation(tmp_path: Path
     mapping = _mapping(record)
     mapping["mapping_status"] = "draft"
     output = tmp_path / "derived"
-    with pytest.raises(ValueError, match="not confirmed"):
+    with pytest.raises(ValueError, match="draft/proposed"):
         parse_registered_workbook(project, artifact_id, mapping, output)
     assert not output.exists()
+
+
+def test_confirmed_mapping_is_copied_and_ai_suggestions_remain_unconfirmed(tmp_path: Path):
+    source = _make_workbook(tmp_path / "mapping-audit.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    mapping = _mapping(record)
+    mapping["ai_suggestion_state"] = "available"
+    mapping["ai_suggestions"] = [{
+        "origin": "ai",
+        "status": "unconfirmed",
+        "proposal": {"region_id": "R999", "sheet_name": "Other"},
+        "source_evidence": [{"sheet": "Measurements", "cell": "A1"}],
+        "confidence": 0.51,
+        "model_id": "synthetic-test-model",
+    }]
+    output = tmp_path / "derived" / "mapping-audit"
+    parse_registered_workbook(project, artifact_id, mapping, output)
+    persisted = json.loads((output / "mapping_config.json").read_text(encoding="utf-8"))
+    dataset = json.loads((output / "regions" / "R001" / "dataset.json").read_text(encoding="utf-8"))
+    assert persisted["ai_suggestions"][0]["status"] == "unconfirmed"
+    assert dataset["mapping_confirmation"]["confirmation_method"] == "explicit_user_review"
+    assert dataset["mapping_config_sha256"]
+
+
+def test_parse_requires_confirmation_record_not_only_mapping_status(tmp_path: Path):
+    source = _make_workbook(tmp_path / "confirmation-required.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    mapping = _mapping(record)
+    mapping["confirmation"] = None
+    with pytest.raises(ValueError, match="requires confirmation"):
+        parse_registered_workbook(project, artifact_id, mapping, tmp_path / "derived" / "no-confirmation")
 
 
 def test_parse_multirow_headers_and_merged_headers_preserve_source_labels_and_cells(tmp_path: Path):
@@ -379,6 +458,23 @@ def test_register_parse_analyze_and_evidence_package_form_a_traceable_analysis_l
     assert package["datasets"][0]["source_artifact_ids"] == [artifact_id]
     assert package["statistics_reports"][0]["source_artifact_ids"] == [artifact_id]
     assert "raw rows" in package["omission_policy"]
+
+
+def test_one_command_workflow_completes_parse_analysis_qc_and_evidence_package(tmp_path: Path):
+    source = _make_workbook(tmp_path / "one-command.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    output = tmp_path / "derived" / "workflow"
+    result = run_scientific_workflow(project, artifact_id, _mapping(record), output)
+    assert result["status"] == "COMPLETED"
+    assert result["stages"]["scientific_semantic_mapping"]["status"] == "CONFIRMED"
+    assert result["stages"]["scientific_analysis"]["status"] == "COMPLETED"
+    assert result["stages"]["quality_control"]["status"] == "COMPLETED"
+    assert result["stages"]["evidence_package"]["status"] == "COMPLETED"
+    assert (output / "parse" / "mapping_config.json").is_file()
+    assert (output / "parse" / "regions" / "R001" / "observations.jsonl").is_file()
+    assert (output / "parse" / "regions" / "R001" / "qc_report.json").is_file()
+    assert (output / "analysis" / "R001" / "statistics_summary.json").is_file()
+    assert (output / "evidence_package.json").is_file()
 
 
 def test_independent_replicate_summary_requires_explicit_mapping_declaration(tmp_path: Path):
