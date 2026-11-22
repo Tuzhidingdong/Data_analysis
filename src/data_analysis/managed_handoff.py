@@ -33,10 +33,10 @@ def _validate_handoff(payload: Any) -> dict:
     handoff_id = _required_text(payload.get("handoff_id"), "handoff_id")
     if not re.fullmatch(r"[A-Za-z0-9._-]+", handoff_id) or handoff_id in {".", ".."}:
         raise ValueError("handoff_id contains unsafe path characters")
-    if str(payload.get("source_system", "")).casefold() != "data_manager":
-        raise ValueError("source_system must be Data_manager")
-    if str(payload.get("target_system", "")).casefold() != "data_analysis":
-        raise ValueError("target_system must be Data_analysis")
+    if payload.get("source_system") != "Data_manager":
+        raise ValueError("source_system must be exactly Data_manager")
+    if payload.get("target_system") != "Data_analysis":
+        raise ValueError("target_system must be exactly Data_analysis")
     if payload.get("read_only") is not True:
         raise ValueError("Handoff must declare read_only=true")
     records = payload.get("records")
@@ -117,6 +117,8 @@ def import_managed_handoff(project_root: str | Path, handoff_path: str | Path,
                                         "manager_record_version_id")
             submission_id = _required_text(manager_record.get("submission_id"), "submission_id")
             for raw_field in ("test_type_raw", "sample_id_raw"):
+                if raw_field not in manager_record:
+                    raise ValueError(f"{raw_field} is required by Handoff v1.0.0")
                 raw_value = manager_record.get(raw_field)
                 if raw_value is not None and not isinstance(raw_value, str):
                     raise ValueError(f"{raw_field} must be a string or null")

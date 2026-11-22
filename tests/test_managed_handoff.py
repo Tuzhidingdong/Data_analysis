@@ -66,7 +66,8 @@ def test_valid_handoff_import_is_external_and_does_not_copy_source(tmp_path: Pat
     assert record["external_reference"]["manager_record_id"] == "MR-1"
     assert record["external_reference"]["manager_record_version_id"] == "MRV-1"
     assert record["external_reference"]["submission_id"] == "SUB-SYNTH"
-    assert record["external_reference"]["v6_source"] == {"sheet": "synthetic"}
+    assert record["external_reference"]["v6_source"] == {"workbook_name": "synthetic.xlsx", "sheet": "synthetic", "row": 2}
+    assert record["original_name"] == "sample.csv"
     schema = json.loads((Path(__file__).parents[1] / "schemas" / "artifact.schema.json").read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator(schema).validate(record)
 
@@ -192,3 +193,22 @@ def test_symlinked_managed_file_is_rejected(tmp_path: Path):
     (storage / "link.csv").symlink_to(outside)
     receipt = import_managed_handoff(project, handoff, storage)
     assert receipt["failed_count"] == 1 and _artifact_records(project) == []
+
+
+def test_upstream_revision_or_hash_change_creates_a_distinct_artifact(tmp_path: Path):
+    storage = tmp_path / "managed"
+    storage.mkdir()
+    handoff = tmp_path / "handoff.json"
+    project = tmp_path / "analysis"
+    _make_handoff(storage, handoff, entries=[
+        ("MF-REVISED", "old.csv", b"old,bytes\n1,2\n"),
+        ("MF-REVISED", "new.csv", b"new,bytes\n3,4\n"),
+    ])
+    receipt = import_managed_handoff(project, handoff, storage)
+    records = _artifact_records(project)
+    assert receipt["imported_count"] == 2
+    assert len({item["artifact_id"] for item in records}) == 2
+    assert {item["external_reference"]["manager_record_version_id"] for item in records} == {
+        "MRV-1", "MRV-2"
+    }
+    assert len({item["sha256"] for item in records}) == 2
