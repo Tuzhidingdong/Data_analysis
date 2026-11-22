@@ -442,7 +442,7 @@ def _configure_plot_fonts() -> dict[str, Any]:
 
 def _plot_one(
     rows: Sequence[dict[str, str]], outcome: str, factor: str, factor_type: str,
-    plot_dir: Path, figure_id: str, second_factor: str | None = None,
+    plot_dir: Path, figure_id: str,
 ) -> tuple[dict[str, Any], str]:
     try:
         import matplotlib
@@ -455,7 +455,6 @@ def _plot_one(
     for source_row, row in enumerate(rows, start=2):
         y = _number(row.get(outcome))
         x = _number(row.get(factor)) if factor_type == "continuous" else row.get(factor)
-        z = row.get(second_factor, "") if second_factor else None
         if y is None or x is None or x == "":
             continue
         selected.append({"source_row": source_row, "x": x, "y": y})
@@ -573,6 +572,7 @@ def _plot_time_series(
         "outcome": outcome, "time_variable": time_name, "series_variable": series_key,
         "included_rows": len(selected), "excluded_rows": len(rows) - len(selected),
         "source_row_locators": [item["source_row"] for item in selected],
+        "plot_font_support": font_support,
         "image_path": str(image_path.relative_to(plot_root.parent)),
         "image_sha256": _sha256(image_path),
         "plot_data_path": str(plot_data_path.relative_to(plot_root.parent)),
@@ -665,6 +665,12 @@ def _explore(
                             "figure_id": fig_id, "status": "GENERATED", "figure_type": "interaction_means",
                             "outcome": outcome, "factors": [first, second],
                             "included_rows": sum(1 for row in rows if _number(row.get(outcome)) is not None),
+                            "plot_font_support": plot_font_support,
+                            "source_row_locators": [
+                                index for index, row in enumerate(rows, start=2)
+                                if _number(row.get(outcome)) is not None
+                                and row.get(first, "") and row.get(second, "")
+                            ],
                             "image_path": str(path.relative_to(plot_root.parent)), "image_sha256": _sha256(path),
                             "plot_data_path": str(data_path.relative_to(plot_root.parent)), "plot_data_sha256": _sha256(data_path),
                         })
