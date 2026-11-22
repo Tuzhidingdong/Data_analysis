@@ -24,9 +24,11 @@ def _make_handoff(storage: Path, handoff_path: Path, *, entries=None, handoff_id
             "submission_id": "SUB-SYNTH",
             "test_type_raw": "synthetic-table",
             "sample_id_raw": f"SYN-{index+1}",
-            "v6_source": {"sheet": "synthetic"},
+            "v6_source": {"workbook_name": "synthetic.xlsx", "sheet": "synthetic", "row": index + 2},
             "files": [{
                 "managed_file_id": managed_id,
+                "artifact_id": None,
+                "original_name": target.name,
                 "relative_path": rel,
                 "sha256": hashlib.sha256(content).hexdigest(),
                 "size_bytes": len(content),

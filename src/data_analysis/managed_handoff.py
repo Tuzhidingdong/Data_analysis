@@ -12,7 +12,7 @@ from typing import Any
 from .artifact_store import _resolve_without_symlinks, _sha256_stream
 
 HANDOFF_VERSION = "1.0.0"
-READ_ONLY_MODES = {"read_only", "read-only", "readonly", "ro", "r", "read"}
+READ_ONLY_MODES = {"read_only"}
 
 
 def _canonical(value: Any) -> str:
@@ -115,7 +115,15 @@ def import_managed_handoff(project_root: str | Path, handoff_path: str | Path,
             manager_record_id = _required_text(manager_record.get("manager_record_id"), "manager_record_id")
             version_id = _required_text(manager_record.get("manager_record_version_id"),
                                         "manager_record_version_id")
-            files = manager_record.get("files", [])
+            submission_id = _required_text(manager_record.get("submission_id"), "submission_id")
+            for raw_field in ("test_type_raw", "sample_id_raw"):
+                raw_value = manager_record.get(raw_field)
+                if raw_value is not None and not isinstance(raw_value, str):
+                    raise ValueError(f"{raw_field} must be a string or null")
+            v6_source = manager_record.get("v6_source")
+            if not isinstance(v6_source, dict) or not {"sheet", "row"}.issubset(v6_source):
+                raise ValueError("v6_source must contain sheet and row as required by Handoff v1.0.0")
+            files = manager_record.get("files")
             if not isinstance(files, list):
                 raise ValueError("record files must be an array")
         except ValueError as exc:
@@ -130,9 +138,16 @@ def import_managed_handoff(project_root: str | Path, handoff_path: str | Path,
             managed_file_id = managed_file.get("managed_file_id")
             try:
                 managed_file_id = _required_text(managed_file_id, "managed_file_id")
-                access_mode = _required_text(managed_file.get("access_mode"), "access_mode").casefold()
+                # The upstream v1.0.0 schema requires artifact_id even though Data_manager
+                # currently emits null; it is intentionally ignored and never reused.
+                if "artifact_id" not in managed_file or (
+                    managed_file["artifact_id"] is not None
+                    and not isinstance(managed_file["artifact_id"], str)
+                ):
+                    raise ValueError("artifact_id must be present as a string or null")
+                access_mode = _required_text(managed_file.get("access_mode"), "access_mode")
                 if access_mode not in READ_ONLY_MODES:
-                    raise PermissionError(f"unsupported/non-read-only access_mode: {access_mode}")
+                    raise PermissionError(f"Handoff v1.0.0 requires access_mode=read_only, found {access_mode!r}")
                 path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
                 _verify_managed_file(path, managed_file.get("size_bytes"), managed_file.get("sha256"))
                 digest = str(managed_file["sha256"]).lower()
@@ -145,17 +160,18 @@ def import_managed_handoff(project_root: str | Path, handoff_path: str | Path,
                     "source_system": "Data_manager", "handoff_id": handoff_id,
                     "managed_file_id": managed_file_id, "manager_record_id": manager_record_id,
                     "manager_record_version_id": version_id,
-                    "submission_id": manager_record.get("submission_id"),
+                    "submission_id": submission_id,
                     "test_type_raw": manager_record.get("test_type_raw"),
                     "sample_id_raw": manager_record.get("sample_id_raw"),
                     "v6_source": manager_record.get("v6_source"),
+                    "record_location": managed_file.get("record_location"),
                     "storage_root": str(storage), "relative_path": relative,
                     "access_mode": access_mode, "read_only": True,
                 }
                 artifact = {
                     "schema_version": "1.0.0", "artifact_id": artifact_id,
                     "batch_id": handoff_id, "custody_class": "original_as_received",
-                    "source_class": "unknown", "original_name": path.name,
+                    "source_class": "unknown", "original_name": managed_file.get("original_name") or path.name,
                     "storage_mode": "external_managed_reference", "external_reference": reference,
                     "size_bytes": managed_file["size_bytes"], "sha256": digest,
                     "receipt_time": now, "received_from": "Data_manager",
