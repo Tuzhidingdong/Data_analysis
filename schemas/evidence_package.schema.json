@@ -42,7 +42,8 @@
     },
     "dataset_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in datasets."
     },
     "datasets": {
       "type": "array",
@@ -216,7 +217,8 @@
     },
     "battery_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in battery_reports."
     },
     "battery_reports": {
       "type": "array",
@@ -350,7 +352,8 @@
     },
     "statistics_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in statistics_reports."
     },
     "statistics_reports": {
       "type": "array",
@@ -465,11 +468,13 @@
     },
     "xrd_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in xrd_reports."
     },
     "xanes_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in xanes_reports."
     },
     "xrd_reports": {
       "type": "array",
@@ -685,7 +690,8 @@
     },
     "eis_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in eis_reports."
     },
     "eis_reports": {
       "type": "array",
@@ -796,7 +802,8 @@
     },
     "cross_modal_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in cross_modal_reports."
     },
     "cross_modal_reports": {
       "type": "array",
@@ -1006,5 +1013,6 @@
         }
       ]
     }
-  ]
+  ],
+  "$comment": "The seven report counts MUST equal the lengths of their corresponding arrays. JSON Schema Draft 2020-12 cannot compare sibling array lengths; producers and consumers must enforce this application-level invariant. The allOf/anyOf below enforces that at least one category count is greater than zero."
 }
