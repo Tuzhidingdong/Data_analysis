@@ -86,6 +86,8 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
         {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "0", "signal": "1.0"},
         {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "30 min", "signal": "1.5"},
         {"specimen_id": "S-B", "specimen_name": "Specimen Beta", "condition": "B", "catalyst": "Y", "elapsed": "1 h", "signal": "2.0"},
+        {"specimen_id": "S-C", "specimen_name": "Specimen Gamma", "condition": "C", "catalyst": "X", "elapsed": "0", "signal": "3.0"},
+        {"specimen_id": "S-C", "specimen_name": "Specimen Gamma", "condition": "C", "catalyst": "", "elapsed": "60 min", "signal": "3.5"},
     ]
     source = tmp_path / "normalized.csv"
     digest = _write_csv(source, rows)
@@ -125,8 +127,8 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     sample_analysis = summary["sample_time_series"]["analyses"][0]
 
     assert result["input_rows"] == len(rows)
-    assert sample_analysis["sample_count"] == 2
-    assert sample_analysis["samples_with_multiple_timepoints"] == 2
+    assert sample_analysis["sample_count"] == 3
+    assert sample_analysis["samples_with_multiple_timepoints"] == 3
     assert sample_analysis["time_normalization"]["canonical_unit"] == "s"
     assert sample_analysis["time_normalization"]["status"] == "COMPLETED"
 
@@ -139,6 +141,10 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
     assert float(alpha["elapsed_time_seconds"]) == 9000
     assert float(alpha["endpoint_change"]) == pytest.approx(3.0)
     assert float(alpha["average_change_per_minute"]) == pytest.approx(0.02)
+    gamma = next(row for row in sample_rows if row["sample_id"] == "S-C")
+    assert gamma["sample_name"] == "Specimen Gamma"
+    assert gamma["condition__catalyst"] == "__VARIES_WITHIN_SAMPLE__"
+    assert gamma["condition_bundle"] == ""
 
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     types = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
@@ -149,6 +155,13 @@ def test_sample_names_time_series_and_condition_comparison_are_traceable(tmp_pat
         and item.get("grouping_factor") == "condition_bundle"
     ]
     assert condition_bundle_figures
+    assert condition_bundle_figures[0]["plot_font_support"] is not None
+    summary_table = output / "sample_time_series" / "condition_sample_summary_004.csv"
+    with summary_table.open("r", encoding="utf-8-sig", newline="") as stream:
+        condition_groups = list(csv.DictReader(stream))
+    bundle_rows = [row for row in condition_groups if row["grouping_factor"] == "condition_bundle"]
+    assert bundle_rows
+    assert all("S-C" not in row["sample_ids"] for row in bundle_rows)
     for figure in manifest["figures"]:
         if figure.get("figure_type") not in {"sample_trajectories", "condition_time_series"}:
             continue
