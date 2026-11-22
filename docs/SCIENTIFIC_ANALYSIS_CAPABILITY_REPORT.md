@@ -10,7 +10,7 @@
 - No real user workbook or research dataset was accessed or used as a test fixture.
 - This report distinguishes code implemented, synthetic test fixtures authored, tests executed, local real-workbook acceptance and vendor verification. These are not interchangeable.
 
-**Current assurance status:** implementation is present; 31 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
+**Current assurance status:** implementation is present; 32 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
 
 ## 2. Four independent stages
 
@@ -32,7 +32,7 @@ The source workbook is not saved or modified by openpyxl. It is hash-checked bef
 
 Detection is heuristic. It groups occupied row/column spans and emits candidates; it does not prove that each candidate is a scientific table or that no true table was missed. It does not select the first worksheet, first region, first non-empty row or highest-scoring header.
 
-Each candidate includes a proposed range, non-empty cell count, candidate header rows, alternative multi-row header hierarchies with per-column cell coordinates, and unit-text candidates. All remain unconfirmed.
+Each candidate includes a proposed range, non-empty cell count, an 8-row × 12-column maximum cell preview, candidate header rows, alternative multi-row header hierarchies with per-column cell coordinates, and unit-text candidates. Preview values retain raw cell type, formula expression, available cache and source coordinates for AI suggestions; the preview is proposal-only and never a parsed Dataset. All remain unconfirmed.
 
 Machine-readable inspection status:
 - `NEEDS_MAPPING`: exactly one candidate was identified, but a researcher must still select/confirm the region and meaning.
@@ -50,7 +50,7 @@ The mapping must set `mapping_status: "confirmed"` and include a separate confir
 
 The parse operation saves the exact mapping content used as `mapping_config.json` and records its SHA-256 and confirmation record in each Dataset and the parse manifest. This makes the applied semantic choices inspectable and reproducible. The confirmation record is an explicit audit assertion, not a cryptographic identity service.
 
-AI proposals are carried separately in `ai_suggestions`. Each suggestion must declare `origin: "ai"`, `status: "unconfirmed"` and source evidence. Suggestions do not populate or override the operational `regions`/column mapping fields. This implementation provides a place for runtime AI proposals to be recorded, but it does not itself invoke an LLM. A researcher must review selected choices, copy them into the confirmed mapping fields and explicitly confirm the resulting configuration.
+AI may inspect the workbook structure plus the bounded `data_preview` to propose candidate regions and semantic mappings. Proposals are carried separately in `ai_suggestions`. Each suggestion must declare `origin: "ai"`, `status: "unconfirmed"` and source evidence. Suggestions do not populate or override the operational `regions`/column mapping fields. This implementation provides a place for runtime AI proposals to be recorded, but it does not itself invoke an LLM. A researcher must review selected choices, copy them into the confirmed mapping fields and explicitly confirm the resulting configuration.
 
 ### Stage D — Scientific Analysis
 
@@ -112,7 +112,7 @@ A candidate count is not a recall score. A 100% mapping completion rate for one 
 
 ## 6. Synthetic fixture inventory and test execution
 
-The current test file contains **31 synthetic Excel test methods**. The workbook fixture authoring covers:
+The current test file contains **32 synthetic Excel test methods**. The workbook fixture authoring covers:
 - multiple worksheets, including a hidden worksheet;
 - hidden rows and columns;
 - merged cells and two-row hierarchical headers;
@@ -128,7 +128,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ### Execution record
 
-- Tests authored: 31 Excel test methods.
+- Tests authored: 32 Excel test methods.
 - Pytest execution: **not verified as started** on the current branch.
 - Compile check: **not verified as started** on the current branch.
 - An inspected PR #6 Actions attempt: run `44997224305`, job `137130756367`, is marked failed but returned `steps: null` and no job log URL. Earlier branch attempts (`44996518894`, `44996708034`, `44996947328`, `44997027452`) exposed the same no-step/no-log condition. There is no evidence that pytest or compileall started on these attempts. They are recorded as Actions execution/runner blockers with no test assertion result, not as code-test failures or passes.
