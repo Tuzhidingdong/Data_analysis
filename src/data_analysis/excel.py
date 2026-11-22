@@ -1649,176 +1649,21 @@ def _parse_region(
     return dataset, qc
 
 
-def parse_registered_workbook(
+def _record_parse_completion(
     project_root: str | Path,
     artifact_id: str,
-    mapping_config: str | Path | dict[str, Any],
-    output_dir: str | Path,
-) -> dict[str, Any]:
-    source_path, record = _resolve_source(project_root, artifact_id)
-    if isinstance(mapping_config, (str, Path)):
-        mapping_text = Path(mapping_config).read_text(encoding="utf-8")
-        mapping = json.loads(mapping_text)
-    else:
-        mapping = mapping_config
-        mapping_text = json.dumps(mapping, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    if not isinstance(mapping, dict) or mapping.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError("mapping_config must be a v1.0.0 JSON object")
-    confirmation = _validate_mapping_confirmation(mapping)
-    mapping_config_sha256 = hashlib.sha256(mapping_text.encode("utf-8")).hexdigest()
-    if mapping.get("source_sha256") != record.get("sha256"):
-        raise ValueError("mapping source_sha256 does not match the registered Artifact")
-    supplied_ids = mapping.get("source_artifact_ids")
-    if supplied_ids and artifact_id not in supplied_ids:
-        raise ValueError("mapping source_artifact_ids does not contain the selected Artifact ID")
-    regions = mapping.get("regions")
-    if not isinstance(regions, list) or not regions:
-        raise ValueError("mapping_config needs at least one explicitly confirmed region")
-    region_ids = [item.get("region_id") for item in regions if isinstance(item, dict)]
-    if len(region_ids) != len(regions) or len(region_ids) != len(set(region_ids)):
-        raise ValueError("region mappings must be objects with unique region_id values")
-
-    preflight = _preflight_workbook(source_path)
-    source_hash_before = _sha256(source_path)
-    if source_hash_before != record["sha256"]:
-        raise ValueError("registered Artifact SHA-256 mismatch before parsing")
-    summary_regions = []
-    warnings: list[str] = []
-    with _loaded_workbooks(source_path) as (formula_book, cached_book):
-        with _staging_directory(Path(output_dir)) as staging:
-            (staging / "mapping_config.json").write_text(
-                mapping_text if mapping_text.endswith("\n") else mapping_text + "\n",
-                encoding="utf-8",
-            )
-            for region in regions:
-                if region.get("sheet_name") not in formula_book.sheetnames:
-                    raise ValueError(f"unknown worksheet in mapping: {region.get('sheet_name')!r}")
-                dataset, qc = _parse_region(
-                    formula_book[region["sheet_name"]],
-                    cached_book[region["sheet_name"]],
-                    region,
-                    record,
-                    source_hash_before,
-                    staging,
-                )
-                dataset["mapping_config_sha256"] = mapping_config_sha256
-                dataset["mapping_confirmation"] = confirmation
-                _atomic_json(
-                    staging / "regions" / region["region_id"] / "dataset.json",
-                    dataset,
-                )
-                summary_regions.append({
-                    "region_id": region["region_id"],
-                    "dataset_id": dataset["dataset_id"],
-                    "dataset_json": f"regions/{region['region_id']}/dataset.json",
-                    "normalized_table": f"regions/{region['region_id']}/normalized_table.csv",
-                    "qc_report": f"regions/{region['region_id']}/qc_report.json",
-                    "parse_report": f"regions/{region['region_id']}/parse_report.json",
-                    "row_count": qc["parsed_row_count"],
-                    "quality_status": "acceptable_with_caveat" if qc["warnings"] else "acceptable",
-                    "parse_status": qc["parse_status"],
-                })
-                warnings.extend(qc["warnings"])
-            source_hash_after = _sha256(source_path)
-            if source_hash_before != source_hash_after:
-                raise RuntimeError("registered source workbook changed while it was parsed")
-            parser_version = importlib.metadata.version("openpyxl")
-            result = {
-                "schema_version": SCHEMA_VERSION,
-                "status": "PARSED" if not warnings else "PARSED_WITH_WARNINGS",
-                "source_artifact_id": artifact_id,
-                "source_workbook": record["original_name"],
-                "source_sha256": source_hash_before,
-                "reader_id": READER_ID,
-                "reader_version": parser_version,
-                "preflight": preflight,
-                "mapping_status": "confirmed",
-                "mapping_config_path": "mapping_config.json",
-                "mapping_config_sha256": mapping_config_sha256,
-                "mapping_confirmation": confirmation,
-                "stages": {
-                    "workbook_reading": {
-                        "status": "COMPLETED",
-                        "sheets_read": len(formula_book.sheetnames),
-                        "sheets_expected": len(preflight["worksheet_xml_stats"]),
-                    },
-                    "table_region_detection": {
-                        "status": "RESEARCHER_CONFIRMED_REGION_SET",
-                        "confirmed_region_count": len(regions),
-                        "recall_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
-                    },
-                    "scientific_semantic_mapping": {
-                        "status": "CONFIRMED",
-                        "confirmed_region_count": len(regions),
-                        "confirmation_method": confirmation["confirmation_method"],
-                    },
-                    "scientific_analysis": {
-                        "status": "NOT_RUN",
-                        "reason": "Parsing/QC completion does not imply scientific analysis completion.",
-                    },
-                },
-                "coverage": {
-                    "workbook_structure_read_coverage": {
-                        "numerator": len(formula_book.sheetnames),
-                        "denominator": len(preflight["worksheet_xml_stats"]),
-                        "ratio": (
-                            len(formula_book.sheetnames) / len(preflight["worksheet_xml_stats"])
-                            if preflight["worksheet_xml_stats"] else None
-                        ),
-                        "status": "MEASURED",
-                    },
-                    "data_region_identification_coverage": {
-                        "ratio": None,
-                        "status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
-                    },
-                    "semantic_mapping_completion_rate": {
-                        "numerator": len(regions),
-                        "denominator": len(regions),
-                        "ratio": 1.0,
-                        "status": "CONFIRMED_MAPPING_CONFIG",
-                    },
-                    "scientific_analysis_completion_rate": {
-                        "numerator": 0,
-                        "denominator": len(regions),
-                        "ratio": 0.0 if regions else None,
-                        "status": "NOT_STARTED",
-                    },
-                },
-                "regions": summary_regions,
-                "warnings": list(dict.fromkeys(warnings)),
-                "raw_file_modified": False,
-                "output_dir": str(Path(output_dir).expanduser().resolve()),
-            }
-            result["parse_manifest_sha256"] = hashlib.sha256(
-                json.dumps(result, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            ).hexdigest()
-            _atomic_json(staging / "dataset_manifest.json", result)
-
-    record_path = Path(project_root).expanduser().resolve() / "registry" / "artifacts" / f"{artifact_id}.json"
-    updated_record = dict(record)
-    updated_record.update({
-        "parse_status": "partial" if any(item["parse_status"] == "partial" for item in summary_regions) else "parsed",
-        "parse_assurance": "structurally_validated",
-        "parser_id": READER_ID,
-        "parser_version": parser_version,
-        "quality_status": "acceptable_with_caveat" if warnings else "acceptable",
-        "analysis_eligibility": "pending_author_decision",
-        "warnings": list(dict.fromkeys(warnings)),
-    })
-    _atomic_json(record_path, updated_record)
-    event_path = Path(project_root).expanduser().resolve() / "registry" / "events" / "events.jsonl"
-    event_path.parent.mkdir(parents=True, exist_ok=True)
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps({
-            "event_type": "artifact_parsed",
-            "timestamp": datetime.now().astimezone().isoformat(),
-            "artifact_id": artifact_id,
-            "source_sha256": source_hash_before,
-            "reader_id": READER_ID,
-            "parser_version": parser_version,
-            "parse_status": updated_record["parse_status"],
-            "dataset_ids": [item["dataset_id"] for item in summary_regions],
-        }, ensure_ascii=False, sort_keys=True) + "\n")
+    record: dict[str, Any],
+    source_hash: str,
+    parser_version: str,
+    summary_regions: list[dict[str, Any]],
+    warnings: list[str],
+) -> None:
+    """Commit registry state only after the corresponding parse artifacts exist."""
+    if _record_registry_state:
+        _record_parse_completion(
+            project_root, artifact_id, record, source_hash_before, parser_version,
+            summary_regions, list(dict.fromkeys(warnings)),
+        )
     return result
 
 
@@ -1920,6 +1765,7 @@ def run_scientific_workflow(
         parse_dir = staging / "parse"
         parse_manifest = parse_registered_workbook(
             project_root, artifact_id, mapping_config, parse_dir
+            _record_registry_state=False,
         )
         dataset_paths: list[Path] = []
         statistics_paths: list[Path] = []
@@ -2017,6 +1863,12 @@ def run_scientific_workflow(
             ],
         }
         _atomic_json(staging / "workflow_report.json", report)
+    _, source_record = _resolve_source(project_root, artifact_id)
+    _record_parse_completion(
+        project_root, artifact_id, source_record,
+        parse_manifest["source_sha256"], parse_manifest["reader_version"],
+        parse_manifest["regions"], parse_manifest["warnings"],
+    )
     report["output_dir"] = str(target.expanduser().resolve())
     return report
 
