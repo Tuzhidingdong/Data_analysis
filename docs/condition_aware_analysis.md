@@ -46,7 +46,10 @@ The current plotting and initial numeric inference engine expects continuous out
 - Continuous factor: scatter plot.
 - The first two declared factors, when both are categorical: a descriptive cell-mean interaction plot (not a fitted interaction model).
 - No faceting API is exposed in this release; the former unused `second_factor` plotting argument has been removed. Continuous × categorical and continuous × continuous faceting are not implemented.
-- Explicit time/axis variable: time-series plot, grouped by a declared sample or experimental-unit identifier when available.
+- Explicit time/axis variable: sample-linked time-series analysis, using a confirmed sample ID (or, when no sample ID is mapped, a confirmed experimental-unit ID). An optional confirmed sample-name field is shown as a display label and is never used as the identity key.
+- Time values with recognized explicit units are converted to seconds while the original value, unit token, conversion factor and row-level parse status are retained. A confirmed variable-role `unit` is the default only for unitless values. Numeric unitless axes can still be ordered, but standardized elapsed time and rates remain unavailable when their unit is unknown. Unsupported units, non-zero unitless values mixed with unit-bearing values, and incompatible mixtures of calendar timestamps and durations are not guessed.
+- Sample outputs include an observation-level table, sample/name crosswalk, per-sample time-window summary, adjacent-timepoint changes, sample-timepoint means, and descriptive condition-level summaries. The sample trajectory plot shows individual sample paths. Condition trajectory plots first average observations within each sample/timepoint and then average across samples so samples with denser observations do not dominate. When multiple categorical factors are confirmed and remain constant within each sample, an additional trajectory comparison is generated for the combined condition bundle; samples whose condition changes or is missing are excluded from that combined grouping and remain visible in the sample-level tables.
+- Sample summaries report first/last response, endpoint change, elapsed time, monotonicity, descriptive average change per unit time and a fitted linear trend slope/R² where estimable. A sample with only one distinct time point has no estimable change or rate and is not classified as unchanged. Condition trajectories use only samples with repeated time points, so different one-off samples are never stitched into a pseudo-time-course. These metrics characterize the measured response over the observed window; they are not chemical reaction rates, kinetic constants, conversion yields, equilibrium constants or thermodynamic properties.
 - Numerical profiles include observation count, missing count, invalid count and basic range/mean. Group balance is reported.
 
 Each generated figure records the response/factor, included and excluded rows, source table row locators, bottom-level plot-data CSV path/hash, image path/hash, Dataset ID, source Artifact IDs and Analysis Run ID. plot_manifest.json contains the annotation Skill status. The report labels all patterns as exploratory and non-causal.
@@ -54,6 +57,19 @@ Each generated figure records the response/factor, included and excluded rows, s
 CJK-capable fonts are detected from the host's installed font set and preferred for rendering when available; otherwise DejaVu Sans remains the fallback and the manifest records `CJK_FONT_NOT_AVAILABLE`. A missing CJK font is a rendering limitation, not a successful publication QC.
 
 The first implementation does not yet generate every proposed chart family (for example, all possible faceting layouts, all distribution/diagnostic charts, fitted trend curves or prediction intervals). It generates plots only for explicitly declared variables.
+
+### Sample identity, unit normalization and dynamic response
+
+The sample identity contract is explicit:
+
+- `sample_id` is the stable identifier used to join repeated observations.
+- `sample_name` is optional human-readable metadata. It can improve chart labels and reports, but is not a grouping key.
+- If neither a sample ID nor a suitable confirmed experimental-unit ID is supplied, per-sample trajectory analysis returns `SAMPLE_IDENTITY_MISSING`; it does not draw one pooled line and pretend it belongs to a sample.
+- Samples with conflicting names or condition values are flagged rather than silently merged or assigned one label.
+
+The time-variable role may carry a researcher-confirmed `unit` as its default unit. Values carrying an explicit, recognized time unit take precedence and are converted to seconds. For example, values expressed in seconds, minutes, hours or days are put on one elapsed-time scale. A unitless zero may be treated as the elapsed-time origin when explicit duration values occur in the same column; a non-zero unitless value mixed with unit-bearing values is excluded from standardized-time calculations and reported as `TIME_UNIT_REQUIRED`. If all numeric values are unitless, raw numeric ordering can be plotted, but rates are not reported in physical time units. Original time strings and per-row conversion provenance are retained.
+
+The derived sample tables and figures are exploratory. Observation counts, sample counts and independent experimental-unit counts remain separate. A sample-level linear slope or endpoint change is a descriptive response rate only; it is not a chemical kinetic constant. Determining reaction progress, reaction/no-reaction, conversion or yield requires a validated progress variable and suitable observation window. Thermodynamic conclusions additionally require relevant temperature, composition/activity or equilibrium information and a justified thermodynamic model. pH-only trends do not establish reaction extent or mechanism.
 
 ### Statistical inference P2
 

@@ -32,7 +32,7 @@ DESIGN_TYPES = {
 }
 ROLES = {
     "outcome", "factor", "exposure", "covariate", "block", "time", "axis",
-    "sample_id", "experimental_unit", "assignment_unit", "replicate_id",
+    "sample_id", "sample_name", "experimental_unit", "assignment_unit", "replicate_id",
     "pairing_id", "cluster_id", "other",
 }
 DATA_TYPES = {"continuous", "categorical", "datetime", "identifier", "boolean", "unknown"}
@@ -156,12 +156,14 @@ def _validate_design(design: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if item.get("status", "proposed") != "confirmed":
             raise ValueError(f"variable role for {name!r} is proposed/unconfirmed")
         roles[name] = item
-    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable", "sample_id"):
+    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable", "sample_id", "sample_name"):
         value = design.get(field)
         if value is not None and (not isinstance(value, str) or value not in roles):
             raise ValueError(f"study_design.{field} must name a declared variable role")
     if design.get("sample_id") is not None and roles[design["sample_id"]]["role"] != "sample_id":
         raise ValueError("study_design.sample_id must reference a variable with role sample_id")
+    if design.get("sample_name") is not None and roles[design["sample_name"]]["role"] != "sample_name":
+        raise ValueError("study_design.sample_name must reference a variable with role sample_name")
     replicate_kind = design.get("replicate_kind")
     if replicate_kind not in (None, "independent", "technical", "unknown"):
         raise ValueError("study_design.replicate_kind must be independent, technical, unknown or null")
@@ -504,80 +506,6 @@ def _plot_one(
 
 
 
-def _plot_time_series(
-    rows: Sequence[dict[str, str]], outcome: str, time_name: str,
-    design: dict[str, Any], plot_root: Path, figure_id: str,
-) -> dict[str, Any]:
-    """Plot only an explicitly declared time/axis variable; preserve source row locators."""
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        return {"figure_id": figure_id, "status": "DEPENDENCY_MISSING",
-                "outcome": outcome, "time_variable": time_name}
-    font_support = _configure_plot_fonts()
-    series_key = design.get("experimental_unit") or design.get("sample_id")
-    selected: list[dict[str, Any]] = []
-    for source_row, row in enumerate(rows, start=2):
-        raw_time = row.get(time_name, "")
-        y = _number(row.get(outcome))
-        if not raw_time or y is None:
-            continue
-        numeric_time = _number(raw_time)
-        if numeric_time is not None:
-            sort_key: tuple[int, Any] = (0, numeric_time)
-        else:
-            try:
-                parsed = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
-                sort_key = (1, parsed.timestamp())
-            except ValueError:
-                sort_key = (2, raw_time)
-        selected.append({
-            "source_row": source_row, "time_value": raw_time, "sort_key": sort_key,
-            "outcome": y, "series_id": row.get(series_key, "") if series_key else "all",
-        })
-    if len(selected) < 2:
-        return {"figure_id": figure_id, "status": "INSUFFICIENT_DATA",
-                "outcome": outcome, "time_variable": time_name,
-                "included_rows": len(selected), "excluded_rows": len(rows) - len(selected)}
-    selected.sort(key=lambda item: (item["series_id"], item["sort_key"], item["source_row"]))
-    fig, ax = plt.subplots()
-    series_values: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for item in selected:
-        series_values[item["series_id"]].append(item)
-    for label, values in sorted(series_values.items()):
-        ax.plot(
-            [item["time_value"] for item in values],
-            [item["outcome"] for item in values],
-            marker="o", label=label,
-        )
-    ax.set_xlabel(time_name)
-    ax.set_ylabel(outcome)
-    ax.set_title(f"{outcome} over declared {time_name}")
-    if len(series_values) > 1:
-        ax.legend(title=series_key or "series")
-    image_path = plot_root / f"{figure_id.lower()}.png"
-    fig.savefig(image_path, dpi=150)
-    plt.close(fig)
-    plot_data_path = plot_root / "plot_data" / f"{figure_id.lower()}_plot_data.csv"
-    with plot_data_path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["source_row", "time_value", "outcome", "series_id"])
-        writer.writeheader()
-        for item in selected:
-            writer.writerow({key: item[key] for key in ("source_row", "time_value", "outcome", "series_id")})
-    return {
-        "figure_id": figure_id, "status": "GENERATED", "figure_type": "time_series",
-        "outcome": outcome, "time_variable": time_name, "series_variable": series_key,
-        "included_rows": len(selected), "excluded_rows": len(rows) - len(selected),
-        "source_row_locators": [item["source_row"] for item in selected],
-        "plot_font_support": font_support,
-        "image_path": str(image_path.relative_to(plot_root.parent)),
-        "image_sha256": _sha256(image_path),
-        "plot_data_path": str(plot_data_path.relative_to(plot_root.parent)),
-        "plot_data_sha256": _sha256(plot_data_path),
-    }
-
 def _explore(
     rows: list[dict[str, str]], headers: list[str], roles: dict[str, dict[str, Any]],
     design: dict[str, Any], plan: dict[str, Any], output: Path,
@@ -676,21 +604,13 @@ def _explore(
                         image_paths.append(str(path.relative_to(plot_root.parent))); counter += 1
         except ImportError:
             pass
-    time_series = []
-    for outcome in plan["response_variables"]:
-        for time_name in plan.get("time_variables", []):
-            item = _plot_time_series(rows, outcome, time_name, design, plot_root, f"FIG-{counter:03d}")
-            figures.append(item)
-            if item.get("status") == "GENERATED":
-                image_paths.append(item["image_path"])
-            time_series.append({
-                "time_variable": time_name, "outcome": outcome,
-                "n_observations": item.get("included_rows", 0),
-                "status": item.get("status"),
-                "figure_id": item.get("figure_id"),
-                "note": "Time ordering uses only the explicitly declared time/axis variable.",
-            })
-            counter += 1
+    from .sample_time_series import build_sample_time_series
+    sample_time_series = build_sample_time_series(
+        rows, roles, design, plan, output, plot_root, counter,
+        plot_font_support=plot_font_support,
+    )
+    figures.extend(sample_time_series.get("figures", []))
+    image_paths.extend(sample_time_series.get("image_paths", []))
     annotation_manifest_path = output / "figures" / "plot_manifest.json"
     manifest = {
         "schema_version": "1.0.0", "annotation_contract_version": "1.0.0",
@@ -715,7 +635,7 @@ def _explore(
         "independent_experimental_n": None,
         "profiles": profiles, "group_summaries": group_summaries,
         "continuous_associations": correlations, "group_balance": balance,
-        "time_series": time_series, "figures": figures,
+        "sample_time_series": sample_time_series, "figures": figures,
         "figure_annotation": annotation,
         "interpretation_boundary": "Exploratory observations/associations only; no causal interpretation.",
     }
@@ -1388,6 +1308,58 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         lines.append(f"- {item['factor']}={item['level']}: n={item['n_observations']}; mean={item['mean']}; SD={item['sample_std']}.")
     for item in summary.get("group_balance", []):
         lines.append(f"- {item['factor']} group counts: {item['level_counts']}.")
+    sample_time_series = summary.get("sample_time_series", {})
+    if not sample_time_series.get("analyses"):
+        lines.append(
+            f"- Sample/time-series stage: {sample_time_series.get('status')}; "
+            f"{sample_time_series.get('note', 'No sample-linked time analysis was generated.')}"
+        )
+    for analysis in sample_time_series.get("analyses", []):
+        lines.extend([
+            "", f"### Sample trajectories: {analysis.get('outcome')} over {analysis.get('time_variable')}", "",
+            f"- Sample identity: {analysis.get('sample_identity_variable')}; display name: {analysis.get('sample_name_variable')}.",
+            f"- Time normalization: {analysis.get('time_normalization', {}).get('status')}; canonical unit: {analysis.get('time_normalization', {}).get('canonical_unit')}.",
+            f"- Samples analysed: {analysis.get('sample_count')}; samples with multiple time points: {analysis.get('samples_with_multiple_timepoints')}.",
+            f"- Rows missing sample IDs: {analysis.get('rows_missing_sample_id')}; rows missing sample names: {analysis.get('rows_missing_sample_name')}.",
+            "- The sample table reports no endpoint change or rate for samples with only one time point.",
+            "- See the sample observations, sample summary, adjacent-interval and condition-level summary CSV files listed in sample_time_series_summary.json.",
+            "- Endpoint changes and fitted linear slopes describe the measured outcome over the observed time window; they are not chemical reaction rates or kinetic constants.",
+            "",
+            "| Sample ID | Sample name | n observations | Time points | Elapsed time | First | Last | Change | Avg. change/min | Trend slope/min | R² |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ])
+        sample_rows = analysis.get("sample_summaries", [])
+        for sample in sample_rows[:100]:
+            elapsed_value = sample.get("elapsed_time_minutes")
+            elapsed_label = f"{elapsed_value} min" if elapsed_value is not None else (
+                "not estimable (one time point)"
+                if sample.get("n_distinct_timepoints", 0) < 2 else
+                f"{sample.get('elapsed_time_in_time_order_scale')} {sample.get('time_order_unit') or 'unscaled'}"
+            )
+            fields = [
+                sample.get("sample_id"), sample.get("sample_name") or sample.get("sample_name_values") or "—",
+                sample.get("n_observations"), sample.get("n_distinct_timepoints"),
+                elapsed_label, sample.get("first_outcome_mean"), sample.get("last_outcome_mean"),
+                sample.get("endpoint_change"), sample.get("average_change_per_minute"),
+                sample.get("linear_trend_slope_per_minute"), sample.get("linear_trend_r_squared"),
+            ]
+            lines.append("| " + " | ".join("—" if value is None else str(value).replace("|", "\\|") for value in fields) + " |")
+        if len(sample_rows) > 100:
+            lines.append(f"- The table is limited to the first 100 of {len(sample_rows)} samples; the complete sample table is in the linked CSV output.")
+        condition_rows = analysis.get("condition_summaries", [])
+        if condition_rows:
+            lines.extend([
+                "", "#### Condition-level sample summaries", "",
+                "| Grouping factor | Condition | n samples | Mean sample change | Mean trend slope |",
+                "|---|---|---:|---:|---:|",
+            ])
+            for item in condition_rows[:100]:
+                fields = [
+                    item.get("grouping_factor"), item.get("condition"), item.get("n_samples"),
+                    item.get("mean_sample_endpoint_change"), item.get("mean_sample_linear_trend_slope"),
+                ]
+                lines.append("| " + " | ".join("—" if value is None else str(value).replace("|", "\\|") for value in fields) + " |")
+
     lines.extend(["", "## Generated figures", ""])
     for figure in summary.get("figures", []):
         lines.append(f"- {figure.get('figure_id')}: {figure.get('figure_type')} ({figure.get('status')}); {figure.get('image_path', 'no image')}.")
@@ -1622,7 +1594,7 @@ def main() -> int:
     parser.add_argument("--delimiter", choices=[",", ";", "\t"])
     parser.add_argument("--figure-annotation-skill")
     parser.add_argument("--figure-annotation-command",
-                        help="explicit wrapper command; receives plot_manifest.json as its final positional argument")
+                        help="explicit wrapper command; invoked as WRAPPER --manifest ABSOLUTE_PATH")
     args = parser.parse_args()
     try:
         result = run_scientific_analysis(

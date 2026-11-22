@@ -77,6 +77,7 @@
               "time",
               "axis",
               "sample_id",
+              "sample_name",
               "experimental_unit",
               "assignment_unit",
               "replicate_id",
@@ -99,7 +100,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Researcher-confirmed unit for this variable; for a time role it is the default unit only for values without an explicit unit suffix."
           },
           "status": {
             "const": "confirmed"
@@ -159,7 +161,15 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "description": "Researcher-confirmed stable sample identifier used to link repeated observations."
+    },
+    "sample_name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional researcher-confirmed display-name field; never used as the identity key."
     },
     "independence": {
       "type": "object",
