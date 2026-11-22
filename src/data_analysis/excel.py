@@ -1691,9 +1691,9 @@ def parse_registered_workbook(
     artifact_id: str,
     mapping_config: str | Path | dict[str, Any],
     output_dir: str | Path,
-,
     *,
-    _record_registry_state: bool = True) -> dict[str, Any]:
+    _record_registry_state: bool = True,
+) -> dict[str, Any]:
     source_path, record = _resolve_source(project_root, artifact_id)
     if isinstance(mapping_config, (str, Path)):
         mapping_text = Path(mapping_config).read_text(encoding="utf-8")
@@ -1938,7 +1938,7 @@ def run_scientific_workflow(
     with _staging_directory(target) as staging:
         parse_dir = staging / "parse"
         parse_manifest = parse_registered_workbook(
-            project_root, artifact_id, mapping_config, parse_dir
+            project_root, artifact_id, mapping_config, parse_dir,
             _record_registry_state=False,
         )
         dataset_paths: list[Path] = []
