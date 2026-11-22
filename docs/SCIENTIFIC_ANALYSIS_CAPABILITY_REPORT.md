@@ -10,7 +10,7 @@
 - No real user workbook or research dataset was accessed or used as a test fixture.
 - This report distinguishes code implemented, synthetic test fixtures authored, tests executed, local real-workbook acceptance and vendor verification. These are not interchangeable.
 
-**Current assurance status:** implementation is present; 29 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
+**Current assurance status:** implementation is present; 30 synthetic Excel test methods are authored; the tests have not executed because GitHub Actions runners have not been allocated. There is no real local workbook acceptance and no vendor workbook verification. Do not label this branch Synthetic-validated, Sample-validated or Vendor-verified.
 
 ## 2. Four independent stages
 
@@ -112,7 +112,7 @@ A candidate count is not a recall score. A 100% mapping completion rate for one 
 
 ## 6. Synthetic fixture inventory and test execution
 
-The current test file contains **29 synthetic Excel test methods**. The workbook fixture authoring covers:
+The current test file contains **30 synthetic Excel test methods**. The workbook fixture authoring covers:
 - multiple worksheets, including a hidden worksheet;
 - hidden rows and columns;
 - merged cells and two-row hierarchical headers;
@@ -128,7 +128,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 ### Execution record
 
-- Tests authored: 29 Excel test methods.
+- Tests authored: 30 Excel test methods.
 - Pytest execution: **not verified as started** on the current branch.
 - Compile check: **not verified as started** on the current branch.
 - Latest PR #6 Actions run: `44996708034`; job `137129180287` is marked failed but returned `steps: null`, no job log URL, and the job-log endpoint has no downloadable log object. There is no evidence that the pytest or compileall commands started. Therefore this is recorded as an Actions execution/runner blocker with no test assertion result, not as a code-test failure or pass.
