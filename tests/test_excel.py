@@ -4,6 +4,8 @@ import csv
 import json
 from datetime import datetime
 from pathlib import Path
+import xml.etree.ElementTree as ET
+import zipfile
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -86,6 +88,30 @@ def _make_workbook(path: Path, *, body_merge: bool = False, formula_in_measureme
     return path
 
 
+def _inject_formula_cache(path: Path, cell_reference: str, cached_value: str) -> None:
+    """Create a deterministic OOXML fixture with a formula and its cached result."""
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    ET.register_namespace("", namespace)
+    source_zip = path.with_suffix(".source.zip")
+    with zipfile.ZipFile(path, "r") as original, zipfile.ZipFile(
+        source_zip, "w", compression=zipfile.ZIP_DEFLATED
+    ) as updated:
+        for item in original.infolist():
+            payload = original.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                root = ET.fromstring(payload)
+                cell = root.find(f".//{{{namespace}}}c[@r='{cell_reference}']")
+                if cell is None:
+                    raise AssertionError(f"formula cell {cell_reference} is missing")
+                value = cell.find(f"{{{namespace}}}v")
+                if value is None:
+                    value = ET.SubElement(cell, f"{{{namespace}}}v")
+                value.text = cached_value
+                payload = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            updated.writestr(item, payload)
+    source_zip.replace(path)
+
+
 def _register(tmp_path: Path, workbook_path: Path) -> tuple[Path, str, dict]:
     project = tmp_path / "project"
     manifest = register_inputs(project, workbook_path, source_class="instrument_export")
@@ -165,6 +191,24 @@ def test_inspect_reports_multiple_sheets_hidden_rows_merged_cells_tables_names_a
     assert any(item["name"] == "SyntheticTable" for item in by_name["TableData"]["tables"])
     assert any(item["name"] == "MeasurementValues" for item in report["defined_names"])
     assert len(by_name["Measurements"]["data_region_candidates"]) >= 2
+
+
+def test_single_region_inspection_stops_at_needs_mapping_without_selecting_header(tmp_path: Path):
+    workbook = Workbook()
+    ws = workbook.active
+    ws.title = "SingleTable"
+    ws.append(["Sample", "Response (a.u.)"])
+    ws.append(["S1", 1.2])
+    ws.append(["S2", 1.4])
+    source = tmp_path / "single-region.xlsx"
+    workbook.save(source)
+
+    report = inspect_workbook(source)
+    assert report["status"] == "NEEDS_MAPPING"
+    assert report["stages"]["table_region_detection"]["candidate_region_count"] == 1
+    assert report["stages"]["table_region_detection"]["does_not_select_a_region"] is True
+    assert report["stages"]["scientific_semantic_mapping"]["status"] == "NEEDS_MAPPING"
+    assert report["stages"]["scientific_analysis"]["status"] == "NOT_RUN"
 
 
 def test_inspect_emits_draft_mapping_template_not_an_approved_mapping(tmp_path: Path):
@@ -422,6 +466,36 @@ def test_formula_policy_excludes_uncomputed_cells_and_preserves_formula_text(tmp
     assert provenance["formula"] == "=1+0.5"
     assert provenance["cached_value"] is None
     assert qc["formula_missing_cached_value_count"] == 1
+
+
+def test_formula_cache_is_preserved_separately_from_unexecuted_expression(tmp_path: Path):
+    source = _make_workbook(
+        tmp_path / "formula-cache.xlsx",
+        formula_in_measurement=True,
+    )
+    _inject_formula_cache(source, "E6", "1.5")
+    project, artifact_id, record = _register(tmp_path, source)
+    output = tmp_path / "derived" / "cached-formula"
+    parse_registered_workbook(
+        project, artifact_id, _mapping(record, formula_policy="cached_only"), output
+    )
+    region = output / "regions" / "R001"
+    observation = next(
+        item for item in _jsonl(region / "observations.jsonl")
+        if item["source_locator"]["cell"] == "E6"
+    )
+    provenance = next(
+        item for item in _jsonl(region / "cell_provenance.jsonl")
+        if item["cell"] == "E6"
+    )
+    assert observation["value_status"] == "observed"
+    assert observation["value"] == 1.5
+    assert "formula_not_executed" in observation["quality_flags"]
+    assert "cached_formula_value_not_recalculated_or_independently_verified" in observation["quality_flags"]
+    assert provenance["formula"] == "=1+0.5"
+    assert provenance["cached_value"] == 1.5
+    assert provenance["cached_value_available"] is True
+    assert provenance["raw_value"] == "=1+0.5"
 
 
 def test_formula_policy_reject_fails_before_derived_output_is_created(tmp_path: Path):
