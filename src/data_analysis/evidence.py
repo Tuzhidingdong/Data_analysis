@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
@@ -46,25 +47,61 @@ def _standard_provenance(
     source_hashes: list[str] | None = None,
 ) -> dict[str, Any]:
     source_sha256 = report.get("source_sha256")
+    if source_sha256 is not None and (
+        not isinstance(source_sha256, str)
+        or not re.fullmatch(r"[a-fA-F0-9]{64}", source_sha256)
+    ):
+        raise ValueError(f"invalid source_sha256 in report: {path}")
+
+    supplied_hashes = report.get("source_hashes")
     if source_hashes is None:
-        supplied_hashes = report.get("source_hashes")
+        if supplied_hashes is not None and not isinstance(supplied_hashes, list):
+            raise ValueError(f"source_hashes must be an array or null: {path}")
         if isinstance(supplied_hashes, list):
             source_hashes = supplied_hashes
         elif isinstance(source_sha256, str):
             source_hashes = [source_sha256]
         else:
             source_hashes = []
+    if any(
+        not isinstance(value, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", value)
+        for value in source_hashes
+    ):
+        raise ValueError(f"source_hashes must contain only SHA-256 values: {path}")
+
+    source_artifact_ids = report.get("source_artifact_ids")
+    if source_artifact_ids is not None and (
+        not isinstance(source_artifact_ids, list)
+        or any(not isinstance(value, str) or not value for value in source_artifact_ids)
+    ):
+        raise ValueError(f"source_artifact_ids must be an array of non-empty strings or null: {path}")
+
+    for field in ("dataset_id", "analysis_run_id", "operation_id"):
+        value = report.get(field)
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{field} must be a string or null: {path}")
+
+    warnings = report.get("warnings")
+    limitations = report.get("limitations")
+    for field, value in (("warnings", warnings), ("limitations", limitations)):
+        if value is not None and (
+            not isinstance(value, list)
+            or any(not isinstance(item, str) for item in value)
+        ):
+            raise ValueError(f"{field} must be an array of strings or null: {path}")
+
     return {
-        "source_artifact_ids": report.get("source_artifact_ids", []),
+        # Missing identifiers stay null; an explicitly supplied empty array stays empty.
+        "source_artifact_ids": source_artifact_ids,
         "dataset_id": report.get("dataset_id"),
         "analysis_run_id": report.get("analysis_run_id"),
         "operation_id": report.get("operation_id"),
         "source_sha256": source_sha256,
-        "source_hashes": sorted(set(x for x in source_hashes if isinstance(x, str))),
+        "source_hashes": sorted(set(source_hashes)),
         "summary_sha256": _sha256_file(path),
         "analysis_parameters": _analysis_parameters(report),
-        "warnings": report.get("warnings"),
-        "limitations": report.get("limitations"),
+        "warnings": warnings,
+        "limitations": limitations,
     }
 
 
@@ -72,8 +109,12 @@ def _load_summary(path: Path) -> dict[str, Any]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("columns"), list):
         raise ValueError(f"not a supported dataset summary: {path}")
-    if not payload.get("dataset_id") or not payload.get("source_sha256"):
-        raise ValueError(f"dataset summary lacks stable identity/hash: {path}")
+    dataset_id = payload.get("dataset_id")
+    source_sha256 = payload.get("source_sha256")
+    if not isinstance(dataset_id, str) or not dataset_id.strip():
+        raise ValueError(f"dataset summary lacks a non-empty string dataset_id: {path}")
+    if not isinstance(source_sha256, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", source_sha256):
+        raise ValueError(f"dataset summary lacks a valid source_sha256: {path}")
     return payload
 
 def _load_battery_evidence(path: Path, max_cycles: int = 40) -> dict[str, Any]:
