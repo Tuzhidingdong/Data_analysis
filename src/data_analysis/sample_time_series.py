@@ -771,6 +771,8 @@ def build_sample_time_series(
                     if sample_name_key else None
                 ),
                 "time_normalization": time_meta,
+                "sample_summaries": sample_summaries,
+                "condition_summaries": condition_summaries,
                 "sample_figure_status": sample_figure_status,
                 "files": [
                     {"path": str(path.relative_to(output)), "sha256": _sha256(path)}
