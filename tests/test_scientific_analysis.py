@@ -154,6 +154,10 @@ def test_p1_generates_condition_plots_time_series_and_traceable_evidence(tmp_pat
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_artifact_ids"] == ["ART-SYNTHETIC-001"]
     assert manifest["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert manifest["annotation_contract_version"] == "1.0.0"
+    manifest_schema = json.loads((ROOT / "schemas" / "figure_annotation_manifest.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator(manifest_schema, format_checker=FormatChecker()).validate(manifest)
+    assert manifest["plot_font_support"]["status"] in {"CJK_FONT_AVAILABLE", "CJK_FONT_NOT_AVAILABLE"}
     kinds = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
     assert {"strip_box", "scatter", "interaction_means", "time_series"} <= kinds
     for figure in manifest["figures"]:
