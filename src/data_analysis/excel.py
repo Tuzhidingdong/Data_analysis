@@ -152,6 +152,31 @@ def _require_openpyxl():
     return openpyxl
 
 
+def _unsupported_ooxml_features(member_names: list[str]) -> dict[str, list[str]]:
+    """Return workbook components whose semantics this cell-based Reader does not parse."""
+    feature_rules = {
+        "charts": lambda name: name.startswith("xl/charts/"),
+        "drawings": lambda name: name.startswith("xl/drawings/"),
+        "media": lambda name: name.startswith("xl/media/"),
+        "pivot_tables_and_caches": lambda name: name.startswith(("xl/pivotTables/", "xl/pivotCache/")),
+        "comments_and_threaded_comments": lambda name: (
+            name.startswith(("xl/comments", "xl/threadedComments/", "xl/persons/"))
+        ),
+        "slicers": lambda name: name.startswith(("xl/slicers/", "xl/slicerCaches/")),
+        "data_model": lambda name: name.startswith(("xl/model/", "xl/connections.xml")),
+        "query_tables": lambda name: name.startswith("xl/queryTables/"),
+        "embedded_objects": lambda name: name.startswith(("xl/embeddings/", "xl/activeX/")),
+        "controls_and_web_extensions": lambda name: name.startswith(
+            ("xl/ctrlProps/", "xl/webExtensions/")
+        ),
+    }
+    return {
+        feature: sorted(name for name in member_names if predicate(name))
+        for feature, predicate in feature_rules.items()
+        if any(predicate(name) for name in member_names)
+    }
+
+
 def _preflight_workbook(path: Path) -> dict[str, Any]:
     if path.is_symlink():
         raise ValueError("refusing to read a symbolic link as an Excel source")
@@ -175,6 +200,7 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
         if len(infos) > MAX_ZIP_ENTRIES:
             raise ValueError(f"workbook contains too many ZIP members ({len(infos)})")
         names = [info.filename for info in infos]
+        unsupported_features = _unsupported_ooxml_features(names)
         if len(names) != len(set(names)):
             raise ValueError("workbook ZIP contains duplicate member names")
         required = {"[Content_Types].xml", "xl/workbook.xml"}
@@ -252,6 +278,7 @@ def _preflight_workbook(path: Path) -> dict[str, Any]:
             "uncompressed_size_bytes": total_uncompressed,
             "worksheet_xml_stats": sheet_xml_stats,
             "total_cells": total_cells,
+            "unsupported_features": unsupported_features,
             "vba_project_present": "xl/vbaProject.bin" in names,
             "external_link_member_count": sum(name.startswith("xl/externalLinks/") for name in names),
             "macros_executed": False,
@@ -605,7 +632,12 @@ def inspect_workbook(
         raise RuntimeError("source workbook changed during inspection")
     expected_sheet_count = len(preflight["worksheet_xml_stats"])
     candidate_region_count = sum(len(sheet["data_region_candidates"]) for sheet in sheets)
-    if candidate_region_count == 1:
+    unsupported_features = preflight.get("unsupported_features", {})
+    has_unsupported_features = bool(unsupported_features)
+    if has_unsupported_features:
+        inspection_status = "UNSUPPORTED_FORMAT"
+        region_status = "BLOCKED_UNSUPPORTED_COMPONENTS"
+    elif candidate_region_count == 1:
         inspection_status = "NEEDS_MAPPING"
         region_status = "ONE_CANDIDATE_REQUIRES_CONFIRMATION"
     else:
@@ -617,7 +649,7 @@ def inspect_workbook(
         "status": inspection_status,
         "stages": {
             "workbook_reading": {
-                "status": "COMPLETED",
+                "status": "PARTIAL_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "COMPLETED",
                 "sheets_read": len(sheets),
                 "sheets_expected": expected_sheet_count,
             },
@@ -625,15 +657,20 @@ def inspect_workbook(
                 "status": region_status,
                 "candidate_region_count": candidate_region_count,
                 "does_not_select_a_region": True,
+                "unsupported_components": unsupported_features,
             },
             "scientific_semantic_mapping": {
-                "status": "NEEDS_MAPPING",
+                "status": "BLOCKED_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NEEDS_MAPPING",
                 "confirmed_region_count": 0,
                 "ai_suggestions_are_non_authoritative": True,
             },
             "scientific_analysis": {
-                "status": "NOT_RUN",
-                "reason": "Analysis is a later stage and cannot be inferred from successful workbook reading.",
+                "status": "NOT_RUN_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NOT_RUN",
+                "reason": (
+                    "Unsupported OOXML components block reliable downstream interpretation."
+                    if has_unsupported_features else
+                    "Analysis is a later stage and cannot be inferred from successful workbook reading."
+                ),
             },
         },
         "coverage": {
@@ -641,24 +678,27 @@ def inspect_workbook(
                 "numerator": len(sheets),
                 "denominator": expected_sheet_count,
                 "ratio": workbook_coverage,
-                "status": "MEASURED",
+                "status": "MEASURED_WITH_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "MEASURED",
             },
             "data_region_identification_coverage": {
                 "ratio": None,
-                "status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS",
+                "status": (
+                    "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features
+                    else "NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS"
+                ),
                 "candidate_region_count": candidate_region_count,
             },
             "semantic_mapping_completion_rate": {
                 "numerator": 0,
                 "denominator": candidate_region_count,
                 "ratio": 0.0 if candidate_region_count else None,
-                "status": "AWAITING_USER_CONFIRMATION",
+                "status": "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "AWAITING_USER_CONFIRMATION",
             },
             "scientific_analysis_completion_rate": {
                 "numerator": 0,
                 "denominator": 0,
                 "ratio": None,
-                "status": "NOT_STARTED",
+                "status": "BLOCKED_BY_UNSUPPORTED_COMPONENTS" if has_unsupported_features else "NOT_STARTED",
             },
         },
         "reader_id": READER_ID,
@@ -669,11 +709,16 @@ def inspect_workbook(
         "source_sha256": hash_before,
         "source_artifact_ids": [source_artifact_id] if source_artifact_id else [],
         "preflight": preflight,
+        "unsupported_features": unsupported_features,
         "workbook_metadata": workbook_metadata,
         "defined_names": defined_names,
         "sheets": sheets,
         "warnings": [
             "Header and data-region proposals are candidates only; confirm them in mapping_config.json.",
+            *(
+                [f"Unsupported OOXML components detected: {', '.join(sorted(unsupported_features))}"]
+                if has_unsupported_features else []
+            ),
             "Workbook formulas, VBA macros and external links are not executed or followed.",
             "Formula text and cached values are recorded separately; cached values may be absent or stale.",
             "Hidden sheets, rows and columns are reported and are not silently discarded.",
@@ -1112,7 +1157,11 @@ def inspect_to_directory(
         "sheet_count": len(inspection["sheets"]),
         "region_candidate_count": len(template["regions"]),
         "output_dir": str(Path(output_dir).expanduser().resolve()),
-        "mapping_status": "draft_requires_researcher_confirmation",
+        "mapping_status": (
+            "blocked_unsupported_components"
+            if inspection["status"] == "UNSUPPORTED_FORMAT"
+            else "draft_requires_researcher_confirmation"
+        ),
         "stage_statuses": inspection["stages"],
         "coverage": inspection["coverage"],
     }
@@ -1718,6 +1767,13 @@ def parse_registered_workbook(
         raise ValueError("region mappings must be objects with unique region_id values")
 
     preflight = _preflight_workbook(source_path)
+    if preflight.get("unsupported_features"):
+        feature_names = ", ".join(sorted(preflight["unsupported_features"]))
+        raise ExcelStageStatusError(
+            "UNSUPPORTED_FORMAT",
+            "workbook_reading",
+            f"unsupported workbook components block scientific parsing: {feature_names}",
+        )
     source_hash_before = _sha256(source_path)
     if source_hash_before != record["sha256"]:
         raise ValueError("registered Artifact SHA-256 mismatch before parsing")
