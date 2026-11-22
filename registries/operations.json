@@ -83,18 +83,26 @@
     {
       "operation_id": "statistics.inference",
       "family": "statistics",
-      "status": "planned",
+      "status": "implemented_pending_validation",
       "inputs": [
-        "observations",
-        "study_design"
+        "normalized_table",
+        "researcher_confirmed_study_design",
+        "researcher_confirmed_analysis_plan"
       ],
       "outputs": [
-        "test_results",
-        "effect_sizes",
-        "uncertainty"
+        "Welch_two_group_comparisons",
+        "OLS_coefficients_and_interactions",
+        "confidence_intervals",
+        "model_diagnostics"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "notes": [
+        "Rows are not treated as independent experimental units unless the confirmed design identifies unique units.",
+        "Initial comparisons are two-group Welch tests; multi-group ANOVA, post-hoc contrasts and multiplicity correction are not yet implemented.",
+        "OLS requires explicit categorical reference levels and pre-specified interaction terms.",
+        "Repeated-measure and cluster-dependent inference is stopped until a matching estimator is implemented."
+      ]
     },
     {
       "operation_id": "spectra.baseline",
@@ -630,6 +638,79 @@
       "notes": [
         "Single command orchestrates parse, QC, existing descriptive statistics and Evidence Package.",
         "No real sample or vendor workbook validation is claimed."
+      ]
+    },
+    {
+      "operation_id": "visualization.condition_response",
+      "family": "visualization",
+      "status": "implemented_pending_validation",
+      "inputs": [
+        "normalized_dataset_or_table",
+        "researcher_confirmed_variable_roles",
+        "response_variables",
+        "factors",
+        "optional_time_configuration"
+      ],
+      "outputs": [
+        "condition_response_figures",
+        "plot_data_tables",
+        "plot_manifest",
+        "exploratory_analysis_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Reader-independent normalized table input; no semantic roles are inferred.",
+        "Initial plots include categorical strip/box and size-eligible violin, continuous scatter, two-categorical-factor interaction means and explicitly declared time series.",
+        "Figure Annotation is delegated to the existing external Skill; publication QC remains blocked until that Skill is invoked and returns per-figure QC PASS."
+      ]
+    },
+    {
+      "operation_id": "scientific_analysis.condition_response",
+      "family": "scientific_analysis",
+      "status": "implemented_pending_validation",
+      "inputs": [
+        "normalized_table",
+        "confirmed_study_design",
+        "confirmed_analysis_plan"
+      ],
+      "outputs": [
+        "exploratory_summary",
+        "statistics_inference",
+        "effect_estimates",
+        "model_diagnostics",
+        "causal_report",
+        "analysis_run",
+        "evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Study Design and Analysis Plan require explicit researcher confirmation.",
+        "Analysis Run records source Artifact IDs, Dataset ID, input/design/plan hashes, software versions and output hashes.",
+        "Initial release is intentionally limited; see docs/condition_aware_analysis.md for unsupported designs and estimators."
+      ]
+    },
+    {
+      "operation_id": "causal.effect_estimate",
+      "family": "causal_inference",
+      "status": "partial_pending_validation",
+      "inputs": [
+        "explicit_causal_question",
+        "confirmed_study_design",
+        "confirmed_assumptions",
+        "normalized_table"
+      ],
+      "outputs": [
+        "causal_effect_or_nonidentification_status",
+        "identification_warnings"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Initial estimators cover simple randomized two-arm, paired and adjusted binary categorical observational contrasts.",
+        "Blocked, repeated-measures, cluster-randomized and propensity-score estimators are not implemented.",
+        "Unconfirmed or unsupported designs return non-causal or non-identifiable statuses rather than forcing an estimate."
       ]
     }
   ]

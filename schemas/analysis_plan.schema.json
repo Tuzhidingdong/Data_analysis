@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/analysis_plan.schema.json",
+  "title": "Researcher-confirmed scientific analysis plan",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "plan_id",
+    "status",
+    "research_question",
+    "response_variables",
+    "factors",
+    "covariates",
+    "block_variables",
+    "time_variables",
+    "comparisons",
+    "models",
+    "confirmation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "confirmed"
+    },
+    "research_question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "response_variables": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "factors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "covariates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "block_variables": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "time_variables": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "comparisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "factor",
+          "outcome",
+          "control",
+          "treatment"
+        ],
+        "properties": {
+          "factor": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "control": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "treatment": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "model_id",
+          "outcome",
+          "predictors"
+        ],
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "predictors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "interactions": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "reference_levels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "causal_question": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "treatment_variable": {
+          "type": "string"
+        },
+        "outcome_variable": {
+          "type": "string"
+        },
+        "control_value": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "treated_value": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "estimand": {
+          "type": "string"
+        },
+        "target_population": {
+          "type": "string"
+        },
+        "adjustment_covariates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assumptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "confirmed",
+              "evidence"
+            ],
+            "properties": {
+              "confirmed": {
+                "const": true
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "confirmation": {
+      "$ref": "#/$defs/confirmation"
+    }
+  },
+  "$defs": {
+    "confirmation": {
+      "type": "object",
+      "required": [
+        "status",
+        "confirmed_by",
+        "confirmed_at",
+        "confirmation_method"
+      ],
+      "properties": {
+        "status": {
+          "const": "confirmed"
+        },
+        "confirmed_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmation_method": {
+          "const": "explicit_user_review"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}
