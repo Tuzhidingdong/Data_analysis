@@ -480,7 +480,8 @@
         "Structure and header suggestions are candidates only",
         "No formulas/macros/external links are executed",
         "Optional openpyxl via tabular extra",
-        "No implicit first-sheet/region/header selection; emits NEEDS_MAPPING or AMBIGUOUS_STRUCTURE."
+        "No implicit first-sheet/region/header selection; emits NEEDS_MAPPING or AMBIGUOUS_STRUCTURE.",
+        "Detects unsupported chart/drawing/media/pivot/comment/slicer/query/data-model/embedded/control components and marks the workbook UNSUPPORTED_FORMAT while preserving ordinary cells when readable."
       ]
     },
     {
@@ -503,7 +504,8 @@
       "notes": [
         "Preserves exact workbook/sheet/cell/range provenance",
         "Formula policy is explicit; no formula execution",
-        "Synthetic tests authored but not executed; no real-workbook acceptance."
+        "Synthetic tests authored but not executed; no real-workbook acceptance.",
+        "Blocks parse when unsupported OOXML components are detected; no cell-only downgrade."
       ],
       "validation": "synthetic-tests-authored-not-executed"
     },
