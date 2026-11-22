@@ -362,7 +362,6 @@ def build_sample_time_series(
         for outcome in plan.get("response_variables", []):
             observation_records: list[dict[str, Any]] = []
             selected: list[dict[str, Any]] = []
-            sample_source_rows: dict[str, list[int]] = defaultdict(list)
             sample_names: dict[str, set[str]] = defaultdict(set)
             sample_name_missing_rows: dict[str, int] = defaultdict(int)
             sample_factor_values: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
@@ -374,7 +373,6 @@ def build_sample_time_series(
                 outcome_value = _number(row.get(outcome))
                 label = f"{sample_id} — {sample_name}" if sample_name else sample_id
                 if sample_id:
-                    sample_source_rows[sample_id].append(source_row)
                     if sample_name:
                         sample_names[sample_id].add(sample_name)
                     else:
@@ -506,8 +504,10 @@ def build_sample_time_series(
                     "last_time_raw": ";".join(last["time_raw_values"]),
                     "first_time_order_value": first["time_value"],
                     "last_time_order_value": last["time_value"],
-                    "elapsed_time_raw_scale": elapsed_raw,
+                    "elapsed_time_in_time_order_scale": elapsed_raw,
+                    "time_order_unit": time_meta["canonical_unit"],
                     "elapsed_time_seconds": elapsed_seconds,
+                    "elapsed_time_minutes": elapsed_seconds / 60.0 if elapsed_seconds is not None else None,
                     "first_outcome_mean": first["outcome_mean"],
                     "last_outcome_mean": last["outcome_mean"],
                     "endpoint_change": delta, "minimum_outcome": min(p["outcome_mean"] for p in points),
@@ -534,7 +534,8 @@ def build_sample_time_series(
                     interval_records.append({
                         "sample_id": sample_id, "sample_name": sample_name,
                         "time_from": earlier["time_value"], "time_to": later["time_value"],
-                        "time_delta_raw_scale": elapsed,
+                        "time_delta_in_time_order_scale": elapsed,
+                        "time_order_unit": time_meta["canonical_unit"],
                         "time_delta_seconds": elapsed if elapsed_seconds is not None else None,
                         "outcome_from": earlier["outcome_mean"], "outcome_to": later["outcome_mean"],
                         "outcome_change": change,
@@ -681,10 +682,15 @@ def build_sample_time_series(
                     level = point.get(factor_key, "")
                     if level and level not in {"__MISSING__", "__VARIES_WITHIN_SAMPLE__"}:
                         condition_points[(str(level), float(point["time_value"]))].append(float(point["outcome_mean"]))
+                eligible_point_records = [
+                    point for point in point_records
+                    if point.get(factor_key, "") not in ("", "__MISSING__", "__VARIES_WITHIN_SAMPLE__")
+                ]
                 condition_records: list[dict[str, Any]] = []
                 for (level, time_value), values in sorted(condition_points.items(), key=lambda item: (item[0][0], item[0][1])):
                     condition_records.append({
                         "condition": level, "time_value": time_value,
+                        "time_order_unit": time_meta["canonical_unit"],
                         "plot_time": group_plot_x(time_value),
                         "outcome_mean_across_samples": sum(values) / len(values),
                         "n_samples": len(values), "sd_across_sample_means": _std(values),
@@ -704,7 +710,13 @@ def build_sample_time_series(
                             if factor == "condition_bundle"
                             else f"Sample-averaged trajectories by {factor}: {outcome}"
                         ),
-                        group_key="condition", source_rows=[int(item["source_row"]) for item in selected],
+                        group_key="condition",
+                        source_rows=[
+                            int(source_row)
+                            for point in eligible_point_records
+                            for source_row in str(point["source_rows"]).split(";")
+                            if source_row
+                        ],
                         metadata={
                             "outcome": outcome, "time_variable": time_name,
                             "grouping_factor": factor, "sample_identity_variable": sample_key,
@@ -731,6 +743,11 @@ def build_sample_time_series(
                 "sample_count": len(sample_summaries),
                 "samples_with_multiple_timepoints": sum(1 for item in sample_summaries if item["n_distinct_timepoints"] >= 2),
                 "observation_count": len(rows), "analysed_observation_count": len(selected),
+                "rows_missing_sample_id": sum(1 for row in rows if not (row.get(sample_key) or "").strip()),
+                "rows_missing_sample_name": (
+                    sum(1 for row in rows if not (row.get(sample_name_key) or "").strip())
+                    if sample_name_key else len(rows)
+                ),
                 "time_normalization": time_meta,
                 "sample_figure_status": sample_figure_status,
                 "files": [
