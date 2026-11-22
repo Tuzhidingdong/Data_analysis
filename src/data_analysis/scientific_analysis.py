@@ -32,7 +32,7 @@ DESIGN_TYPES = {
 }
 ROLES = {
     "outcome", "factor", "exposure", "covariate", "block", "time", "axis",
-    "sample_id", "experimental_unit", "assignment_unit", "replicate_id",
+    "sample_id", "sample_name", "experimental_unit", "assignment_unit", "replicate_id",
     "pairing_id", "cluster_id", "other",
 }
 DATA_TYPES = {"continuous", "categorical", "datetime", "identifier", "boolean", "unknown"}
@@ -156,12 +156,14 @@ def _validate_design(design: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if item.get("status", "proposed") != "confirmed":
             raise ValueError(f"variable role for {name!r} is proposed/unconfirmed")
         roles[name] = item
-    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable", "sample_id"):
+    for field in ("experimental_unit", "assignment_unit", "replicate_id", "pairing_id", "cluster_id", "time_variable", "sample_id", "sample_name"):
         value = design.get(field)
         if value is not None and (not isinstance(value, str) or value not in roles):
             raise ValueError(f"study_design.{field} must name a declared variable role")
     if design.get("sample_id") is not None and roles[design["sample_id"]]["role"] != "sample_id":
         raise ValueError("study_design.sample_id must reference a variable with role sample_id")
+    if design.get("sample_name") is not None and roles[design["sample_name"]]["role"] != "sample_name":
+        raise ValueError("study_design.sample_name must reference a variable with role sample_name")
     replicate_kind = design.get("replicate_kind")
     if replicate_kind not in (None, "independent", "technical", "unknown"):
         raise ValueError("study_design.replicate_kind must be independent, technical, unknown or null")
@@ -676,21 +678,12 @@ def _explore(
                         image_paths.append(str(path.relative_to(plot_root.parent))); counter += 1
         except ImportError:
             pass
-    time_series = []
-    for outcome in plan["response_variables"]:
-        for time_name in plan.get("time_variables", []):
-            item = _plot_time_series(rows, outcome, time_name, design, plot_root, f"FIG-{counter:03d}")
-            figures.append(item)
-            if item.get("status") == "GENERATED":
-                image_paths.append(item["image_path"])
-            time_series.append({
-                "time_variable": time_name, "outcome": outcome,
-                "n_observations": item.get("included_rows", 0),
-                "status": item.get("status"),
-                "figure_id": item.get("figure_id"),
-                "note": "Time ordering uses only the explicitly declared time/axis variable.",
-            })
-            counter += 1
+    from .sample_time_series import build_sample_time_series
+    sample_time_series = build_sample_time_series(
+        rows, roles, design, plan, output, plot_root, counter,
+    )
+    figures.extend(sample_time_series.get("figures", []))
+    image_paths.extend(sample_time_series.get("image_paths", []))
     annotation_manifest_path = output / "figures" / "plot_manifest.json"
     manifest = {
         "schema_version": "1.0.0", "annotation_contract_version": "1.0.0",
@@ -715,7 +708,7 @@ def _explore(
         "independent_experimental_n": None,
         "profiles": profiles, "group_summaries": group_summaries,
         "continuous_associations": correlations, "group_balance": balance,
-        "time_series": time_series, "figures": figures,
+        "sample_time_series": sample_time_series, "figures": figures,
         "figure_annotation": annotation,
         "interpretation_boundary": "Exploratory observations/associations only; no causal interpretation.",
     }
@@ -1388,6 +1381,15 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         lines.append(f"- {item['factor']}={item['level']}: n={item['n_observations']}; mean={item['mean']}; SD={item['sample_std']}.")
     for item in summary.get("group_balance", []):
         lines.append(f"- {item['factor']} group counts: {item['level_counts']}.")
+    for analysis in summary.get("sample_time_series", {}).get("analyses", []):
+        lines.extend([
+            "", f"### Sample trajectories: {analysis.get('outcome')} over {analysis.get('time_variable')}", "",
+            f"- Sample identity: {analysis.get('sample_identity_variable')}; display name: {analysis.get('sample_name_variable')}.",
+            f"- Time normalization: {analysis.get('time_normalization', {}).get('status')}; canonical unit: {analysis.get('time_normalization', {}).get('canonical_unit')}.",
+            f"- Samples analysed: {analysis.get('sample_count')}; samples with multiple time points: {analysis.get('samples_with_multiple_timepoints')}.",
+            "- See the sample observations, sample summary, adjacent-interval and condition-level summary CSV files listed in sample_time_series_summary.json.",
+            "- Endpoint changes and fitted linear slopes describe the measured outcome over the observed time window; they are not chemical reaction rates or kinetic constants.",
+        ])
     lines.extend(["", "## Generated figures", ""])
     for figure in summary.get("figures", []):
         lines.append(f"- {figure.get('figure_id')}: {figure.get('figure_type')} ({figure.get('status')}); {figure.get('image_path', 'no image')}.")
@@ -1622,7 +1624,7 @@ def main() -> int:
     parser.add_argument("--delimiter", choices=[",", ";", "\t"])
     parser.add_argument("--figure-annotation-skill")
     parser.add_argument("--figure-annotation-command",
-                        help="explicit wrapper command; receives plot_manifest.json as its final positional argument")
+                        help="explicit wrapper command; invoked as WRAPPER --manifest ABSOLUTE_PATH")
     args = parser.parse_args()
     try:
         result = run_scientific_analysis(
