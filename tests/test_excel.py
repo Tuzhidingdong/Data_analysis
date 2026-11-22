@@ -593,6 +593,30 @@ def test_one_command_workflow_completes_parse_analysis_qc_and_evidence_package(t
     assert (output / "evidence_package.json").is_file()
 
 
+def test_workflow_failure_does_not_commit_parse_registry_event(tmp_path: Path):
+    source = _make_workbook(tmp_path / "workflow-analysis-failure.xlsx")
+    project, artifact_id, record = _register(tmp_path, source)
+    mapping = _mapping(record)
+    mapping["regions"][0]["column_mappings"]["E"]["data_type"] = "string"
+    output = tmp_path / "derived" / "workflow-failure"
+
+    with pytest.raises(ValueError, match="not explicitly mapped as numeric"):
+        run_scientific_workflow(project, artifact_id, mapping, output)
+
+    assert not output.exists()
+    stored = json.loads(
+        (project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8")
+    )
+    assert stored.get("parse_status") == record.get("parse_status")
+    events_path = project / "registry" / "events" / "events.jsonl"
+    events = _jsonl(events_path)
+    assert not any(
+        event.get("event_type") == "artifact_parsed"
+        and event.get("artifact_id") == artifact_id
+        for event in events
+    )
+
+
 def test_independent_replicate_summary_requires_explicit_mapping_declaration(tmp_path: Path):
     source = _make_workbook(tmp_path / "replicates.xlsx")
     project, artifact_id, record = _register(tmp_path, source)
