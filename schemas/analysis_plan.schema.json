@@ -73,6 +73,24 @@
       },
       "uniqueItems": true
     },
+    "response_directions": {
+      "type": "object",
+      "description": "Optional researcher-declared desirability direction. Without this declaration, hypothesis discovery reports higher/lower outcomes descriptively and never labels one as better.",
+      "additionalProperties": {
+        "enum": ["higher_is_better", "lower_is_better", "unknown"]
+      }
+    },
+    "hypothesis_options": {
+      "type": "object",
+      "properties": {
+        "max_candidates": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 500
+        }
+      },
+      "additionalProperties": false
+    },
     "comparisons": {
       "type": "array",
       "items": {

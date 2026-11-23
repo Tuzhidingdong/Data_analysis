@@ -72,6 +72,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "hypothesis_discovery_status": {
+      "type": ["string", "null"]
+    },
+    "hypothesis_candidate_count": {
+      "type": "integer",
+      "minimum": 0
     }
   },
   "additionalProperties": true

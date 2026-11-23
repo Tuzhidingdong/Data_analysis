@@ -90,3 +90,21 @@ The `statistics.descriptive` operation is implemented as `da-describe`. It perfo
 ## 8. Evidence packaging for descriptive statistics
 
 The evidence package can include `statistics_summary.json` using `da-evidence --statistics-json`. It carries group labels, observation-level descriptive statistics and the explicit replicate classification. Large row-level tables are omitted and group sampling is bounded. The model must not convert row counts into independent sample sizes when the input report marks replicate identity unknown or technical.
+
+
+## 9. Evidence-grounded hypothesis discovery
+
+Hypothesis discovery is a separate exploratory operation over normalized observations and researcher-confirmed variable roles. It is reader- and modality-agnostic: tabular, spectral, imaging-derived, electrochemical, computational, simulation and machine-learning results can participate after their readers or specialist operations expose comparable, traceable features and outcomes.
+
+- Retain local comparisons, including one observation on each side. Label them as single-observation signals; do not hide them behind a significance or minimum-n gate.
+- Generate candidate contrasts for declared categorical factors, monotonic/directional associations for continuous variables, context-stratified contrasts and whole-condition-bundle contrasts when the observations support them.
+- For continuous variables with exactly two distinct observations, report only the observed two-point direction/slope. Do not call it a correlation coefficient or a trend estimate. For larger samples, report descriptive rank association without automatically attaching a p-value.
+- Each candidate must include its exact source row/observation locators, sample and experimental-unit identifiers when available, local counts, observed direction, evidence grade, alternative explanations, uncontrolled factors, and follow-up evidence that could support or weaken it.
+- Observation count is never renamed independent n. A unique sample/unit count is not evidence of independence unless the design explicitly confirms it.
+- Report a factor as potentially favorable only when the Analysis Plan declares whether higher or lower response values are preferred. Otherwise use neutral higher/lower wording.
+- Compare main-effect patterns with context-stratified patterns. Reversals across contexts must be shown as possible effect modification/confounding, not silently averaged away.
+- Keep candidate, researcher-reviewed, supported, contradicted and rejected states distinct. This initial operation emits candidate_unreviewed records only; it does not auto-confirm hypotheses.
+- Do not turn an association into a mechanism, causal effect, statistical significance claim or validated scientific conclusion. List counterevidence and practical ways to falsify each candidate.
+- Keep all task-specific observations and results in task outputs. The general Skill and policies must not contain specific study/test samples, labels, sample IDs, values, conditions or results.
+
+See docs/hypothesis_discovery.md for the output contract and interpretation boundaries.

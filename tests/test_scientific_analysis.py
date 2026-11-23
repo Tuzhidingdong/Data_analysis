@@ -151,6 +151,14 @@ def test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence
     assert result["figure_annotation_status"] == "SKILL_NOT_LOCATED"
     assert result["figure_qc_status"] == "BLOCKED"
     assert result["input_rows"] == 16
+    assert result["hypothesis_candidate_count"] > 0
+    hypothesis_payload = json.loads((output / "hypothesis_discovery.json").read_text(encoding="utf-8"))
+    assert hypothesis_payload["analysis_run_id"] == result["analysis_run_id"]
+    assert hypothesis_payload["candidate_count"] == result["hypothesis_candidate_count"]
+    assert (output / "hypothesis_candidates.csv").is_file()
+    assert (output / "HYPOTHESIS_DISCOVERY_REPORT.md").is_file()
+    main_report = (output / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")
+    assert "Candidate scientific hypotheses" in main_report
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_artifact_ids"] == ["ART-SYNTHETIC-001"]
     assert manifest["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()

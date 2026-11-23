@@ -58,6 +58,12 @@ XLSX and non-macro-reading XLSM are the only implemented workbook containers. Pr
 6. **Upgradeable by design.** Formats, readers, analysis operations and schemas are registered independently. Optional dependencies are loaded only when needed.
 7. **No silent scientific decisions.** Parse status, quality, analysis eligibility and scientific use are independent states.
 
+## Hypothesis discovery
+
+The condition-response analysis pipeline includes a generic, evidence-linked Hypothesis Discovery stage. It deliberately retains small local signals (including one observation per compared level), generates categorical/continuous/context-specific/combined-condition candidates, links each candidate to its source rows and sample identifiers, highlights potential confounding and offers supporting/refuting follow-up observations. Candidate hypotheses are not significance tests or causal conclusions. A response is labelled potentially favorable only when its preferred direction is declared in the Analysis Plan. The operation consumes the normalized observations and confirmed variable roles produced by any supported reader or modality-specific feature extractor; it is not an Excel-only workflow.
+
+See docs/hypothesis_discovery.md.
+
 ## Execution model
 
 | Layer | Primary implementation | Responsibility |
