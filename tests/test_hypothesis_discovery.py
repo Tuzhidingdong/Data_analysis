@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -148,6 +149,18 @@ def test_machine_and_human_outputs_are_written(tmp_path: Path):
     assert (tmp_path / paths["csv"]).is_file()
     assert (tmp_path / paths["report"]).is_file()
     assert (tmp_path / paths["condition_profiles"]).is_file()
+    with (tmp_path / paths["condition_profiles"]).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        profile_rows = list(reader)
+        assert "experimental_unit_summary" in (reader.fieldnames or [])
+        assert "interpretation_boundary" in (reader.fieldnames or [])
+    assert profile_rows
+    assert json.loads(profile_rows[0]["experimental_unit_summary"]) == (
+        result["condition_profiles"][0]["experimental_unit_summary"]
+    )
+    assert profile_rows[0]["interpretation_boundary"] == (
+        result["condition_profiles"][0]["interpretation_boundary"]
+    )
     loaded = json.loads((tmp_path / paths["json"]).read_text(encoding="utf-8"))
     assert loaded["candidate_count"] == result["candidate_count"]
     report = (tmp_path / paths["report"]).read_text(encoding="utf-8")
