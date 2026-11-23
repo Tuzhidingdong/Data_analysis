@@ -1399,8 +1399,9 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
             if "n_a_observations" in candidate else str(candidate.get("n_observations"))
         )
         values = [
-            candidate.get("hypothesis_id"), candidate.get("hypothesis"),
-            candidate.get("evidence_grade"), n_label, candidate.get("observed_direction"),
+            candidate.get("hypothesis_id"), candidate.get("candidate_type"),
+            candidate.get("hypothesis"), candidate.get("evidence_grade"),
+            n_label, candidate.get("observed_direction"),
             candidate.get("triage_priority_score"),
         ]
         lines.append("| " + " | ".join(
@@ -1650,7 +1651,7 @@ def run_scientific_analysis(
             "input_rows": len(rows), "figure_count": len(plot_manifest["figures"]),
             "hypothesis_candidate_count": summary.get("hypothesis_discovery", {}).get("candidate_count", 0),
             "hypothesis_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
-            "hypothesis_report": str(target / "HYPOTHESIS_DISCOVERY_REPORT.md"),
+            "hypothesis_signal_index": str(target / "HYPOTHESIS_DISCOVERY_REPORT.md"),
             "figure_annotation_status": annotation.get("status"),
             "figure_qc_status": annotation.get("qc_status", "BLOCKED"),
             "inference_status": inference.get("status"), "causal_status": causal.get("status"),
