@@ -162,7 +162,8 @@ def test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence
     signal_report = (output / "HYPOTHESIS_DISCOVERY_REPORT.md").read_text(encoding="utf-8")
     assert "not the scientific hypotheses report" in signal_report.lower()
     main_report = (output / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")
-    assert "Candidate scientific hypotheses" in main_report
+    assert "Machine-generated hypothesis signals" in main_report
+    assert "scientific synthesis still required" in main_report
     manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_artifact_ids"] == ["ART-SYNTHETIC-001"]
     assert manifest["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
