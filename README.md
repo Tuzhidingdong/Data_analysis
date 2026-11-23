@@ -58,6 +58,12 @@ XLSX and non-macro-reading XLSM are the only implemented workbook containers. Pr
 6. **Upgradeable by design.** Formats, readers, analysis operations and schemas are registered independently. Optional dependencies are loaded only when needed.
 7. **No silent scientific decisions.** Parse status, quality, analysis eligibility and scientific use are independent states.
 
+## Hypothesis discovery
+
+The condition-response pipeline provides a deterministic signal index and a separate mandatory scientific-synthesis stage. Small local signals (including one observation per compared level) are retained; complete condition profiles are preserved without exhaustively comparing every bundle pair. The Skill/LLM must then combine related signals into distinct hypothesis families, inspect counterevidence and direction reversals, generate falsifiable predictions and rank hypotheses by scientific value. The machine-generated signal index is not the completed scientific report. The interface consumes normalized observations and confirmed variable roles from any supported reader or modality-specific feature extractor; it is not an Excel-only workflow.
+
+See docs/hypothesis_discovery.md.
+
 ## Execution model
 
 | Layer | Primary implementation | Responsibility |

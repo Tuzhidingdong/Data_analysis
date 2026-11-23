@@ -25,7 +25,7 @@ from importlib.metadata import PackageNotFoundError, version as package_version
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DESIGN_TYPES = {
     "randomized_experiment", "blocked_experiment", "paired_design",
     "repeated_measures", "observational_study", "computational_study", "unknown",
@@ -253,6 +253,22 @@ def _validate_plan(plan: dict[str, Any], roles: dict[str, dict[str, Any]], heade
             raise ValueError("group_tests outcome must be a confirmed response variable")
         if spec.get("correction", "holm") not in {"holm"}:
             raise ValueError("initial group_tests supports Holm correction only")
+    preferences = plan.get("response_directions", {})
+    if not isinstance(preferences, dict):
+        raise ValueError("analysis_plan.response_directions must be an object")
+    for outcome, preference in preferences.items():
+        if outcome not in response:
+            raise ValueError(f"response_directions references undeclared response {outcome!r}")
+        if preference not in {"higher_is_better", "lower_is_better", "unknown"}:
+            raise ValueError(
+                f"response_directions[{outcome!r}] must be higher_is_better, lower_is_better or unknown"
+            )
+    options = plan.get("hypothesis_options", {})
+    if not isinstance(options, dict):
+        raise ValueError("analysis_plan.hypothesis_options must be an object")
+    maximum = options.get("max_candidates", 500)
+    if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1:
+        raise ValueError("hypothesis_options.max_candidates must be a positive integer")
 
 
 def _rows_with_numeric(rows: Sequence[dict[str, str]], variable: str) -> tuple[list[tuple[int, float, dict[str, str]]], int, int]:
@@ -611,6 +627,9 @@ def _explore(
     )
     figures.extend(sample_time_series.get("figures", []))
     image_paths.extend(sample_time_series.get("image_paths", []))
+    from .hypothesis_discovery import discover_hypotheses, write_hypothesis_outputs
+    hypothesis_discovery = discover_hypotheses(rows, roles, design, plan)
+    hypothesis_output_paths = write_hypothesis_outputs(hypothesis_discovery, output)
     annotation_manifest_path = output / "figures" / "plot_manifest.json"
     manifest = {
         "schema_version": "1.0.0", "annotation_contract_version": "1.0.0",
@@ -636,6 +655,8 @@ def _explore(
         "profiles": profiles, "group_summaries": group_summaries,
         "continuous_associations": correlations, "group_balance": balance,
         "sample_time_series": sample_time_series, "figures": figures,
+        "hypothesis_discovery": hypothesis_discovery,
+        "hypothesis_output_paths": hypothesis_output_paths,
         "figure_annotation": annotation,
         "interpretation_boundary": "Exploratory observations/associations only; no causal interpretation.",
     }
@@ -1360,7 +1381,44 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
                 ]
                 lines.append("| " + " | ".join("—" if value is None else str(value).replace("|", "\\|") for value in fields) + " |")
 
-    lines.extend(["", "## Generated figures", ""])
+    hypothesis_discovery = summary.get("hypothesis_discovery", {})
+    lines.extend([
+        "", "## Machine-generated hypothesis signals (scientific synthesis still required)", "",
+        f"Directional signal count: {hypothesis_discovery.get('candidate_count', 0)}; "
+        f"observed condition profiles: {hypothesis_discovery.get('condition_profile_count', 0)}.",
+        "This is a deterministic evidence index, not a completed scientific hypothesis synthesis. "
+        "The Skill/LLM must group related signals, develop competing explanations, inspect counterevidence "
+        "and write SCIENTIFIC_HYPOTHESES_REPORT.md before discovery is considered complete.",
+        "",
+        "| Signal ID | Type | Pattern | Evidence grade | n | Direction | Triage priority |",
+        "|---|---|---|---|---:|---|---:|",
+    ])
+    for candidate in hypothesis_discovery.get("candidates", [])[:20]:
+        n_label = (
+            f"{candidate.get('n_a_observations')} vs {candidate.get('n_b_observations')}"
+            if "n_a_observations" in candidate else str(candidate.get("n_observations"))
+        )
+        values = [
+            candidate.get("hypothesis_id"), candidate.get("candidate_type"),
+            candidate.get("hypothesis"), candidate.get("evidence_grade"),
+            n_label, candidate.get("observed_direction"),
+            candidate.get("triage_priority_score"),
+        ]
+        lines.append("| " + " | ".join(
+            "—" if value is None else str(value).replace("|", "\\|").replace("\n", " ")
+            for value in values
+        ) + " |")
+    lines.extend([
+        "",
+        "Only the 20 highest-priority signals are shown above. The full candidate list and exact "
+        "source-row/sample references are in hypothesis_candidates.csv and hypothesis_discovery.json; "
+        "condition profiles are in condition_profiles.csv. These files are evidence inputs for the "
+        "required LLM synthesis, not a substitute for its scientific report.",
+        "A response is called potentially favorable only when its preference is explicitly declared "
+        "in the Analysis Plan. Otherwise higher/lower means are descriptive only.",
+        "",
+        "## Generated figures", ""
+    ])
     for figure in summary.get("figures", []):
         lines.append(f"- {figure.get('figure_id')}: {figure.get('figure_type')} ({figure.get('status')}); {figure.get('image_path', 'no image')}.")
     lines.extend(["", "## Statistical inference", "", f"Status: {inference.get('status')}."])
@@ -1485,6 +1543,9 @@ def run_scientific_analysis(
             "schema_version": "1.0.0", "analysis_run_id": "PENDING",
             "operation_id": "scientific_analysis.condition_response",
             "status": exploratory.get("figures") and "COMPLETED" or "PARTIAL",
+            "hypothesis_discovery_status": exploratory.get("hypothesis_discovery", {}).get("status"),
+            "hypothesis_candidate_count": exploratory.get("hypothesis_discovery", {}).get("candidate_count", 0),
+            "hypothesis_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
             "input_sha256": source_hash, "study_design_sha256": design_hash,
             "analysis_plan_sha256": plan_hash,
             "exploratory_status": "COMPLETED" if exploratory.get("figures") else "DEPENDENCY_MISSING",
@@ -1503,6 +1564,11 @@ def run_scientific_analysis(
         })[:20]
         inference["analysis_run_id"] = run_id
         _write_json(inference_path, inference)
+        hypothesis_path = staging / "hypothesis_discovery.json"
+        if hypothesis_path.is_file():
+            hypothesis_payload = _json(hypothesis_path)
+            hypothesis_payload["analysis_run_id"] = run_id
+            _write_json(hypothesis_path, hypothesis_payload)
         # Persist the complete figure lineage after the deterministic run ID is known.
         manifest_path = staging / "figures" / "plot_manifest.json"
         plot_manifest["analysis_run_id"] = run_id
@@ -1538,6 +1604,13 @@ def run_scientific_analysis(
             statistics_reports=[inference_path],
             question=plan["research_question"],
         )
+        package["hypothesis_discovery"] = {
+            "status": summary.get("hypothesis_discovery", {}).get("status"),
+            "candidate_count": summary.get("hypothesis_discovery", {}).get("candidate_count", 0),
+            "json_path": "hypothesis_discovery.json",
+            "csv_path": "hypothesis_candidates.csv",
+            "report_path": "HYPOTHESIS_DISCOVERY_REPORT.md",
+        }
         evidence_path = staging / "evidence_package.json"
         _write_json(evidence_path, package)
         output_hashes = {}
@@ -1550,6 +1623,8 @@ def run_scientific_analysis(
             "input_dataset_ids": [design["dataset_id"]],
             "parameters": {"study_design_sha256": design_hash, "analysis_plan_sha256": plan_hash,
                            "input_table_sha256": source_hash, "delimiter": used_delimiter,
+                           "hypothesis_discovery_version": "1.0.0",
+                           "hypothesis_max_candidates": plan.get("hypothesis_options", {}).get("max_candidates", 500),
                            "figure_annotation_status": annotation.get("status"),
                            "figure_annotation_skill_version": annotation.get("skill_version")},
             "software": {
@@ -1574,6 +1649,9 @@ def run_scientific_analysis(
             "status": "COMPLETED" if annotation["qc_status"] == "PASS" else "COMPLETED_WITH_FIGURE_QC_BLOCK",
             "analysis_run_id": run_id, "output_dir": str(target),
             "input_rows": len(rows), "figure_count": len(plot_manifest["figures"]),
+            "hypothesis_candidate_count": summary.get("hypothesis_discovery", {}).get("candidate_count", 0),
+            "hypothesis_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
+            "hypothesis_signal_index": str(target / "HYPOTHESIS_DISCOVERY_REPORT.md"),
             "figure_annotation_status": annotation.get("status"),
             "figure_qc_status": annotation.get("qc_status", "BLOCKED"),
             "inference_status": inference.get("status"), "causal_status": causal.get("status"),
