@@ -1383,14 +1383,17 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
 
     hypothesis_discovery = summary.get("hypothesis_discovery", {})
     lines.extend([
-        "", "## Candidate scientific hypotheses", "",
-        f"Candidate count: {hypothesis_discovery.get('candidate_count', 0)}. "
-        "These are exploratory, source-linked hypotheses, not validated effects or significance tests.",
+        "", "## Machine-generated hypothesis signals (scientific synthesis still required)", "",
+        f"Directional signal count: {hypothesis_discovery.get('candidate_count', 0)}; "
+        f"observed condition profiles: {hypothesis_discovery.get('condition_profile_count', 0)}.",
+        "This is a deterministic evidence index, not a completed scientific hypothesis synthesis. "
+        "The Skill/LLM must group related signals, develop competing explanations, inspect counterevidence "
+        "and write SCIENTIFIC_HYPOTHESES_REPORT.md before discovery is considered complete.",
         "",
-        "| Hypothesis ID | Candidate | Evidence grade | Observations | Direction |",
-        "|---|---|---|---:|---|",
+        "| Signal ID | Type | Pattern | Evidence grade | n | Direction | Triage priority |",
+        "|---|---|---|---|---:|---|---:|",
     ])
-    for candidate in hypothesis_discovery.get("candidates", []):
+    for candidate in hypothesis_discovery.get("candidates", [])[:20]:
         n_label = (
             f"{candidate.get('n_a_observations')} vs {candidate.get('n_b_observations')}"
             if "n_a_observations" in candidate else str(candidate.get("n_observations"))
@@ -1398,6 +1401,7 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         values = [
             candidate.get("hypothesis_id"), candidate.get("hypothesis"),
             candidate.get("evidence_grade"), n_label, candidate.get("observed_direction"),
+            candidate.get("triage_priority_score"),
         ]
         lines.append("| " + " | ".join(
             "—" if value is None else str(value).replace("|", "\\|").replace("\n", " ")
@@ -1405,9 +1409,10 @@ def _report_markdown(summary: dict[str, Any], inference: dict[str, Any], models:
         ) + " |")
     lines.extend([
         "",
-        "The complete candidate list, exact source-row/sample references, alternative explanations, "
-        "supporting and refuting follow-up suggestions are in HYPOTHESIS_DISCOVERY_REPORT.md, "
-        "hypothesis_candidates.csv and hypothesis_discovery.json.",
+        "Only the 20 highest-priority signals are shown above. The full candidate list and exact "
+        "source-row/sample references are in hypothesis_candidates.csv and hypothesis_discovery.json; "
+        "condition profiles are in condition_profiles.csv. These files are evidence inputs for the "
+        "required LLM synthesis, not a substitute for its scientific report.",
         "A response is called potentially favorable only when its preference is explicitly declared "
         "in the Analysis Plan. Otherwise higher/lower means are descriptive only.",
         "",
@@ -1539,6 +1544,7 @@ def run_scientific_analysis(
             "status": exploratory.get("figures") and "COMPLETED" or "PARTIAL",
             "hypothesis_discovery_status": exploratory.get("hypothesis_discovery", {}).get("status"),
             "hypothesis_candidate_count": exploratory.get("hypothesis_discovery", {}).get("candidate_count", 0),
+            "hypothesis_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
             "input_sha256": source_hash, "study_design_sha256": design_hash,
             "analysis_plan_sha256": plan_hash,
             "exploratory_status": "COMPLETED" if exploratory.get("figures") else "DEPENDENCY_MISSING",
@@ -1643,6 +1649,7 @@ def run_scientific_analysis(
             "analysis_run_id": run_id, "output_dir": str(target),
             "input_rows": len(rows), "figure_count": len(plot_manifest["figures"]),
             "hypothesis_candidate_count": summary.get("hypothesis_discovery", {}).get("candidate_count", 0),
+            "hypothesis_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
             "hypothesis_report": str(target / "HYPOTHESIS_DISCOVERY_REPORT.md"),
             "figure_annotation_status": annotation.get("status"),
             "figure_qc_status": annotation.get("qc_status", "BLOCKED"),

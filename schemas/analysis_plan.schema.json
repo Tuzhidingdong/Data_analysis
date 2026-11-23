@@ -91,6 +91,31 @@
       },
       "additionalProperties": false
     },
+    "scientific_context": {
+      "type": "object",
+      "description": "Optional researcher/project context used for scientific synthesis. It is not inferred from file format or column names.",
+      "properties": {
+        "discipline": {"type": "string"},
+        "system_description": {"type": "string"},
+        "research_objective": {"type": "string"},
+        "known_principles": {"type": "array", "items": {"type": "string"}},
+        "open_questions": {"type": "array", "items": {"type": "string"}},
+        "variable_semantics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "meaning": {"type": "string"},
+              "unit": {"type": ["string", "null"]},
+              "status": {"enum": ["researcher_confirmed", "project_recorded", "model_proposed", "unknown"]},
+              "source": {"type": ["string", "null"]}
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "comparisons": {
       "type": "array",
       "items": {

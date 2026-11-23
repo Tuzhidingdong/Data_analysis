@@ -79,6 +79,9 @@
     "hypothesis_candidate_count": {
       "type": "integer",
       "minimum": 0
+    },
+    "hypothesis_synthesis_status": {
+      "enum": ["REQUIRES_SCIENTIFIC_REASONING", "COMPLETED", "PARTIAL", "BLOCKED"]
     }
   },
   "additionalProperties": true

@@ -60,7 +60,7 @@ XLSX and non-macro-reading XLSM are the only implemented workbook containers. Pr
 
 ## Hypothesis discovery
 
-The condition-response analysis pipeline includes a generic, evidence-linked Hypothesis Discovery stage. It deliberately retains small local signals (including one observation per compared level), generates categorical/continuous/context-specific/combined-condition candidates, links each candidate to its source rows and sample identifiers, highlights potential confounding and offers supporting/refuting follow-up observations. Candidate hypotheses are not significance tests or causal conclusions. A response is labelled potentially favorable only when its preferred direction is declared in the Analysis Plan. The operation consumes the normalized observations and confirmed variable roles produced by any supported reader or modality-specific feature extractor; it is not an Excel-only workflow.
+The condition-response pipeline provides a deterministic signal index and a separate mandatory scientific-synthesis stage. Small local signals (including one observation per compared level) are retained; complete condition profiles are preserved without exhaustively comparing every bundle pair. The Skill/LLM must then combine related signals into distinct hypothesis families, inspect counterevidence and direction reversals, generate falsifiable predictions and rank hypotheses by scientific value. The machine-generated signal index is not the completed scientific report. The interface consumes normalized observations and confirmed variable roles from any supported reader or modality-specific feature extractor; it is not an Excel-only workflow.
 
 See docs/hypothesis_discovery.md.
 

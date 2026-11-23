@@ -407,6 +407,7 @@ def discover_hypotheses(
     ))
     preferences = plan.get("response_directions", {})
     candidates: list[dict[str, Any]] = []
+    condition_profiles: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
 
     def add(candidate: dict[str, Any] | None) -> None:
@@ -475,8 +476,10 @@ def discover_hypotheses(
                 skipped.append({"outcome": outcome, "predictor": predictor,
                                 "reason": "fewer_than_two_nonconstant_numeric_pairs"})
 
-        # Compare complete categorical condition bundles, without attributing
-        # a bundle difference to any one component.
+        # Preserve each observed condition bundle as a profile. Do not compare
+        # every bundle with every other bundle: those contrasts usually change
+        # several factors at once and create a large, low-value candidate list.
+        # The scientific synthesis stage can select genuinely comparable profiles.
         bundle_factors = [
             name for name in plan.get("factors", [])
             if name in roles and roles[name].get("data_type") == "categorical"
@@ -492,16 +495,27 @@ def discover_hypotheses(
                 key = json.dumps(values, ensure_ascii=False, sort_keys=True)
                 bundles[key].append((index, response))
                 labels[key] = values
-            for key_a, key_b in itertools.combinations(sorted(bundles), 2):
-                label_a = " | ".join(f"{name}={labels[key_a][name]}" for name in bundle_factors)
-                label_b = " | ".join(f"{name}={labels[key_b][name]}" for name in bundle_factors)
-                add(_contrast_candidate(
-                    rows=rows, design=design, plan=plan, outcome=outcome,
-                    predictor="condition_bundle", level_a=label_a, level_b=label_b,
-                    group_a=bundles[key_a], group_b=bundles[key_b],
-                    candidate_type="condition_bundle_contrast",
-                    uncontrolled_factors=bundle_factors,
-                ))
+            for key in sorted(bundles):
+                group = bundles[key]
+                values = [item[1] for item in group]
+                indices = [item[0] for item in group]
+                condition_profiles.append({
+                    "profile_id": "CP-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:12].upper(),
+                    "outcome": outcome,
+                    "conditions": labels[key],
+                    **_summary(values),
+                    "source_rows": [
+                        {
+                            "source_row_number": index + 2,
+                            "sample_id": rows[index].get(design.get("sample_id", ""), "") or None,
+                            "sample_name": rows[index].get(design.get("sample_name", ""), "") or None,
+                            "outcome_value": value,
+                        }
+                        for index, value in group
+                    ],
+                    "experimental_unit_summary": _unit_count(indices, rows, design),
+                    "interpretation_boundary": "Observed condition profile only; no factor effect is isolated.",
+                })
 
     # Surface cross-context direction reversals on the corresponding main-effect
     # candidate instead of allowing an overall average to hide conditional patterns.
@@ -544,16 +558,41 @@ def discover_hypotheses(
     maximum = plan.get("hypothesis_options", {}).get("max_candidates", DEFAULT_MAX_CANDIDATES)
     if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1:
         raise ValueError("hypothesis_options.max_candidates must be a positive integer")
+    # Prioritize signals for scientific review, not as probabilities or
+    # inferential confidence. Directional consistency, local sample balance,
+    # minimum group size and recorded context control contribute transparently.
+    for item in candidates:
+        if "n_a_observations" in item:
+            support = abs(float(item.get("pairwise_support_a_higher") or 0.5) - 0.5) * 2
+            minimum_n = min(item["n_a_observations"], item["n_b_observations"])
+            sample_support = minimum_n / (minimum_n + 2)
+            balance = minimum_n / max(item["n_a_observations"], item["n_b_observations"])
+            context_count = len(item.get("context", {}))
+            uncontrolled_count = len(item.get("uncontrolled_factors", []))
+            context_control = context_count / max(1, context_count + uncontrolled_count)
+            score = 0.40 * support + 0.25 * sample_support + 0.15 * balance + 0.20 * context_control
+        else:
+            rho = item.get("spearman_rho")
+            sample_support = item["n_observations"] / (item["n_observations"] + 2)
+            score = (0.65 * abs(rho) + 0.35 * sample_support) if rho is not None else 0.25 * sample_support
+        item["triage_priority_score"] = round(float(score), 4)
+        item["triage_priority_label"] = (
+            "higher_review_priority" if score >= 0.72 else
+            "medium_review_priority" if score >= 0.48 else "exploratory_signal"
+        )
+        item["triage_score_interpretation"] = (
+            "Deterministic review ordering only; not a probability, p-value, effect confidence or scientific truth score."
+        )
     type_order = {
         "within_stratum_contrast": 0,
         "categorical_contrast": 1,
         "continuous_association": 2,
-        "condition_bundle_contrast": 3,
     }
     candidates.sort(key=lambda item: (
+        -item["triage_priority_score"],
         type_order.get(item["candidate_type"], 9),
         item["outcome"], item["predictor"],
-        item.get("context", {}).get(next(iter(item.get("context", {})), ""), ""),
+        json.dumps(item.get("context", {}), ensure_ascii=False, sort_keys=True),
         str(item.get("level_a", "")), str(item.get("level_b", "")),
     ))
     omitted_count = max(0, len(candidates) - maximum)
@@ -563,6 +602,7 @@ def discover_hypotheses(
         "schema_version": "1.0.0",
         "operation_id": "scientific_analysis.hypothesis_discovery",
         "status": "COMPLETED" if selected else "NO_CANDIDATES",
+        "scientific_synthesis_status": "REQUIRES_SCIENTIFIC_REASONING",
         "dataset_id": design.get("dataset_id"),
         "source_artifact_ids": list(design.get("source_artifact_ids", [])),
         "source_sha256": design.get("source_sha256"),
@@ -571,6 +611,8 @@ def discover_hypotheses(
         "generated_candidate_count_before_cap": len(candidates),
         "omitted_candidate_count_due_to_cap": omitted_count,
         "candidate_type_counts": type_counts,
+        "condition_profile_count": len(condition_profiles),
+        "condition_profiles": condition_profiles,
         "response_directions": {name: preferences.get(name, "unknown") for name in outcomes},
         "candidates": selected,
         "skipped": skipped,
@@ -591,15 +633,27 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
     json_path = root / "hypothesis_discovery.json"
     csv_path = root / "hypothesis_candidates.csv"
     report_path = root / "HYPOTHESIS_DISCOVERY_REPORT.md"
+    profile_csv_path = root / "condition_profiles.csv"
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                          encoding="utf-8")
+    profile_columns = ["profile_id", "outcome", "conditions", "n_observations", "mean",
+                       "median", "minimum", "maximum", "sample_sd", "source_rows"]
+    with profile_csv_path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=profile_columns)
+        writer.writeheader()
+        for profile in payload.get("condition_profiles", []):
+            writer.writerow({
+                **profile,
+                "conditions": json.dumps(profile.get("conditions", {}), ensure_ascii=False),
+                "source_rows": json.dumps(profile.get("source_rows", []), ensure_ascii=False),
+            })
     columns = [
         "hypothesis_id", "status", "candidate_type", "hypothesis", "outcome", "predictor",
         "level_a", "level_b", "context", "uncontrolled_factors", "observed_direction",
         "potentially_favorable_level", "response_preference", "evidence_grade",
         "n_a_observations", "n_b_observations", "n_observations", "mean_difference_a_minus_b",
         "median_difference_a_minus_b", "pairwise_support_a_higher", "spearman_rho",
-        "two_point_slope", "evidence",
+        "two_point_slope", "triage_priority_score", "triage_priority_label", "evidence",
     ]
     with csv_path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
@@ -615,10 +669,17 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
         "# Hypothesis discovery report", "",
         f"- Dataset: {payload.get('dataset_id')}",
         f"- Input observations: {payload.get('input_observation_count')}",
-        f"- Candidate hypotheses: {payload.get('candidate_count')}",
-        f"- Candidates omitted by configured cap: {payload.get('omitted_candidate_count_due_to_cap')}",
-        "", "## How to read these candidates", "",
-        "These are evidence-linked, exploratory hypotheses. Small local contrasts are retained, "
+        f"- Raw directional signals: {payload.get('candidate_count')}",
+        f"- Condition profiles: {payload.get('condition_profile_count')}",
+        f"- Signals omitted by configured cap: {payload.get('omitted_candidate_count_due_to_cap')}",
+        "", "## Important: this is not the scientific hypotheses report", "",
+        "This file is a deterministic signal index for downstream scientific reasoning. "
+        "It deliberately does not claim to be a finished hypothesis synthesis. "
+        "The Scientific Data Analysis Skill must inspect the evidence, combine related signals, "
+        "generate and challenge distinct scientific explanations, rank useful hypotheses and "
+        "write a separate SCIENTIFIC_HYPOTHESES_REPORT.md. Do not deliver this raw inventory alone.",
+        "", "## How to read these signals", "",
+        "These are evidence-linked, exploratory pattern signals. Small local contrasts are retained, "
         "including one-observation-versus-one-observation comparisons. They are not filtered by "
         "p-value or minimum sample-size thresholds. A small n lowers the evidence grade; it does "
         "not make a pattern irrelevant.", "",
@@ -628,11 +689,11 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
         "Observation counts are not independent replicate counts. Main effects may be confounded; "
         "inspect each candidate's uncontrolled factors and context. Combined condition hypotheses "
         "refer to the full bundle, not an isolated factor.", "",
-        "## Candidate hypotheses", "",
-        "| ID | Type | Hypothesis | Evidence grade | n | Direction |",
-        "|---|---|---|---|---:|---|",
+        "## Directional pattern signals", "",
+        "| ID | Type | Signal | Evidence grade | n | Direction | Triage score |",
+        "|---|---|---|---|---:|---|---:|",
     ]
-    for item in payload.get("candidates", []):
+    for item in payload.get("candidates", [])[:30]:
         n_label = (
             f"{item.get('n_a_observations')} vs {item.get('n_b_observations')}"
             if "n_a_observations" in item else str(item.get("n_observations"))
@@ -640,6 +701,7 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
         fields = [
             item.get("hypothesis_id"), item.get("candidate_type"), item.get("hypothesis"),
             item.get("evidence_grade"), n_label, item.get("observed_direction"),
+            item.get("triage_priority_score"),
         ]
         lines.append("| " + " | ".join(
             "—" if value is None else str(value).replace("|", "\\|").replace("\n", " ")
@@ -647,8 +709,12 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
         ) + " |")
     if not payload.get("candidates"):
         lines.append("| — | — | No candidate could be generated from the declared variables and available observations. | — | — | — |")
-    lines.extend(["", "## Evidence and follow-up", ""])
-    for item in payload.get("candidates", []):
+    if len(payload.get("candidates", [])) > 30:
+        lines.append(f"Only the 30 highest-triage signals are shown here; all {len(payload.get('candidates', []))} are retained in JSON/CSV for synthesis and audit.")
+    lines.extend(["", "## Condition profile index", "",
+                  f"All {payload.get('condition_profile_count', 0)} observed condition profiles are preserved in condition_profiles.csv and hypothesis_discovery.json.",
+                  "", "## Evidence details for highest-priority signals", ""])
+    for item in payload.get("candidates", [])[:20]:
         lines.extend([
             f"### {item.get('hypothesis_id')}", "",
             item.get("hypothesis", ""), "",
@@ -699,5 +765,6 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
     return {
         "json": json_path.name,
         "csv": csv_path.name,
+        "condition_profiles": profile_csv_path.name,
         "report": report_path.name,
     }

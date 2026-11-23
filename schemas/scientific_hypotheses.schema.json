@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/scientific_hypotheses.schema.json",
+  "title": "Evidence-linked scientific hypothesis synthesis",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "synthesis_status",
+    "dataset_id",
+    "hypotheses",
+    "global_limitations"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "synthesis_status": {
+      "enum": ["completed_needs_researcher_review", "partial", "blocked"]
+    },
+    "dataset_id": {"type": "string", "minLength": 1},
+    "analysis_run_id": {"type": ["string", "null"]},
+    "scientific_context": {
+      "type": "object",
+      "properties": {
+        "researcher_confirmed": {"type": "array", "items": {"type": "string"}},
+        "project_recorded": {"type": "array", "items": {"type": "string"}},
+        "domain_knowledge": {"type": "array", "items": {"type": "string"}},
+        "model_inferences": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": true
+    },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "hypothesis_id", "status", "title", "statement", "hypothesis_type",
+          "scope", "priority", "evidence_grade", "supporting_evidence",
+          "counterevidence", "competing_explanations", "predictions",
+          "validation_plan", "support_criteria", "refutation_criteria"
+        ],
+        "properties": {
+          "hypothesis_id": {"type": "string", "minLength": 1},
+          "status": {"const": "candidate_unreviewed"},
+          "title": {"type": "string", "minLength": 1},
+          "statement": {"type": "string", "minLength": 1},
+          "hypothesis_type": {
+            "enum": [
+              "empirical", "mechanistic", "conditional_interaction",
+              "dose_response", "measurement_artifact", "design_batch",
+              "cross_modal", "other"
+            ]
+          },
+          "scope": {"type": "string"},
+          "conditions": {"type": "object"},
+          "priority": {
+            "type": "object",
+            "required": ["rank", "rationale"],
+            "properties": {
+              "rank": {"type": "integer", "minimum": 1},
+              "rationale": {"type": "string", "minLength": 1},
+              "explanatory_reach": {"type": "string"},
+              "evidence_coherence": {"type": "string"},
+              "alternative_discrimination": {"type": "string"},
+              "testability": {"type": "string"},
+              "novelty": {"type": "string"}
+            },
+            "additionalProperties": true
+          },
+          "evidence_grade": {
+            "enum": [
+              "single_observation_signal",
+              "small_sample_pattern",
+              "repeated_directional_pattern",
+              "cross_context_consistent",
+              "independently_replicated",
+              "mixed_or_conflicted",
+              "insufficient"
+            ]
+          },
+          "supporting_evidence": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/evidence"}
+          },
+          "counterevidence": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/evidence"}
+          },
+          "competing_explanations": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "predictions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["under_hypothesis", "under_alternative"],
+              "properties": {
+                "under_hypothesis": {"type": "string"},
+                "under_alternative": {"type": "string"},
+                "discriminating_observation": {"type": "string"}
+              },
+              "additionalProperties": true
+            }
+          },
+          "validation_plan": {"type": "array", "items": {"type": "string"}},
+          "support_criteria": {"type": "array", "items": {"type": "string"}},
+          "refutation_criteria": {"type": "array", "items": {"type": "string"}},
+          "confounding_and_limitations": {"type": "array", "items": {"type": "string"}},
+          "related_signal_ids": {"type": "array", "items": {"type": "string"}},
+          "notes": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "global_limitations": {"type": "array", "items": {"type": "string"}},
+    "next_experiment_priorities": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "required": ["description", "source_locator"],
+      "properties": {
+        "description": {"type": "string", "minLength": 1},
+        "source_locator": {"type": "string", "minLength": 1},
+        "sample_id": {"type": ["string", "null"]},
+        "sample_name": {"type": ["string", "null"]},
+        "observation_id": {"type": ["string", "null"]},
+        "outcome_values": {"type": "object"},
+        "conditions": {"type": "object"},
+        "direction": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

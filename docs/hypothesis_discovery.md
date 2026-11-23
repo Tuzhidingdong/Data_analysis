@@ -1,87 +1,129 @@
-# Hypothesis Discovery
+# Hypothesis Discovery and Scientific Synthesis
 
 ## Purpose
 
-Hypothesis Discovery extends descriptive analysis from reporting what differs to proposing what may be worth testing next. It intentionally accepts local and incomplete evidence. A contrast with one observation on each side can be retained as a candidate signal; a large complete dataset is not a prerequisite for generating a question.
+Hypothesis Discovery is not a bulk pairwise comparison report generator. It is a staged scientific reasoning workflow that uses deterministic analysis to locate evidence and uses scientific synthesis to create, challenge and prioritize genuinely testable explanations.
 
-This operation is exploratory. It does not replace study design, statistical inference, causal identification or researcher judgment.
+A small local contrast—including one observation at each level—can start a hypothesis. It is retained as a low-evidence lead, not discarded by a minimum-n threshold. However, a pairwise difference is not yet a useful scientific hypothesis. Many related contrasts should usually be combined into a smaller number of explanatory hypothesis families.
 
-## Input contract and modality independence
+## Reader- and modality-independent input
 
-The operation consumes normalized observation records, a researcher-confirmed Study Design and Analysis Plan, and modality-specific numerical features or outcomes already produced by validated readers/analysis operations. It is not tied to Excel, CSV or any particular acquisition format. A spectral reader may expose peak position/area features, an image operation may expose calibrated measurements, a simulation reader may expose structural/trajectory observables, and a tabular adapter may expose measured variables. All feed the same role-aware hypothesis interface once units, identity and provenance are explicit.
+The method consumes:
+- normalized observation/feature records produced by any validated reader or specialist operation;
+- researcher-confirmed variable roles and units;
+- sample, experimental-unit, replicate, time, batch/run and condition relationships when available;
+- the confirmed Study Design and Analysis Plan;
+- scientific context, system description and variable semantics when supplied by the researcher or recorded in the project;
+- deterministic statistics, pattern signals, condition profiles and exact source locators.
 
-Only variables declared in the confirmed plan are explored:
-- response variables;
-- categorical factors and exposures;
-- continuous factors and covariates;
-- declared time variables (with cross-sectional interpretation kept distinct from within-sample change);
-- declared categorical context/block variables for stratification.
+The original file format is irrelevant after a trustworthy, traceable feature/observation representation exists. Excel, CSV, spectra, images, electrochemical curves, computational chemistry, molecular dynamics and machine-learning outputs can all feed the same reasoning workflow.
 
-No variable meaning is inferred from column names or numeric ranges.
+## Stage 1 — deterministic signal index
 
-## Candidate families
+The executable operation should:
+- preserve local categorical contrasts, including 1-vs-1 signals;
+- screen declared continuous predictors, using two-point direction only when n=2 and rank association only when the number of valid points permits it;
+- compute within-context contrasts and surface reversals;
+- retain full condition profiles as profiles rather than exhaustively comparing every possible bundle with every other bundle;
+- link each signal to source rows/observation IDs and available sample/unit IDs;
+- distinguish observation n from independent-unit n;
+- report missing values, units, unknown semantics and confounders.
 
-1. **Categorical contrasts** compare all observed levels of each declared categorical factor/exposure.
-2. **Continuous directional patterns** examine declared continuous predictors against outcomes. Exactly two valid observations produce a two-point directional signal, not a correlation coefficient. Three or more observations can produce a descriptive Spearman rank association.
-3. **Within-context contrasts** compare factor levels within a declared context level. Any remaining uncontrolled factors are listed.
-4. **Condition-bundle contrasts** compare observed combinations of declared categorical factors. They describe the complete bundle and do not isolate the contribution of any single factor.
+The code-generated candidate index is a navigation and evidence retrieval aid, **not the scientific hypothesis deliverable**. A deterministic triage score only orders review; it is not a probability, p-value or truth score. Multi-factor profiles that differ in several dimensions should not be described as a single-factor effect.
 
-Local signals are retained even when one group contains one observation. A small group receives a lower evidence grade; it is not silently removed. Candidate volume can be capped with hypothesis_options.max_candidates, and the generated/omitted totals are reported.
+## Stage 2 — scientific context reconstruction
 
-## Evidence and interpretation
+Before proposing mechanisms, inspect only the active project and the researcher-supplied context for:
+- system/material/organism/model/process being studied;
+- what each response and predictor physically or computationally means;
+- units, ranges, valid operating regimes and known measurement limits;
+- experimental or computational sequence, preparation, environment, instrument and batch/run differences;
+- researcher-stated objectives, established findings and open questions.
 
-Every candidate contains:
-- stable candidate ID and unreviewed status;
-- a plain-language hypothesis statement;
-- predictor, response, levels and context;
-- observation counts for each side;
-- mean/median contrasts, observed ranges and pairwise direction counts where applicable;
-- evidence grade;
-- exact normalized-table row numbers plus sample ID/name fields when declared;
-- unique experimental-unit count when an ID is available, separately from any confirmed independence declaration;
-- uncontrolled factors, alternative explanations, supporting follow-up and what could weaken the claim.
+Keep three categories distinct:
+1. researcher-confirmed facts and semantics;
+2. generally established domain knowledge used to interpret those facts;
+3. new model-generated hypotheses.
 
-A single observation per level can support a provisional statement such as "in the two observed records, level A coincided with a higher outcome than level B". It cannot establish a stable population relationship, statistical significance, reproducibility or causality.
+Do not invent missing sample history, variable meaning, unit, intervention, protocol or mechanism. When context is insufficient, still formulate empirical hypotheses, but explicitly say what mechanistic interpretation remains unresolved.
 
-The Analysis Plan may declare response_directions for each response:
-- higher_is_better;
-- lower_is_better;
-- unknown.
+## Stage 3 — generate distinct hypothesis families
 
-Without an explicit preference, the operation only says higher or lower outcome. It does not assume that higher pH, greater capacity, lower impedance, higher model accuracy or any other direction is universally desirable.
+Explore more than main-effect differences. Use the lenses that are applicable to the actual variables and modality:
 
-## Counterevidence, confounding and conditionality
+1. **Main directional relationships:** what changes with an exposure, factor or feature?
+2. **Conditional relationships:** does the direction or magnitude depend on another recorded condition?
+3. **Interaction/synergy/antagonism:** do combined conditions appear different from what their separate patterns suggest? Describe the observed combination first; do not claim a formal interaction unless a justified model/design is available.
+4. **Dose-response and gradients:** is there a trend, threshold, plateau, saturation, optimum or U-shaped response?
+5. **Competing pathways and trade-offs:** do two measured outputs move in opposite directions, or do different conditions appear to favor different outcomes?
+6. **Time, order and history:** only when the design supports a valid temporal comparison; cross-sectional ordering must not be mistaken for within-sample dynamics.
+7. **Batch, date, preparation and measurement effects:** could an apparent scientific effect arise from run structure, sample selection, instrument/calibration or protocol drift?
+8. **Outliers and subpopulations:** are unusual samples informative about a hidden subgroup, transition, regime or failure mode?
+9. **Cross-modal or cross-feature relationships:** do independent measurement families or derived features tell a consistent story?
+10. **Physical/domain constraints:** do conservation laws, charge/mass balance, thermodynamic/kinetic limits, geometry, known model constraints or established domain knowledge suggest a testable explanation?
 
-Main-effect comparisons disclose other recorded categorical factors that were not controlled. Context-stratified candidates are generated where possible so a direction reversal can be noticed instead of hidden in an overall mean. A factor may show different directions in different contexts; this is a potential context-dependent pattern, not automatically an inconsistency.
+Do not force lenses that the data cannot support. It is acceptable to generate many distinct hypotheses, but not to generate many restatements of the same pairwise difference. Deduplicate into families by their underlying explanation and predictions, not just identical wording.
 
-A bundle contrast should never be rewritten as an isolated single-factor mechanism. Observational patterns may also reflect unrecorded variables, measurement differences, sample history or selection effects.
+## Stage 4 — adversarial evidence review
 
-## Candidate lifecycle
+For every candidate family, complete all of the following:
 
-The initial engine emits candidate_unreviewed only. A later researcher/agent review workflow may separately record:
-- supported_by_current_observations;
-- requires_more_data;
-- contradicted_by_observations;
-- accepted_for_experimental_validation;
-- rejected.
+- **Observation:** what is directly present in the data?
+- **Hypothesis:** what relationship or process could explain it?
+- **Evidence:** which exact observations, samples, source locators and comparisons support it?
+- **Counterevidence:** which observations weaken, reverse or fail to follow the pattern?
+- **Scope:** under which recorded contexts does it appear, and where does it fail?
+- **Confounding:** what else changes at the same time?
+- **Alternative explanation:** what competing scientific, measurement or design explanation could create the same pattern?
+- **Prediction:** what would the hypothesis predict for a not-yet-observed condition or measurement?
+- **Falsification:** what observation would clearly weaken or reject it?
 
-The engine must not promote candidates automatically. Candidate status, evidence grade and inferential result are distinct fields.
+A hypothesis that is merely compatible with the data is not automatically supported. Positive evidence, negative evidence and unresolved explanations must be shown separately. Never hide a direction reversal by averaging across contexts.
 
-## Outputs
+## Stage 5 — rank scientific value, not p-values
 
-The scientific analysis run writes:
-- hypothesis_discovery.json: complete machine-readable candidates and source-linked evidence;
-- hypothesis_candidates.csv: searchable flattened candidate index;
-- HYPOTHESIS_DISCOVERY_REPORT.md: readable candidate list, evidence grades, context, caveats and follow-up directions;
-- a hypothesis section in the main scientific analysis report and an Evidence Package pointer.
+Prioritize hypotheses using a transparent qualitative assessment of:
+- explanatory reach (does one idea organize several otherwise disconnected observations?);
+- evidence coherence and consistency;
+- support across contexts or independent units, where such units are actually known;
+- ability to distinguish competing explanations;
+- novelty relative to the confirmed project context and established domain knowledge;
+- feasibility and information value of the next experiment/analysis.
 
-The Analysis Run hashes the output files. Candidate generation is deterministic for the same input, confirmed design, plan and operation version.
+Keep evidence grade separate from scientific priority. A low-n but highly discriminating signal may deserve a validation experiment, while a large but confounded group difference may have low explanatory value. Do not use statistical significance as the gate for exploratory hypotheses, and do not turn priority into a probability.
 
-## Non-goals
+## Hypothesis card contract
 
-- No automatic significance testing for each exploratory contrast.
-- No automatic causal claims, mechanistic explanations or scientific acceptance.
-- No imputation of missing measurements or inference of variable semantics.
-- No assumed desirability direction.
-- No automatic removal of outliers or low-n groups.
-- No writing task-specific samples, measurements or conclusions into the reusable Skill.
+Each meaningful hypothesis card must contain:
+
+- concise, falsifiable title and statement;
+- type: empirical, mechanistic, conditional/interaction, dose-response, measurement-artifact, or design/batch;
+- scope and conditions;
+- status: candidate_unreviewed until reviewed;
+- evidence grade and a separate scientific-priority rationale;
+- exact support (sample/observation ID, display name if available, condition, outcome/features, source locator);
+- exact counterevidence and context reversals;
+- competing explanations;
+- predicted observations under this hypothesis versus alternatives;
+- minimum discriminating validation experiment or additional data;
+- explicit support and refutation criteria.
+
+Do not call an outcome direction beneficial unless the plan explicitly declares the preferred direction. Separate descriptive statements (e.g. higher/lower) from desirability.
+
+## Required deliverables
+
+The main user-facing output is:
+- \`SCIENTIFIC_HYPOTHESES_REPORT.md\` (plus HTML when available): narrative synthesis, prioritized hypothesis cards, counterevidence and validation plan.
+- \`scientific_hypotheses.json\`: structured hypothesis families and exact provenance.
+- Existing \`hypothesis_discovery.json\`, \`hypothesis_candidates.csv\` and \`condition_profiles.csv\`: supporting signal/evidence index, not the main report.
+
+The report should read like a scientist's reasoning notebook rather than a statistical export. Put a short synthesis and top hypotheses first; retain raw signals and full sample tables in appendices. If scientific LLM synthesis has not been performed, clearly mark \`SCIENTIFIC_SYNTHESIS_REQUIRED\` and never present the signal index alone as completed discovery.
+
+## Safety and generality
+
+- Never fabricate results, scientific context, variable semantics or sample identities.
+- Never present observational associations as causal effects.
+- Never let small-n signals masquerade as replication or significance.
+- Keep hypotheses provisional until a researcher reviews them.
+- General Skill/docs/source/tests must not contain task-specific samples, IDs, measured values, condition names or findings. Task-specific hypotheses belong only in the task's project-contained output directory.
+- This process is independent of the source file format and can consume outputs from any validated reader or modality-specific feature extractor.

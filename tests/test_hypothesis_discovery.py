@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 from data_analysis.hypothesis_discovery import discover_hypotheses, write_hypothesis_outputs
 
 
@@ -107,14 +109,28 @@ def test_context_stratification_can_expose_direction_reversal():
     assert "context-dependent" in main_effect["hypothesis_scope_warning"]
 
 
-def test_complete_condition_bundle_candidates_are_labelled_as_bundles():
+def test_condition_bundles_are_profiles_not_exhaustive_pairwise_hypotheses():
     rows, roles, design, plan = _inputs()
     result = discover_hypotheses(rows, roles, design, plan)
-    bundles = [item for item in result["candidates"]
-               if item["candidate_type"] == "condition_bundle_contrast"]
-    assert bundles
-    assert all(item["predictor"] == "condition_bundle" for item in bundles)
-    assert all("individual factors is not isolated" in item["hypothesis"] for item in bundles)
+    assert result["condition_profile_count"] == 4
+    assert len(result["condition_profiles"]) == 4
+    assert all(item["interpretation_boundary"].endswith("no factor effect is isolated.")
+               for item in result["condition_profiles"])
+    assert not any(item["candidate_type"] == "condition_bundle_contrast"
+                   for item in result["candidates"])
+    assert result["condition_profiles"][0]["source_rows"][0]["source_row_number"] >= 2
+
+
+def test_candidates_have_review_priority_not_probability():
+    rows, roles, design, plan = _inputs()
+    result = discover_hypotheses(rows, roles, design, plan)
+    assert result["candidates"]
+    assert all(0 <= item["triage_priority_score"] <= 1 for item in result["candidates"])
+    assert all("not a probability" in item["triage_score_interpretation"]
+               for item in result["candidates"])
+    assert result["candidates"] == sorted(
+        result["candidates"], key=lambda item: -item["triage_priority_score"]
+    )
 
 
 def test_candidate_cap_is_applied_and_reported():
@@ -131,6 +147,51 @@ def test_machine_and_human_outputs_are_written(tmp_path: Path):
     assert (tmp_path / paths["json"]).is_file()
     assert (tmp_path / paths["csv"]).is_file()
     assert (tmp_path / paths["report"]).is_file()
+    assert (tmp_path / paths["condition_profiles"]).is_file()
     loaded = json.loads((tmp_path / paths["json"]).read_text(encoding="utf-8"))
     assert loaded["candidate_count"] == result["candidate_count"]
-    assert "Global limitations" in (tmp_path / paths["report"]).read_text(encoding="utf-8")
+    report = (tmp_path / paths["report"]).read_text(encoding="utf-8")
+    assert "not the scientific hypotheses report" in report
+    assert "Global limitations" in report
+
+
+
+def test_scientific_hypotheses_output_schema_is_valid_and_requires_traceable_reasoning():
+    root = Path(__file__).parents[1]
+    schema = json.loads((root / "schemas" / "scientific_hypotheses.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    payload = {
+        "schema_version": "1.0.0",
+        "synthesis_status": "completed_needs_researcher_review",
+        "dataset_id": "SYNTHETIC-DATASET",
+        "hypotheses": [{
+            "hypothesis_id": "HYP-SYNTHETIC-001",
+            "status": "candidate_unreviewed",
+            "title": "A synthetic testable relation",
+            "statement": "The declared predictor may be associated with the response under the stated context.",
+            "hypothesis_type": "empirical",
+            "scope": "Synthetic fixture only",
+            "priority": {"rank": 1, "rationale": "Synthetic test case"},
+            "evidence_grade": "single_observation_signal",
+            "supporting_evidence": [{
+                "description": "One synthetic observation",
+                "source_locator": "row:2",
+                "sample_id": "SYN-1",
+                "sample_name": "Synthetic 1",
+                "outcome_values": {"response": 1},
+                "conditions": {"factor": "A"}
+            }],
+            "counterevidence": [],
+            "competing_explanations": ["Synthetic measurement noise"],
+            "predictions": [{
+                "under_hypothesis": "The direction repeats in a matched condition",
+                "under_alternative": "The direction does not repeat",
+                "discriminating_observation": "One matched follow-up sample"
+            }],
+            "validation_plan": ["Collect a matched follow-up observation"],
+            "support_criteria": ["The direction repeats"],
+            "refutation_criteria": ["The direction reverses"]
+        }],
+        "global_limitations": ["Synthetic fixture"]
+    }
+    Draft202012Validator(schema).validate(payload)
