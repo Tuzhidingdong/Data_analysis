@@ -636,8 +636,11 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
     profile_csv_path = root / "condition_profiles.csv"
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                          encoding="utf-8")
-    profile_columns = ["profile_id", "outcome", "conditions", "n_observations", "mean",
-                       "median", "minimum", "maximum", "sample_sd", "source_rows"]
+    profile_columns = [
+        "profile_id", "outcome", "conditions", "n_observations", "mean",
+        "median", "minimum", "maximum", "sample_sd", "source_rows",
+        "experimental_unit_summary", "interpretation_boundary",
+    ]
     with profile_csv_path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=profile_columns)
         writer.writeheader()
@@ -646,6 +649,10 @@ def write_hypothesis_outputs(payload: Mapping[str, Any], output_dir: str | Path)
                 **profile,
                 "conditions": json.dumps(profile.get("conditions", {}), ensure_ascii=False),
                 "source_rows": json.dumps(profile.get("source_rows", []), ensure_ascii=False),
+                "experimental_unit_summary": json.dumps(
+                    profile.get("experimental_unit_summary", {}), ensure_ascii=False
+                ),
+                "interpretation_boundary": profile.get("interpretation_boundary", ""),
             })
     columns = [
         "hypothesis_id", "status", "candidate_type", "hypothesis", "outcome", "predictor",
