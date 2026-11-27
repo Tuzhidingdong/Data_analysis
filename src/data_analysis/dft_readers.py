@@ -228,8 +228,8 @@ def read_dft_file(
     source = Path(path).expanduser().resolve()
     if not source.is_file():
         return {
-            "schema_version": "1.0.0", "status": "unsupported_format", "source_path": str(source),
-            "error": f"input file does not exist: {source}", "data": None, "warnings": [],
+            "schema_version": "1.0.0", "status": "source_unavailable", "source_path": str(source),
+            "error": f"input file does not exist or is not a regular file: {source}", "data": None, "warnings": [],
         }
     if max_records < 1 or timeout_seconds < 1:
         raise ValueError("max_records and timeout_seconds must be positive")

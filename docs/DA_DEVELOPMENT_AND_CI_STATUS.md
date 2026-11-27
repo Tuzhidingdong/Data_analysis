@@ -85,7 +85,7 @@ This run is not a pytest failure report: no step-level evidence is available to 
 
 The original public `create_dft_analysis_run()` and `package_normalized_dft_result()` signatures and payload fields remain unchanged. The current branch adds an opt-in registry-backed entry point:
 
-- `src/data_analysis/dft_readers.py`: `list_dft_readers()` reports registered reader state and local availability; `read_dft_file()` dispatches content-identified formats and returns `parsed`, `validated` (syntax check without a returned tree), `reader_unavailable`, `unsupported_format` or `parse_failed`.
+- `src/data_analysis/dft_readers.py`: `list_dft_readers()` reports registered reader state and local availability; `read_dft_file()` dispatches content-identified formats and returns `parsed`, `validated` (syntax check without a returned tree), `reader_unavailable`, `unsupported_format`, `parse_failed` or `source_unavailable` (missing/non-file input).
 - `src/data_analysis/dft_operations.py`: `list_dft_operations()`, `get_dft_operation()`, `run_dft_operation()` and `dft_capabilities()` are backed by `registries/operations.json`.
 - `src/data_analysis/dft_cli.py` adds the `da-dft` command:
   - `da-dft readers [--format cp2k_input]`

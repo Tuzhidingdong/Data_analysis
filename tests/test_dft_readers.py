@@ -56,6 +56,12 @@ def test_force_table_malformed_record_is_parse_failed(tmp_path: Path):
     assert "invalid force record" in result["error"]
 
 
+def test_missing_source_is_not_reported_as_unsupported_format(tmp_path: Path):
+    result = read_dft_file(tmp_path / "missing.inp")
+    assert result["status"] == "source_unavailable"
+    assert "does not exist" in result["error"]
+
+
 def test_unknown_content_is_unsupported_not_guessed(tmp_path: Path):
     source = _write(tmp_path / "mystery.out", "this is an unrelated report\nENERGY is mentioned only in prose")
     result = read_dft_file(source)
