@@ -50,3 +50,19 @@ The user-requested `workflow_dispatch` on the current `main` baseline was not tr
 - No production DFT/HPC job or Slurm task was run.
 - BeiLong_HPC and UCAS_hpc were not modified.
 - Draft PR #11 remains open and unmerged.
+
+
+## Latest Runner evidence after the initial status note
+
+The status-note commit placed the branch at `ab9fbc7d960fb4f5c79ea0d1d10814dc6241c485` and triggered PR run:
+https://github.com/Tuzhidingdong/Data_analysis/actions/runs/45924781801
+
+- PR run head: `ab9fbc7d960fb4f5c79ea0d1d10814dc6241c485`
+- Attempt 1: Job ID `140263468845`, conclusion `failure`, empty steps.
+- Attempt 2 (one GitHub Actions API rerun): Job ID `140264367231`, conclusion `failure`, empty steps.
+- The Job Steps API returned an empty list for both attempts.
+- The Job Logs API returned HTTP 404 `BlobNotFound` for both attempts.
+
+No pytest or compileall result can be inferred from these runs; the test commands have not been evidenced as started. The failure is retained as a Runner/log-archive diagnostic limitation and is not attributed to the DFT code.
+
+No `workflow_dispatch` request was sent to `main`: the available connector exposes GET/run/job inspection and rerun actions, but no workflow-dispatch trigger operation. No main-branch workaround was used.
