@@ -70,7 +70,7 @@ def main() -> int:
             pdos_step_hartree=args.pdos_step_hartree,
         )
         _emit(result, args.output)
-        return 0 if result.get("status") == "parsed" else 2
+        return 0 if result.get("status") in {"parsed", "validated"} else 2
     except (OSError, ValueError, RuntimeError) as exc:
         _emit({"status": "failed", "error": f"{type(exc).__name__}: {exc}"})
         return 2

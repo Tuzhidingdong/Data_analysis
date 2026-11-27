@@ -111,7 +111,7 @@ def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
     monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2klint" if name == "cp2klint" else None)
     monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
     result = read_dft_file(source)
-    assert result["status"] == "parsed"
+    assert result["status"] == "validated"
     assert result["reader_id"] == "cp2k-input-tools"
     assert result["data"]["syntax_valid"] is True
     assert captured["kwargs"]["shell"] is False
@@ -131,6 +131,24 @@ def test_cp2k_output_reader_returns_parse_failed_when_no_blocks_are_recognized(m
     assert result["status"] == "parse_failed"
     assert result["reader_id"] == "cp2k-output-tools"
     assert "no recognized output blocks" in result["error"]
+
+
+def test_cp2k_output_reader_returns_json_safe_parsed_blocks(monkeypatch, tmp_path: Path):
+    source = _write(tmp_path / "cp2k.out", "CP2K version 2025.2\nPROGRAM STARTED AT fixture\nENERGY|")
+    block = SimpleNamespace(data={"energies": {"total": [-1.0]}}, spans=[(0, 10), (20, 30)])
+    fake_parser = SimpleNamespace(parse_iter=lambda *args, **kwargs: [block])
+    fake_package = SimpleNamespace(__version__="0.5.0")
+    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: True)
+    monkeypatch.setattr(
+        "data_analysis.dft_readers.importlib.import_module",
+        lambda name: fake_package if name == "cp2k_output_tools" else fake_parser,
+    )
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    assert result["reader_version"] == "0.5.0"
+    assert result["data"]["blocks"][0]["data"]["energies"]["total"] == [-1.0]
+    assert result["data"]["blocks"][0]["spans"] == [[0, 10], [20, 30]]
+    json.dumps(result)
 
 
 def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):

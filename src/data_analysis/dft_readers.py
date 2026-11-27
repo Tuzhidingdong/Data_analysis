@@ -314,13 +314,13 @@ def read_dft_file(
                 command, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout_seconds, check=False, shell=False,
             )
-            status = "parsed" if completed.returncode == 0 else "parse_failed"
+            status = "validated" if completed.returncode == 0 else "parse_failed"
             return _result(
                 status=status, source=source, digest=_sha256(source), detection=detection,
                 reader_id=selected_id, reader_version=reader_version,
                 data={"syntax_valid": completed.returncode == 0, "parsed_tree": None, "returncode": completed.returncode},
                 error=None if completed.returncode == 0 else "cp2klint rejected the CP2K input",
-                warnings=["cp2klint fallback validates syntax but does not return the parsed CP2K tree."] if status == "parsed" else [],
+                warnings=["cp2klint fallback validates syntax but does not return the parsed CP2K tree."] if status == "validated" else [],
                 stdout=completed.stdout, stderr=completed.stderr, command=command,
             )
 
@@ -328,13 +328,17 @@ def read_dft_file(
             package_module = importlib.import_module("cp2k_output_tools")
             parser = importlib.import_module("cp2k_output_tools.parser")
             content = source.read_text(encoding="utf-8", errors="replace")
-            blocks = list(parser.parse_iter(content, key_mangling=True))
-            if not blocks:
+            matches = list(parser.parse_iter(content, key_mangling=True))
+            if not matches:
                 return _result(
                     status="parse_failed", source=source, digest=_sha256(source), detection=detection,
                     reader_id=selected_id, reader_version=getattr(package_module, "__version__", reader_version),
                     error="cp2k-output-tools found no recognized output blocks",
                 )
+            blocks = [
+                {"data": match.data, "spans": [list(span) for span in match.spans]}
+                for match in matches
+            ]
             return _result(
                 status="parsed", source=source, digest=_sha256(source), detection=detection,
                 reader_id=selected_id, reader_version=getattr(package_module, "__version__", reader_version),
