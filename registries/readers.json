@@ -484,6 +484,43 @@
         "No area normalization or Kramers-Kronig validation",
         "Actual instrument sample validation pending"
       ]
+    },
+    {
+      "reader_id": "cp2k-input-tools",
+      "kind": "optional_python_cli",
+      "status": "candidate",
+      "package": "cp2k-input-tools",
+      "package_version": "0.9.3",
+      "license": "MIT",
+      "formats": [
+        "cp2k_input"
+      ],
+      "capabilities": [
+        "CP2K input parsing",
+        "CP2K input syntax/data-file lint"
+      ],
+      "limits": [
+        "Target CP2K 2025.2 compatibility not yet executed in this repository's runner"
+      ]
+    },
+    {
+      "reader_id": "cp2k-output-tools",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "cp2k-output-tools",
+      "package_version": "0.5.0",
+      "license": "MIT",
+      "formats": [
+        "cp2k_output",
+        "cp2k_pdos"
+      ],
+      "capabilities": [
+        "CP2K output field extraction",
+        "CP2K PDOS broadening/export"
+      ],
+      "limits": [
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use"
+      ]
     }
   ]
 }

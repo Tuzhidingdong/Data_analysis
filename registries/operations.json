@@ -459,6 +459,39 @@
         "Bode display order is increasing frequency",
         "No fitted overlay or correction is applied"
       ]
+    },
+    {
+      "operation_id": "dft.provenance.package",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "registered_input_artifact_descriptors",
+        "registered_output_artifact_descriptors",
+        "software_and_parameters"
+      ],
+      "outputs": [
+        "analysis_run_provenance_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Create a source-linked DFT Analysis Run record using existing Artifact and Analysis Run identifiers/hashes; does not parse CP2K files or create an Artifact Store."
+    },
+    {
+      "operation_id": "dft.normalized_result.package",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "externally_normalized_dft_result",
+        "artifact_lineage"
+      ],
+      "outputs": [
+        "normalized_result_envelope"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
     }
   ]
 }

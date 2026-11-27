@@ -6,6 +6,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -39,6 +40,55 @@ def _load_registry(path: Path | None) -> dict[str, Any]:
         raise ValueError(f"invalid format registry: {path}")
     return payload
 
+def _looks_like_cube(text: str) -> bool:
+    """Conservatively recognize the fixed header layout of a Gaussian cube file."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 6:
+        return False
+    try:
+        atom_fields = lines[2].split()
+        atom_count = int(atom_fields[0])
+        if len(atom_fields) < 4:
+            return False
+        for line in lines[3:6]:
+            fields = line.split()
+            if len(fields) < 4:
+                return False
+            int(fields[0])
+            float(fields[1]); float(fields[2]); float(fields[3])
+        if abs(atom_count) > 100000:
+            return False
+        return True
+    except (ValueError, IndexError):
+        return False
+
+
+def _looks_like_cp2k_input(text: str) -> bool:
+    upper = text.upper()
+    return bool(re.search(r"(?m)^\\s*&GLOBAL\\b", upper) and
+                re.search(r"(?m)^\\s*&FORCE_EVAL\\b", upper))
+
+
+def _looks_like_cp2k_output(text: str) -> bool:
+    upper = text.upper()
+    return ("CP2K|" in upper or "CP2K VERSION" in upper) and (
+        "PROGRAM STARTED" in upper or "GLOBAL| RUN_TYPE" in upper or "ENERGY|" in upper
+    )
+
+
+def _looks_like_pdos(text: str) -> bool:
+    upper = text.upper()
+    return "PROJECTED DOS" in upper or "PROJECTED DENSITY OF STATES" in upper
+
+
+def _looks_like_force_table(text: str) -> bool:
+    first = next((line.strip().lower() for line in text.splitlines()
+                  if line.strip() and not line.lstrip().startswith("#")), "")
+    normalized = re.sub(r"[\\s;]+", ",", first)
+    required = ("displacement_id", "atom_index", "force_x", "force_y", "force_z")
+    return all(token in normalized for token in required)
+
+
 def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return a candidate format and confidence; never infer from an ambiguous suffix."""
     registry = registry or {}
@@ -51,6 +101,20 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
             return {"format_id": format_id, "confidence": "content_signature", "method": "magic_bytes", "notes": []}
 
     text_head = header.decode("utf-8-sig", errors="replace").lstrip()
+    # Content-aware computational formats must be checked before ambiguous suffixes
+    # such as .out and .cube are considered.
+    if _looks_like_cp2k_input(text_head):
+        return {"format_id": "cp2k_input", "confidence": "content_signature", "method": "cp2k_keywords", "notes": []}
+    if _looks_like_cp2k_output(text_head):
+        return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
+    if _looks_like_pdos(text_head):
+        return {"format_id": "cp2k_pdos", "confidence": "content_signature", "method": "pdos_header", "notes": []}
+    if _looks_like_cube(text_head):
+        return {"format_id": "gaussian_cube", "confidence": "content_signature", "method": "cube_header",
+                "notes": ["Density versus potential role requires explicit source metadata; it is not inferred from cube syntax."]}
+    if _looks_like_force_table(text_head):
+        return {"format_id": "finite_displacement_force_table", "confidence": "content_signature",
+                "method": "force_table_header", "notes": []}
     if text_head.startswith("# XDI/"):
         return {"format_id": "xdi", "confidence": "content_signature", "method": "text_header", "notes": []}
     if "##JCAMP-DX=" in text_head or text_head.startswith("##TITLE="):
