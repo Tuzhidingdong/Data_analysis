@@ -66,3 +66,16 @@ https://github.com/Tuzhidingdong/Data_analysis/actions/runs/45924781801
 No pytest or compileall result can be inferred from these runs; the test commands have not been evidenced as started. The failure is retained as a Runner/log-archive diagnostic limitation and is not attributed to the DFT code.
 
 No `workflow_dispatch` request was sent to `main`: the available connector exposes GET/run/job inspection and rerun actions, but no workflow-dispatch trigger operation. No main-branch workaround was used.
+
+
+## Subsequent PR run for the diagnostic report commit
+
+The current status-report commit `0335812d8dffc6d7fd5b2b67b2e7de1c95793bc8` itself triggered PR run:
+https://github.com/Tuzhidingdong/Data_analysis/actions/runs/45925270736
+
+- Job ID: `140265011868`
+- Conclusion: `failure`
+- Job Steps API: empty array.
+- Job Logs API: HTTP 404 `BlobNotFound`.
+
+This run is not a pytest failure report: no step-level evidence is available to show that pytest or compileall started. It repeats the existing Actions runner/log-archive diagnostic limitation.
