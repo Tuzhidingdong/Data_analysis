@@ -74,6 +74,31 @@ def test_cp2k_input_reader_missing_tool_is_distinct_from_parse_failure(monkeypat
     assert result["status"] == "reader_unavailable"
 
 
+def test_cp2k_input_python_reader_returns_structured_tree(monkeypatch, tmp_path: Path):
+    source = _write(tmp_path / "cp2k.inp", "&GLOBAL\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n")
+    calls = {}
+
+    class FakeParser:
+        def __init__(self, base_dir):
+            calls["base_dir"] = base_dir
+
+        def parse(self, stream):
+            calls["content"] = stream.read()
+            return {"global": {"run_type": "ENERGY"}, "force_eval": {}}
+
+    fake_module = SimpleNamespace(CP2KInputParser=FakeParser)
+    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda name: True)
+    monkeypatch.setattr(
+        "data_analysis.dft_readers.importlib.import_module",
+        lambda name: fake_module,
+    )
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    assert result["data"]["parsed_tree"]["global"]["run_type"] == "ENERGY"
+    assert calls["base_dir"] == str(source.parent)
+    assert "&FORCE_EVAL" in calls["content"]
+
+
 def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
     source = _write(tmp_path / "cp2k.inp", "&GLOBAL\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n")
     captured = {}

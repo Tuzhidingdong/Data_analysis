@@ -60,10 +60,12 @@ def _reader_availability(reader: Mapping[str, Any], format_id: str) -> tuple[boo
     if reader_id == "python-csv":
         return True, "Python standard library csv module is available", None
     if reader_id == "cp2k-input-tools":
+        if _module_available("cp2k_input_tools"):
+            return True, "cp2k-input-tools Python parser module is importable", None
         executable = shutil.which("cp2klint")
         if executable:
-            return True, "cp2klint executable is available", executable
-        return False, "optional cp2k-input-tools CLI is not installed or cp2klint is not on PATH", None
+            return True, "cp2klint fallback executable is available", executable
+        return False, "optional cp2k-input-tools module and cp2klint executable are unavailable", None
     if reader_id == "cp2k-output-tools":
         if format_id == "cp2k_pdos":
             executable = shutil.which("cp2k_pdos")
@@ -295,6 +297,18 @@ def read_dft_file(
             )
 
         if selected_id == "cp2k-input-tools" and detected_id == "cp2k_input":
+            if executable is None:
+                module = importlib.import_module("cp2k_input_tools.parser")
+                parser_class = getattr(module, "CP2KInputParser")
+                parser = parser_class(base_dir=str(source.parent))
+                with source.open("r", encoding="utf-8", errors="replace") as stream:
+                    parsed_tree = parser.parse(stream)
+                return _result(
+                    status="parsed", source=source, digest=_sha256(source), detection=detection,
+                    reader_id=selected_id, reader_version=reader_version,
+                    data={"syntax_valid": True, "parsed_tree": parsed_tree},
+                    warnings=[],
+                )
             command = [str(executable), "--base-dir", str(source.parent), str(source)]
             completed = subprocess.run(
                 command, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -304,9 +318,10 @@ def read_dft_file(
             return _result(
                 status=status, source=source, digest=_sha256(source), detection=detection,
                 reader_id=selected_id, reader_version=reader_version,
-                data={"syntax_valid": completed.returncode == 0, "returncode": completed.returncode},
+                data={"syntax_valid": completed.returncode == 0, "parsed_tree": None, "returncode": completed.returncode},
                 error=None if completed.returncode == 0 else "cp2klint rejected the CP2K input",
-                warnings=[], stdout=completed.stdout, stderr=completed.stderr, command=command,
+                warnings=["cp2klint fallback validates syntax but does not return the parsed CP2K tree."] if status == "parsed" else [],
+                stdout=completed.stdout, stderr=completed.stderr, command=command,
             )
 
         if selected_id == "cp2k-output-tools" and detected_id == "cp2k_output":
