@@ -98,3 +98,64 @@ The original public `create_dft_analysis_run()` and `package_normalized_dft_resu
 Optional tools can be installed separately with `python -m pip install -e ".[dft]"`. The stdlib force-table reader is available without this extra. CP2K input/output, PDOS and Cube external routes remain registry candidates until tested against representative files with the relevant optional tools installed. An absent optional tool returns `reader_unavailable`; it is not presented as a parse error or successful parse.
 
 The Actions diagnostic limitation remains unchanged. The latest observed PR run for the previous code head had no step list; this follow-up does not retry that job. New test coverage added in this follow-up remains pending a Runner result with readable steps/logs.
+
+
+## Public Artifact resolver and derived-output registration
+
+The DFT integration now exposes two owner-side functions in
+data_analysis.artifact_store. This module is a thin façade over the existing
+registry/artifacts records, data/derived files and registry/events/events.jsonl;
+it is not a second Artifact Store.
+
+- resolve_artifact_path(project_root, artifact_id) returns a Path. It resolves the
+  Artifact record internally, rejects unsafe IDs, path traversal and symlink
+  components, confirms the file remains inside the project root, and recomputes
+  SHA-256 before returning the path. Pipeline should call this API rather than read
+  registry JSON.
+- register_derived_artifact(project_root, file_path, *, source_artifact_ids, ...)
+  registers an already-persisted ordinary file under data/derived. It verifies
+  each parent Artifact and its hash, computes the output hash and detected/declared
+  format, stores source IDs, parser metadata and caller-supplied provenance, then
+  appends the registration event. It never creates or copies the output file.
+  The returned mapping includes artifact_id, sha256, format_id and source_locator,
+  and can be passed directly as an output_artifacts item to
+  create_dft_analysis_run_from_project.
+
+Minimal example:
+
+~~~python
+from pathlib import Path
+from data_analysis.artifact_store import register_derived_artifact, resolve_artifact_path
+from data_analysis.dft_provenance import create_dft_analysis_run_from_project
+
+project = Path("my-project")
+# parsed.json must already exist beneath project/data/derived/.
+derived = register_derived_artifact(
+    project,
+    project / "data/derived/parsed.json",
+    source_artifact_ids=["ART-INPUT-ID"],
+    format_id="json_records",
+    parser_id="my-parser",
+    parser_version="1.0",
+    parse_status="parsed",
+    provenance={"operation_id": "dft.artifact.read", "operation_version": "1.0.0"},
+)
+verified_path = resolve_artifact_path(project, derived["artifact_id"])
+run = create_dft_analysis_run_from_project(
+    project_root=str(project),
+    input_artifact_ids=["ART-INPUT-ID"],
+    output_artifacts=[derived],
+    operation_id="dft.analysis.process",
+    operation_version="1.0.0",
+    parameters={},
+    software={"data-analysis": "0.1.0"},
+)
+# run["analysis_run"]["output_artifact_ids"] now contains derived["artifact_id"].
+~~~
+
+The registration API deliberately requires at least one already-registered source
+Artifact and an on-disk output under data/derived; an in-memory reader result,
+missing file, outside-project path or unregistered source cannot be promoted to an
+Artifact. The resolver revalidates SHA-256 on every resolution. Focused tests are
+in tests/test_dft_artifact_api.py; execution remains subject to the repository
+Runner evidence noted above.
