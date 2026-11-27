@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
@@ -251,9 +252,15 @@ def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any])
     payload = dict(analysis_run)
     if target.exists():
         existing = json.loads(target.read_text(encoding="utf-8"))
-        if existing == payload:
+        identity_fields = (
+            "analysis_run_id", "operation_id", "operation_version",
+            "input_artifact_ids", "output_artifact_ids", "input_hashes", "output_hashes",
+            "parameters", "software", "environment", "status", "warnings", "assumptions",
+            "source_locators", "cache_key", "dft_provenance",
+        )
+        if all(existing.get(key) == payload.get(key) for key in identity_fields):
             return str(target)
-        raise FileExistsError(f"Analysis Run ID already exists with different content: {run_id}")
+        raise FileExistsError(f"Analysis Run ID already exists with different provenance: {run_id}")
     temporary = target.with_name(target.name + ".tmp")
     temporary.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     temporary.replace(target)
@@ -302,4 +309,6 @@ def create_dft_analysis_run_from_project(
         **metadata,
     )
     record_path = persist_dft_analysis_run(str(root), run) if persist else None
+    if record_path:
+        run = json.loads(Path(record_path).read_text(encoding="utf-8"))
     return {"analysis_run": run, "record_path": record_path}

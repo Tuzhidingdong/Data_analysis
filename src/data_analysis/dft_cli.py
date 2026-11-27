@@ -33,6 +33,9 @@ def main() -> int:
 
     operations = sub.add_parser("operations", help="list registered DFT operations")
 
+    capabilities = sub.add_parser("capabilities", help="show DFT operations and reader availability")
+    capabilities.add_argument("--format")
+
     read = sub.add_parser("read", help="read one content-identified DFT file")
     read.add_argument("--input", required=True, type=Path)
     read.add_argument("--format")
@@ -51,6 +54,9 @@ def main() -> int:
             return 0
         if args.command == "operations":
             _emit(list_dft_operations())
+            return 0
+        if args.command == "capabilities":
+            _emit(dft_capabilities(args.format))
             return 0
         result = run_dft_operation(
             "dft.artifact.read",
