@@ -270,6 +270,50 @@ def _load_cross_modal_evidence(path: Path, max_groups: int = 60) -> dict[str, An
         "interpretation_prompt_guidance": report.get("interpretation_prompt_guidance", []),
     }
 
+
+def _load_dft_evidence(path: Path) -> dict[str, Any]:
+    """Build a compact provenance-only view of a persisted DFT Analysis Run."""
+    report = json.loads(path.read_text(encoding="utf-8"))
+    required = {
+        "analysis_run_id", "operation_id", "operation_version", "input_artifact_ids",
+        "input_hashes", "output_artifact_ids", "output_hashes", "parameters",
+        "software", "status", "warnings", "assumptions", "dft_provenance",
+    }
+    if not isinstance(report, dict) or not required.issubset(report):
+        raise ValueError(f"not a supported DFT Analysis Run record: {path}")
+    provenance = report["dft_provenance"]
+    if not isinstance(provenance, dict):
+        raise ValueError(f"DFT Analysis Run has no dft_provenance object: {path}")
+    for artifact_id, digest in report["input_hashes"].items():
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise ValueError(f"invalid input hash for Artifact {artifact_id!r}: {path}")
+    for artifact_id, digest in report["output_hashes"].items():
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise ValueError(f"invalid output hash for Artifact {artifact_id!r}: {path}")
+    return {
+        "analysis_run_id": report["analysis_run_id"],
+        "operation_id": report["operation_id"],
+        "operation_version": report["operation_version"],
+        "status": report["status"],
+        "input_artifact_ids": list(report["input_artifact_ids"]),
+        "input_hashes": dict(report["input_hashes"]),
+        "output_artifact_ids": list(report["output_artifact_ids"]),
+        "output_hashes": dict(report["output_hashes"]),
+        "software": dict(report["software"]),
+        "parameters": dict(report["parameters"]),
+        "parser_id": provenance.get("parser_id"),
+        "parser_version": provenance.get("parser_version"),
+        "units": dict(provenance.get("units", {})),
+        "qc_status": provenance.get("qc_status", "not_assessed"),
+        "warnings": list(report.get("warnings", [])),
+        "assumptions": list(report.get("assumptions", [])),
+        "summary_sha256": _sha256_file(path),
+        "notes": [
+            "This is a compact Analysis Run provenance record, not a scientific re-evaluation.",
+            "Input Artifact hashes are preserved; raw files and numerical arrays are not embedded.",
+        ],
+    }
+
 def build_evidence_package(
     dataset_summaries: Sequence[str | Path] = (),
     *,
@@ -279,6 +323,7 @@ def build_evidence_package(
     xanes_reports: Sequence[str | Path] = (),
     eis_reports: Sequence[str | Path] = (),
     cross_modal_reports: Sequence[str | Path] = (),
+    dft_analysis_runs: Sequence[str | Path] = (),
     question: str | None = None,
     max_columns_per_dataset: int = 100,
     max_cycles_per_battery_report: int = 40,
@@ -286,8 +331,8 @@ def build_evidence_package(
     max_peaks_per_xrd_report: int = 80,
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
-    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports and not cross_modal_reports:
-        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES, EIS or cross-modal report")
+    if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports and not cross_modal_reports and not dft_analysis_runs:
+        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES, EIS, cross-modal or DFT Analysis Run report")
     if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1 or max_peaks_per_xrd_report < 1:
         raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
@@ -300,6 +345,7 @@ def build_evidence_package(
     compact_xanes_reports: list[dict[str, Any]] = []
     compact_eis_reports: list[dict[str, Any]] = []
     compact_cross_modal_reports: list[dict[str, Any]] = []
+    compact_dft_reports: list[dict[str, Any]] = []
     source_hashes: list[str] = []
     for supplied in dataset_summaries:
         path = Path(supplied).expanduser().resolve()
@@ -353,12 +399,15 @@ def build_evidence_package(
     for supplied in cross_modal_reports:
         path = Path(supplied).expanduser().resolve()
         compact_cross_modal_reports.append(_load_cross_modal_evidence(path))
+    for supplied in dft_analysis_runs:
+        path = Path(supplied).expanduser().resolve()
+        compact_dft_reports.append(_load_dft_evidence(path))
 
     identity = {
         "schema_version": "1.0.0",
         "question": question,
-        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports] + [source_hash for item in compact_cross_modal_reports for source_hash in item["source_hashes"]]),
-        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports] + [item["summary_sha256"] for item in compact_cross_modal_reports]),
+        "source_hashes": sorted(source_hashes + [item["source_sha256"] for item in compact_battery_reports] + [item["source_sha256"] for item in compact_statistics_reports] + [item["source_sha256"] for item in compact_xrd_reports] + [item["source_sha256"] for item in compact_xanes_reports] + [item["source_sha256"] for item in compact_eis_reports] + [source_hash for item in compact_cross_modal_reports for source_hash in item["source_hashes"]] + [digest for item in compact_dft_reports for digest in item["input_hashes"].values()]),
+        "summary_hashes": sorted([item["summary_sha256"] for item in datasets] + [item["summary_sha256"] for item in compact_battery_reports] + [item["summary_sha256"] for item in compact_statistics_reports] + [item["summary_sha256"] for item in compact_xrd_reports] + [item["summary_sha256"] for item in compact_xanes_reports] + [item["summary_sha256"] for item in compact_eis_reports] + [item["summary_sha256"] for item in compact_cross_modal_reports] + [item["summary_sha256"] for item in compact_dft_reports]),
         "dataset_ids": sorted(item["dataset_id"] for item in datasets),
         "battery_analysis_ids": sorted(item["analysis_run_id"] for item in compact_battery_reports),
         "statistics_analysis_ids": sorted(item["analysis_run_id"] for item in compact_statistics_reports),
@@ -366,6 +415,7 @@ def build_evidence_package(
         "xanes_analysis_ids": sorted(item["analysis_run_id"] for item in compact_xanes_reports),
         "eis_analysis_ids": sorted(item["analysis_run_id"] for item in compact_eis_reports),
         "cross_modal_evidence_ids": sorted(item["cross_modal_evidence_id"] for item in compact_cross_modal_reports),
+        "dft_analysis_ids": sorted(item["analysis_run_id"] for item in compact_dft_reports),
         "max_columns_per_dataset": max_columns_per_dataset,
         "max_cycles_per_battery_report": max_cycles_per_battery_report,
         "max_groups_per_statistics_report": max_groups_per_statistics_report,
@@ -391,6 +441,8 @@ def build_evidence_package(
         "eis_reports": compact_eis_reports,
         "cross_modal_report_count": len(compact_cross_modal_reports),
         "cross_modal_reports": compact_cross_modal_reports,
+        "dft_report_count": len(compact_dft_reports),
+        "dft_reports": compact_dft_reports,
         "interpretation_rules": [
             "Separate source observations from script-derived statistics and scientific interpretation.",
             "Do not infer units, sample identity, independent replicates or experimental conditions from filenames.",
@@ -416,6 +468,8 @@ def main() -> int:
                         help="da-eis metrics or fit report JSON; may be repeated")
     parser.add_argument("--cross-modal-json", action="append", default=[], type=Path,
                         help="da-crossmodal cross_modal_evidence.json; may be repeated")
+    parser.add_argument("--dft-run-json", action="append", default=[], type=Path,
+                        help="persisted DFT Analysis Run JSON; may be repeated")
     parser.add_argument("--question")
     parser.add_argument("--max-columns-per-dataset", type=int, default=100)
     parser.add_argument("--max-cycles-per-battery-report", type=int, default=40)
@@ -423,8 +477,8 @@ def main() -> int:
     parser.add_argument("--max-peaks-per-xrd-report", type=int, default=80)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json, args.cross_modal_json]):
-        parser.error("provide at least one data, battery, statistics, XRD, XANES, EIS or cross-modal report")
+    if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json, args.cross_modal_json, args.dft_run_json]):
+        parser.error("provide at least one data, battery, statistics, XRD, XANES, EIS, cross-modal or DFT report")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
@@ -433,6 +487,7 @@ def main() -> int:
         xanes_reports=args.xanes_json,
         eis_reports=args.eis_json,
         cross_modal_reports=args.cross_modal_json,
+        dft_analysis_runs=args.dft_run_json,
         question=args.question,
         max_columns_per_dataset=args.max_columns_per_dataset,
         max_cycles_per_battery_report=args.max_cycles_per_battery_report,

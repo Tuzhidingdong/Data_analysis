@@ -582,6 +582,133 @@
         },
         "additionalProperties": true
       }
+    },
+    "dft_report_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of compact DFT Analysis Run provenance records included."
+    },
+    "dft_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "operation_version",
+          "status",
+          "input_artifact_ids",
+          "input_hashes",
+          "output_artifact_ids",
+          "output_hashes",
+          "software",
+          "parameters",
+          "units",
+          "qc_status",
+          "summary_sha256"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "operation_version": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "input_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "output_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "software": {
+            "type": "object"
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "parser_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parser_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "units": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "qc_status": {
+            "enum": [
+              "not_assessed",
+              "passed",
+              "passed_with_warnings",
+              "failed",
+              "blocked"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
