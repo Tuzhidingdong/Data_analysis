@@ -112,6 +112,17 @@
         "string",
         "null"
       ]
+    },
+    "input_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{64}$"
+      },
+      "description": "SHA-256 hashes keyed by registered input Artifact ID."
+    },
+    "dft_provenance": {
+      "$ref": "dft_provenance.schema.json"
     }
   },
   "additionalProperties": true

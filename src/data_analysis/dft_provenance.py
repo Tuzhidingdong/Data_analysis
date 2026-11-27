@@ -96,6 +96,12 @@ def create_dft_analysis_run(
         "upstream_job_reference": upstream_job_reference,
         "parser_id": parser_id,
         "parser_version": parser_version,
+        "status": status,
+        "qc_status": qc_status,
+        "units": dict(units or {}),
+        "warnings": list(warnings),
+        "assumptions": list(assumptions),
+        "source_locators": [dict(item) for item in source_locators],
     }
     digest = hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()
     run_id = "RUN-DFT-" + digest[:16].upper()
@@ -108,6 +114,11 @@ def create_dft_analysis_run(
         "parameters": dict(parameters),
         "software": software_record,
         "environment": dict(environment or {}),
+        "structure_artifact_id": structure_artifact_id,
+        "structure_sha256": structure_sha256,
+        "approved_model_sha256": approved_model_sha256,
+        "parser_id": parser_id,
+        "parser_version": parser_version,
     }).encode("utf-8")).hexdigest()
     return {
         "schema_version": "1.0.0",

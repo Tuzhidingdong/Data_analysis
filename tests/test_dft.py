@@ -43,7 +43,7 @@ def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: 
 
 def test_dft_analysis_run_links_all_artifacts_and_hashes():
     run = create_dft_analysis_run(
-        operation_id="dft.cp2k_result.package",
+        operation_id="dft.provenance.package",
         operation_version="1.0.0",
         input_artifacts=[{"artifact_id":"ART-IN","sha256":H("input"),"role":"cp2k_input","format_id":"cp2k_input"}],
         output_artifacts=[{"artifact_id":"ART-OUT","sha256":H("output"),"role":"cp2k_output","format_id":"cp2k_output"}],
@@ -88,7 +88,7 @@ def test_dft_analysis_run_rejects_missing_or_invalid_hashes_and_unjustified_succ
 
 def test_normalized_result_envelope_requires_a_source_linked_analysis_run():
     run = create_dft_analysis_run(
-        operation_id="dft.cp2k_result.package", operation_version="1.0.0",
+        operation_id="dft.provenance.package", operation_version="1.0.0",
         input_artifacts=[{"artifact_id":"IN","sha256":H("i")}],
         output_artifacts=[{"artifact_id":"OUT","sha256":H("o")}],
         parameters={}, software={"cp2k":"unknown"},
