@@ -7,6 +7,7 @@ from typing import Any
 
 from .dft_provenance import (
     create_dft_analysis_run,
+    create_dft_analysis_run_from_project,
     persist_dft_analysis_run,
     package_normalized_dft_result,
 )
@@ -38,9 +39,12 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
         result = read_dft_file(**parameters)
         return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}
     if operation_id == "dft.provenance.package":
-        record = create_dft_analysis_run(**parameters)
+        if "project_root" in parameters and "input_artifact_ids" in parameters:
+            record = create_dft_analysis_run_from_project(**parameters)
+        else:
+            record = {"analysis_run": create_dft_analysis_run(**parameters), "record_path": None}
         return {"status": "completed", "operation_id": operation_id,
-                "operation_version": "1.0.0", "analysis_run": record}
+                "operation_version": "1.0.0", **record}
     if operation_id == "dft.normalized_result.package":
         result = package_normalized_dft_result(**parameters)
         return {"status": "completed", "operation_id": operation_id,

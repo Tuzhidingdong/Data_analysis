@@ -153,7 +153,8 @@ def _result(
 
 
 def _read_force_table(path: Path, *, max_records: int, force_unit: str | None) -> dict[str, Any]:
-    sample = path.read_text(encoding="utf-8-sig", errors="replace")[:8192]
+    with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as sample_stream:
+        sample = sample_stream.read(8192)
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=",\t;")
     except csv.Error:
@@ -218,6 +219,8 @@ def read_dft_file(
     force_unit: str | None = None,
     max_records: int = 2000,
     timeout_seconds: int = 120,
+    pdos_sigma_hartree: float = 0.02,
+    pdos_step_hartree: float = 0.001,
 ) -> dict[str, Any]:
     """Read one recognized DFT artifact using its registered reader, without guessing."""
     source = Path(path).expanduser().resolve()
@@ -228,6 +231,8 @@ def read_dft_file(
         }
     if max_records < 1 or timeout_seconds < 1:
         raise ValueError("max_records and timeout_seconds must be positive")
+    if not math.isfinite(pdos_sigma_hartree) or not math.isfinite(pdos_step_hartree) or pdos_sigma_hartree <= 0 or pdos_step_hartree <= 0:
+        raise ValueError("PDOS sigma and energy step must be positive and finite")
     detection = detect_format(source)
     detected_id = detection.get("format_id")
     if detection.get("confidence") in {"unknown", "ambiguous"} or not detected_id:
@@ -322,7 +327,7 @@ def read_dft_file(
             )
 
         if selected_id == "cp2k-output-tools" and detected_id == "cp2k_pdos":
-            command = [str(executable), "--sigma", "0.02", "--de", "0.001", str(source)]
+            command = [str(executable), "--sigma", str(pdos_sigma_hartree), "--de", str(pdos_step_hartree), str(source)]
             completed = subprocess.run(
                 command, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout_seconds, check=False, shell=False,
@@ -358,7 +363,8 @@ def read_dft_file(
                     "columns": headers, "row_count": len(lines) - 1, "rows": rows,
                     "omitted_record_count": max(0, len(lines) - 1 - len(rows)),
                     "energy_unit": "eV", "energy_alignment": "E_minus_Efermi",
-                    "warnings": ["cp2k-output-tools uses fixed Gaussian broadening defaults sigma=0.02 Ha and step=0.001 Ha."],
+                    "broadening": {"sigma_hartree": pdos_sigma_hartree, "step_hartree": pdos_step_hartree},
+                    "warnings": ["Energy values are relative to the Fermi energy; no vacuum alignment is inferred."],
                 },
                 warnings=["PDOS values are normalized relative to the Fermi energy; no vacuum alignment is inferred."],
                 stderr=completed.stderr,

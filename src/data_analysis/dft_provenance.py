@@ -188,6 +188,8 @@ def package_normalized_dft_result(
 
 def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]:
     root = project_root.resolve()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", artifact_id):
+        raise ValueError(f"unsafe Artifact ID: {artifact_id!r}")
     record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
     if not record_path.is_file():
         raise FileNotFoundError(f"registered Artifact record not found: {artifact_id}")
@@ -197,14 +199,21 @@ def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]
     relative = record.get("stored_relative_path")
     if not isinstance(relative, str) or not relative:
         raise ValueError(f"Artifact {artifact_id} has no stored_relative_path")
-    stored = (root / relative).resolve()
+    supplied_path = root / relative
+    if supplied_path.is_symlink():
+        raise ValueError(f"registered Artifact is a symlink: {artifact_id}")
+    stored = supplied_path.resolve()
     try:
         stored.relative_to(root)
     except ValueError as exc:
         raise ValueError(f"Artifact {artifact_id} path escapes project root") from exc
-    if not stored.is_file() or stored.is_symlink():
-        raise FileNotFoundError(f"registered Artifact bytes are missing or unsafe: {artifact_id}")
-    actual_hash = hashlib.sha256(stored.read_bytes()).hexdigest()
+    if not stored.is_file():
+        raise FileNotFoundError(f"registered Artifact bytes are missing: {artifact_id}")
+    digest = hashlib.sha256()
+    with stored.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    actual_hash = digest.hexdigest()
     expected_hash = record.get("sha256")
     if actual_hash != expected_hash:
         raise ValueError(f"registered Artifact SHA-256 mismatch: {artifact_id}")
@@ -246,7 +255,7 @@ def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any])
             return str(target)
         raise FileExistsError(f"Analysis Run ID already exists with different content: {run_id}")
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     temporary.replace(target)
     event_path = root / "registry" / "events" / "events.jsonl"
     event_path.parent.mkdir(parents=True, exist_ok=True)
@@ -261,8 +270,8 @@ def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any])
         "output_hashes": dict(payload.get("output_hashes", {})),
         "record_relative_path": target.relative_to(root).as_posix(),
     }
-    with event_path.open("a", encoding="utf-8", newline="\\n") as stream:
-        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n")
+    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
     return str(target)
 
 

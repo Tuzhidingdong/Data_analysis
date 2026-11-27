@@ -492,6 +492,40 @@
       "model_required": false,
       "validation_status": "synthetic_tests_added",
       "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
+    },
+    {
+      "operation_id": "dft.artifact.read",
+      "family": "computational_chemistry_io",
+      "status": "implemented",
+      "inputs": [
+        "registered_or_supplied_dft_file",
+        "optional_format_id",
+        "optional_reader_id"
+      ],
+      "outputs": [
+        "reader_result_with_status_and_source_hash"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
+    },
+    {
+      "operation_id": "dft.analysis_run.persist",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "analysis_run_record",
+        "project_root"
+      ],
+      "outputs": [
+        "registry_analysis_run_json",
+        "append_only_event"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Persist an existing Analysis Run schema record under registry/analysis_runs and append its event without introducing a database or Artifact Store."
     }
   ]
 }

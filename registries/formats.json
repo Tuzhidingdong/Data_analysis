@@ -714,11 +714,11 @@
       ],
       "detection": "CP2K output markers and run context; generic log suffix is not proof.",
       "reader_candidates": [
-        "cp2k-parser",
-        "ase"
+        "cp2k-output-tools"
       ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
+      "adapter_status": "candidate",
+      "validation": "external_parser_adapter_added; runtime fixture validation pending",
+      "notes": "Parsing delegates to cp2k-output-tools 0.5.0; validate representative CP2K 2025.2 outputs before relying on complete field coverage."
     },
     {
       "format_id": "orca_output",
@@ -909,8 +909,8 @@
       "reader_candidates": [
         "cp2k-input-tools"
       ],
-      "adapter_status": "implemented",
-      "validation": "synthetic_keyword_signature_tests_only",
+      "adapter_status": "candidate",
+      "validation": "cp2klint wrapper tests only; real CLI integration pending",
       "notes": "Recognition is not CP2K semantic validation; run cp2klint or the target CP2K parser separately."
     },
     {
@@ -923,8 +923,8 @@
       "reader_candidates": [
         "cp2k-output-tools"
       ],
-      "adapter_status": "implemented",
-      "validation": "synthetic_header_signature_tests_only",
+      "adapter_status": "candidate",
+      "validation": "external CLI adapter added; runtime PDOS fixture validation pending",
       "notes": "Parser output, projections, spin and energy-grid compatibility require separate validation."
     },
     {
@@ -938,8 +938,8 @@
       "reader_candidates": [
         "ase"
       ],
-      "adapter_status": "implemented",
-      "validation": "synthetic_header_signature_tests_only",
+      "adapter_status": "candidate",
+      "validation": "ASE adapter added; runtime cube fixture validation pending",
       "notes": "File syntax does not distinguish electron density from electrostatic potential; record role from explicit source metadata."
     },
     {
@@ -955,7 +955,7 @@
         "python-csv"
       ],
       "adapter_status": "implemented",
-      "validation": "synthetic_header_signature_tests_only",
+      "validation": "synthetic CSV/TSV/semicolon reader tests",
       "notes": "Recognition is not force-array reassembly or physical validation."
     },
     {
