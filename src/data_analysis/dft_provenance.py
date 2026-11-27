@@ -184,3 +184,113 @@ def package_normalized_dft_result(
         "assumptions": list(analysis_run.get("assumptions", [])),
         "cache_key": analysis_run.get("cache_key"),
     }
+
+
+def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]:
+    root = project_root.resolve()
+    record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
+    if not record_path.is_file():
+        raise FileNotFoundError(f"registered Artifact record not found: {artifact_id}")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    if record.get("artifact_id") != artifact_id:
+        raise ValueError(f"Artifact record identity mismatch: {artifact_id}")
+    relative = record.get("stored_relative_path")
+    if not isinstance(relative, str) or not relative:
+        raise ValueError(f"Artifact {artifact_id} has no stored_relative_path")
+    stored = (root / relative).resolve()
+    try:
+        stored.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"Artifact {artifact_id} path escapes project root") from exc
+    if not stored.is_file() or stored.is_symlink():
+        raise FileNotFoundError(f"registered Artifact bytes are missing or unsafe: {artifact_id}")
+    actual_hash = hashlib.sha256(stored.read_bytes()).hexdigest()
+    expected_hash = record.get("sha256")
+    if actual_hash != expected_hash:
+        raise ValueError(f"registered Artifact SHA-256 mismatch: {artifact_id}")
+    return {
+        "artifact_id": artifact_id,
+        "sha256": actual_hash,
+        "role": record.get("format_id") or record.get("source_class") or "input",
+        "format_id": record.get("format_id"),
+        "source_locator": {
+            "stored_relative_path": relative,
+            "original_name": record.get("original_name"),
+            "received_relative_path": record.get("received_relative_path"),
+        },
+    }
+
+
+def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any]) -> str:
+    """Persist an Analysis Run JSON record and append its event in the existing registry."""
+    required = {
+        "analysis_run_id", "operation_id", "operation_version", "input_artifact_ids",
+        "input_hashes", "parameters", "software", "status", "output_artifact_ids",
+    }
+    missing = required.difference(analysis_run)
+    if missing:
+        raise ValueError(f"Analysis Run is missing required fields: {sorted(missing)}")
+    run_id = str(analysis_run["analysis_run_id"])
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", run_id):
+        raise ValueError("analysis_run_id contains unsafe path characters")
+    root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(root)
+    run_dir = root / "registry" / "analysis_runs"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    target = run_dir / f"{run_id}.json"
+    payload = dict(analysis_run)
+    if target.exists():
+        existing = json.loads(target.read_text(encoding="utf-8"))
+        if existing == payload:
+            return str(target)
+        raise FileExistsError(f"Analysis Run ID already exists with different content: {run_id}")
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    temporary.replace(target)
+    event_path = root / "registry" / "events" / "events.jsonl"
+    event_path.parent.mkdir(parents=True, exist_ok=True)
+    event = {
+        "event_type": "analysis_run_recorded",
+        "timestamp": payload.get("completed_at") or datetime.now(timezone.utc).isoformat(),
+        "analysis_run_id": run_id,
+        "operation_id": payload["operation_id"],
+        "input_artifact_ids": list(payload["input_artifact_ids"]),
+        "output_artifact_ids": list(payload.get("output_artifact_ids", [])),
+        "input_hashes": dict(payload.get("input_hashes", {})),
+        "output_hashes": dict(payload.get("output_hashes", {})),
+        "record_relative_path": target.relative_to(root).as_posix(),
+    }
+    with event_path.open("a", encoding="utf-8", newline="\\n") as stream:
+        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n")
+    return str(target)
+
+
+def create_dft_analysis_run_from_project(
+    *,
+    project_root: str,
+    input_artifact_ids: Sequence[str],
+    output_artifacts: Sequence[Mapping[str, Any]],
+    operation_id: str,
+    operation_version: str,
+    parameters: Mapping[str, Any],
+    software: Mapping[str, str],
+    persist: bool = True,
+    **metadata: Any,
+) -> dict[str, Any]:
+    """Create a DFT Analysis Run from existing, hash-verified registered Artifacts."""
+    root = Path(project_root).expanduser().resolve()
+    if not input_artifact_ids:
+        raise ValueError("at least one registered input_artifact_id is required")
+    inputs = [_registered_artifact(root, artifact_id) for artifact_id in input_artifact_ids]
+    run = create_dft_analysis_run(
+        operation_id=operation_id,
+        operation_version=operation_version,
+        input_artifacts=inputs,
+        output_artifacts=output_artifacts,
+        parameters=parameters,
+        software=software,
+        **metadata,
+    )
+    record_path = persist_dft_analysis_run(str(root), run) if persist else None
+    return {"analysis_run": run, "record_path": record_path}

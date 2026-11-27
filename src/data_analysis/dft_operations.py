@@ -1,0 +1,61 @@
+"""Registry-backed DFT operations with a deliberately small stable surface."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from .dft_provenance import (
+    create_dft_analysis_run,
+    persist_dft_analysis_run,
+    package_normalized_dft_result,
+)
+from .dft_readers import read_dft_file, list_dft_readers
+
+_REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
+
+
+def list_dft_operations() -> list[dict[str, Any]]:
+    """Return DFT operations declared in operations.json."""
+    payload = json.loads((_REGISTRY_DIR / "operations.json").read_text(encoding="utf-8"))
+    return [item for item in payload.get("operations", []) if str(item.get("operation_id", "")).startswith("dft.")]
+
+
+def get_dft_operation(operation_id: str) -> dict[str, Any] | None:
+    return next((item for item in list_dft_operations() if item.get("operation_id") == operation_id), None)
+
+
+def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
+    """Invoke a supported registered DFT operation and preserve explicit failure states."""
+    descriptor = get_dft_operation(operation_id)
+    if descriptor is None:
+        return {"status": "unsupported_operation", "operation_id": operation_id,
+                "error": f"operation {operation_id!r} is not registered"}
+    if descriptor.get("status") != "implemented":
+        return {"status": "operation_unavailable", "operation_id": operation_id,
+                "error": f"operation is registered with status {descriptor.get('status')!r}"}
+    if operation_id == "dft.artifact.read":
+        result = read_dft_file(**parameters)
+        return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}
+    if operation_id == "dft.provenance.package":
+        record = create_dft_analysis_run(**parameters)
+        return {"status": "completed", "operation_id": operation_id,
+                "operation_version": "1.0.0", "analysis_run": record}
+    if operation_id == "dft.normalized_result.package":
+        result = package_normalized_dft_result(**parameters)
+        return {"status": "completed", "operation_id": operation_id,
+                "operation_version": "1.0.0", "result": result}
+    if operation_id == "dft.analysis_run.persist":
+        record_path = persist_dft_analysis_run(**parameters)
+        return {"status": "completed", "operation_id": operation_id,
+                "operation_version": "1.0.0", "record_path": str(record_path)}
+    return {"status": "operation_unavailable", "operation_id": operation_id,
+            "error": "registry entry has no dispatcher implementation"}
+
+
+def dft_capabilities(format_id: str | None = None) -> dict[str, Any]:
+    """Report operation registrations and reader availability for the requested format."""
+    return {
+        "operations": list_dft_operations(),
+        "readers": list_dft_readers(format_id),
+    }
