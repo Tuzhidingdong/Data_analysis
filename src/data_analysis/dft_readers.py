@@ -327,8 +327,19 @@ def read_dft_file(
         if selected_id == "cp2k-output-tools" and detected_id == "cp2k_output":
             package_module = importlib.import_module("cp2k_output_tools")
             parser = importlib.import_module("cp2k_output_tools.parser")
+            blocks_api = importlib.import_module("cp2k_output_tools.blocks")
             content = source.read_text(encoding="utf-8", errors="replace")
-            matches = list(parser.parse_iter(content, key_mangling=True))
+            program_info_matcher = blocks_api.match_program_info
+
+            def _bounded_program_info_matcher(text: str):
+                # regex 2023.10.3 raises TypeError when endpos exceeds len(text).
+                return program_info_matcher(text, end=len(text))
+
+            matchers = [
+                _bounded_program_info_matcher if matcher is program_info_matcher else matcher
+                for matcher in blocks_api.builtin_matchers
+            ]
+            matches = list(parser.parse_iter_blocks(content, matchers=matchers, key_mangling=True))
             if not matches:
                 return _result(
                     status="parse_failed", source=source, digest=_sha256(source), detection=detection,
