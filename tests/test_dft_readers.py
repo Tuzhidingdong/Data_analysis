@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from data_analysis import dft_readers
 from data_analysis.dft_readers import list_dft_readers, read_dft_file
 from data_analysis.dft_operations import list_dft_operations, run_dft_operation
 
@@ -262,12 +263,19 @@ def test_cube_reader_delegates_to_ase_without_guessing_field_role(monkeypatch, t
         "cube fixture\ncomment\n1 0 0 0\n2 1 0 0\n2 0 1 0\n2 0 0 1\n1 1 0 0 0\n0.1 0.2\n")
     fake_cube = SimpleNamespace(read_cube_data=lambda path: ([[[0.1,0.2]]], _FakeAtoms()))
     fake_package = SimpleNamespace(__version__="3.22.1")
-    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda name: True)
-    monkeypatch.setattr(
-        "data_analysis.dft_readers.importlib.import_module",
-        lambda name: fake_package if name == "ase" else fake_cube,
-    )
-    monkeypatch.setattr("data_analysis.dft_readers._version", lambda package, fallback=None: "3.22.1")
+
+    def fake_import_module(name: str):
+        if name == "ase":
+            return fake_package
+        if name == "ase.io.cube":
+            return fake_cube
+        raise AssertionError(f"unexpected optional import: {name}")
+
+    monkeypatch.setattr(dft_readers, "_module_available", lambda name: True)
+    # Replace only this module's import facade; do not patch the shared importlib
+    # module through a dotted string target.
+    monkeypatch.setattr(dft_readers, "importlib", SimpleNamespace(import_module=fake_import_module))
+    monkeypatch.setattr(dft_readers, "_version", lambda package, fallback=None: "3.22.1")
     result = read_dft_file(source)
     assert result["status"] == "parsed"
     assert result["reader_id"] == "ase"
