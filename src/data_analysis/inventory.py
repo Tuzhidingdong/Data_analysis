@@ -65,8 +65,8 @@ def _looks_like_cube(text: str) -> bool:
 
 def _looks_like_cp2k_input(text: str) -> bool:
     upper = text.upper()
-    return bool(re.search(r"(?m)^\\s*&GLOBAL\\b", upper) and
-                re.search(r"(?m)^\\s*&FORCE_EVAL\\b", upper))
+    return bool(re.search(r"(?m)^\s*&GLOBAL\b", upper) and
+                re.search(r"(?m)^\s*&FORCE_EVAL\b", upper))
 
 
 def _looks_like_cp2k_output(text: str) -> bool:
@@ -84,7 +84,7 @@ def _looks_like_pdos(text: str) -> bool:
 def _looks_like_force_table(text: str) -> bool:
     first = next((line.strip().lower() for line in text.splitlines()
                   if line.strip() and not line.lstrip().startswith("#")), "")
-    normalized = re.sub(r"[\\s;]+", ",", first)
+    normalized = re.sub(r"[\s;]+", ",", first)
     required = ("displacement_id", "atom_index", "force_x", "force_y", "force_z")
     return all(token in normalized for token in required)
 
