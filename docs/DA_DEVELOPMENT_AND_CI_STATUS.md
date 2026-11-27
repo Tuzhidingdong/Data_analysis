@@ -79,3 +79,22 @@ https://github.com/Tuzhidingdong/Data_analysis/actions/runs/45925270736
 - Job Logs API: HTTP 404 `BlobNotFound`.
 
 This run is not a pytest failure report: no step-level evidence is available to show that pytest or compileall started. It repeats the existing Actions runner/log-archive diagnostic limitation.
+
+
+## DFT MVP usage and interface follow-up
+
+The original public `create_dft_analysis_run()` and `package_normalized_dft_result()` signatures and payload fields remain unchanged. The current branch adds an opt-in registry-backed entry point:
+
+- `src/data_analysis/dft_readers.py`: `list_dft_readers()` reports registered reader state and local availability; `read_dft_file()` dispatches content-identified formats and returns `parsed`, `reader_unavailable`, `unsupported_format` or `parse_failed`.
+- `src/data_analysis/dft_operations.py`: `list_dft_operations()`, `get_dft_operation()`, `run_dft_operation()` and `dft_capabilities()` are backed by `registries/operations.json`.
+- `src/data_analysis/dft_cli.py` adds the `da-dft` command:
+  - `da-dft readers [--format cp2k_input]`
+  - `da-dft operations`
+  - `da-dft capabilities [--format cp2k_pdos]`
+  - `da-dft read --input calculation.inp`
+- `create_dft_analysis_run_from_project()` resolves existing registered Artifact IDs, re-verifies their stored SHA-256, records parser/operation versions, parameters, units, warnings, assumptions and source locations, then persists the Analysis Run under `registry/analysis_runs` and appends an event to the existing `registry/events/events.jsonl`. Identical repeat calls are idempotent.
+- `build_evidence_package(..., dft_analysis_runs=[...])` and `da-evidence --dft-run-json ...` include compact DFT provenance. Raw arrays and normalized numeric payloads are not copied into the Evidence Package.
+
+Optional tools can be installed separately with `python -m pip install -e ".[dft]"`. The stdlib force-table reader is available without this extra. CP2K input/output, PDOS and Cube external routes remain registry candidates until tested against representative files with the relevant optional tools installed. An absent optional tool returns `reader_unavailable`; it is not presented as a parse error or successful parse.
+
+The Actions diagnostic limitation remains unchanged. The latest observed PR run for the previous code head had no step list; this follow-up does not retry that job. New test coverage added in this follow-up remains pending a Runner result with readable steps/logs.

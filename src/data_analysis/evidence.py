@@ -285,10 +285,10 @@ def _load_dft_evidence(path: Path) -> dict[str, Any]:
     if not isinstance(provenance, dict):
         raise ValueError(f"DFT Analysis Run has no dft_provenance object: {path}")
     for artifact_id, digest in report["input_hashes"].items():
-        if not isinstance(digest, str) or len(digest) != 64:
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in digest):
             raise ValueError(f"invalid input hash for Artifact {artifact_id!r}: {path}")
     for artifact_id, digest in report["output_hashes"].items():
-        if not isinstance(digest, str) or len(digest) != 64:
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in digest):
             raise ValueError(f"invalid output hash for Artifact {artifact_id!r}: {path}")
     return {
         "analysis_run_id": report["analysis_run_id"],
@@ -303,6 +303,11 @@ def _load_dft_evidence(path: Path) -> dict[str, Any]:
         "parameters": dict(report["parameters"]),
         "parser_id": provenance.get("parser_id"),
         "parser_version": provenance.get("parser_version"),
+        "structure_artifact_id": provenance.get("structure_artifact_id"),
+        "structure_sha256": provenance.get("structure_sha256"),
+        "approved_model_sha256": provenance.get("approved_model_sha256"),
+        "upstream_job_reference": provenance.get("upstream_job_reference"),
+        "source_locators": list(provenance.get("source_locators", [])),
         "units": dict(provenance.get("units", {})),
         "qc_status": provenance.get("qc_status", "not_assessed"),
         "warnings": list(report.get("warnings", [])),

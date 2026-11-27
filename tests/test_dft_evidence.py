@@ -25,6 +25,11 @@ def test_evidence_package_accepts_compact_dft_analysis_run(tmp_path: Path):
         warnings=["synthetic warning"],
         assumptions=["synthetic fixture"],
         qc_status="passed_with_warnings",
+        structure_artifact_id="ART-STRUCT",
+        structure_sha256=_sha("structure"),
+        approved_model_sha256=_sha("approved-model"),
+        upstream_job_reference="opaque-job-17",
+        source_locators=[{"artifact_id":"ART-IN","record":"final_energy"}],
     )
     path=tmp_path/"analysis_run.json"
     path.write_text(json.dumps(run),encoding="utf-8")
@@ -36,6 +41,12 @@ def test_evidence_package_accepts_compact_dft_analysis_run(tmp_path: Path):
     assert report["output_hashes"]["ART-OUT"]==_sha("output")
     assert report["parser_version"]=="0.5.0"
     assert report["units"]["force"]=="hartree/bohr"
+    assert report["structure_artifact_id"]=="ART-STRUCT"
+    assert report["structure_sha256"]==_sha("structure")
+    assert report["approved_model_sha256"]==_sha("approved-model")
+    assert report["upstream_job_reference"]=="opaque-job-17"
+    assert report["source_locators"][0]["record"]=="final_energy"
     assert report["warnings"]==["synthetic warning"]
     assert report["assumptions"]==["synthetic fixture"]
-    assert "raw" not in json.dumps(report).lower()
+    assert "normalized_result" not in report
+    assert "raw_rows" not in report

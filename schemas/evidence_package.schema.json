@@ -698,12 +698,45 @@
           },
           "summary_sha256": {
             "type": "string",
-            "pattern": "^[a-fA-F0-9]{64}"
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "notes": {
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "structure_artifact_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "structure_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "approved_model_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "upstream_job_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque job reference only."
+          },
+          "source_locators": {
+            "type": "array",
+            "items": {
+              "type": "object"
             }
           }
         },
