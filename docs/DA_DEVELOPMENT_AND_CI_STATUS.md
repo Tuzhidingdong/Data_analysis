@@ -1,0 +1,52 @@
+# DA development, architecture decision and CI status
+
+**Base:** `main` at `5684c6a762ac09caf24661c987b2e7a97eb0e2e7`  
+**Development branch:** `cp2k-dft-artifact-and-evidence-support`  
+**Current implementation head at report creation:** `11c3b1c3e535d63da51de962e9d2b47096437d94`  
+**Draft PR:** https://github.com/Tuzhidingdong/Data_analysis/pull/11
+
+## Feature mapping
+
+- **DA-1:** Content-signature identification for CP2K input/output, CP2K PDOS, single-field Gaussian cube headers and finite-displacement force tables; associated entries in `registries/formats.json`.
+- **DA-2:** Candidate reader registrations for `cp2k-input-tools` and `cp2k-output-tools`; deterministic DFT provenance and normalized-result operation entries in `registries/operations.json`. The external parsers are not duplicated and remain candidates pending runtime fixture validation.
+- **DA-3:** `src/data_analysis/dft_provenance.py` creates source-linked Analysis Run records using existing registered Artifact IDs and SHA-256 values. Additive fields and `schemas/dft_provenance.schema.json` formalize DFT lineage. No second Artifact Store or database is introduced.
+
+## DA-3 architecture decision
+
+See [DA3_ARCHITECTURE_DECISION.md](DA3_ARCHITECTURE_DECISION.md).
+
+**Decision:** PR #4 is not a prerequisite for the scoped DA-3 implementation. Main already exposes Artifact IDs, SHA-256, immutable intake/records, Analysis Run inputs/outputs/parameters/software/cache metadata and source-linked evidence packages. PR #4 adds a separate managed external-file resolution and handoff/export contract. Those interfaces are not needed for the current DFT provenance record. If DFT scope later requires read-only external managed Artifact resolution or Data_manager handoffs, integrate against owner-reviewed PR #4 interfaces only after it is merged.
+
+PR #4's code was not copied. Its branch/base were not changed. Existing PR #1–#10 were not modified, retargeted or used as a dependency.
+
+## Commits
+
+- `c89cbdad3cd687a902a46d87cad198133c896133` — DA-1/DA-2 registries, provenance package, synthetic tests and DA-3 architecture decision.
+- `b98043ea6d272e4477ef2e86d2c9dc2b6d227ab5` — CP2K content-signature regex correction.
+- `694712ae76465e432cb61162b6f2d2f6a4bd9e44` — implementation progress note.
+- `11c3b1c3e535d63da51de962e9d2b47096437d94` — formal DFT provenance schema and operation ID test alignment.
+
+## Actions status and limits
+
+Existing workflow: `.github/workflows/tests.yml`  
+Commands configured by the repository: `python -m pip install -e ".[dev,eis]"`, `python -m pytest`, and `python -m compileall -q src`.
+
+Latest PR-triggered run for head `11c3b1c3e535d63da51de962e9d2b47096437d94`:
+https://github.com/Tuzhidingdong/Data_analysis/actions/runs/45924412925
+
+- Job ID: `140262308389`
+- Initial attempt: failure; no step list returned.
+- One authorized rerun of the failed job was performed through the GitHub Actions API.
+- Attempt 2: failure; the job still returns an empty step list.
+- Job log retrieval: HTTP 404 `BlobNotFound` (GitHub Actions log archive missing/unavailable).
+- Therefore there is no evidence that dependency installation, pytest or compileall started. This is an Actions diagnostic/runner evidence gap; the code is **not** marked tested or passed.
+
+The user-requested `workflow_dispatch` on the current `main` baseline was not triggered: the available GitHub connector exposes workflow/run/job reads and reruns but no `workflow_dispatch` dispatch action. No write to `main` and no substitute branch/commit trigger was used. Historical main run `42734373166` (head `5684c6a762ac09caf24661c987b2e7a97eb0e2e7`) was a push run that failed on 2026-11-10; it is historical evidence only and is not treated as a diagnosis of the current branch.
+
+## Current limitations
+
+- DA code requires a successful Runner execution before any testing claim; the existing run failure cannot be attributed to the new code while the Job has no steps/log archive.
+- The target CP2K parser/reader packages require fixture-based compatibility validation before changing their registry status from candidate.
+- No production DFT/HPC job or Slurm task was run.
+- BeiLong_HPC and UCAS_hpc were not modified.
+- Draft PR #11 remains open and unmerged.
