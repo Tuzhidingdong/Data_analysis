@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from data_analysis.dft_provenance import create_dft_analysis_run_from_project
+from data_analysis.dft_operations import run_dft_operation
 from data_analysis.register import register_inputs
 
 
@@ -23,7 +23,8 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
     artifact_id = manifest["artifact_ids"][0]
     output_descriptor = {"artifact_id":"ART-OUT","sha256":_sha(b"synthetic output"),"role":"dft_result"}
 
-    created = create_dft_analysis_run_from_project(
+    created = run_dft_operation(
+        "dft.provenance.package",
         project_root=str(project),
         input_artifact_ids=[artifact_id],
         output_artifacts=[output_descriptor],
@@ -38,6 +39,9 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
         assumptions=["synthetic fixture"],
         qc_status="passed_with_warnings",
     )
+    assert created["status"] == "completed"
+    assert created["operation_id"] == "dft.provenance.package"
+    assert created["operation_version"] == "1.0.0"
     run = created["analysis_run"]
     assert run["input_artifact_ids"] == [artifact_id]
     assert run["input_hashes"][artifact_id] == _sha(payload)
@@ -47,7 +51,8 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
     events = (project / "registry" / "events" / "events.jsonl").read_text(encoding="utf-8").splitlines()
     assert any(json.loads(line)["event_type"] == "analysis_run_recorded" for line in events)
 
-    repeated = create_dft_analysis_run_from_project(
+    repeated = run_dft_operation(
+        "dft.provenance.package",
         project_root=str(project),
         input_artifact_ids=[artifact_id],
         output_artifacts=[output_descriptor],
@@ -62,6 +67,7 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
         assumptions=["synthetic fixture"],
         qc_status="passed_with_warnings",
     )
+    assert repeated["status"] == "completed"
     assert repeated["analysis_run"]["completed_at"] == stored["completed_at"]
     assert repeated["record_path"] == created["record_path"]
 
@@ -78,7 +84,8 @@ def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
     stored = project / record["stored_relative_path"]
     stored.write_text("tampered", encoding="utf-8")
     try:
-        create_dft_analysis_run_from_project(
+        run_dft_operation(
+        "dft.provenance.package",
             project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
             operation_id="dft.provenance.package", operation_version="1.0.0",
             parameters={}, software={"cp2k":"2025.2"}, status="partial",
