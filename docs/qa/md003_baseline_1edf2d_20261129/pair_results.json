@@ -1,0 +1,82 @@
+{
+  "python": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe",
+  "trees": {
+    "baseline_1edf2d": {
+      "path": "<WORKSPACE>\\outputs\\md003_baseline_20261129\\baseline_1edf2d",
+      "extra": ".[dev,eis]",
+      "head": "1edf2d28ee7d16df02ebceeeaae53d3c43c8cc11",
+      "status": "",
+      "commands": {
+        "pytest": {
+          "command": "python -m pytest -q -rs",
+          "exit_code": 1,
+          "duration_s": 2.223,
+          "summary": [
+            "11 failed, 101 passed in 1.90s"
+          ]
+        },
+        "ruff": {
+          "command": "python -m ruff check src tests",
+          "exit_code": 1,
+          "duration_s": 0.054,
+          "summary": [
+            "[*] 42 fixable with `--fix` (16 unsafe fixes available with `--fix --unsafe-fixes`)."
+          ]
+        },
+        "compileall": {
+          "command": "python -m compileall -q src tests",
+          "exit_code": 0,
+          "duration_s": 0.074,
+          "summary": []
+        }
+      },
+      "install": {
+        "command": "python -m pip install -e \".[dev,eis]\"",
+        "exit_code": 0,
+        "stdout_tail": "tisfied: pluggy<2,>=1.6 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pytest>=8.0->scientific-data-analysis==0.1.0) (1.7.0)\nRequirement already satisfied: pygments>=2.15 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pytest>=8.0->scientific-data-analysis==0.1.0) (2.21.0)\nRequirement already satisfied: tzdata in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from python-dateutil>=2.7->matplotlib>=3.8->scientific-data-analysis==0.1.0) (2026.6)\nBuilding wheels for collected packages: scientific-data-analysis\n  Building editable for scientific-data-analysis (pyproject.toml): started\n  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'\n  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.1.0-0.editable-py3-none-any.whl size=5874 sha256=859972b6e7ac113b2732362c6ee631feafe0ad46380c07768ec82c54a25d0fe7\n  Stored in directory: <SHORT_TEMP>\\pip-ephem-wheel-cache-mbcodxot\\wheels\\ce\\82\\fd\\6b033c014494cf7bcaa69df75bff37ab3023f4db5cc698faa4\nSuccessfully built scientific-data-analysis\nInstalling collected packages: scientific-data-analysis\n  Attempting uninstall: scientific-data-analysis\n    Found existing installation: scientific-data-analysis 0.1.0\n    Uninstalling scientific-data-analysis-0.1.0:\n      Successfully uninstalled scientific-data-analysis-0.1.0\nSuccessfully installed scientific-data-analysis-0.1.0\n",
+        "stderr_tail": ""
+      },
+      "import_origin": "<WORKSPACE>\\outputs\\md003_baseline_20261129\\baseline_1edf2d\\src\\data_analysis\\__init__.py",
+      "loads_this_tree": true
+    },
+    "final_f82c844": {
+      "path": "<WORKSPACE>\\outputs\\md003_baseline_20261129\\final_f82c844",
+      "extra": ".[md,dev,eis]",
+      "head": "f82c8447117b95bb8618069b3c81b4e160088d73",
+      "status": "",
+      "commands": {
+        "pytest": {
+          "command": "python -m pytest -q -rs",
+          "exit_code": 1,
+          "duration_s": 4.595,
+          "summary": [
+            "21 failed, 166 passed in 4.14s"
+          ]
+        },
+        "ruff": {
+          "command": "python -m ruff check src tests",
+          "exit_code": 1,
+          "duration_s": 0.059,
+          "summary": [
+            "[*] 56 fixable with `--fix` (17 unsafe fixes available with `--fix --unsafe-fixes`)."
+          ]
+        },
+        "compileall": {
+          "command": "python -m compileall -q src tests",
+          "exit_code": 0,
+          "duration_s": 0.092,
+          "summary": []
+        }
+      },
+      "install": {
+        "command": "python -m pip install -e \".[md,dev,eis]\"",
+        "exit_code": 0,
+        "stdout_tail": "equirement already satisfied: iniconfig>=2 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pytest>=8.0->scientific-data-analysis==0.1.0) (2.3.1)\nRequirement already satisfied: pluggy<2,>=1.6 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pytest>=8.0->scientific-data-analysis==0.1.0) (1.7.0)\nRequirement already satisfied: pygments>=2.15 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pytest>=8.0->scientific-data-analysis==0.1.0) (2.21.0)\nBuilding wheels for collected packages: scientific-data-analysis\n  Building editable for scientific-data-analysis (pyproject.toml): started\n  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'\n  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.1.0-0.editable-py3-none-any.whl size=5996 sha256=80f5e4ce86d8f7e44f82e89708696d5601f471ae12403607502af239eb89a30e\n  Stored in directory: <SHORT_TEMP>\\pip-ephem-wheel-cache-uc8ns0jh\\wheels\\1c\\8f\\81\\1bb6e30751a52f58e679c69f30c9450e7b55bcc057d7df6d16\nSuccessfully built scientific-data-analysis\nInstalling collected packages: scientific-data-analysis\n  Attempting uninstall: scientific-data-analysis\n    Found existing installation: scientific-data-analysis 0.1.0\n    Uninstalling scientific-data-analysis-0.1.0:\n      Successfully uninstalled scientific-data-analysis-0.1.0\nSuccessfully installed scientific-data-analysis-0.1.0\n",
+        "stderr_tail": ""
+      },
+      "import_origin": "<WORKSPACE>\\outputs\\md003_baseline_20261129\\final_f82c844\\src\\data_analysis\\__init__.py",
+      "loads_this_tree": true
+    }
+  }
+}
+

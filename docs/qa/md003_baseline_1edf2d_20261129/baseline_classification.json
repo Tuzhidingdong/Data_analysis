@@ -1,0 +1,140 @@
+{
+  "baseline_sha": "1edf2d28ee7d16df02ebceeeaae53d3c43c8cc11",
+  "final_sha": "f82c8447117b95bb8618069b3c81b4e160088d73",
+  "pytest": {
+    "baseline_failed": 11,
+    "final_failed": 21,
+    "common": 11,
+    "new_in_final": [
+      "test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]",
+      "test_embedded_extxyz_cell_change_between_frames_is_blocked",
+      "test_legacy_dispatcher_signature_remains_compatible",
+      "test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+      "test_reader_unavailable_is_a_typed_blocker",
+      "test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs",
+      "test_xyz_preflight_blocks_embedded_pbc_mismatch"
+    ],
+    "baseline_only": []
+  },
+  "ruff": {
+    "baseline_errors": 69,
+    "final_errors": 97,
+    "common_exact": 64,
+    "new_exact": 31,
+    "baseline_only_exact": 3,
+    "new_rule_path": [
+      [
+        "BLE001",
+        "src\\data_analysis\\inventory.py"
+      ],
+      [
+        "BLE001",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "F821",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "F841",
+        "tests\\test_md_pipeline_contract.py"
+      ],
+      [
+        "FURB188",
+        "src\\data_analysis\\md_readers.py"
+      ],
+      [
+        "I001",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "I001",
+        "src\\data_analysis\\md_readers.py"
+      ],
+      [
+        "I001",
+        "tests\\test_md_energy_semantics.py"
+      ],
+      [
+        "I001",
+        "tests\\test_md_pipeline_contract.py"
+      ],
+      [
+        "I001",
+        "tests\\test_md_postprocessing.py"
+      ],
+      [
+        "I001",
+        "tests\\test_md_real_numerics.py"
+      ],
+      [
+        "RUF012",
+        "tests\\test_md_postprocessing.py"
+      ],
+      [
+        "RUF046",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "TRY004",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "UP035",
+        "src\\data_analysis\\analysis_run_store.py"
+      ],
+      [
+        "UP035",
+        "src\\data_analysis\\md_operations.py"
+      ],
+      [
+        "UP035",
+        "src\\data_analysis\\md_readers.py"
+      ]
+    ]
+  },
+  "environment": {
+    "python": "3.12.4",
+    "pip": "26.3",
+    "git": "2.56.0.windows.4",
+    "ruff": "0.17.6",
+    "ase": "3.30.0",
+    "MDAnalysis": "2.11.0",
+    "chem_scitoolkit": "0.1.0",
+    "pytest": "9.2.0",
+    "jsonschema": "4.26.0",
+    "install_commands": {
+      "baseline": "python -m pip install -e \".[dev,eis]\"",
+      "final": "python -m pip install -e \".[md,dev,eis]\""
+    },
+    "baseline_lacks_md_extra": true,
+    "both_load_own_tree": true
+  },
+  "key_failure_attribution": {
+    "Distribution.version_test_double": [
+      "test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]",
+      "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]",
+      "test_legacy_dispatcher_signature_remains_compatible"
+    ],
+    "blocker_code_or_status_expectation": [
+      "test_embedded_extxyz_cell_change_between_frames_is_blocked",
+      "test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+      "test_reader_unavailable_is_a_typed_blocker",
+      "test_xyz_preflight_blocks_embedded_pbc_mismatch"
+    ],
+    "rdf_identical_selection_numeric": [
+      "test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs"
+    ],
+    "evidence_package_datasets_schema": {
+      "kind": "manual schema validation (not a pytest node)",
+      "error": "[] should be non-empty; datasets violates minItems=1"
+    }
+  },
+  "decision": "BASELINE_ATTRIBUTED"
+}
+

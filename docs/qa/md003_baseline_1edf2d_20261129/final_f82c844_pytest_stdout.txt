@@ -1,0 +1,911 @@
+......F.........F.......F.FF................F....F..F................... [ 38%]
+.................F.............FFFF......F..........F..F......F.....F... [ 77%]
+..............F.F.........................F                              [100%]
+================================== FAILURES ===================================
+____________ test_extra_table_fields_fail_instead_of_being_dropped ____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_extra_table_fields_fail_i0')
+
+    def test_extra_table_fields_fail_instead_of_being_dropped(tmp_path: Path):
+        source = tmp_path / "extra.csv"
+        source.write_text("cycle,mode,capacity\n1,Charge,20,unexpected\n", encoding="utf-8")
+>       with pytest.raises(ValueError, match="unassigned extra fields"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'unassigned extra fields'
+E         Actual message: 'could not determine CSV delimiter; pass an explicit delimiter'
+
+tests\test_battery.py:117: AssertionError
+______ test_force_table_requires_all_explicit_mapping_and_vector_columns ______
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_force_table_requires_all_0')
+
+    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):
+        header = "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
+        assert _detect(tmp_path, "forces.csv", header)["format_id"] == "finite_displacement_force_table"
+>       assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "unknown"
+E       AssertionError: assert 'delimited_text' == 'unknown'
+E         
+E         - unknown
+E         + delimited_text
+
+tests\test_dft.py:41: AssertionError
+_ test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts _
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_project_analysis_run_reje0')
+
+    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "dft" / "partial-result.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"status": "partial"}\\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[source_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0",
+            parse_status="partial",
+            parse_assurance="structurally_validated",
+            warnings=["Synthetic truncated output fixture"],
+            limitations=["Output ended before a normal-termination marker."],
+            provenance={"fixture": "truncated-output"},
+        )
+    
+        common = {
+            "project_root": str(project),
+            "input_artifact_ids": [source_id],
+            "operation_id": "dft.provenance.package",
+            "operation_version": "1.0.0",
+            "parameters": {"fixture": "truncated"},
+            "software": {"data-analysis": "0.1.0"},
+            "status": "partial",
+            "parser_id": "synthetic-parser",
+            "parser_version": "1.0",
+            "warnings": ["Synthetic truncated output fixture"],
+            "qc_status": "blocked",
+        }
+    
+        with pytest.raises(FileNotFoundError, match="registered Artifact record not found"):
+            create_dft_analysis_run_from_project(
+                **common,
+                output_artifacts=[{
+                    "artifact_id": "ART-NOT-REGISTERED",
+>                   "sha256": _sha(b"forged output"),
+                              ^^^^^^^^^^^^^^^^^^^^^^
+                    "role": "dft_result",
+                }],
+            )
+
+tests\test_dft_artifact_api.py:164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = b'forged output'
+
+    def _sha(path: Path) -> str:
+>       return hashlib.sha256(path.read_bytes()).hexdigest()
+                              ^^^^^^^^^^^^^^^
+E       AttributeError: 'bytes' object has no attribute 'read_bytes'
+
+tests\test_dft_artifact_api.py:15: AttributeError
+_ test_project_provenance_verifies_registered_artifact_hash_and_persists_run __
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_project_provenance_verifi0')
+
+    def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "cp2k.inp"
+        payload = b"&GLOBAL\n PROJECT synthetic\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n"
+        source.write_bytes(payload)
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        output = project / "data" / "derived" / "dft" / "normalized-result.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"synthetic output")
+        output_descriptor = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[artifact_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0.0",
+            parse_status="parsed",
+            parse_assurance="structurally_validated",
+            provenance={"fixture": "project Analysis Run output"},
+        )
+    
+>       created = run_dft_operation(
+            "dft.provenance.package",
+            project_root=str(project),
+            input_artifact_ids=[artifact_id],
+            output_artifacts=[output_descriptor],
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            parameters={"run_type":"ENERGY"},
+            software={"cp2k":"2025.2","data-analysis":"0.1.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy":"hartree"},
+            warnings=["synthetic warning"],
+            assumptions=["synthetic fixture"],
+            qc_status="passed_with_warnings",
+        )
+E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:41: TypeError
+_________ test_project_provenance_rejects_modified_registered_source __________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_project_provenance_reject0')
+
+    def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "result.out"
+        source.write_text("CP2K VERSION 2025.2\nPROGRAM STARTED\nENERGY|", encoding="utf-8")
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        record = json.loads(next((project / "registry" / "artifacts").glob("*.json")).read_text(encoding="utf-8"))
+        stored = project / record["stored_relative_path"]
+        stored.write_text("tampered", encoding="utf-8")
+        try:
+>           run_dft_operation(
+            "dft.provenance.package",
+                project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
+                operation_id="dft.provenance.package", operation_version="1.0.0",
+                parameters={}, software={"cp2k":"2025.2"}, status="partial",
+            )
+E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:102: TypeError
+__________ test_headerless_input_requires_explicit_mapping_and_sign ___________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_headerless_input_requires0')
+
+    def test_headerless_input_requires_explicit_mapping_and_sign(tmp_path: Path):
+        source = tmp_path / "data.xy"; source.write_text("1000 10 1\n100 12 4\n10 15 2\n", encoding="utf-8")
+>       with pytest.raises(ValueError, match="explicit imaginary_convention"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'explicit imaginary_convention'
+E         Actual message: 'headerless EIS data requires an explicit frequency_unit'
+
+tests\test_eis.py:39: AssertionError
+____________ test_impedance_units_are_explicitly_converted_to_ohm _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_impedance_units_are_expli0')
+
+    def test_impedance_units_are_explicitly_converted_to_ohm(tmp_path: Path):
+        source = tmp_path / "milliohm.csv"
+        _write_xy(source, [(100, 1000, -200), (10, 2000, -400), (1, 3000, -600)],
+                  header=("Freq/Hz", "Re(Z)/mOhm", "Im(Z)/mOhm"))
+>       report = parse_eis(source, tmp_path / "parsed")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_eis.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\eis.py:148: in parse_eis
+    f_index = _resolve_column(frequency_column, labels, "frequency")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+spec = None, labels = ['column_1', 'column_2', 'column_3'], role = 'frequency'
+
+    def _resolve_column(spec: str | int | None, labels: Sequence[str], role: str) -> int:
+        if spec is None:
+            aliases = _ALIASES[role]
+            matches = [i for i, label in enumerate(labels) if _normalise_label(label) in aliases]
+            if len(matches) != 1:
+>               raise ValueError(f"cannot identify exactly one {role} column; supply an explicit column mapping")
+E               ValueError: cannot identify exactly one frequency column; supply an explicit column mapping
+
+src\data_analysis\eis.py:48: ValueError
+____ test_frequency_unit_is_detected_or_explicitly_declared_and_converted _____
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_frequency_unit_is_detecte0')
+
+    def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
+        source = tmp_path / "kilohertz.csv"
+        _write_xy(source, [(100, 1, -0.1), (10, 2, -0.2), (1, 3, -0.3)],
+                  header=("Freq/kHz", "Re(Z)/Ohm", "Im(Z)/Ohm"))
+>       report = parse_eis(source, tmp_path / "parsed")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_eis.py:125: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\eis.py:148: in parse_eis
+    f_index = _resolve_column(frequency_column, labels, "frequency")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+spec = None, labels = ['column_1', 'column_2', 'column_3'], role = 'frequency'
+
+    def _resolve_column(spec: str | int | None, labels: Sequence[str], role: str) -> int:
+        if spec is None:
+            aliases = _ALIASES[role]
+            matches = [i for i, label in enumerate(labels) if _normalise_label(label) in aliases]
+            if len(matches) != 1:
+>               raise ValueError(f"cannot identify exactly one {role} column; supply an explicit column mapping")
+E               ValueError: cannot identify exactly one frequency column; supply an explicit column mapping
+
+src\data_analysis\eis.py:48: ValueError
+_____________ test_legacy_dispatcher_signature_remains_compatible _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_legacy_dispatcher_signatu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B9B50A0>
+
+    def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        _install_fake_rdf(monkeypatch)
+    
+        result = md_operations.run_md_operation(
+            project_root=project,
+            operation_id="md.rdf",
+            input_artifact_ids=[artifact_id],
+            parameters=_parameters(artifact_id),
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_md_pipeline_contract.py:237: AssertionError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580BE93DA0>
+source_case = 'missing_direct_url'
+expected_reason = 'direct_url.json is missing'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+>       capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_md_pipeline_contract.py:518: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\md_operations.py:566: in md_capabilities
+    reader_capabilities = md_reader_capabilities()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:389: in md_reader_capabilities
+    readers = list_md_readers()
+              ^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:64: in list_md_readers
+    "package_version": _distribution_version(package),
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:25: in _distribution_version
+    return importlib.metadata.version(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+distribution_name = 'chem-scitoolkit'
+
+    def version(distribution_name):
+        """Get the version string for the named package.
+    
+        :param distribution_name: The name of the distribution package to query.
+        :return: The version string for the package as defined in the package's
+            "Version" metadata key.
+        """
+>       return distribution(distribution_name).version
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Distribution' object has no attribute 'version'
+
+<PYTHON>\Lib\importlib\metadata\__init__.py:889: AttributeError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580BC8E6C0>
+source_case = 'wrong_repository', expected_reason = 'installed source is not'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+>       capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_md_pipeline_contract.py:518: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\md_operations.py:566: in md_capabilities
+    reader_capabilities = md_reader_capabilities()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:389: in md_reader_capabilities
+    readers = list_md_readers()
+              ^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:64: in list_md_readers
+    "package_version": _distribution_version(package),
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:25: in _distribution_version
+    return importlib.metadata.version(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+distribution_name = 'chem-scitoolkit'
+
+    def version(distribution_name):
+        """Get the version string for the named package.
+    
+        :param distribution_name: The name of the distribution package to query.
+        :return: The version string for the package as defined in the package's
+            "Version" metadata key.
+        """
+>       return distribution(distribution_name).version
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Distribution' object has no attribute 'version'
+
+<PYTHON>\Lib\importlib\metadata\__init__.py:889: AttributeError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B3BBE90>
+source_case = 'missing_vcs_info'
+expected_reason = 'no verifiable Git vcs_info.commit_id'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+>       capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_md_pipeline_contract.py:518: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\md_operations.py:566: in md_capabilities
+    reader_capabilities = md_reader_capabilities()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:389: in md_reader_capabilities
+    readers = list_md_readers()
+              ^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:64: in list_md_readers
+    "package_version": _distribution_version(package),
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:25: in _distribution_version
+    return importlib.metadata.version(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+distribution_name = 'chem-scitoolkit'
+
+    def version(distribution_name):
+        """Get the version string for the named package.
+    
+        :param distribution_name: The name of the distribution package to query.
+        :return: The version string for the package as defined in the package's
+            "Version" metadata key.
+        """
+>       return distribution(distribution_name).version
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Distribution' object has no attribute 'version'
+
+<PYTHON>\Lib\importlib\metadata\__init__.py:889: AttributeError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B3FF080>
+source_case = 'wrong_commit', expected_reason = 'installed'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+>       capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_md_pipeline_contract.py:518: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\md_operations.py:566: in md_capabilities
+    reader_capabilities = md_reader_capabilities()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:389: in md_reader_capabilities
+    readers = list_md_readers()
+              ^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:64: in list_md_readers
+    "package_version": _distribution_version(package),
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:25: in _distribution_version
+    return importlib.metadata.version(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+distribution_name = 'chem-scitoolkit'
+
+    def version(distribution_name):
+        """Get the version string for the named package.
+    
+        :param distribution_name: The name of the distribution package to query.
+        :return: The version string for the package as defined in the package's
+            "Version" metadata key.
+        """
+>       return distribution(distribution_name).version
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Distribution' object has no attribute 'version'
+
+<PYTHON>\Lib\importlib\metadata\__init__.py:889: AttributeError
+_________ test_embedded_extxyz_cell_change_between_frames_is_blocked __________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_embedded_extxyz_cell_chan0')
+
+    def test_embedded_extxyz_cell_change_between_frames_is_blocked(tmp_path: Path):
+        pytest.importorskip("ase")
+        first = [
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 0.0, 10.0],
+        ]
+        second = [
+            [10.0, 0.0, 0.0],
+            [0.0, 10.2, 0.0],
+            [0.0, 0.0, 10.0],
+        ]
+        path = tmp_path / "variable-cell.extxyz"
+        _write_extxyz(
+            path,
+            [
+                [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+                [[0.1, 0.0, 0.0], [1.1, 0.0, 0.0]],
+            ],
+            [first, second],
+        )
+        _, dimensions, _ = md_operations._cell_dimensions_from_metadata(
+            {"vectors_angstrom": first}
+        )
+    
+        with pytest.raises(md_operations.MDBlocker) as error:
+            md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True])
+>       assert error.value.code == "VARIABLE_CELL_UNSUPPORTED"
+E       AssertionError: assert 'XYZ_TOPOLOGY...FRAME_INVALID' == 'VARIABLE_CELL_UNSUPPORTED'
+E         
+E         - VARIABLE_CELL_UNSUPPORTED
+E         + XYZ_TOPOLOGY_OR_FRAME_INVALID
+
+tests\test_md_pipeline_contract.py:728: AssertionError
+_________________ test_reader_unavailable_is_a_typed_blocker __________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_reader_unavailable_is_a_t0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B461B50>
+
+    def test_reader_unavailable_is_a_typed_blocker(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(
+            md_operations,
+            "_load_mdanalysis",
+            lambda: (_ for _ in ()).throw(md_operations.MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "MDAnalysis missing")),
+        )
+        params = _parameters(artifact_id)
+        params.update({"selection_a": "index 0", "selection_b": "index 1", "range_angstrom": [0.1, 4.0]})
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.rdf",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+>       assert result["status"] == "blocked"
+E       AssertionError: assert 'tool_unavailable' == 'blocked'
+E         
+E         - blocked
+E         + tool_unavailable
+
+tests\test_md_postprocessing.py:301: AssertionError
+_____ test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit _____
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_msd_delegates_curve_to_md0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B3FEAE0>
+
+    def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+        monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda: (
+            lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
+        ))
+        params = _parameters(artifact_id)
+        params.update({
+            "selection": "index 0 1",
+            "msd_type": "xyz",
+            "time_step_ps": 0.5,
+            "coordinates_unwrapped": True,
+        })
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_md_postprocessing.py:371: AssertionError
+_______________ test_xyz_preflight_blocks_embedded_pbc_mismatch _______________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_xyz_preflight_blocks_embe0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580B3FF0E0>
+
+    def test_xyz_preflight_blocks_embedded_pbc_mismatch(tmp_path: Path, monkeypatch):
+        path = tmp_path / "dummy.xyz"
+        path.write_text(XYZ, encoding="utf-8")
+        frames = [
+            {"cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90], "pbc": [False, True, True]},
+            {"cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90], "pbc": [False, True, True]},
+        ]
+        monkeypatch.setattr(
+            md_readers, "iter_cp2k_xyz_frames",
+            lambda *args, **kwargs: iter(frames),
+        )
+        with pytest.raises(md_operations.MDBlocker) as error:
+            md_operations._validate_xyz_atom_mapping(
+                path, [10, 10, 10, 90, 90, 90], [True, True, True]
+            )
+>       assert error.value.code == "PBC_METADATA_MISMATCH"
+E       AssertionError: assert 'XYZ_TOPOLOGY...FRAME_INVALID' == 'PBC_METADATA_MISMATCH'
+E         
+E         - PBC_METADATA_MISMATCH
+E         + XYZ_TOPOLOGY_OR_FRAME_INVALID
+
+tests\test_md_postprocessing.py:511: AssertionError
+____ test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_real_mdanalysis_interrdf_1')
+
+    def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        frames = [
+            [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+            [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    
+        result = _rdf_run(project, artifact_id, "all", "all")
+    
+        expected_bins, expected_rdf = _reference_rdf(
+            frames, [0, 1, 2], [0, 1, 2],
+            nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+        )
+        assert result["status"] == "completed"
+        assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+        np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+>       np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+E       AssertionError: 
+E       Not equal to tolerance rtol=1e-06, atol=1e-10
+E       
+E       Mismatched elements: 3 / 6 (50%)
+E       Mismatch at indices:
+E        [1]: 9.822133630814113 (ACTUAL), 0.0 (DESIRED)
+E        [2]: 3.618680811352568 (ACTUAL), 10.856042434057704 (DESIRED)
+E        [3]: 3.716482995443178 (ACTUAL), 1.858241497721589 (DESIRED)
+E       Max absolute difference among violations: 9.82213363
+E       Max relative difference among violations: 1.
+E        ACTUAL: array([0.      , 9.822134, 3.618681, 3.716483, 0.      , 1.511097])
+E        DESIRED: array([ 0.      ,  0.      , 10.856042,  1.858241,  0.      ,  1.511097])
+
+tests\test_md_real_numerics.py:148: AssertionError
+_________________ test_missing_and_invalid_values_are_counted _________________
+
+path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_missing_and_invalid_value0/missing.csv')
+provided = None
+
+    def _delimiter(path: Path, provided: str | None) -> str:
+        if provided:
+            if provided not in {",", ";", "\t"}:
+                raise ValueError("delimiter must be comma, semicolon or tab")
+            return provided
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            sample = stream.read(8192)
+        try:
+>           return csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+src\data_analysis\statistics.py:69: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <csv.Sniffer object at 0x000001580D4FBE60>
+sample = 'value\r\n1\r\n""\r\nnot-a-number\r\n3\r\n', delimiters = ',;\t'
+
+    def sniff(self, sample, delimiters=None):
+        """
+        Returns a dialect (or None) corresponding to the sample
+        """
+    
+        quotechar, doublequote, delimiter, skipinitialspace = \
+                   self._guess_quote_and_delimiter(sample, delimiters)
+        if not delimiter:
+            delimiter, skipinitialspace = self._guess_delimiter(sample,
+                                                                delimiters)
+    
+        if not delimiter:
+>           raise Error("Could not determine delimiter")
+E           _csv.Error: Could not determine delimiter
+
+<PYTHON>\Lib\csv.py:194: Error
+
+The above exception was the direct cause of the following exception:
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_missing_and_invalid_value0')
+
+    def test_missing_and_invalid_values_are_counted(tmp_path: Path):
+        source = tmp_path / "missing.csv"
+        _write(source, [
+            {"value":"1"},
+            {"value":""},
+            {"value":"not-a-number"},
+            {"value":"3"},
+        ])
+>       report = summarize_table(source, tmp_path / "out", value_columns=["value"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_statistics.py:74: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\statistics.py:122: in summarize_table
+    sep = _delimiter(source_path, delimiter)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_missing_and_invalid_value0/missing.csv')
+provided = None
+
+    def _delimiter(path: Path, provided: str | None) -> str:
+        if provided:
+            if provided not in {",", ";", "\t"}:
+                raise ValueError("delimiter must be comma, semicolon or tab")
+            return provided
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            sample = stream.read(8192)
+        try:
+            return csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
+        except csv.Error as exc:
+>           raise ValueError("cannot determine table delimiter; provide an explicit delimited file") from exc
+E           ValueError: cannot determine table delimiter; provide an explicit delimited file
+
+src\data_analysis\statistics.py:71: ValueError
+________________ test_refuses_extra_fields_and_raw_output_path ________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_refuses_extra_fields_and_0')
+
+    def test_refuses_extra_fields_and_raw_output_path(tmp_path: Path):
+        source = tmp_path / "data.csv"
+        source.write_text("value\n1,unexpected\n", encoding="utf-8")
+>       with pytest.raises(ValueError, match="extra fields"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'extra fields'
+E         Actual message: 'cannot determine table delimiter; provide an explicit delimited file'
+
+tests\test_statistics.py:90: AssertionError
+_______ test_openreadout_vendor_scan_route_is_complete_and_provenanced ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001580D5D5790>
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_openreadout_vendor_scan_r0')
+
+    def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, tmp_path: Path):
+        import data_analysis.openreadout as openreadout
+        from data_analysis.xrd import parse_xrd_file
+        source = tmp_path / "bruker.raw"
+        source.write_bytes(b"RAW4.00" + b"reference fixture")
+        def fake_run(path, *, action, extra_args=(), timeout_seconds=120, executable=None, strict=False):
+            if action == "info":
+                return {"ok": True, "payload": {
+                    "ok": True, "tool": {"version": "1.2.3"},
+                    "data": {"traces": [{"channels": [{"name": "intensity"}]}],
+                             "assurance": {"level": "validated"}, "notes": []}
+                }}
+            return {"ok": True, "payload": {"ok": True, "data": {
+                "truncated": False, "sample_count": 3, "sweep_sample_count": 3,
+                "axis": {"first": 10.0, "step": 1.0, "unit": "degree", "quantity": "2Theta"},
+                "channels": [{"name": "intensity", "unit": "counts", "samples": [1.0, 2.0, 1.0]}]
+            }}}
+        monkeypatch.setattr(openreadout, "run_openreadout", fake_run)
+>       report = parse_xrd_file(source, tmp_path / "out")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_xrd.py:127: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\xrd.py:320: in parse_xrd_file
+    parsed = parse_xy(source, delimiter=delimiter, has_header=has_header,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/t/pytest-of-<USER>/pytest-10/test_openreadout_vendor_scan_r0/bruker.raw')
+delimiter = None, has_header = None, x_column = 0, y_column = 1, skip_rows = 0
+
+    def parse_xy(
+        path: str | Path,
+        *,
+        delimiter: str | None = None,
+        has_header: bool | None = None,
+        x_column: int | str = 0,
+        y_column: int | str = 1,
+        skip_rows: int = 0,
+    ) -> dict[str, Any]:
+        """Parse a generic 1D XY powder-diffraction export."""
+        source = Path(path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        if skip_rows < 0:
+            raise ValueError("skip_rows cannot be negative")
+        source_hash = _sha256(source)
+        lines = []
+        with source.open("r", encoding="utf-8-sig", errors="strict") as stream:
+            for line in stream:
+                stripped = line.strip()
+                if not stripped or stripped.startswith(("#", "!", ";")):
+                    continue
+                lines.append(stripped)
+        if skip_rows:
+            lines = lines[skip_rows:]
+        if not lines:
+            raise ValueError("no XY data rows remain after comments/skip_rows")
+    
+        chosen = delimiter
+        if chosen is None:
+            sample = "\n".join(lines[:30])
+            try:
+                chosen = csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
+            except csv.Error:
+                chosen = None
+        rows = [next(csv.reader([line], delimiter=chosen)) if chosen else line.split() for line in lines]
+        first = rows[0]
+        second = rows[1] if len(rows) > 1 else None
+        def is_numeric(value: str) -> bool:
+            return bool(NUMBER.fullmatch(value.strip()))
+        inferred_header = bool(second) and not all(is_numeric(x) for x in first) and all(is_numeric(x) for x in second)
+        header_present = inferred_header if has_header is None else has_header
+        if header_present:
+            labels = [x.strip() for x in first]
+            data_rows = rows[1:]
+        else:
+            labels = [f"column_{i+1}" for i in range(len(first))]
+            data_rows = rows
+    
+        def resolve_column(spec: int | str) -> int:
+            if isinstance(spec, int):
+                return spec
+            if spec not in labels:
+                raise ValueError(f"column label not found: {spec}")
+            return labels.index(spec)
+        xi, yi = resolve_column(x_column), resolve_column(y_column)
+        if xi < 0 or yi < 0 or xi >= len(labels) or yi >= len(labels) or xi == yi:
+            raise ValueError("x/y column selections must be distinct valid columns")
+        x_values, y_values = [], []
+        malformed = []
+        for row_index, row in enumerate(data_rows, start=2 if header_present else 1):
+            if len(row) != len(labels):
+                malformed.append({"row": row_index, "columns": len(row), "expected": len(labels)})
+                continue
+            try:
+                x, y = float(row[xi]), float(row[yi])
+            except ValueError:
+                malformed.append({"row": row_index, "error": "non-numeric x/y"})
+                continue
+            if not math.isfinite(x) or not math.isfinite(y):
+                malformed.append({"row": row_index, "error": "non-finite x/y"})
+                continue
+            x_values.append(x)
+            y_values.append(y)
+        if len(x_values) < 3:
+>           raise ValueError("at least three valid XY points are required")
+E           ValueError: at least three valid XY points are required
+
+src\data_analysis\xrd.py:282: ValueError
+21 failed, 166 passed in 4.14s
+

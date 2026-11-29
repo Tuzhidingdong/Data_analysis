@@ -1,0 +1,23 @@
+node_id,baseline,final,classification,note
+test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing],False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id],False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed],False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not],False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_embedded_extxyz_cell_change_between_frames_is_blocked,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_extra_table_fields_fail_instead_of_being_dropped,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_force_table_requires_all_explicit_mapping_and_vector_columns,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_frequency_unit_is_detected_or_explicitly_declared_and_converted,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_headerless_input_requires_explicit_mapping_and_sign,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_impedance_units_are_explicitly_converted_to_ohm,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_legacy_dispatcher_signature_remains_compatible,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_missing_and_invalid_values_are_counted,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_openreadout_vendor_scan_route_is_complete_and_provenanced,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_project_provenance_rejects_modified_registered_source,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_project_provenance_verifies_registered_artifact_hash_and_persists_run,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_reader_unavailable_is_a_typed_blocker,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+test_refuses_extra_fields_and_raw_output_path,True,True,existing_baseline_failure,Same node ID fails on both SHAs
+test_xyz_preflight_blocks_embedded_pbc_mismatch,False,True,new_in_final,Node ID absent from baseline tree (new MD test/code path); not a regression of an existing passing baseline test
+
