@@ -46,7 +46,7 @@
     },
     "datasets": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "items": {
         "type": "object",
         "required": [
@@ -930,6 +930,9 @@
           "properties": {
             "dataset_count": {
               "minimum": 1
+            },
+            "datasets": {
+              "minItems": 1
             }
           }
         },
@@ -937,6 +940,9 @@
           "properties": {
             "battery_report_count": {
               "minimum": 1
+            },
+            "battery_reports": {
+              "minItems": 1
             }
           }
         },
@@ -944,6 +950,9 @@
           "properties": {
             "statistics_report_count": {
               "minimum": 1
+            },
+            "statistics_reports": {
+              "minItems": 1
             }
           }
         },
@@ -951,6 +960,9 @@
           "properties": {
             "xrd_report_count": {
               "minimum": 1
+            },
+            "xrd_reports": {
+              "minItems": 1
             }
           }
         },
@@ -958,6 +970,9 @@
           "properties": {
             "xanes_report_count": {
               "minimum": 1
+            },
+            "xanes_reports": {
+              "minItems": 1
             }
           }
         },
@@ -965,6 +980,9 @@
           "properties": {
             "eis_report_count": {
               "minimum": 1
+            },
+            "eis_reports": {
+              "minItems": 1
             }
           }
         },
@@ -972,6 +990,9 @@
           "properties": {
             "cross_modal_report_count": {
               "minimum": 1
+            },
+            "cross_modal_reports": {
+              "minItems": 1
             }
           }
         },
@@ -981,8 +1002,294 @@
               "minimum": 1
             }
           }
+        },
+        {
+          "required": [
+            "dft_report_count",
+            "dft_reports"
+          ],
+          "properties": {
+            "dft_report_count": {
+              "minimum": 1
+            },
+            "dft_reports": {
+              "minItems": 1
+            }
+          }
         }
       ]
+    },
+    {
+      "if": {
+        "required": [
+          "datasets"
+        ],
+        "properties": {
+          "datasets": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "dataset_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "dataset_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "battery_reports"
+        ],
+        "properties": {
+          "battery_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "battery_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "battery_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "statistics_reports"
+        ],
+        "properties": {
+          "statistics_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "statistics_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "statistics_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "xrd_reports"
+        ],
+        "properties": {
+          "xrd_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "xrd_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "xrd_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "xanes_reports"
+        ],
+        "properties": {
+          "xanes_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "xanes_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "xanes_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "eis_reports"
+        ],
+        "properties": {
+          "eis_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "eis_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "eis_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "cross_modal_reports"
+        ],
+        "properties": {
+          "cross_modal_reports": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cross_modal_report_count": {
+            "minimum": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cross_modal_report_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "dft_reports"
+        ]
+      },
+      "then": {
+        "required": [
+          "dft_report_count"
+        ],
+        "if": {
+          "properties": {
+            "dft_reports": {
+              "minItems": 1
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "dft_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "dft_report_count": {
+              "const": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "dft_report_count"
+        ]
+      },
+      "then": {
+        "required": [
+          "dft_reports"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "md_analysis_runs"
+        ]
+      },
+      "then": {
+        "required": [
+          "md_analysis_run_count"
+        ],
+        "if": {
+          "properties": {
+            "md_analysis_runs": {
+              "minItems": 1
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "md_analysis_run_count": {
+              "minimum": 1
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "md_analysis_run_count": {
+              "const": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "md_analysis_run_count"
+        ]
+      },
+      "then": {
+        "required": [
+          "md_analysis_runs"
+        ]
+      }
     }
   ]
 }
