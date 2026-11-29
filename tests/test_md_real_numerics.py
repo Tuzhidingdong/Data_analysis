@@ -450,7 +450,20 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
         assert mda_bin == 5
         assert ase_bin == 4
 
-    assert [frame["nonself_histogram_counts"] for frame in trace["frames"]] == [
+    assert [
+        frame["diagonal_pairs_excluded"] for frame in trace["frames"]
+    ] == [expected_excluded_pairs, expected_excluded_pairs]
+    assert [
+        frame["raw_histogram_counts_before_exclusion"]
+        for frame in trace["frames"]
+    ] == [
+        [3, 0, 2, 2, 0, 2],
+        [3, 2, 0, 2, 0, 2],
+    ]
+    assert [
+        frame["histogram_counts_after_diagonal_exclusion"]
+        for frame in trace["frames"]
+    ] == [
         [0, 0, 2, 2, 0, 2],
         [0, 2, 0, 2, 0, 2],
     ]
