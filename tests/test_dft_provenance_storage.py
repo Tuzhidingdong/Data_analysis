@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from data_analysis.artifact_store import register_derived_artifact
 from data_analysis.dft_operations import run_dft_operation
 from data_analysis.register import register_inputs
 
@@ -21,7 +22,21 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
     source.write_bytes(payload)
     manifest = register_inputs(project, source, source_class="computational_output")
     artifact_id = manifest["artifact_ids"][0]
-    output_descriptor = {"artifact_id":"ART-OUT","sha256":_sha(b"synthetic output"),"role":"dft_result"}
+    output = project / "data" / "derived" / "dft" / "normalized-result.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(b"synthetic output")
+    output_descriptor = register_derived_artifact(
+        project,
+        output,
+        source_artifact_ids=[artifact_id],
+        format_id="json_records",
+        source_class="other",
+        parser_id="synthetic-parser",
+        parser_version="1.0.0",
+        parse_status="parsed",
+        parse_assurance="structurally_validated",
+        provenance={"fixture": "project Analysis Run output"},
+    )
 
     created = run_dft_operation(
         "dft.provenance.package",
