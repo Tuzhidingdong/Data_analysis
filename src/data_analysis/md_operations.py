@@ -1,0 +1,700 @@
+"""Registry-backed MD operations that delegate scientific algorithms to maintained libraries."""
+from __future__ import annotations
+
+import hashlib
+import importlib.metadata
+import importlib.util
+import json
+import math
+import uuid
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from . import __version__ as DATA_ANALYSIS_VERSION
+from .analysis_run_store import create_analysis_run_from_project
+from .artifact_store import register_derived_artifact, resolve_artifact_path
+from .inventory import detect_format, sha256_file
+from .md_readers import CHEM_SCI_TOOLKIT_SOURCE_SHA, md_reader_capabilities
+
+_REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
+_OPERATION_VERSION = "1.0.0"
+_ALLOWED_MSD_TYPES = {"xyz", "xy", "yz", "xz", "x", "y", "z"}
+
+
+class MDBlocker(RuntimeError):
+    """A typed, fail-closed blocker for an MD operation."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _load_operations_registry() -> dict[str, Any]:
+    path = _REGISTRY_DIR / "operations.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("operations"), list):
+        raise ValueError(f"invalid operation registry: {path}")
+    return payload
+
+
+def _distribution_version(name: str) -> str:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return "not-installed"
+
+
+def _module_available(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ModuleNotFoundError, ValueError):
+        return False
+
+
+def _load_diffusion_fitter():
+    try:
+        from my_sci_toolkit.md.analysis import calculate_diffusion_coefficient
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDBlocker("DIFFUSION_FITTER_UNAVAILABLE", "pinned chem-scitoolkit diffusion fitter is unavailable") from exc
+    return calculate_diffusion_coefficient
+
+
+def _load_mdanalysis():
+    try:
+        import MDAnalysis as mda
+        from MDAnalysis.analysis.msd import EinsteinMSD
+        from MDAnalysis.analysis.rdf import InterRDF
+        from MDAnalysis.transformations.nojump import NoJump
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDBlocker(
+            "OPTIONAL_TOOL_UNAVAILABLE",
+            "MDAnalysis is not installed; install the Data_analysis md extra before running RDF/MSD",
+        ) from exc
+    return mda, InterRDF, EinsteinMSD, NoJump
+
+
+def list_md_operations() -> list[dict[str, Any]]:
+    """List registry-backed MD operations and current optional-tool availability."""
+    registry = _load_operations_registry()
+    mda_available = _module_available("MDAnalysis")
+    ase_available = _module_available("ase.io")
+    fitter_available = _module_available("my_sci_toolkit.md.analysis")
+    result = []
+    for operation in registry["operations"]:
+        if not str(operation.get("operation_id", "")).startswith("md."):
+            continue
+        item = dict(operation)
+        operation_id = item.get("operation_id")
+        item["available"] = mda_available and ase_available and (fitter_available if operation_id == "md.msd" else True)
+        item["availability_reason"] = (
+            "MDAnalysis and ASE are importable" if mda_available and ase_available
+            else "MDAnalysis or ASE optional dependency is not installed"
+        )
+        if operation_id == "md.msd":
+            item["diffusion_fit_available"] = fitter_available
+            if not fitter_available:
+                item["availability_reason"] += "; chem-scitoolkit diffusion fitter is unavailable"
+        result.append(item)
+    return result
+
+
+def get_md_operation(operation_id: str) -> dict[str, Any]:
+    """Return one registered MD operation by stable operation ID."""
+    for operation in list_md_operations():
+        if operation.get("operation_id") == operation_id:
+            return operation
+    raise KeyError(f"unknown MD operation: {operation_id}")
+
+
+def md_capabilities() -> dict[str, Any]:
+    """Summarize implemented MD operations and optional reader availability."""
+    return {
+        "operations": list_md_operations(),
+        "readers": md_reader_capabilities(),
+        "data_analysis_version": DATA_ANALYSIS_VERSION,
+        "mdanalysis_version": _distribution_version("MDAnalysis"),
+        "chem_scitoolkit_version": _distribution_version("chem-scitoolkit"),
+        "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
+        "limitations": [
+            "Only fixed-topology multi-frame XYZ position trajectories are accepted by RDF/MSD.",
+            "Cell and PBC must be supplied explicitly; ordinary XYZ does not contain a unit cell.",
+            "No topology, units, atom selection, timestep or coordinate wrapping convention is inferred.",
+        ],
+    }
+
+
+def _require_string(parameters: Mapping[str, Any], name: str) -> str:
+    value = parameters.get(name)
+    if not isinstance(value, str) or not value.strip():
+        raise MDBlocker("MISSING_METADATA", f"required explicit parameter is missing: {name}")
+    return value.strip()
+
+
+def _cell(parameters: Mapping[str, Any]) -> tuple[list[float], list[float]]:
+    if parameters.get("cell_mode") != "constant":
+        raise MDBlocker("CELL_METADATA_REQUIRED", "cell_mode='constant' must be explicitly declared")
+    pbc = parameters.get("pbc")
+    if not isinstance(pbc, (list, tuple)) or list(pbc) != [True, True, True]:
+        raise MDBlocker("UNSUPPORTED_PBC", "this MD adapter currently requires explicit pbc=[true,true,true]")
+    raw = parameters.get("cell_dimensions_angstrom")
+    if not isinstance(raw, (list, tuple)) or len(raw) != 6:
+        raise MDBlocker(
+            "CELL_METADATA_REQUIRED",
+            "cell_dimensions_angstrom must explicitly provide [a,b,c,alpha,beta,gamma]",
+        )
+    try:
+        box = [float(value) for value in raw]
+    except (TypeError, ValueError) as exc:
+        raise MDBlocker("INVALID_CELL", "cell dimensions must be six finite numeric values") from exc
+    if not all(math.isfinite(value) for value in box):
+        raise MDBlocker("INVALID_CELL", "cell dimensions must be finite")
+    a, b, c, alpha, beta, gamma = box
+    if min(a, b, c) <= 0 or not all(0 < angle < 180 for angle in (alpha, beta, gamma)):
+        raise MDBlocker("INVALID_CELL", "cell lengths must be positive and angles must lie between 0 and 180 degrees")
+    ar, br, gr = (math.radians(value) for value in (alpha, beta, gamma))
+    metric = 1 + 2 * math.cos(ar) * math.cos(br) * math.cos(gr) - math.cos(ar) ** 2 - math.cos(br) ** 2 - math.cos(gr) ** 2
+    if metric <= 0:
+        raise MDBlocker("INVALID_CELL", "cell angles do not define a valid three-dimensional cell")
+    volume = a * b * c * math.sqrt(metric)
+    sin_alpha, sin_beta, sin_gamma = math.sin(ar), math.sin(br), math.sin(gr)
+    heights = [
+        volume / (b * c * sin_alpha),
+        volume / (a * c * sin_beta),
+        volume / (a * b * sin_gamma),
+    ]
+    if not all(math.isfinite(value) and value > 0 for value in heights):
+        raise MDBlocker("INVALID_CELL", "cell geometry is singular")
+    return box, heights
+
+
+def _frame_window(parameters: Mapping[str, Any], n_frames: int) -> tuple[int, int, int, int]:
+    try:
+        start = int(parameters.get("start", 0))
+        stop = int(parameters.get("stop", n_frames))
+        step = int(parameters.get("step", 1))
+        max_frames = int(parameters.get("max_frames", 10000))
+    except (TypeError, ValueError) as exc:
+        raise MDBlocker("INVALID_PARAMETERS", "frame window values must be integers") from exc
+    if start < 0 or stop <= start or step < 1 or stop > n_frames:
+        raise MDBlocker("INVALID_FRAME_WINDOW", "frame window must satisfy 0 <= start < stop <= n_frames and step >= 1")
+    used = len(range(start, stop, step))
+    if used > max_frames:
+        raise MDBlocker("RESOURCE_LIMIT", f"requested frame count {used} exceeds max_frames={max_frames}")
+    return start, stop, step, used
+
+
+def _artifact_paths(project_root: Path, artifact_ids: Sequence[str]) -> dict[str, Path]:
+    paths: dict[str, Path] = {}
+    for artifact_id in artifact_ids:
+        try:
+            paths[artifact_id] = resolve_artifact_path(project_root, artifact_id)
+        except (FileNotFoundError, ValueError) as exc:
+            raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"cannot resolve verified Artifact {artifact_id}: {exc}") from exc
+    return paths
+
+
+
+def _validate_xyz_atom_mapping(path: Path) -> int:
+    """Stream the XYZ with ASE and require stable atom count and symbol ordering."""
+    from .md_readers import MDReaderUnavailable, iter_cp2k_xyz_frames
+    frame_count = 0
+    try:
+        for _frame in iter_cp2k_xyz_frames(
+            path, trajectory_role="positions", value_unit="angstrom"
+        ):
+            frame_count += 1
+    except MDReaderUnavailable as exc:
+        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", str(exc)) from exc
+    except Exception as exc:
+        raise MDBlocker("XYZ_TOPOLOGY_OR_FRAME_INVALID", f"ASE XYZ frame validation failed: {exc}") from exc
+    if frame_count < 2:
+        raise MDBlocker("INSUFFICIENT_TRAJECTORY_FRAMES", "at least two stable XYZ frames are required")
+    return frame_count
+
+
+def _universe(
+    mda: Any,
+    trajectory_path: Path,
+    topology_path: Path | None,
+    topology_mode: str,
+    time_step_ps: float,
+):
+    if topology_mode == "xyz_atom_labels":
+        return mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+    if topology_mode == "separate_artifact" and topology_path is not None:
+        return mda.Universe(str(topology_path), str(trajectory_path), format="XYZ", dt=time_step_ps)
+    raise MDBlocker(
+        "TOPOLOGY_REQUIRED",
+        "declare topology_mode='xyz_atom_labels' or supply topology_artifact_id with topology_mode='separate_artifact'",
+    )
+
+
+def _save_publication_plot(x: Sequence[float], y: Sequence[float], *, xlabel: str, ylabel: str, title: str, path: Path) -> None:
+    """Use chem-scitoolkit's existing publication style and export API."""
+    try:
+        import matplotlib.pyplot as plt
+        from my_sci_toolkit.io.export import save_publication_figure
+        from my_sci_toolkit.viz.style import apply_style, get_figure_dimensions
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDBlocker("PLOT_TOOL_UNAVAILABLE", "chem-scitoolkit publication plotting API is unavailable") from exc
+    apply_style(theme="nature")
+    width, height = get_figure_dimensions(columns="single", aspect_ratio=0.75)
+    figure, axis = plt.subplots(figsize=(width, height), constrained_layout=True)
+    axis.plot(x, y)
+    axis.set_xlabel(xlabel)
+    axis.set_ylabel(ylabel)
+    axis.set_title(title)
+    save_publication_figure(figure, path, dpi=600)
+    plt.close(figure)
+
+
+def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
+def _run_operation(
+    *,
+    project_root: Path,
+    operation_id: str,
+    input_artifact_ids: Sequence[str],
+    parameters: Mapping[str, Any],
+) -> dict[str, Any]:
+    if operation_id not in {"md.rdf", "md.msd"}:
+        raise MDBlocker("UNSUPPORTED_OPERATION", f"operation is not implemented: {operation_id}")
+    if not input_artifact_ids or len(set(input_artifact_ids)) != len(input_artifact_ids):
+        raise MDBlocker("INVALID_INPUT_ARTIFACTS", "one or more unique input_artifact_ids are required")
+    paths = _artifact_paths(project_root, input_artifact_ids)
+    trajectory_id = _require_string(parameters, "trajectory_artifact_id")
+    if trajectory_id not in paths:
+        raise MDBlocker("INVALID_INPUT_ARTIFACTS", "trajectory_artifact_id must be included in input_artifact_ids")
+    trajectory_path = paths[trajectory_id]
+    detection = detect_format(trajectory_path)
+    if detection.get("format_id") != "xyz_trajectory":
+        raise MDBlocker(
+            "UNSUPPORTED_TRAJECTORY_FORMAT",
+            f"expected content-validated multi-frame XYZ, detected {detection.get('format_id')}",
+        )
+    trajectory_role = parameters.get("trajectory_role")
+    if not isinstance(trajectory_role, str) or not trajectory_role.strip():
+        raise MDBlocker("TRAJECTORY_ROLE_REQUIRED", "trajectory_role='positions' must be explicitly supplied")
+    if trajectory_role != "positions":
+        raise MDBlocker("UNSUPPORTED_TRAJECTORY_ROLE", "RDF/MSD require a position trajectory; force trajectories are reader-only inputs")
+    topology_mode = parameters.get("topology_mode")
+    if not isinstance(topology_mode, str) or not topology_mode.strip():
+        raise MDBlocker("TOPOLOGY_REQUIRED", "topology_mode must explicitly declare xyz_atom_labels or a separate topology Artifact")
+    topology_path = None
+    if topology_mode == "separate_artifact":
+        topology_id = _require_string(parameters, "topology_artifact_id")
+        if topology_id not in paths:
+            raise MDBlocker("TOPOLOGY_REQUIRED", "topology_artifact_id must be included in input_artifact_ids")
+        topology_path = paths[topology_id]
+    elif topology_mode != "xyz_atom_labels":
+        raise MDBlocker("TOPOLOGY_REQUIRED", "topology_mode must be xyz_atom_labels or separate_artifact")
+    position_unit = parameters.get("position_unit")
+    if not isinstance(position_unit, str) or not position_unit.strip():
+        raise MDBlocker("UNITS_REQUIRED", "position_unit='angstrom' must be explicitly supplied")
+    if position_unit.lower() not in {"angstrom", "angstroms", "å"}:
+        raise MDBlocker("UNSUPPORTED_UNITS", "MDAnalysis XYZ coordinates are Angstrom; explicit position_unit='angstrom' is required")
+    initial_hashes = {artifact_id: sha256_file(path) for artifact_id, path in paths.items()}
+    box, cell_heights = _cell(parameters)
+
+    time_step = parameters.get("time_step_ps")
+    if operation_id == "md.msd":
+        try:
+            time_step = float(time_step)
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("TIME_BASIS_REQUIRED", "md.msd requires an explicit positive time_step_ps") from exc
+        if not math.isfinite(time_step) or time_step <= 0:
+            raise MDBlocker("TIME_BASIS_REQUIRED", "time_step_ps must be a finite positive value")
+    else:
+        time_step = 1.0 if time_step is None else float(time_step)
+        if not math.isfinite(time_step) or time_step <= 0:
+            raise MDBlocker("INVALID_PARAMETERS", "time_step_ps, when supplied, must be finite and positive")
+
+    validated_n_frames = _validate_xyz_atom_mapping(trajectory_path)
+    mda, InterRDF, EinsteinMSD, NoJump = _load_mdanalysis()
+    try:
+        universe = _universe(mda, trajectory_path, topology_path, topology_mode, time_step)
+    except MDBlocker:
+        raise
+    except Exception as exc:
+        raise MDBlocker("TOPOLOGY_OR_TRAJECTORY_UNREADABLE", f"MDAnalysis could not create a Universe: {exc}") from exc
+    n_frames = len(universe.trajectory)
+    if n_frames != validated_n_frames:
+        raise MDBlocker(
+            "TRAJECTORY_FRAME_COUNT_MISMATCH",
+            f"ASE validated {validated_n_frames} frames but MDAnalysis loaded {n_frames}",
+        )
+    start, stop, step, n_used = _frame_window(parameters, n_frames)
+    effective_time_step_ps = time_step * step
+
+    def set_constant_cell(timestep):
+        timestep.dimensions = box
+        return timestep
+
+    transformations = [set_constant_cell]
+    warnings = [
+        "Cell and full three-dimensional PBC were supplied by the caller; the XYZ file itself does not encode them.",
+        "Successful parsing/analysis does not constitute scientific quality control or interpretation.",
+    ]
+
+    if operation_id == "md.rdf":
+        selection_a = _require_string(parameters, "selection_a")
+        selection_b = _require_string(parameters, "selection_b")
+        try:
+            nbins = int(parameters.get("nbins", 100))
+            radial_range = [float(value) for value in parameters.get("range_angstrom", [])]
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("INVALID_PARAMETERS", "nbins and range_angstrom must be numeric") from exc
+        if nbins < 2 or nbins > 5000 or len(radial_range) != 2:
+            raise MDBlocker("INVALID_PARAMETERS", "nbins must be 2..5000 and range_angstrom must contain [r_min,r_max]")
+        r_min, r_max = radial_range
+        if not all(math.isfinite(value) for value in radial_range) or r_min < 0 or r_max <= r_min:
+            raise MDBlocker("INVALID_PARAMETERS", "range_angstrom must be finite with 0 <= r_min < r_max")
+        if r_max > min(cell_heights) / 2:
+            raise MDBlocker(
+                "RDF_CUTOFF_EXCEEDS_CELL",
+                f"r_max={r_max} Å exceeds half the shortest cell height ({min(cell_heights)/2:.6g} Å)",
+            )
+        universe.trajectory.add_transformations(set_constant_cell)
+        try:
+            group_a = universe.select_atoms(selection_a)
+            group_b = universe.select_atoms(selection_b)
+        except Exception as exc:
+            raise MDBlocker("INVALID_ATOM_SELECTION", f"MDAnalysis selection failed: {exc}") from exc
+        if len(group_a) == 0 or len(group_b) == 0:
+            raise MDBlocker("EMPTY_ATOM_SELECTION", "both RDF selections must match at least one atom")
+        try:
+            analysis = InterRDF(group_a, group_b, nbins=nbins, range=(r_min, r_max), norm="rdf")
+            analysis.run(start=start, stop=stop, step=step)
+            bins = [float(value) for value in analysis.results.bins]
+            values = [float(value) for value in analysis.results.rdf]
+        except Exception as exc:
+            raise MDBlocker("RDF_ANALYSIS_FAILED", f"MDAnalysis InterRDF failed: {exc}") from exc
+        if not bins or len(bins) != len(values) or not all(math.isfinite(x) for x in bins + values):
+            raise MDBlocker("INVALID_ANALYSIS_RESULT", "InterRDF returned empty, mismatched or non-finite arrays")
+        output_data = {
+            "schema_version": "1.0.0",
+            "result_type": "radial_distribution_function",
+            "operation_id": operation_id,
+            "distance_angstrom": bins,
+            "rdf": values,
+            "selection_a": selection_a,
+            "selection_b": selection_b,
+            "n_frames": n_used,
+            "normalization": "MDAnalysis InterRDF norm='rdf'",
+            "units": {"distance": "angstrom", "rdf": "dimensionless"},
+        }
+        selection_record = {
+            "selection_a": selection_a,
+            "selection_b": selection_b,
+            "selection_a_n_atoms": int(len(group_a)),
+            "selection_b_n_atoms": int(len(group_b)),
+            "selection_a_indices_sha256": hashlib.sha256(group_a.indices.tobytes()).hexdigest(),
+            "selection_b_indices_sha256": hashlib.sha256(group_b.indices.tobytes()).hexdigest(),
+        }
+        if len(group_a) <= 10000 and len(group_b) <= 10000:
+            selection_record["selection_a_atom_indices_zero_based"] = [int(value) for value in group_a.indices]
+            selection_record["selection_b_atom_indices_zero_based"] = [int(value) for value in group_b.indices]
+        plot_x, plot_y = bins, values
+        plot_x_label, plot_y_label, plot_title = "Distance (Å)", "g(r)", "Radial distribution function"
+        units = output_data["units"]
+    else:
+        selection = _require_string(parameters, "selection")
+        msd_type = _require_string(parameters, "msd_type")
+        if msd_type not in _ALLOWED_MSD_TYPES:
+            raise MDBlocker("INVALID_PARAMETERS", f"msd_type must be one of {sorted(_ALLOWED_MSD_TYPES)}")
+        coordinates_unwrapped = parameters.get("coordinates_unwrapped")
+        if not isinstance(coordinates_unwrapped, bool):
+            raise MDBlocker(
+                "COORDINATE_WRAPPING_UNSPECIFIED",
+                "coordinates_unwrapped must explicitly state whether the input positions are already no-jump/unwrapped",
+            )
+        if not coordinates_unwrapped:
+            if step != 1:
+                raise MDBlocker("INVALID_FRAME_WINDOW", "NoJump unwrapping requires step=1 to inspect adjacent saved frames")
+            transformations.append(NoJump())
+        universe.trajectory.add_transformations(*transformations)
+        try:
+            selected = universe.select_atoms(selection)
+        except Exception as exc:
+            raise MDBlocker("INVALID_ATOM_SELECTION", f"MDAnalysis selection failed: {exc}") from exc
+        if len(selected) == 0:
+            raise MDBlocker("EMPTY_ATOM_SELECTION", "MSD selection must match at least one atom")
+        try:
+            max_memory_mb = float(parameters.get("max_coordinate_memory_mb", 256))
+            max_frames = int(parameters.get("max_frames", 2000))
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("INVALID_PARAMETERS", "memory and frame limits must be numeric") from exc
+        if not math.isfinite(max_memory_mb) or max_memory_mb <= 0 or max_frames < 2:
+            raise MDBlocker("INVALID_PARAMETERS", "max_coordinate_memory_mb and max_frames must be positive")
+        if n_used > max_frames:
+            raise MDBlocker("RESOURCE_LIMIT", f"MSD frame count {n_used} exceeds max_frames={max_frames}")
+        # Conservative allowance for coordinate, per-particle MSD and working arrays.
+        estimated_bytes = n_used * len(selected) * 3 * 8 * 4
+        if estimated_bytes > max_memory_mb * 1024 * 1024:
+            raise MDBlocker(
+                "RESOURCE_LIMIT",
+                f"estimated MSD working memory {estimated_bytes} bytes exceeds {max_memory_mb:g} MiB",
+            )
+        fft = parameters.get("fft", False)
+        if not isinstance(fft, bool):
+            raise MDBlocker("INVALID_PARAMETERS", "fft must be boolean")
+        if fft and not _module_available("tidynamics"):
+            raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "fft=True requires the optional tidynamics package")
+        try:
+            analysis = EinsteinMSD(universe, select=selection, msd_type=msd_type, fft=fft)
+            analysis.run(start=start, stop=stop, step=step)
+            msd_values = [float(value) for value in analysis.results.timeseries]
+        except Exception as exc:
+            raise MDBlocker("MSD_ANALYSIS_FAILED", f"MDAnalysis EinsteinMSD failed: {exc}") from exc
+        if len(msd_values) < 4 or not all(math.isfinite(value) for value in msd_values):
+            raise MDBlocker("INVALID_ANALYSIS_RESULT", "EinsteinMSD returned fewer than four finite lag-time points")
+        times_ps = [index * effective_time_step_ps for index in range(len(msd_values))]
+        fit_fraction = parameters.get("fit_range_fraction", [0.2, 0.8])
+        try:
+            fit_fraction = tuple(float(value) for value in fit_fraction)
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("INVALID_PARAMETERS", "fit_range_fraction must contain two numeric fractions") from exc
+        if len(fit_fraction) != 2 or not (0 <= fit_fraction[0] < fit_fraction[1] <= 1):
+            raise MDBlocker("INVALID_PARAMETERS", "fit_range_fraction must satisfy 0 <= start < end <= 1")
+        try:
+            calculate_diffusion_coefficient = _load_diffusion_fitter()
+            dimension = len(msd_type)
+            diffusion, fit_r2 = calculate_diffusion_coefficient(
+                times_ps, msd_values, dim=dimension, fit_range_fraction=fit_fraction
+            )
+        except MDBlocker:
+            raise
+        except Exception as exc:
+            raise MDBlocker("DIFFUSION_FIT_FAILED", f"chem-scitoolkit diffusion fit failed: {exc}") from exc
+        if not math.isfinite(float(diffusion)) or not math.isfinite(float(fit_r2)):
+            raise MDBlocker("INVALID_DIFFUSION_RESULT", "diffusion fitter returned non-finite values")
+        output_data = {
+            "schema_version": "1.0.0",
+            "result_type": "mean_squared_displacement",
+            "operation_id": operation_id,
+            "time_ps": times_ps,
+            "msd_angstrom2": msd_values,
+            "diffusion_coefficient_1e_minus9_m2_s": float(diffusion),
+            "diffusion_fit_r2": float(fit_r2),
+            "fit_range_fraction": list(fit_fraction),
+            "msd_type": msd_type,
+            "selection": selection,
+            "n_selected_atoms": int(len(selected)),
+            "n_frames": n_used,
+            "coordinates_unwrapped": coordinates_unwrapped,
+            "units": {
+                "time": "ps",
+                "msd": "angstrom^2",
+                "diffusion_coefficient": "10^-9 m^2/s",
+            },
+        }
+        indices = selected.indices
+        selection_record = {
+            "selection": selection,
+            "n_selected_atoms": int(len(selected)),
+            "selected_indices_sha256": hashlib.sha256(indices.tobytes()).hexdigest(),
+        }
+        if len(indices) <= 10000:
+            selection_record["selected_atom_indices_zero_based"] = [int(value) for value in indices]
+        plot_x, plot_y = times_ps, msd_values
+        plot_x_label, plot_y_label, plot_title = "Time (ps)", "MSD (Å²)", "Mean squared displacement"
+        units = output_data["units"]
+        if not coordinates_unwrapped:
+            warnings.append(
+                "MDAnalysis NoJump was applied; validity assumes saved frames are frequent enough to resolve boundary crossings."
+            )
+
+    source_records = []
+    for artifact_id in input_artifact_ids:
+        record_path = project_root / "registry" / "artifacts" / f"{artifact_id}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        source_records.append({
+            "artifact_id": artifact_id,
+            "sha256": sha256_file(paths[artifact_id]),
+            "format_id": record.get("format_id"),
+            "stored_relative_path": record.get("stored_relative_path") or record.get("relative_path"),
+        })
+
+    output_dir = project_root / "data" / "derived" / "md"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex[:12]
+    plot_path = None
+    if parameters.get("generate_plot", True):
+        candidate_plot = output_dir / f"{operation_id.replace('.', '-')}-{token}.png"
+        try:
+            _save_publication_plot(
+                plot_x, plot_y, xlabel=plot_x_label, ylabel=plot_y_label,
+                title=plot_title, path=candidate_plot,
+            )
+            plot_path = candidate_plot
+        except MDBlocker as exc:
+            warnings.append(str(exc))
+        except Exception as exc:
+            warnings.append(f"publication figure not generated: {exc}")
+
+    for artifact_id, path in paths.items():
+        if sha256_file(path) != initial_hashes[artifact_id]:
+            raise MDBlocker("ARTIFACT_CHANGED_DURING_ANALYSIS", f"source Artifact changed during processing: {artifact_id}")
+    for source_record in source_records:
+        source_record["sha256"] = initial_hashes[source_record["artifact_id"]]
+    output_data["warnings"] = list(warnings)
+
+    json_path = output_dir / f"{operation_id.replace('.', '-')}-{token}.json"
+    _write_json(json_path, output_data)
+    output_artifacts = [
+        register_derived_artifact(
+            project_root,
+            json_path,
+            source_artifact_ids=list(input_artifact_ids),
+            format_id="json_records",
+            source_class="computational_output",
+            parser_id="data_analysis.md_operations",
+            parser_version=DATA_ANALYSIS_VERSION,
+            parse_status="parsed",
+            parse_assurance="structurally_validated",
+            provenance={
+                "operation_id": operation_id,
+                "operation_version": _OPERATION_VERSION,
+                "source_artifact_ids": list(input_artifact_ids),
+            },
+            limitations=["Numerical output only; scientific QC and interpretation are not included."],
+        )
+    ]
+    if plot_path is not None and plot_path.is_file():
+        output_artifacts.append(
+            register_derived_artifact(
+                project_root,
+                plot_path,
+                source_artifact_ids=list(input_artifact_ids),
+                format_id="png_image",
+                source_class="manuscript_asset",
+                parser_id="chem-scitoolkit.viz",
+                parser_version=_distribution_version("chem-scitoolkit"),
+                parse_status="parsed",
+                parse_assurance="not_applicable",
+                provenance={
+                    "operation_id": operation_id,
+                    "style_api": "my_sci_toolkit.viz.style.apply_style",
+                    "export_api": "my_sci_toolkit.io.export.save_publication_figure",
+                    "dpi": 600,
+                },
+            )
+        )
+
+    mda_version = _distribution_version("MDAnalysis")
+    chem_version = _distribution_version("chem-scitoolkit")
+    parameters_record = dict(parameters)
+    parameters_record["operation_version"] = _OPERATION_VERSION
+    parameters_record["software"] = {
+        "Data_analysis": DATA_ANALYSIS_VERSION,
+        "MDAnalysis": mda_version,
+        "chem-scitoolkit": chem_version,
+        "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
+    }
+    md_provenance = {
+        "source_artifacts": source_records,
+        "trajectory_artifact_id": trajectory_id,
+        "topology_mode": topology_mode,
+        "topology_artifact_id": parameters.get("topology_artifact_id"),
+        "parser": {"name": "MDAnalysis XYZReader", "version": mda_version},
+        "analysis_library": {"name": "MDAnalysis", "version": mda_version},
+        "diffusion_fit_library": (
+            {"name": "chem-scitoolkit.my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
+             "version": chem_version, "source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA}
+            if operation_id == "md.msd" else None
+        ),
+        "operation_id": operation_id,
+        "operation_version": _OPERATION_VERSION,
+        "selections_and_atom_mapping": selection_record,
+        "units": units,
+        "time_step_ps": effective_time_step_ps if operation_id == "md.msd" else parameters.get("time_step_ps"),
+        "source_frame_time_step_ps": time_step if operation_id == "md.msd" else parameters.get("time_step_ps"),
+        "frame_stride": step,
+        "cell_dimensions_angstrom": box,
+        "cell_mode": "constant",
+        "pbc": [True, True, True],
+        "parameters": dict(parameters),
+        "warnings": warnings,
+        "limitations": [
+            "Only constant-cell, fully periodic XYZ trajectories are supported by this adapter.",
+            "XYZ coordinate values are interpreted as Angstrom only after explicit caller declaration.",
+            "No scientific quality-control decision or mechanistic interpretation is made.",
+        ],
+    }
+    created = create_analysis_run_from_project(
+        project_root=project_root,
+        input_artifact_ids=list(input_artifact_ids),
+        output_artifacts=output_artifacts,
+        operation_id=operation_id,
+        operation_version=_OPERATION_VERSION,
+        parameters=parameters_record,
+        software={
+            "Data_analysis": DATA_ANALYSIS_VERSION,
+            "MDAnalysis": mda_version,
+            "chem-scitoolkit": chem_version,
+        },
+        md_provenance=md_provenance,
+        warnings=warnings,
+        assumptions=[],
+        status="completed",
+    )
+    return {
+        "status": "completed",
+        "operation_id": operation_id,
+        "result": output_data,
+        "output_artifacts": output_artifacts,
+        "plot_path": str(plot_path) if plot_path else None,
+        "analysis_run": created["analysis_run"],
+        "analysis_run_record_path": created["record_path"],
+        "warnings": warnings,
+    }
+
+
+def run_md_operation(
+    *,
+    project_root: str | Path,
+    operation_id: str,
+    input_artifact_ids: Sequence[str],
+    parameters: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Run md.rdf or md.msd through verified Artifacts and the existing custody ledger.
+
+    Scientific algorithms are delegated to MDAnalysis and the diffusion fit to the
+    pinned chem-scitoolkit API. Missing metadata or optional dependencies produce
+    a typed blocker instead of inferred/fabricated results.
+    """
+    try:
+        root = Path(project_root).expanduser().resolve(strict=True)
+        if not root.is_dir():
+            raise MDBlocker("INVALID_PROJECT_ROOT", "project_root must be an existing directory")
+        if not isinstance(parameters, Mapping):
+            raise MDBlocker("INVALID_PARAMETERS", "parameters must be a mapping")
+        return _run_operation(
+            project_root=root,
+            operation_id=operation_id,
+            input_artifact_ids=input_artifact_ids,
+            parameters=parameters,
+        )
+    except MDBlocker as exc:
+        return {
+            "status": "blocked",
+            "operation_id": operation_id,
+            "blocker": {"code": exc.code, "message": exc.message},
+            "output_artifacts": [],
+        }
+    except (FileNotFoundError, ValueError, TypeError, KeyError) as exc:
+        return {
+            "status": "blocked",
+            "operation_id": operation_id,
+            "blocker": {"code": "INVALID_INPUT_OR_ARTIFACT", "message": str(exc)},
+            "output_artifacts": [],
+        }

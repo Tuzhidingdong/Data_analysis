@@ -242,7 +242,7 @@
     {
       "operation_id": "md.rdf",
       "family": "molecular_dynamics",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "trajectory",
         "topology",
@@ -252,12 +252,22 @@
         "rdf_curve"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "implementation": "data_analysis.md_operations.run_md_operation",
+      "engine": "MDAnalysis.analysis.rdf.InterRDF",
+      "version": "1.0.0",
+      "notes": [
+        "Requires MDAnalysis and ASE; install the md extra.",
+        "Requires explicit topology mode, atom selections, position units, constant cell and full PBC.",
+        "Delegates RDF algorithm and normalization to MDAnalysis; no custom RDF implementation.",
+        "A streaming ASE preflight checks that atom count and symbol ordering remain stable across every XYZ frame.",
+        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions."
+      ]
     },
     {
       "operation_id": "md.msd",
       "family": "molecular_dynamics",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "trajectory",
         "topology",
@@ -268,7 +278,19 @@
         "diffusion_estimate"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "implementation": "data_analysis.md_operations.run_md_operation",
+      "engine": "MDAnalysis.analysis.msd.EinsteinMSD",
+      "diffusion_fit": "my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
+      "version": "1.0.0",
+      "notes": [
+        "Requires MDAnalysis and ASE, plus the pinned chem-scitoolkit source in the md extra.",
+        "Requires explicit topology mode, selection, coordinate wrapping convention, timestep, position units, constant cell and full PBC.",
+        "MSD is delegated to MDAnalysis; diffusion fitting is delegated to chem-scitoolkit.",
+        "No custom MSD or diffusion algorithm is implemented.",
+        "A streaming ASE preflight checks atom count and symbol ordering in every XYZ frame.",
+        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions."
+      ]
     },
     {
       "operation_id": "ml.metrics",

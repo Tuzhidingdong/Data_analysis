@@ -330,11 +330,13 @@
         "vasp_structure",
         "vasp_output",
         "qe_output",
-        "lammps_output"
+        "lammps_output",
+        "xyz_trajectory"
       ],
       "capabilities": [
         "atomic structures and calculation I/O"
-      ]
+      ],
+      "license": "LGPL"
     },
     {
       "reader_id": "pymatgen",
@@ -369,11 +371,13 @@
         "pdb",
         "xyz",
         "gromacs_trajectory",
-        "lammps_output"
+        "lammps_output",
+        "xyz_trajectory"
       ],
       "capabilities": [
         "trajectory analysis and molecular selections"
-      ]
+      ],
+      "license": "LGPL-3.0-or-later"
     },
     {
       "reader_id": "MDTraj",
@@ -520,6 +524,63 @@
       ],
       "limits": [
         "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use"
+      ]
+    },
+    {
+      "reader_id": "chem-scitoolkit-cp2k-energy",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "chem-scitoolkit",
+      "package_version": "0.1.0",
+      "source_sha": "87a061b309bbb9fdf4461d2d1d2873dbfd8681fb",
+      "license": "MIT",
+      "formats": [
+        "cp2k_energy_trajectory"
+      ],
+      "capabilities": [
+        "CP2K .ener trajectory time, temperature and total-energy extraction"
+      ],
+      "limits": [
+        "Uses pinned upstream read_cp2k_energy_trajectory; pandas-backed reader is capped at 16 MiB input size.",
+        "Real CP2K .ener variant validation pending."
+      ]
+    },
+    {
+      "reader_id": "ase-xyz",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "ase",
+      "license": "LGPL",
+      "formats": [
+        "xyz_trajectory"
+      ],
+      "capabilities": [
+        "Streaming XYZ/extxyz frame and optional force-property reading"
+      ],
+      "limits": [
+        "Caller must declare whether vectors mean positions or forces and supply units.",
+        "Does not infer cell or PBC."
+      ]
+    },
+    {
+      "reader_id": "MDAnalysis-xyz",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "MDAnalysis",
+      "license": "LGPL-3.0-or-later",
+      "package_version": "2.9+ (Python 3.10); 2.11+ (Python 3.11+)",
+      "formats": [
+        "xyz_trajectory"
+      ],
+      "capabilities": [
+        "Streaming XYZ trajectory coordinates",
+        "InterRDF",
+        "EinsteinMSD"
+      ],
+      "limits": [
+        "XYZ unit cell is not read; caller must supply cell/PBC.",
+        "MSD requires no-jump/unwrapped coordinates; MDAnalysis NoJump is applied only when explicitly declared as wrapped.",
+        "MDAnalysis 2.11 requires Python 3.11; resolver selects a Python-compatible version."
       ]
     }
   ]

@@ -9,343 +9,6 @@
   },
   "formats": [
     {
-      "format_id": "delimited_text",
-      "family": "tabular",
-      "extensions": [
-        ".csv",
-        ".tsv",
-        ".txt",
-        ".dat",
-        ".xy",
-        ".xye"
-      ],
-      "detection": "Inspect encoding, delimiter, decimal notation, comments and headers; extension is only a hint.",
-      "reader_candidates": [
-        "python-csv",
-        "pandas"
-      ],
-      "adapter_status": "implemented",
-      "validation": "generic-table tests only",
-      "notes": "Do not assume headers, units or first row semantics."
-    },
-    {
-      "format_id": "excel_workbook",
-      "family": "tabular",
-      "extensions": [
-        ".xlsx",
-        ".xlsm"
-      ],
-      "detection": "ZIP Office container plus workbook members.",
-      "reader_candidates": [
-        "openpyxl"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated",
-      "notes": "Formula values, hidden sheets, merged cells and macros require explicit handling."
-    },
-    {
-      "format_id": "legacy_excel",
-      "family": "tabular",
-      "extensions": [
-        ".xls"
-      ],
-      "detection": "OLE compound document signature; extension alone insufficient.",
-      "reader_candidates": [
-        "xlrd"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "json_records",
-      "family": "structured",
-      "extensions": [
-        ".json",
-        ".jsonl",
-        ".ndjson"
-      ],
-      "detection": "Parse and validate JSON structure.",
-      "reader_candidates": [
-        "python-json"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "xml_records",
-      "family": "structured",
-      "extensions": [
-        ".xml"
-      ],
-      "detection": "Parse root element and namespace; validate schema when known.",
-      "reader_candidates": [
-        "python-xml",
-        "lxml"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "hdf5",
-      "family": "scientific_container",
-      "extensions": [
-        ".h5",
-        ".hdf5"
-      ],
-      "detection": "HDF5 magic bytes; container does not imply modality.",
-      "reader_candidates": [
-        "h5py",
-        "xarray"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "nexus",
-      "family": "scientific_container",
-      "extensions": [
-        ".nxs",
-        ".nx5"
-      ],
-      "detection": "HDF5 plus NeXus NX_class attributes and application definitions.",
-      "reader_candidates": [
-        "pynxtools",
-        "h5py"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "netcdf",
-      "family": "scientific_container",
-      "extensions": [
-        ".nc",
-        ".nc4",
-        ".cdf"
-      ],
-      "detection": "NetCDF/HDF variant signature and dimension metadata.",
-      "reader_candidates": [
-        "netcdf4",
-        "xarray"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "origin_opj",
-      "family": "origin_project",
-      "extensions": [
-        ".opj"
-      ],
-      "detection": "CPYA magic header; extension alone is insufficient.",
-      "reader_candidates": [
-        "quantized"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Workbook/column extraction first; graph fidelity is a separate capability."
-    },
-    {
-      "format_id": "origin_opju",
-      "family": "origin_project",
-      "extensions": [
-        ".opju"
-      ],
-      "detection": "CPYUA magic header; extension alone is insufficient.",
-      "reader_candidates": [
-        "quantized"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Version variants and graph fidelity must be checked."
-    },
-    {
-      "format_id": "bruker_opus",
-      "family": "ftir",
-      "extensions": [
-        ".0",
-        ".1",
-        ".2"
-      ],
-      "detection": "Content inspection required; numeric extensions are not unique to OPUS.",
-      "reader_candidates": [
-        "openreadout"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Preserve paired numeric-extension files and sample grouping."
-    },
-    {
-      "format_id": "thermo_omnic",
-      "family": "ftir",
-      "extensions": [
-        ".spa",
-        ".spg"
-      ],
-      "detection": "Content inspection and reader format identification.",
-      "reader_candidates": [
-        "openreadout"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "jcamp_dx",
-      "family": "spectroscopy",
-      "extensions": [
-        ".jdx",
-        ".dx"
-      ],
-      "detection": "JCAMP-DX records such as ##TITLE= and ##JCAMP-DX=.",
-      "reader_candidates": [
-        "openreadout",
-        "jcamp-dx"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Verify units, scaling, compression and multiple data blocks."
-    },
-    {
-      "format_id": "galactic_spc",
-      "family": "spectroscopy_ambiguous",
-      "extensions": [
-        ".spc"
-      ],
-      "detection": "Do not infer IR, Raman or EPR from .spc alone.",
-      "reader_candidates": [
-        "openreadout",
-        "ramanspy"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "renishaw_wdf",
-      "family": "raman",
-      "extensions": [
-        ".wdf"
-      ],
-      "detection": "Content inspection and WDF variant validation.",
-      "reader_candidates": [
-        "openreadout",
-        "ramanspy"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Validate calibration, map dimensions and scan count."
-    },
-    {
-      "format_id": "witec_project",
-      "family": "raman",
-      "extensions": [
-        ".wip",
-        ".wid"
-      ],
-      "detection": "Content inspection; preserve associated project/data files.",
-      "reader_candidates": [
-        "openreadout",
-        "ramanspy"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "panalytical_xrdml",
-      "family": "xrd",
-      "extensions": [
-        ".xrdml"
-      ],
-      "detection": "XML content plus XRDML measurement tags/schema.",
-      "reader_candidates": [
-        "stdlib-xrdml",
-        "openreadout"
-      ],
-      "adapter_status": "implemented",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "synthetic_fixture_tests_only; no vendor-supplied sample has been validated"
-    },
-    {
-      "format_id": "bruker_xrd_raw",
-      "family": "xrd",
-      "extensions": [
-        ".raw"
-      ],
-      "detection": "Check RAW1.01/RAW4.00 signatures; .raw otherwise ambiguous.",
-      "reader_candidates": [
-        "openreadout",
-        "fairmat-readers-xrd"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "bruker_brml",
-      "family": "xrd",
-      "extensions": [
-        ".brml"
-      ],
-      "detection": "ZIP container plus BRML measurement members.",
-      "reader_candidates": [
-        "openreadout",
-        "fairmat-readers-xrd"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "rigaku_ras",
-      "family": "xrd",
-      "extensions": [
-        ".ras"
-      ],
-      "detection": "Inspect text header and RAS records.",
-      "reader_candidates": [
-        "openreadout"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "rigaku_rasx",
-      "family": "xrd",
-      "extensions": [
-        ".rasx"
-      ],
-      "detection": "ZIP container plus RASX members.",
-      "reader_candidates": [
-        "openreadout"
-      ],
-      "adapter_status": "candidate",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "xdi",
-      "family": "xas",
-      "extensions": [
-        ".xdi"
-      ],
-      "detection": "XDI text header.",
-      "reader_candidates": [
-        "stdlib-xdi",
-        "xraylarch"
-      ],
-      "adapter_status": "implemented",
-      "inherited_from": "scientific-paper-agent",
-      "validation": "synthetic_fixture_tests_only; no beamline sample has been validated"
-    },
-    {
       "format_id": "athena_project",
       "family": "xas",
       "extensions": [
@@ -358,124 +21,6 @@
       "adapter_status": "candidate",
       "inherited_from": "scientific-paper-agent",
       "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "vamas_xps",
-      "family": "xps_aes",
-      "extensions": [
-        ".vms",
-        ".vamas"
-      ],
-      "detection": "VAMAS text structure and experiment block validation.",
-      "reader_candidates": [
-        "vamas-reader"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "xps_vendor_export",
-      "family": "xps_aes",
-      "extensions": [
-        ".txt",
-        ".csv",
-        ".dat"
-      ],
-      "detection": "Generic table plus explicit region/axis/unit metadata.",
-      "reader_candidates": [
-        "python-csv",
-        "pandas"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated",
-      "notes": "Preserve charge correction and background/fit metadata."
-    },
-    {
-      "format_id": "nmr_bruker",
-      "family": "nmr",
-      "extensions": [
-        "fid",
-        ".ser",
-        "acqus",
-        "procs"
-      ],
-      "detection": "Bruker directory/file family; require acquisition and processing sidecars.",
-      "reader_candidates": [
-        "nmrglue"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "mzml",
-      "family": "mass_spectrometry",
-      "extensions": [
-        ".mzML"
-      ],
-      "detection": "XML root and mzML namespace/schema.",
-      "reader_candidates": [
-        "pyteomics",
-        "pymzml",
-        "OpenMS"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "mzxml",
-      "family": "mass_spectrometry",
-      "extensions": [
-        ".mzXML"
-      ],
-      "detection": "XML root and mzXML schema.",
-      "reader_candidates": [
-        "pyteomics",
-        "pymzml"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "mgf",
-      "family": "mass_spectrometry",
-      "extensions": [
-        ".mgf"
-      ],
-      "detection": "BEGIN IONS / END IONS block structure.",
-      "reader_candidates": [
-        "pyteomics"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "biologic_mpt",
-      "family": "electrochemistry",
-      "extensions": [
-        ".mpt"
-      ],
-      "detection": "BioLogic header and acquisition metadata; verify instrument/software version.",
-      "reader_candidates": [
-        "eclabfiles",
-        "openreadout"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "gamry_dta",
-      "family": "electrochemistry",
-      "extensions": [
-        ".DTA",
-        ".dta"
-      ],
-      "detection": "Tab-delimited Gamry DTA text with an EIS data-object header containing frequency, real impedance and imaginary or negative-imaginary columns. Extension alone is not sufficient.",
-      "reader_candidates": [
-        "stdlib-eis-table",
-        "galvani"
-      ],
-      "adapter_status": "implemented",
-      "validation": "synthetic Gamry-like fixture only; no actual instrument-supplied DTA sample validated; non-EIS DTA techniques are not claimed"
     },
     {
       "format_id": "autolab_export",
@@ -511,120 +56,64 @@
       "notes": "Neware, LAND, Arbin and MACCOR exports vary by software version."
     },
     {
-      "format_id": "thermal_table",
-      "family": "thermal_analysis",
+      "format_id": "biologic_mpt",
+      "family": "electrochemistry",
       "extensions": [
-        ".csv",
-        ".txt",
-        ".xlsx"
+        ".mpt"
       ],
-      "detection": "Require temperature axis, units, signal and measurement mode metadata.",
+      "detection": "BioLogic header and acquisition metadata; verify instrument/software version.",
       "reader_candidates": [
-        "python-csv",
-        "openpyxl"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "ome_tiff",
-      "family": "microscopy",
-      "extensions": [
-        ".ome.tif",
-        ".ome.tiff"
-      ],
-      "detection": "TIFF container plus OME-XML metadata.",
-      "reader_candidates": [
-        "tifffile",
-        "aicsimageio"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "tiff_image",
-      "family": "microscopy",
-      "extensions": [
-        ".tif",
-        ".tiff"
-      ],
-      "detection": "TIFF signature; calibration/scale may be absent.",
-      "reader_candidates": [
-        "tifffile",
-        "Pillow"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "dm3_dm4",
-      "family": "electron_microscopy",
-      "extensions": [
-        ".dm3",
-        ".dm4"
-      ],
-      "detection": "DigitalMicrograph signature/version.",
-      "reader_candidates": [
-        "hyperspy",
-        "rosettasciio"
+        "eclabfiles",
+        "openreadout"
       ],
       "adapter_status": "planned",
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "czi",
-      "family": "microscopy",
+      "format_id": "bruker_brml",
+      "family": "xrd",
       "extensions": [
-        ".czi"
+        ".brml"
       ],
-      "detection": "Zeiss CZI container signature.",
+      "detection": "ZIP container plus BRML measurement members.",
       "reader_candidates": [
-        "aicsimageio",
-        "bio-formats"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "lif",
-      "family": "microscopy",
-      "extensions": [
-        ".lif"
-      ],
-      "detection": "Leica LIF container and metadata.",
-      "reader_candidates": [
-        "readlif",
-        "bio-formats"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "nd2",
-      "family": "microscopy",
-      "extensions": [
-        ".nd2"
-      ],
-      "detection": "Nikon ND2 container.",
-      "reader_candidates": [
-        "nd2",
-        "bio-formats"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "mrc",
-      "family": "electron_microscopy",
-      "extensions": [
-        ".mrc",
-        ".map"
-      ],
-      "detection": "MRC header and dimensional fields.",
-      "reader_candidates": [
-        "mrcfile"
+        "openreadout",
+        "fairmat-readers-xrd"
       ],
       "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "bruker_opus",
+      "family": "ftir",
+      "extensions": [
+        ".0",
+        ".1",
+        ".2"
+      ],
+      "detection": "Content inspection required; numeric extensions are not unique to OPUS.",
+      "reader_candidates": [
+        "openreadout"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated",
+      "notes": "Preserve paired numeric-extension files and sample grouping."
+    },
+    {
+      "format_id": "bruker_xrd_raw",
+      "family": "xrd",
+      "extensions": [
+        ".raw"
+      ],
+      "detection": "Check RAW1.01/RAW4.00 signatures; .raw otherwise ambiguous.",
+      "reader_candidates": [
+        "openreadout",
+        "fairmat-readers-xrd"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
       "validation": "not_sample_validated"
     },
     {
@@ -644,66 +133,33 @@
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "xyz",
-      "family": "structure_trajectory",
+      "format_id": "cp2k_energy_trajectory",
+      "family": "computational_chemistry_result",
       "extensions": [
-        ".xyz",
-        ".extxyz"
+        ".ener"
       ],
-      "detection": "Atom count and coordinate records; multi-frame support must be tested.",
+      "detection": "Candidate only unless a CP2K energy table header is recognized; a generic .ener extension is not sufficient.",
       "reader_candidates": [
-        "ase",
-        "MDAnalysis"
+        "cp2k-output-tools"
       ],
       "adapter_status": "candidate",
-      "validation": "not_sample_validated"
+      "validation": "not_sample_validated",
+      "notes": "No parser is claimed in Data_analysis."
     },
     {
-      "format_id": "vasp_structure",
-      "family": "structure",
+      "format_id": "cp2k_input",
+      "family": "computational_chemistry_input",
       "extensions": [
-        "POSCAR",
-        "CONTCAR"
+        ".inp",
+        ".cp2k"
       ],
-      "detection": "VASP structure grammar and atom-count consistency.",
+      "detection": "Require CP2K section keywords such as &GLOBAL and &FORCE_EVAL in text; extension alone is insufficient.",
       "reader_candidates": [
-        "pymatgen",
-        "ase"
+        "cp2k-input-tools"
       ],
       "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "pdb",
-      "family": "structure_trajectory",
-      "extensions": [
-        ".pdb",
-        ".ent"
-      ],
-      "detection": "PDB record structure.",
-      "reader_candidates": [
-        "MDAnalysis",
-        "biopython",
-        "ase"
-      ],
-      "adapter_status": "candidate",
-      "validation": "not_sample_validated"
-    },
-    {
-      "format_id": "vasp_output",
-      "family": "dft_output",
-      "extensions": [
-        "OUTCAR",
-        "OSZICAR",
-        "vasprun.xml"
-      ],
-      "detection": "Known VASP output markers and XML root; confirm termination/convergence.",
-      "reader_candidates": [
-        "pymatgen",
-        "ase"
-      ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
+      "validation": "cp2klint wrapper tests only; real CLI integration pending",
+      "notes": "Recognition is not CP2K semantic validation; run cp2klint or the target CP2K parser separately."
     },
     {
       "format_id": "cp2k_output",
@@ -721,19 +177,159 @@
       "notes": "Parsing delegates to cp2k-output-tools 0.5.0; validate representative CP2K 2025.2 outputs before relying on complete field coverage."
     },
     {
-      "format_id": "orca_output",
-      "family": "dft_output",
+      "format_id": "cp2k_pdos",
+      "family": "electronic_structure",
       "extensions": [
-        ".out",
-        ".log"
+        ".pdos"
       ],
-      "detection": "ORCA banner and termination markers.",
+      "detection": "Require a CP2K projected-DOS header; generic text and .pdos suffix alone are insufficient.",
       "reader_candidates": [
-        "cclib",
-        "orca-parser"
+        "cp2k-output-tools"
+      ],
+      "adapter_status": "candidate",
+      "validation": "external CLI adapter added; runtime PDOS fixture validation pending",
+      "notes": "Parser output, projections, spin and energy-grid compatibility require separate validation."
+    },
+    {
+      "format_id": "czi",
+      "family": "microscopy",
+      "extensions": [
+        ".czi"
+      ],
+      "detection": "Zeiss CZI container signature.",
+      "reader_candidates": [
+        "aicsimageio",
+        "bio-formats"
       ],
       "adapter_status": "planned",
       "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "deepmd_data",
+      "family": "machine_learning",
+      "extensions": [
+        ".npy",
+        ".npz",
+        ".json"
+      ],
+      "detection": "Validate DeepMD metadata, tensor shapes and training/data version.",
+      "reader_candidates": [
+        "numpy",
+        "deepmd-kit"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "delimited_text",
+      "family": "tabular",
+      "extensions": [
+        ".csv",
+        ".tsv",
+        ".txt",
+        ".dat",
+        ".xy",
+        ".xye"
+      ],
+      "detection": "Inspect encoding, delimiter, decimal notation, comments and headers; extension is only a hint.",
+      "reader_candidates": [
+        "python-csv",
+        "pandas"
+      ],
+      "adapter_status": "implemented",
+      "validation": "generic-table tests only",
+      "notes": "Do not assume headers, units or first row semantics."
+    },
+    {
+      "format_id": "dm3_dm4",
+      "family": "electron_microscopy",
+      "extensions": [
+        ".dm3",
+        ".dm4"
+      ],
+      "detection": "DigitalMicrograph signature/version.",
+      "reader_candidates": [
+        "hyperspy",
+        "rosettasciio"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "excel_workbook",
+      "family": "tabular",
+      "extensions": [
+        ".xlsx",
+        ".xlsm"
+      ],
+      "detection": "ZIP Office container plus workbook members.",
+      "reader_candidates": [
+        "openpyxl"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated",
+      "notes": "Formula values, hidden sheets, merged cells and macros require explicit handling."
+    },
+    {
+      "format_id": "finite_displacement_force_table",
+      "family": "computational_chemistry_result",
+      "extensions": [
+        ".csv",
+        ".tsv",
+        ".txt"
+      ],
+      "detection": "Require displacement_id, atom_index and explicit force_x/force_y/force_z columns; units and structure mapping remain mandatory metadata.",
+      "reader_candidates": [
+        "python-csv"
+      ],
+      "adapter_status": "implemented",
+      "validation": "synthetic CSV/TSV/semicolon reader tests",
+      "notes": "Recognition is not force-array reassembly or physical validation."
+    },
+    {
+      "format_id": "galactic_spc",
+      "family": "spectroscopy_ambiguous",
+      "extensions": [
+        ".spc"
+      ],
+      "detection": "Do not infer IR, Raman or EPR from .spc alone.",
+      "reader_candidates": [
+        "openreadout",
+        "ramanspy"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "gamry_dta",
+      "family": "electrochemistry",
+      "extensions": [
+        ".DTA",
+        ".dta"
+      ],
+      "detection": "Tab-delimited Gamry DTA text with an EIS data-object header containing frequency, real impedance and imaginary or negative-imaginary columns. Extension alone is not sufficient.",
+      "reader_candidates": [
+        "stdlib-eis-table",
+        "galvani"
+      ],
+      "adapter_status": "implemented",
+      "validation": "synthetic Gamry-like fixture only; no actual instrument-supplied DTA sample validated; non-EIS DTA techniques are not claimed"
+    },
+    {
+      "format_id": "gaussian_cube",
+      "family": "volumetric_electronic_structure",
+      "extensions": [
+        ".cube",
+        ".cub"
+      ],
+      "detection": "Require the Gaussian cube atom-count/origin and three grid-vector header records.",
+      "reader_candidates": [
+        "ase"
+      ],
+      "adapter_status": "candidate",
+      "validation": "ASE adapter added; runtime cube fixture validation pending",
+      "notes": "File syntax does not distinguish electron density from electrostatic potential; record role from explicit source metadata."
     },
     {
       "format_id": "gaussian_output",
@@ -750,18 +346,117 @@
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "qe_output",
-      "family": "dft_output",
+      "format_id": "generic_eis_table",
+      "family": "electrochemistry",
       "extensions": [
-        ".out",
-        ".xml"
+        ".csv",
+        ".tsv",
+        ".txt",
+        ".xy",
+        ".dat"
       ],
-      "detection": "Quantum ESPRESSO program markers and convergence fields.",
+      "detection": "Delimited or whitespace EIS data table with frequency, real impedance and imaginary component; explicit column mapping is supported.",
       "reader_candidates": [
-        "ase",
-        "qe-tools"
+        "stdlib-eis-table"
       ],
-      "adapter_status": "planned",
+      "adapter_status": "implemented",
+      "validation": "synthetic fixtures only; real instrument exports require sample comparison"
+    },
+    {
+      "format_id": "generic_log",
+      "family": "logs",
+      "extensions": [
+        ".log",
+        ".out",
+        ".err"
+      ],
+      "detection": "Identify application from content markers, never suffix alone.",
+      "reader_candidates": [
+        "application-specific"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "generic_xrd_xy",
+      "family": "xrd",
+      "extensions": [
+        ".xy",
+        ".xye",
+        ".uxd",
+        ".txt",
+        ".dat",
+        ".csv"
+      ],
+      "detection": "Numeric 1D diffraction export. Header/column/axis mapping may need explicit input; extension is only a hint.",
+      "reader_candidates": [
+        "stdlib-xrd-xy"
+      ],
+      "adapter_status": "implemented",
+      "validation": "synthetic_fixture_tests_only; headed and headerless text fixtures covered"
+    },
+    {
+      "format_id": "gromacs_trajectory",
+      "family": "molecular_dynamics",
+      "extensions": [
+        ".xtc",
+        ".trr",
+        ".tpr",
+        ".gro"
+      ],
+      "detection": "Binary/header validation and topology/trajectory pairing.",
+      "reader_candidates": [
+        "MDAnalysis",
+        "MDTraj"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "hdf5",
+      "family": "scientific_container",
+      "extensions": [
+        ".h5",
+        ".hdf5"
+      ],
+      "detection": "HDF5 magic bytes; container does not imply modality.",
+      "reader_candidates": [
+        "h5py",
+        "xarray"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "jcamp_dx",
+      "family": "spectroscopy",
+      "extensions": [
+        ".jdx",
+        ".dx"
+      ],
+      "detection": "JCAMP-DX records such as ##TITLE= and ##JCAMP-DX=.",
+      "reader_candidates": [
+        "openreadout",
+        "jcamp-dx"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated",
+      "notes": "Verify units, scaling, compression and multiple data blocks."
+    },
+    {
+      "format_id": "json_records",
+      "family": "structured",
+      "extensions": [
+        ".json",
+        ".jsonl",
+        ".ndjson"
+      ],
+      "detection": "Parse and validate JSON structure.",
+      "reader_candidates": [
+        "python-json"
+      ],
+      "adapter_status": "candidate",
       "validation": "not_sample_validated"
     },
     {
@@ -782,34 +477,28 @@
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "gromacs_trajectory",
-      "family": "molecular_dynamics",
+      "format_id": "legacy_excel",
+      "family": "tabular",
       "extensions": [
-        ".xtc",
-        ".trr",
-        ".tpr",
-        ".gro"
+        ".xls"
       ],
-      "detection": "Binary/header validation and topology/trajectory pairing.",
+      "detection": "OLE compound document signature; extension alone insufficient.",
       "reader_candidates": [
-        "MDAnalysis",
-        "MDTraj"
+        "xlrd"
       ],
-      "adapter_status": "candidate",
+      "adapter_status": "planned",
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "deepmd_data",
-      "family": "machine_learning",
+      "format_id": "lif",
+      "family": "microscopy",
       "extensions": [
-        ".npy",
-        ".npz",
-        ".json"
+        ".lif"
       ],
-      "detection": "Validate DeepMD metadata, tensor shapes and training/data version.",
+      "detection": "Leica LIF container and metadata.",
       "reader_candidates": [
-        "numpy",
-        "deepmd-kit"
+        "readlif",
+        "bio-formats"
       ],
       "adapter_status": "planned",
       "validation": "not_sample_validated"
@@ -834,16 +523,209 @@
       "validation": "not_sample_validated"
     },
     {
-      "format_id": "generic_log",
-      "family": "logs",
+      "format_id": "mgf",
+      "family": "mass_spectrometry",
       "extensions": [
-        ".log",
-        ".out",
-        ".err"
+        ".mgf"
       ],
-      "detection": "Identify application from content markers, never suffix alone.",
+      "detection": "BEGIN IONS / END IONS block structure.",
       "reader_candidates": [
-        "application-specific"
+        "pyteomics"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "mrc",
+      "family": "electron_microscopy",
+      "extensions": [
+        ".mrc",
+        ".map"
+      ],
+      "detection": "MRC header and dimensional fields.",
+      "reader_candidates": [
+        "mrcfile"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "mzml",
+      "family": "mass_spectrometry",
+      "extensions": [
+        ".mzML"
+      ],
+      "detection": "XML root and mzML namespace/schema.",
+      "reader_candidates": [
+        "pyteomics",
+        "pymzml",
+        "OpenMS"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "mzxml",
+      "family": "mass_spectrometry",
+      "extensions": [
+        ".mzXML"
+      ],
+      "detection": "XML root and mzXML schema.",
+      "reader_candidates": [
+        "pyteomics",
+        "pymzml"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "nd2",
+      "family": "microscopy",
+      "extensions": [
+        ".nd2"
+      ],
+      "detection": "Nikon ND2 container.",
+      "reader_candidates": [
+        "nd2",
+        "bio-formats"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "netcdf",
+      "family": "scientific_container",
+      "extensions": [
+        ".nc",
+        ".nc4",
+        ".cdf"
+      ],
+      "detection": "NetCDF/HDF variant signature and dimension metadata.",
+      "reader_candidates": [
+        "netcdf4",
+        "xarray"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "nexus",
+      "family": "scientific_container",
+      "extensions": [
+        ".nxs",
+        ".nx5"
+      ],
+      "detection": "HDF5 plus NeXus NX_class attributes and application definitions.",
+      "reader_candidates": [
+        "pynxtools",
+        "h5py"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "nmr_bruker",
+      "family": "nmr",
+      "extensions": [
+        "fid",
+        ".ser",
+        "acqus",
+        "procs"
+      ],
+      "detection": "Bruker directory/file family; require acquisition and processing sidecars.",
+      "reader_candidates": [
+        "nmrglue"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "ome_tiff",
+      "family": "microscopy",
+      "extensions": [
+        ".ome.tif",
+        ".ome.tiff"
+      ],
+      "detection": "TIFF container plus OME-XML metadata.",
+      "reader_candidates": [
+        "tifffile",
+        "aicsimageio"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "orca_output",
+      "family": "dft_output",
+      "extensions": [
+        ".out",
+        ".log"
+      ],
+      "detection": "ORCA banner and termination markers.",
+      "reader_candidates": [
+        "cclib",
+        "orca-parser"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "origin_opj",
+      "family": "origin_project",
+      "extensions": [
+        ".opj"
+      ],
+      "detection": "CPYA magic header; extension alone is insufficient.",
+      "reader_candidates": [
+        "quantized"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated",
+      "notes": "Workbook/column extraction first; graph fidelity is a separate capability."
+    },
+    {
+      "format_id": "origin_opju",
+      "family": "origin_project",
+      "extensions": [
+        ".opju"
+      ],
+      "detection": "CPYUA magic header; extension alone is insufficient.",
+      "reader_candidates": [
+        "quantized"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated",
+      "notes": "Version variants and graph fidelity must be checked."
+    },
+    {
+      "format_id": "panalytical_xrdml",
+      "family": "xrd",
+      "extensions": [
+        ".xrdml"
+      ],
+      "detection": "XML content plus XRDML measurement tags/schema.",
+      "reader_candidates": [
+        "stdlib-xrdml",
+        "openreadout"
+      ],
+      "adapter_status": "implemented",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "synthetic_fixture_tests_only; no vendor-supplied sample has been validated"
+    },
+    {
+      "format_id": "pdb",
+      "family": "structure_trajectory",
+      "extensions": [
+        ".pdb",
+        ".ent"
+      ],
+      "detection": "PDB record structure.",
+      "reader_candidates": [
+        "MDAnalysis",
+        "biopython",
+        "ase"
       ],
       "adapter_status": "candidate",
       "validation": "not_sample_validated"
@@ -864,113 +746,258 @@
       "notes": "Page rendering/OCR is opt-in and only used when text extraction is insufficient."
     },
     {
-      "format_id": "generic_xrd_xy",
+      "format_id": "png_image",
+      "family": "digital_image",
+      "extensions": [
+        ".png"
+      ],
+      "detection": "PNG fixed magic-byte signature.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "content_signature_detection"
+    },
+    {
+      "format_id": "qe_output",
+      "family": "dft_output",
+      "extensions": [
+        ".out",
+        ".xml"
+      ],
+      "detection": "Quantum ESPRESSO program markers and convergence fields.",
+      "reader_candidates": [
+        "ase",
+        "qe-tools"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "renishaw_wdf",
+      "family": "raman",
+      "extensions": [
+        ".wdf"
+      ],
+      "detection": "Content inspection and WDF variant validation.",
+      "reader_candidates": [
+        "openreadout",
+        "ramanspy"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated",
+      "notes": "Validate calibration, map dimensions and scan count."
+    },
+    {
+      "format_id": "rigaku_ras",
       "family": "xrd",
       "extensions": [
-        ".xy",
-        ".xye",
-        ".uxd",
-        ".txt",
-        ".dat",
-        ".csv"
+        ".ras"
       ],
-      "detection": "Numeric 1D diffraction export. Header/column/axis mapping may need explicit input; extension is only a hint.",
+      "detection": "Inspect text header and RAS records.",
       "reader_candidates": [
-        "stdlib-xrd-xy"
+        "openreadout"
       ],
-      "adapter_status": "implemented",
-      "validation": "synthetic_fixture_tests_only; headed and headerless text fixtures covered"
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
     },
     {
-      "format_id": "generic_eis_table",
-      "family": "electrochemistry",
+      "format_id": "rigaku_rasx",
+      "family": "xrd",
+      "extensions": [
+        ".rasx"
+      ],
+      "detection": "ZIP container plus RASX members.",
+      "reader_candidates": [
+        "openreadout"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "thermal_table",
+      "family": "thermal_analysis",
       "extensions": [
         ".csv",
-        ".tsv",
         ".txt",
-        ".xy",
-        ".dat"
+        ".xlsx"
       ],
-      "detection": "Delimited or whitespace EIS data table with frequency, real impedance and imaginary component; explicit column mapping is supported.",
+      "detection": "Require temperature axis, units, signal and measurement mode metadata.",
       "reader_candidates": [
-        "stdlib-eis-table"
-      ],
-      "adapter_status": "implemented",
-      "validation": "synthetic fixtures only; real instrument exports require sample comparison"
-    },
-    {
-      "format_id": "cp2k_input",
-      "family": "computational_chemistry_input",
-      "extensions": [
-        ".inp",
-        ".cp2k"
-      ],
-      "detection": "Require CP2K section keywords such as &GLOBAL and &FORCE_EVAL in text; extension alone is insufficient.",
-      "reader_candidates": [
-        "cp2k-input-tools"
+        "python-csv",
+        "openpyxl"
       ],
       "adapter_status": "candidate",
-      "validation": "cp2klint wrapper tests only; real CLI integration pending",
-      "notes": "Recognition is not CP2K semantic validation; run cp2klint or the target CP2K parser separately."
+      "validation": "not_sample_validated"
     },
     {
-      "format_id": "cp2k_pdos",
-      "family": "electronic_structure",
+      "format_id": "thermo_omnic",
+      "family": "ftir",
       "extensions": [
-        ".pdos"
+        ".spa",
+        ".spg"
       ],
-      "detection": "Require a CP2K projected-DOS header; generic text and .pdos suffix alone are insufficient.",
+      "detection": "Content inspection and reader format identification.",
       "reader_candidates": [
-        "cp2k-output-tools"
+        "openreadout"
       ],
       "adapter_status": "candidate",
-      "validation": "external CLI adapter added; runtime PDOS fixture validation pending",
-      "notes": "Parser output, projections, spin and energy-grid compatibility require separate validation."
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
     },
     {
-      "format_id": "gaussian_cube",
-      "family": "volumetric_electronic_structure",
+      "format_id": "tiff_image",
+      "family": "microscopy",
       "extensions": [
-        ".cube",
-        ".cub"
+        ".tif",
+        ".tiff"
       ],
-      "detection": "Require the Gaussian cube atom-count/origin and three grid-vector header records.",
+      "detection": "TIFF signature; calibration/scale may be absent.",
       "reader_candidates": [
+        "tifffile",
+        "Pillow"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "vamas_xps",
+      "family": "xps_aes",
+      "extensions": [
+        ".vms",
+        ".vamas"
+      ],
+      "detection": "VAMAS text structure and experiment block validation.",
+      "reader_candidates": [
+        "vamas-reader"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "vasp_output",
+      "family": "dft_output",
+      "extensions": [
+        "OUTCAR",
+        "OSZICAR",
+        "vasprun.xml"
+      ],
+      "detection": "Known VASP output markers and XML root; confirm termination/convergence.",
+      "reader_candidates": [
+        "pymatgen",
+        "ase"
+      ],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "vasp_structure",
+      "family": "structure",
+      "extensions": [
+        "POSCAR",
+        "CONTCAR"
+      ],
+      "detection": "VASP structure grammar and atom-count consistency.",
+      "reader_candidates": [
+        "pymatgen",
         "ase"
       ],
       "adapter_status": "candidate",
-      "validation": "ASE adapter added; runtime cube fixture validation pending",
-      "notes": "File syntax does not distinguish electron density from electrostatic potential; record role from explicit source metadata."
+      "validation": "not_sample_validated"
     },
     {
-      "format_id": "finite_displacement_force_table",
-      "family": "computational_chemistry_result",
+      "format_id": "witec_project",
+      "family": "raman",
       "extensions": [
-        ".csv",
-        ".tsv",
-        ".txt"
+        ".wip",
+        ".wid"
       ],
-      "detection": "Require displacement_id, atom_index and explicit force_x/force_y/force_z columns; units and structure mapping remain mandatory metadata.",
+      "detection": "Content inspection; preserve associated project/data files.",
       "reader_candidates": [
-        "python-csv"
+        "openreadout",
+        "ramanspy"
+      ],
+      "adapter_status": "candidate",
+      "inherited_from": "scientific-paper-agent",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "xdi",
+      "family": "xas",
+      "extensions": [
+        ".xdi"
+      ],
+      "detection": "XDI text header.",
+      "reader_candidates": [
+        "stdlib-xdi",
+        "xraylarch"
       ],
       "adapter_status": "implemented",
-      "validation": "synthetic CSV/TSV/semicolon reader tests",
-      "notes": "Recognition is not force-array reassembly or physical validation."
+      "inherited_from": "scientific-paper-agent",
+      "validation": "synthetic_fixture_tests_only; no beamline sample has been validated"
     },
     {
-      "format_id": "cp2k_energy_trajectory",
-      "family": "computational_chemistry_result",
+      "format_id": "xml_records",
+      "family": "structured",
       "extensions": [
-        ".ener"
+        ".xml"
       ],
-      "detection": "Candidate only unless a CP2K energy table header is recognized; a generic .ener extension is not sufficient.",
+      "detection": "Parse root element and namespace; validate schema when known.",
       "reader_candidates": [
-        "cp2k-output-tools"
+        "python-xml",
+        "lxml"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "xps_vendor_export",
+      "family": "xps_aes",
+      "extensions": [
+        ".txt",
+        ".csv",
+        ".dat"
+      ],
+      "detection": "Generic table plus explicit region/axis/unit metadata.",
+      "reader_candidates": [
+        "python-csv",
+        "pandas"
       ],
       "adapter_status": "candidate",
       "validation": "not_sample_validated",
-      "notes": "No parser is claimed in Data_analysis."
+      "notes": "Preserve charge correction and background/fit metadata."
+    },
+    {
+      "format_id": "xyz",
+      "family": "structure_trajectory",
+      "extensions": [
+        ".xyz",
+        ".extxyz"
+      ],
+      "detection": "Atom count and coordinate records; multi-frame support must be tested.",
+      "reader_candidates": [
+        "ase",
+        "MDAnalysis"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated"
+    },
+    {
+      "format_id": "xyz_trajectory",
+      "family": "molecular_dynamics",
+      "extensions": [
+        ".xyz",
+        ".extxyz"
+      ],
+      "detection": "Two consecutive valid fixed-atom-count XYZ frames with numeric 3-vectors.",
+      "reader_candidates": [
+        "ase-xyz",
+        "MDAnalysis-xyz"
+      ],
+      "adapter_status": "candidate",
+      "validation": "synthetic_fixture_only; real CP2K position/force output validation pending",
+      "notes": "Position versus force role and units are caller-supplied; standard XYZ does not supply periodic cell metadata."
     }
   ]
 }

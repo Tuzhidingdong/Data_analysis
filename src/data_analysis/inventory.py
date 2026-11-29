@@ -5,6 +5,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 from collections import defaultdict
@@ -22,6 +23,7 @@ SIGNATURES = (
     (b"RAW4.00", "bruker_xrd_raw"),
     (b"II*\x00", "tiff_image"),
     (b"MM\x00*", "tiff_image"),
+    (b"\x89PNG\r\n\x1a\n", "png_image"),
 )
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -89,6 +91,65 @@ def _looks_like_force_table(text: str) -> bool:
     return all(token in normalized for token in required)
 
 
+
+def _looks_like_cp2k_ener(text: str) -> bool:
+    """Recognize CP2K energy trajectories by their column header and numeric rows."""
+    lines = text.splitlines()
+    header = " ".join(line.lstrip().lower() for line in lines if line.lstrip().startswith("#"))
+    required = ("step", "time[fs]", "temp[k]", "kin.", "pot.")
+    if not all(token in header for token in required):
+        return False
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        fields = stripped.split()
+        try:
+            values = [float(value) for value in fields]
+        except ValueError:
+            return False
+        return len(values) >= 6 and all(math.isfinite(value) for value in values[:6])
+    return False
+
+
+def _read_xyz_frame(stream) -> int | None:
+    """Consume one fixed-atom-count XYZ frame without retaining its coordinates."""
+    first = stream.readline()
+    if not first:
+        return None
+    try:
+        atom_count = int(first.strip())
+    except ValueError:
+        return None
+    if atom_count <= 0 or atom_count > 2_000_000:
+        return None
+    if not stream.readline():
+        return None
+    for _ in range(atom_count):
+        line = stream.readline()
+        if not line:
+            return None
+        fields = line.split()
+        if len(fields) < 4:
+            return None
+        try:
+            float(fields[1]); float(fields[2]); float(fields[3])
+        except ValueError:
+            return None
+    return atom_count
+
+
+def _looks_like_xyz_trajectory(path: Path) -> bool:
+    """Check two consecutive XYZ frames using bounded, sequential reads."""
+    try:
+        with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
+            first_count = _read_xyz_frame(stream)
+            second_count = _read_xyz_frame(stream)
+        return first_count is not None and first_count == second_count
+    except OSError:
+        return False
+
+
 def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return a candidate format and confidence; never infer from an ambiguous suffix."""
     registry = registry or {}
@@ -107,6 +168,13 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
         return {"format_id": "cp2k_input", "confidence": "content_signature", "method": "cp2k_keywords", "notes": []}
     if _looks_like_cp2k_output(text_head):
         return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
+    if _looks_like_cp2k_ener(text_head):
+        return {"format_id": "cp2k_energy_trajectory", "confidence": "content_signature",
+                "method": "cp2k_energy_column_header", "notes": []}
+    if suffix in {".xyz", ".extxyz"} and _looks_like_xyz_trajectory(path):
+        return {"format_id": "xyz_trajectory", "confidence": "content_signature",
+                "method": "multi_frame_xyz_records",
+                "notes": ["XYZ does not encode PBC/cell reliably; topology role, values, units and cell must be declared explicitly."]}
     if _looks_like_pdos(text_head):
         return {"format_id": "cp2k_pdos", "confidence": "content_signature", "method": "pdos_header", "notes": []}
     if _looks_like_cube(text_head):
