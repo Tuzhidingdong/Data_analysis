@@ -202,21 +202,51 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
         include_details=True,
     )
-    assert reference["frames"][0]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
-    assert reference["frames"][1]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
+    expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
-    for frame in reference["frames"]:
+    expected_pair_bin_indices = [
+        [2, 5, 2, 3, 5, 3],
+        [1, 4, 1, 3, 4, 3],
+    ]
+    for frame, expected_bins_for_frame in zip(
+        reference["frames"], expected_pair_bin_indices
+    ):
+        # Exactly the three diagonal self-pairs are excluded; all six ordered
+        # off-diagonal pairs remain in the independent reference.
+        assert frame["excluded_pairs"] == expected_excluded_pairs
+        assert len(frame["excluded_pairs"]) == 3
         assert [
             (pair["a_index"], pair["b_index"]) for pair in frame["kept_pairs"]
         ] == expected_kept_pairs
-    # The (0,1) pair straddles the 2 Å bin edge solely because of XYZReader precision.
-    assert reference["frames"][0]["kept_pairs"][0]["bin_index"] == 2
-    assert reference["frames"][1]["kept_pairs"][0]["bin_index"] == 1
+        assert len(frame["kept_pairs"]) == 6
+        # Every ordered pair is assigned independently from its ASE minimum-image
+        # distance and the explicit [0, 6] Å / 1 Å bin edges.
+        assert [pair["bin_index"] for pair in frame["kept_pairs"]] == (
+            expected_bins_for_frame
+        )
+
+    frame0_pairs = reference["frames"][0]["kept_pairs"]
+    frame1_pairs = reference["frames"][1]["kept_pairs"]
+    # Frame 0 has exactly representable 2, 3 and 5 Å distances, so those
+    # values fall in bins 2, 3 and 5 respectively (zero-based bin indices).
+    assert frame0_pairs[0]["distance_angstrom"] == pytest.approx(2.0, abs=1e-12)
+    assert frame0_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
+    assert frame0_pairs[1]["distance_angstrom"] == pytest.approx(5.0, abs=1e-12)
+    # In frame 1, float32 read-back moves 2 Å and 5 Å pairs just below their
+    # boundaries (bins 1 and 4); the 3 Å pair is exactly on its left-inclusive
+    # edge and remains in bin 3. Reverse ordered pairs are checked as well.
+    assert 1.0 < frame1_pairs[0]["distance_angstrom"] < 2.0
+    assert 4.0 < frame1_pairs[1]["distance_angstrom"] < 5.0
+    assert frame1_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
+    assert frame1_pairs[2]["bin_index"] == frame1_pairs[0]["bin_index"] == 1
+    assert frame1_pairs[4]["bin_index"] == frame1_pairs[1]["bin_index"] == 4
+    assert frame1_pairs[5]["bin_index"] == frame1_pairs[3]["bin_index"] == 3
+
     assert [frame["bin_counts"] for frame in reference["frames"]] == [
         [0, 0, 2, 2, 0, 2],
-        [0, 2, 0, 2, 0, 2],
+        [0, 2, 0, 2, 2, 0],
     ]
-    assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 0, 4]
+    assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 2, 2]
     assert reference["normalization_pair_count_per_frame"] == 6
     normalization = np.asarray(reference["normalization_denominator_per_bin"])
     np.testing.assert_allclose(
