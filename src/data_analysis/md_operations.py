@@ -495,7 +495,8 @@ def _load_diffusion_fitter(
     return calculate_diffusion_coefficient
 
 
-def _load_mdanalysis():    try:
+def _load_mdanalysis():
+    try:
         import MDAnalysis as mda
         from MDAnalysis.analysis.msd import EinsteinMSD
         from MDAnalysis.analysis.rdf import InterRDF
@@ -767,7 +768,6 @@ def _validate_xyz_atom_mapping(
         for frame in iter_cp2k_xyz_frames(
             path, trajectory_role="positions", value_unit="angstrom"
         ):
-            frame_index = frame_count
             frame_count += 1
             # B1's public ASE-backed reader already validates stable atom labels/order,
             # finite coordinate data and frame decoding. The dispatcher adds only
