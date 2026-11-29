@@ -193,7 +193,15 @@ def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float], str]:
             raise MDBlocker("INVALID_CELL", "metadata.cell vectors must form a valid ASE Cell") from exc
         if not np.isfinite(cell.array).all() or np.any(cell.lengths() <= 0):
             raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be finite and have positive lengths")
-        standard_cell, _ = cell.standard_form(form="lower")
+        try:
+            standard_cell, _ = cell.standard_form(form="lower")
+        except AttributeError as exc:
+            raise MDBlocker(
+                "OPTIONAL_TOOL_UNAVAILABLE",
+                "installed ASE does not expose Cell.standard_form(form='lower'); upgrade the existing ASE md extra",
+            ) from exc
+        except ValueError as exc:
+            raise MDBlocker("INVALID_CELL", f"ASE could not standardize the supplied cell: {exc}") from exc
         if np.any(np.diag(standard_cell.array) <= 0):
             raise MDBlocker("INVALID_CELL", "metadata.cell must define a right-handed cell supported by MDAnalysis")
         if not _cell_matrix_matches(cell.array, standard_cell.array):
