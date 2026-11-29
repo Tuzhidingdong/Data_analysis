@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -394,6 +393,7 @@ def test_same_idempotency_key_with_changed_source_metadata_fails_closed(tmp_path
 
 def test_missing_optional_analysis_tool_blocks_before_output_creation(tmp_path: Path, monkeypatch):
     project, artifact_id = _project(tmp_path)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(
         md_operations, "_load_mdanalysis",
         lambda: (_ for _ in ()).throw(md_operations.MDBlocker(
