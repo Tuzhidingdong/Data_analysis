@@ -1,0 +1,94 @@
+{
+  "new_head": "f82c8447117b95bb8618069b3c81b4e160088d73",
+  "parents": [
+    "9f600bc5672d5f6379c255d4d188bda1a1d2d477",
+    "8236244ad23e6fb7ad8d6ba48c02028df6b28b69"
+  ],
+  "b1_to_new": {
+    "status": "ahead",
+    "ahead_by": 41,
+    "behind_by": 0,
+    "merge_base": "8236244ad23e6fb7ad8d6ba48c02028df6b28b69",
+    "commits": [
+      "e22858a747aadd90002de3dc3271261d8c35e197",
+      "bb0a7c79809912a45cd53bf36d3ee2a5a1602806",
+      "9d447de98187fe704f09ade5a2e103534dbc154c",
+      "2d8eb6b09e1624c155ddd34e309ba3cdfbfcf184",
+      "a7745e8510685424321575388fb39a4dbb3f574a",
+      "23ca60c184b61afbd8501d7d85353368a09455de",
+      "f2547166661389a69fe09d707b7cfdd82012238a",
+      "ed83f14b68b6316385381f00607fe14e6b242dce",
+      "ac5aa4944f3fd859176fe06a1ab2ba5115a801c8",
+      "c6c14323bbe4efc16f29492f2d0768ec0edeb139",
+      "4d0744f59d244e99b9226e6c827a81acc9c865a1",
+      "b60bcc356ff3147f1b1eb5055e31af89154c1df3",
+      "9027e8f33034542c7dc213129741e641232b60e0",
+      "c5bcdcddc2736b3e8b11cece5f038d0c9d79fdba",
+      "1463ff46366bef97384a5500c2c2ec908dc02d9d",
+      "4b50be5b6f82d2a0184f65d11ebd963cc225bc2d",
+      "322ec3622959928acf9d5eb7b402e8e8da866780",
+      "0866ce9eab748e0698ddaa86644b43c0d4f134af",
+      "ed41b97591eac6dcab342ac9af15e082a5919fe5",
+      "0dd15211b771f8b4f31954eb1a70c6f135edb606",
+      "9c8e218900cb3f7f8b5e310b8e27c1f1adeb05dc",
+      "78da20a9267f93a2f70fc467c292b3da0153c75d",
+      "b076096d1de1d29b2a4c551c60f0c07294a4e3c4",
+      "dff721994138513fa5b9642ff0aaf1bb0386ba1d",
+      "0492f0ffdff768a5840116fedc9638e41ba40468",
+      "f2443c327573791d8ed4feca4d2730409624261b",
+      "8e853a6c6e7e648813a775df1778c24d2f368e93",
+      "0c823236b58176421ad75a45b673b470d6d35ea8",
+      "e4f502141b30860e646240c7d982f96e1023476d",
+      "f6c3847e483034b3b329f504527c8f69495fc0bd",
+      "f1c0de6d47d6d83d5fa936cdfe5a2734d14291e5",
+      "947fdae848a0c6057a559349ffc611859a29df4e",
+      "f322c3522364a48a50a78d5bb478b466a6598602",
+      "7593d7fb793fcb29bab46401db56aaec65833d04",
+      "a9618a104db12ec486f1681079c041a884c528e7",
+      "c9a2edf33c55933cc164b5c9e28fa5ad2db4ffca",
+      "970633ae8faad42cf45962ca6d2a0fc627ecaf96",
+      "fb11914564ee0f750b8fc95b29dcb08a6e5f825a",
+      "5b540cce0e483bd5154ced984618de41bcb64153",
+      "9f600bc5672d5f6379c255d4d188bda1a1d2d477",
+      "f82c8447117b95bb8618069b3c81b4e160088d73"
+    ],
+    "files": [
+      "docs/MD_PIPELINE_DISPATCHER_CONTRACT.md",
+      "schemas/analysis_run.schema.json",
+      "schemas/evidence_package.schema.json",
+      "src/data_analysis/evidence.py",
+      "src/data_analysis/md_operations.py",
+      "tests/test_md_pipeline_contract.py",
+      "tests/test_md_postprocessing.py",
+      "tests/test_md_real_numerics.py"
+    ]
+  },
+  "b2_old_to_new": {
+    "status": "ahead",
+    "ahead_by": 7,
+    "behind_by": 0,
+    "merge_base": "9f600bc5672d5f6379c255d4d188bda1a1d2d477",
+    "commits": [
+      "29df894005769fe3c729fd07d2d1047048b39c34",
+      "59268d9353a7b68afd573133743bc35176e6af4f",
+      "48867737f5ae5f0a5ebad447522028146451377e",
+      "d29418c94f838b8ddc9d571d6d8bc8662389bf13",
+      "4e28c07bd8999fafb6a6d9414345907ec623c345",
+      "8236244ad23e6fb7ad8d6ba48c02028df6b28b69",
+      "f82c8447117b95bb8618069b3c81b4e160088d73"
+    ],
+    "files": [
+      "src/data_analysis/inventory.py",
+      "src/data_analysis/md_readers.py",
+      "tests/test_inventory.py",
+      "tests/test_md_energy_semantics.py",
+      "tests/test_md_postprocessing.py"
+    ]
+  },
+  "p12_to_new": {
+    "status": "ahead",
+    "ahead_by": 55,
+    "behind_by": 0,
+    "merge_base": "d29418c94f838b8ddc9d571d6d8bc8662389bf13"
+  }
+}

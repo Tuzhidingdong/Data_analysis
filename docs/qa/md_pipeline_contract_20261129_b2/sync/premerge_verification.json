@@ -1,0 +1,20 @@
+{
+  "b1_head": "8236244ad23e6fb7ad8d6ba48c02028df6b28b69",
+  "b1_parents": [
+    "4e28c07bd8999fafb6a6d9414345907ec623c345",
+    "d29418c94f838b8ddc9d571d6d8bc8662389bf13"
+  ],
+  "p12_head": "d29418c94f838b8ddc9d571d6d8bc8662389bf13",
+  "b1_contains_p12_parent": true,
+  "b2_head": "9f600bc5672d5f6379c255d4d188bda1a1d2d477",
+  "b2_md_operations_lines_497_504": [
+    "",
+    "def _load_mdanalysis():",
+    "    try:",
+    "        import MDAnalysis as mda",
+    "        from MDAnalysis.analysis.msd import EinsteinMSD",
+    "        from MDAnalysis.analysis.rdf import InterRDF",
+    "        from MDAnalysis.transformations.nojump import NoJump",
+    "    except (ImportError, ModuleNotFoundError) as exc:"
+  ]
+}
