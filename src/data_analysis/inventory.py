@@ -112,11 +112,16 @@ def _looks_like_xyz_trajectory(path: Path) -> bool:
 
         frames = iter(iread(str(path), index=slice(0, 2)))
         first = next(frames, None)
-        second = next(frames, None)
-        if first is None or second is None:
+        if first is None:
             return False
         atom_count = len(first)
-        return 0 < atom_count <= 2_000_000 and atom_count == len(second)
+        if not 0 < atom_count <= 2_000_000:
+            return False
+        del first
+        second = next(frames, None)
+        return second is not None and atom_count == len(second)
+    except MemoryError:
+        raise
     except Exception:
         # ASE is optional; malformed or unsupported files remain ordinary XYZ candidates.
         return False
