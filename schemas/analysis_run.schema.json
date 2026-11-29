@@ -123,6 +123,10 @@
     },
     "dft_provenance": {
       "$ref": "dft_provenance.schema.json"
+    },
+    "md_provenance": {
+      "type": "object",
+      "description": "Molecular-dynamics input custody, reader/analysis versions, units, time basis, atom mapping, cell/PBC, parameters, warnings and limitations."
     }
   },
   "additionalProperties": true

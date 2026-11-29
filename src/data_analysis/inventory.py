@@ -22,6 +22,7 @@ SIGNATURES = (
     (b"RAW4.00", "bruker_xrd_raw"),
     (b"II*\x00", "tiff_image"),
     (b"MM\x00*", "tiff_image"),
+    (b"\x89PNG\r\n\x1a\n", "png_image"),
 )
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -89,6 +90,43 @@ def _looks_like_force_table(text: str) -> bool:
     return all(token in normalized for token in required)
 
 
+
+def _looks_like_cp2k_ener(text: str) -> bool:
+    """Recognize CP2K energy-trajectory candidates from the column header only.
+
+    Numeric-row parsing and data validation belong to the pinned
+    chem-scitoolkit CP2K energy reader, not inventory candidate detection.
+    """
+    header = " ".join(
+        line.lstrip().lower() for line in text.splitlines()
+        if line.lstrip().startswith("#")
+    )
+    required = ("step", "time[fs]", "temp[k]", "kin.", "pot.")
+    return all(token in header for token in required)
+
+
+def _looks_like_xyz_trajectory(path: Path) -> bool:
+    """Use ASE's reader to identify two consecutive fixed-atom-count XYZ frames."""
+    try:
+        from ase.io import iread
+
+        frames = iter(iread(str(path), index=slice(0, 2)))
+        first = next(frames, None)
+        if first is None:
+            return False
+        atom_count = len(first)
+        if not 0 < atom_count <= 2_000_000:
+            return False
+        del first
+        second = next(frames, None)
+        return second is not None and atom_count == len(second)
+    except MemoryError:
+        raise
+    except Exception:
+        # ASE is optional; malformed or unsupported files remain ordinary XYZ candidates.
+        return False
+
+
 def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return a candidate format and confidence; never infer from an ambiguous suffix."""
     registry = registry or {}
@@ -107,6 +145,13 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
         return {"format_id": "cp2k_input", "confidence": "content_signature", "method": "cp2k_keywords", "notes": []}
     if _looks_like_cp2k_output(text_head):
         return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
+    if _looks_like_cp2k_ener(text_head):
+        return {"format_id": "cp2k_energy_trajectory", "confidence": "content_signature",
+                "method": "cp2k_energy_column_header", "notes": []}
+    if suffix in {".xyz", ".extxyz"} and _looks_like_xyz_trajectory(path):
+        return {"format_id": "xyz_trajectory", "confidence": "content_signature",
+                "method": "multi_frame_xyz_records",
+                "notes": ["XYZ does not encode PBC/cell reliably; topology role, values, units and cell must be declared explicitly."]}
     if _looks_like_pdos(text_head):
         return {"format_id": "cp2k_pdos", "confidence": "content_signature", "method": "pdos_header", "notes": []}
     if _looks_like_cube(text_head):

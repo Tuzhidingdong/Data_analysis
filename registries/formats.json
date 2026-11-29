@@ -971,6 +971,33 @@
       "adapter_status": "candidate",
       "validation": "not_sample_validated",
       "notes": "No parser is claimed in Data_analysis."
+    },
+    {
+      "format_id": "xyz_trajectory",
+      "family": "molecular_dynamics",
+      "extensions": [
+        ".xyz",
+        ".extxyz"
+      ],
+      "detection": "Two consecutive valid fixed-atom-count XYZ frames with numeric 3-vectors.",
+      "reader_candidates": [
+        "ase-xyz",
+        "MDAnalysis-xyz"
+      ],
+      "adapter_status": "candidate",
+      "validation": "synthetic_fixture_only; real CP2K position/force output validation pending",
+      "notes": "Position versus force role and units are caller-supplied; standard XYZ does not supply periodic cell metadata."
+    },
+    {
+      "format_id": "png_image",
+      "family": "digital_image",
+      "extensions": [
+        ".png"
+      ],
+      "detection": "PNG fixed magic-byte signature.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "content_signature_detection"
     }
   ]
 }
