@@ -539,6 +539,7 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
             "status": "reader_available_not_usable_for_rdf_msd" if energy_reader_available else "unavailable",
             "reader_id": "chem-scitoolkit-cp2k-energy",
             "reader_available": energy_reader_available,
+            "parsing_supported": True,
             "analysis_tool_available": False,
             "usable_for_operations": [],
             "required_metadata": [],
