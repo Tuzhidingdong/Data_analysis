@@ -52,21 +52,40 @@ def _base_parameters(artifact_id: str) -> dict:
     }
 
 
+def _mdanalysis_xyz_frames(project: Path, artifact_id: str):
+    """Read back the exact float32 coordinates consumed by the production XYZ path."""
+    pytest.importorskip("MDAnalysis")
+    import numpy as np
+    import MDAnalysis as mda
+
+    trajectory_path = md_operations.resolve_artifact_path(project, artifact_id)
+    universe = mda.Universe(str(trajectory_path), format="XYZ", dt=1.0)
+    return [
+        np.asarray(timestep.positions, dtype=float).copy()
+        for timestep in universe.trajectory
+    ]
+
+
 def _reference_rdf(
     frames, indices_a, indices_b, *, nbins, radial_range, exclude_self,
-    cell=ORTHOGONAL_CELL, volume=12.0**3,
+    cell=ORTHOGONAL_CELL, volume=12.0**3, include_details=False,
 ):
+    """Independent ASE minimum-image histogram using the coordinates actually read by MDAnalysis."""
     import numpy as np
     from ase.geometry import find_mic
 
     r_min, r_max = radial_range
     edges = np.linspace(r_min, r_max, nbins + 1)
     counts = np.zeros(nbins, dtype=float)
-    for frame in frames:
+    frame_details = []
+    for frame_index, frame in enumerate(frames):
         distances = []
+        kept_pairs = []
+        excluded_pairs = []
         for index_a in indices_a:
             for index_b in indices_b:
                 if exclude_self and index_a == index_b:
+                    excluded_pairs.append([int(index_a), int(index_b)])
                     continue
                 displacement = np.asarray(frame[index_a], dtype=float) - np.asarray(
                     frame[index_b], dtype=float
@@ -74,15 +93,45 @@ def _reference_rdf(
                 _, minimum_image_distance = find_mic(
                     displacement, cell=cell, pbc=True
                 )
-                distances.append(float(minimum_image_distance))
-        counts += np.histogram(distances, bins=edges)[0]
+                distance = float(minimum_image_distance)
+                distances.append(distance)
+                one_pair_counts = np.histogram([distance], bins=edges)[0]
+                bin_index = (
+                    int(np.flatnonzero(one_pair_counts)[0])
+                    if np.any(one_pair_counts)
+                    else None
+                )
+                kept_pairs.append({
+                    "a_index": int(index_a),
+                    "b_index": int(index_b),
+                    "distance_angstrom": distance,
+                    "bin_index": bin_index,
+                })
+        frame_counts = np.histogram(distances, bins=edges)[0]
+        counts += frame_counts
+        frame_details.append({
+            "frame_index": frame_index,
+            "kept_pairs": kept_pairs,
+            "excluded_pairs": excluded_pairs,
+            "bin_counts": frame_counts.astype(int).tolist(),
+        })
 
     n_pairs = len(indices_a) * len(indices_b)
     if exclude_self:
         n_pairs -= len(indices_a)
     shell_volumes = (4.0 / 3.0) * np.pi * np.diff(edges**3)
-    rdf = counts / (len(frames) * shell_volumes * (n_pairs / volume))
-    return 0.5 * (edges[:-1] + edges[1:]), rdf
+    normalization_denominator = len(frames) * shell_volumes * (n_pairs / volume)
+    rdf = counts / normalization_denominator
+    result = (0.5 * (edges[:-1] + edges[1:]), rdf)
+    if include_details:
+        return (*result, {
+            "frames": frame_details,
+            "aggregate_bin_counts": counts.astype(int).tolist(),
+            "normalization_pair_count_per_frame": n_pairs,
+            "shell_volumes_angstrom3": shell_volumes.tolist(),
+            "normalization_denominator_per_bin": normalization_denominator.tolist(),
+        })
+    return result
 
 
 def _rdf_run(project: Path, artifact_id: str, selection_a: str, selection_b: str):
@@ -115,8 +164,9 @@ def test_real_mdanalysis_interrdf_matches_independent_minimum_image_reference(tm
 
     result = _rdf_run(project, artifact_id, "index 0", "index 1")
 
+    parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
     expected_bins, expected_rdf = _reference_rdf(
-        frames, [0], [1], nbins=6, radial_range=[0.0, 6.0], exclude_self=False
+        parsed_frames, [0], [1], nbins=6, radial_range=[0.0, 6.0], exclude_self=False
     )
     assert result["status"] == "completed"
     assert result["result"]["self_pair_policy"] == "no_shared_atom_pairs"
@@ -138,14 +188,83 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
 
     result = _rdf_run(project, artifact_id, "all", "all")
 
-    expected_bins, expected_rdf = _reference_rdf(
-        frames, [0, 1, 2], [0, 1, 2],
+    parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
+    # The source arrays are float64, but MDAnalysis XYZReader stores timestep positions
+    # as float32. In frame 1 this makes the 0->1 distance 1.99999994 Å, not 2.0 Å;
+    # using the pre-serialization arrays would put that pair in the wrong histogram bin.
+    assert float(frames[1][1][0] - frames[1][0][0]) == pytest.approx(2.0)
+    assert float(parsed_frames[1][1, 0] - parsed_frames[1][0, 0]) < 2.0
+    expected_bins, expected_rdf, reference = _reference_rdf(
+        parsed_frames, [0, 1, 2], [0, 1, 2],
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+        include_details=True,
     )
+    assert reference["frames"][0]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
+    assert reference["frames"][1]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
+    assert [frame["bin_counts"] for frame in reference["frames"]] == [
+        [0, 0, 2, 2, 0, 2],
+        [0, 2, 0, 2, 0, 2],
+    ]
+    assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 0, 4]
+    assert reference["normalization_pair_count_per_frame"] == 6
+    normalization = np.asarray(reference["normalization_denominator_per_bin"])
+    np.testing.assert_allclose(
+        normalization,
+        2 * (4.0 / 3.0) * np.pi * np.diff(np.linspace(0.0, 6.0, 7) ** 3) * (6 / 12.0**3),
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
     assert result["status"] == "completed"
     assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+    assert result["result"]["normalization"] == "MDAnalysis InterRDF norm='rdf'"
     np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
     np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+    np.testing.assert_allclose(
+        np.asarray(result["result"]["rdf"]) * normalization,
+        reference["aggregate_bin_counts"],
+        rtol=1e-6,
+        atol=1e-10,
+    )
+    selection_provenance = result["analysis_run_record"]["md_provenance"][
+        "selections_and_atom_mapping"
+    ]
+    assert selection_provenance["selection_a_atom_indices_zero_based"] == [0, 1, 2]
+    assert selection_provenance["selection_b_atom_indices_zero_based"] == [0, 1, 2]
+    assert selection_provenance["self_pair_policy"] == "exclude_identical_index_pairs"
+    assert result["analysis_run_record"]["qc_status"] == "not_assessed"
+
+
+def test_real_mdanalysis_interrdf_rejects_partially_overlapping_selections(tmp_path: Path):
+    pytest.importorskip("ase")
+    pytest.importorskip("MDAnalysis")
+
+    frames = [
+        [[1.0, 1.0, 1.0], [3.2, 1.0, 1.0], [6.3, 1.0, 1.0]],
+        [[1.1, 1.0, 1.0], [3.3, 1.0, 1.0], [6.4, 1.0, 1.0]],
+    ]
+    project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    artifact_records_before = sorted(
+        path.name for path in (project / "registry" / "artifacts").glob("*.json")
+    )
+    analysis_runs_before = sorted(
+        path.name for path in (project / "registry" / "analysis_runs").glob("*.json")
+    )
+
+    result = _rdf_run(project, artifact_id, "index 0 1", "index 1 2")
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "OVERLAPPING_RDF_SELECTIONS_UNSUPPORTED"
+    assert result["output_artifacts"] == []
+    assert result["analysis_run_id"] is None
+    assert result["evidence_package_id"] is None
+    assert sorted(
+        path.name for path in (project / "registry" / "artifacts").glob("*.json")
+    ) == artifact_records_before
+    assert sorted(
+        path.name for path in (project / "registry" / "analysis_runs").glob("*.json")
+    ) == analysis_runs_before
+
 
 
 def _require_exact_cst_fitter():
@@ -283,8 +402,9 @@ def test_real_mdanalysis_interrdf_matches_ase_reference_for_canonical_triclinic_
         parameters=parameters,
     )
 
+    parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
     expected_bins, expected_rdf = _reference_rdf(
-        frames,
+        parsed_frames,
         [0],
         [1],
         nbins=4,
