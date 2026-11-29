@@ -49,7 +49,8 @@ The Pipeline form is the authoritative cross-repository contract. Each input des
 - list_md_operations() returns registered md.* operations with status="implemented", operation_version, required_metadata, required_parameters and separate runtime availability fields. A missing optional library does not rewrite the registry implementation status.
 - md_capabilities(format_id=...) returns a format-level mapping with supported, available, status, reader availability and required metadata.
 - xyz_trajectory is an RDF/MSD-compatible multi-frame position format when ASE and MDAnalysis are importable.
-- cp2k_energy_trajectory remains parseable by the registered energy reader but is not a coordinate trajectory and is not supported as an RDF/MSD input. reader_available / parsing_supported communicate reader status separately from operation support.
+- md.msd additionally requires the installed chem-scitoolkit source to be verified by the shared B1 md_reader_capabilities() result against the exact pinned Git commit. An importable module or package version alone is not sufficient. A failed or unverifiable source check makes md.msd unavailable and blocks before MDAnalysis is imported or output artifacts are created. md.rdf does not depend on the diffusion fitter.
+- cp2k_energy_trajectory remains parseable only when the B1 registered energy reader is actually available and its installed CST source is verified; it is not a coordinate trajectory and is not supported as an RDF/MSD input. reader_available / parsing_supported communicate source-verified reader status separately from operation support.
 - Single-frame xyz and unknown formats are unsupported for RDF/MSD. Missing optional tools are reported as unavailable, not as a successful capability.
 
 ## Metadata boundary
@@ -59,12 +60,14 @@ The top-level source metadata mapping is preserved exactly in the Analysis Run m
 | Source metadata key | Dispatcher use |
 |---|---|
 | pbc | Must be an explicit three-boolean full-periodic declaration for the current RDF/MSD implementation |
-| cell | Accepts six [a,b,c,alpha,beta,gamma] values or a 3×3 cell-vector matrix in Å; the matrix is converted geometrically to lengths/angles |
+| cell | Accepts six [a,b,c,alpha,beta,gamma] values or a 3×3 cell-vector matrix in Å. Six values explicitly declare that coordinates already use the MDAnalysis canonical Cartesian cell frame. A 3×3 matrix must itself match the canonical right-handed row-vector basis; rotated/noncanonical matrices are blocked rather than reduced to lengths/angles. |
 | units.length / units.position / units.distance | Supplies the explicit XYZ position unit; current coordinate analysis requires Å |
 | units.time or time_basis.unit | If supplied for MSD, must declare ps |
 | topology | Must explicitly describe xyz_atom_labels / source trajectory atom order, or a separate registered topology Artifact with identity mapping verified externally |
 | time_basis.time_step_ps | Supplies the explicit MSD timestep in ps |
 | coordinate_wrapping | Must explicitly say wrapped or unwrapped (or provide coordinates_unwrapped) for MSD |
+
+Every embedded extxyz cell is read as its original ASE 3×3 vector matrix. Its orientation and each frame's matrix must match the declared canonical constant cell; matching lengths/angles alone are insufficient. No coordinate rotation is performed. Noncanonical orientation returns NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED, and cell/PBC/constant-cell checks occur before MDAnalysis analysis or derived Artifact / Analysis Run creation.
 
 Direct metadata fields such as trajectory_artifact_id, trajectory_role, position_unit, time_step_ps, topology_mode and topology_artifact_id may also be provided. If a normalized metadata value conflicts with a caller-supplied operation parameter, the dispatcher returns a typed blocker; it never silently chooses one value. Missing metadata is not synthesized from filenames, output magnitudes or an unrelated input.
 
@@ -78,7 +81,7 @@ A successful result returns:
 - evidence_package_id and the compact evidence_package;
 - warnings and exact library_versions.
 
-The persisted Analysis Run uses the existing registry/analysis_runs/ and registry/events/events.jsonl ledger. It records the exact ordered input/output Artifact IDs and SHA-256 maps, caller parameters, software versions, source metadata, units, time basis, cell/PBC, topology and selection/atom mapping provenance, plus Pipeline task/idempotency/upstream references. qc_status is explicitly not_assessed; successful parsing or calculation is not scientific QC.
+The persisted Analysis Run uses the existing registry/analysis_runs/ and registry/events/events.jsonl ledger. It records the exact ordered input/output Artifact IDs and SHA-256 maps, caller parameters, software versions, source metadata, units, time basis, cell/PBC, cell input form and canonical-frame handling, topology and selection/atom mapping provenance, plus Pipeline task/idempotency/upstream references. For MSD, diffusion_fit_library.source_sha is the actual installed CST commit returned by the shared B1 verifier, and source_verified is true only after the exact pin is confirmed. If a publication plot uses CST plotting APIs, plot_library records the version and verified source SHA, or explicitly records source_verified=false with no claimed SHA. qc_status is explicitly not_assessed; successful parsing or calculation is not scientific QC.
 
 The Evidence Package reuses build_evidence_package(md_analysis_runs=[...]). It includes compact provenance and hashes, not trajectories, raw coordinate arrays or complete numerical series. It does not create a parallel Evidence database or Artifact Store.
 
