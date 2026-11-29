@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from data_analysis import md_readers
+from data_analysis.artifact_store import resolve_artifact_path
 from data_analysis.register import register_inputs
 
 
@@ -188,7 +189,9 @@ def test_reader_blocks_when_runtime_source_metadata_is_missing(monkeypatch):
 
 
 def test_reader_rechecks_source_sha_after_structured_parse(tmp_path: Path, monkeypatch):
-    project, artifact_id, source = _project(tmp_path)
+    project, artifact_id, incoming_source = _project(tmp_path)
+    registered_copy = resolve_artifact_path(project, artifact_id)
+    assert registered_copy != incoming_source
     frame = _Frame(VALUES)
     monkeypatch.setattr(
         md_readers, "_installed_chem_scitoolkit_source_sha",
@@ -196,13 +199,18 @@ def test_reader_rechecks_source_sha_after_structured_parse(tmp_path: Path, monke
     )
 
     def mutate_during_read(path):
-        source.write_text(source.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
+        assert Path(path).resolve() == registered_copy.resolve()
+        registered_copy.write_text(
+            registered_copy.read_text(encoding="utf-8") + "# changed\\n",
+            encoding="utf-8",
+        )
         return frame
 
     monkeypatch.setattr(md_readers, "_load_cp2k_energy_reader", lambda: mutate_during_read)
     with pytest.raises(ValueError, match="ARTIFACT_CHANGED_DURING_READ"):
         md_readers.read_cp2k_energy_artifact(project, artifact_id)
 
+    assert incoming_source.read_text(encoding="utf-8") == ENER
 
 def test_reader_preserves_sixteen_mib_resource_guard(tmp_path: Path):
     project, artifact_id, _ = _project(tmp_path)
@@ -218,6 +226,7 @@ def test_reader_capability_marks_unverified_source_unavailable(monkeypatch):
     monkeypatch.setattr(
         md_readers.importlib.metadata, "distribution", lambda name: _Distribution()
     )
+    monkeypatch.setattr(md_readers, "_distribution_version", lambda name: "test-version")
     monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
 
     readers = md_readers.list_md_readers()
@@ -227,3 +236,48 @@ def test_reader_capability_marks_unverified_source_unavailable(monkeypatch):
     assert energy_reader["available"] is False
     assert energy_reader["source_verified"] is False
     assert "direct_url.json is missing" in energy_reader["availability_reason"]
+
+
+def test_cell_dimensions_use_ase_cell_api_and_preserve_empty_or_invalid_semantics():
+    ase_cell_module = pytest.importorskip("ase.cell")
+    Cell = ase_cell_module.Cell
+
+    class _Atoms:
+        def __init__(self, cell):
+            self.cell = cell
+
+    orthogonal = Cell([
+        [10.0, 0.0, 0.0],
+        [0.0, 20.0, 0.0],
+        [0.0, 0.0, 30.0],
+    ])
+    assert md_readers._cell_dimensions_from_atoms(_Atoms(orthogonal)) == pytest.approx(
+        [10.0, 20.0, 30.0, 90.0, 90.0, 90.0]
+    )
+
+    triclinic_parameters = [3.0, 4.0, 5.0, 70.0, 80.0, 75.0]
+    triclinic = Cell.fromcellpar(triclinic_parameters)
+    assert md_readers._cell_dimensions_from_atoms(_Atoms(triclinic)) == pytest.approx(
+        triclinic_parameters
+    )
+
+    assert md_readers._cell_dimensions_from_atoms(_Atoms(None)) is None
+    assert md_readers._cell_dimensions_from_atoms(
+        _Atoms(Cell([[0.0, 0.0, 0.0]] * 3))
+    ) is None
+
+    partial = Cell([
+        [10.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 0.0, 0.0],
+    ])
+    with pytest.raises(ValueError, match="incomplete or singular"):
+        md_readers._cell_dimensions_from_atoms(_Atoms(partial))
+
+    singular = Cell([
+        [10.0, 0.0, 0.0],
+        [20.0, 0.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ])
+    with pytest.raises(ValueError, match="incomplete or singular"):
+        md_readers._cell_dimensions_from_atoms(_Atoms(singular))

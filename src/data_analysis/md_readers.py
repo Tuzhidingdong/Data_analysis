@@ -262,7 +262,7 @@ def _load_ase_iread():
 
 
 def _cell_dimensions_from_atoms(atoms: Any) -> list[float] | None:
-    """Read cell lengths/angles from extended-XYZ metadata without inventing defaults."""
+    """Read cell lengths/angles through ASE's Cell API without inventing defaults."""
     cell = getattr(atoms, "cell", None)
     if cell is None:
         return None
@@ -277,21 +277,21 @@ def _cell_dimensions_from_atoms(atoms: Any) -> list[float] | None:
     if len(rows) != 3 or any(len(vector) != 3 for vector in rows):
         raise ValueError("CORRUPT_INPUT: extended-XYZ cell must be a 3x3 matrix")
     vectors = [[float(value) for value in vector] for vector in rows]
-    lengths = [math.sqrt(sum(value * value for value in vector)) for vector in vectors]
+
+    try:
+        from ase.cell import Cell
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDReaderUnavailable("ASE Cell API is unavailable; install the Data_analysis md extra") from exc
+
+    ase_cell = Cell(vectors)
+    lengths = [float(value) for value in ase_cell.lengths()]
     if max(lengths, default=0.0) < 1e-10:
         return None
-    if min(lengths, default=0.0) < 1e-10:
+    if min(lengths, default=0.0) < 1e-10 or ase_cell.handedness == 0:
         raise ValueError("CORRUPT_INPUT: extended-XYZ cell is incomplete or singular")
 
-    def angle(first, second):
-        dot = sum(a * b for a, b in zip(first, second))
-        cosine = dot / (math.sqrt(sum(a * a for a in first)) * math.sqrt(sum(b * b for b in second)))
-        return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-
-    alpha = angle(vectors[1], vectors[2])
-    beta = angle(vectors[0], vectors[2])
-    gamma = angle(vectors[0], vectors[1])
-    return lengths + [alpha, beta, gamma]
+    angles = [float(value) for value in ase_cell.angles()]
+    return lengths + angles
 
 
 def iter_cp2k_xyz_frames(
