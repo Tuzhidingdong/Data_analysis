@@ -95,16 +95,30 @@ def _capture_interrdf_distance_trace(project: Path, artifact_id: str):
             box=timestep.dimensions,
             backend="serial",
         )
-        pair_records = sorted(
-            [
-                {
-                    "a_index": int(pair[0]),
-                    "b_index": int(pair[1]),
-                    "distance_angstrom": float(distance),
-                }
-                for pair, distance in zip(pairs, pair_distances)
-            ],
-            key=lambda item: (item["a_index"], item["b_index"]),
+        cartesian_pairs, cartesian_distances = capped_distance(
+            positions,
+            positions,
+            max_cutoff=6.0,
+            box=None,
+            backend="serial",
+        )
+
+        def sorted_pair_records(pair_indices, distances):
+            return sorted(
+                [
+                    {
+                        "a_index": int(pair[0]),
+                        "b_index": int(pair[1]),
+                        "distance_angstrom": float(distance),
+                    }
+                    for pair, distance in zip(pair_indices, distances)
+                ],
+                key=lambda item: (item["a_index"], item["b_index"]),
+            )
+
+        pair_records = sorted_pair_records(pairs, pair_distances)
+        cartesian_pair_records = sorted_pair_records(
+            cartesian_pairs, cartesian_distances
         )
         nonself_distances = [
             item["distance_angstrom"]
@@ -116,7 +130,12 @@ def _capture_interrdf_distance_trace(project: Path, artifact_id: str):
                 "frame_index": int(timestep.frame),
                 "positions_dtype": str(positions.dtype),
                 "positions": positions.tolist(),
+                "positions_repr": [
+                    [repr(float(value)) for value in row]
+                    for row in positions
+                ],
                 "capped_distance_pairs": pair_records,
+                "cartesian_capped_distance_pairs": cartesian_pair_records,
                 "nonself_histogram_counts": np.histogram(
                     nonself_distances, bins=edges
                 )[0].astype(int).tolist(),
@@ -254,7 +273,9 @@ def test_real_mdanalysis_interrdf_matches_independent_minimum_image_reference(tm
     )
     assert result["status"] == "completed"
     assert result["result"]["self_pair_policy"] == "no_shared_atom_pairs"
-    np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(
+        result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12
+    )
     np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
     assert result["analysis_run_record"]["qc_status"] == "not_assessed"
 
@@ -381,6 +402,10 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
         (item["a_index"], item["b_index"]): item["distance_angstrom"]
         for item in trace["frames"][1]["capped_distance_pairs"]
     }
+    frame1_cartesian_pairs = {
+        (item["a_index"], item["b_index"]): item["distance_angstrom"]
+        for item in trace["frames"][1]["cartesian_capped_distance_pairs"]
+    }
     frame1_ase_pairs = {
         (item["a_index"], item["b_index"]): item["distance_angstrom"]
         for item in reference["frames"][1]["kept_pairs"]
@@ -390,11 +415,23 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
     # The two methods therefore intentionally occupy different bins at this edge.
     for pair in ((0, 2), (2, 0)):
         mda_distance = frame1_mda_pairs[pair]
+        cartesian_distance = frame1_cartesian_pairs[pair]
         ase_distance = frame1_ase_pairs[pair]
         assert mda_distance > 5.0, trace
+        assert cartesian_distance == pytest.approx(5.0, abs=1e-6), trace
         assert ase_distance < 5.0, reference
-        assert int(np.argmax(np.histogram([mda_distance], bins=np.linspace(0.0, 6.0, 7))[0])) == 5
-        assert int(np.argmax(np.histogram([ase_distance], bins=np.linspace(0.0, 6.0, 7))[0])) == 4
+        mda_bin = int(
+            np.argmax(
+                np.histogram([mda_distance], bins=np.linspace(0.0, 6.0, 7))[0]
+            )
+        )
+        ase_bin = int(
+            np.argmax(
+                np.histogram([ase_distance], bins=np.linspace(0.0, 6.0, 7))[0]
+            )
+        )
+        assert mda_bin == 5
+        assert ase_bin == 4
 
     assert [frame["nonself_histogram_counts"] for frame in trace["frames"]] == [
         [0, 0, 2, 2, 0, 2],
