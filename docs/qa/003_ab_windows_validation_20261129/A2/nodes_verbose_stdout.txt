@@ -1,0 +1,122 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.4, pytest-9.2.0, pluggy-1.7.0 -- <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <WORKSPACE>\outputs\md003_a2_20261129\worktree_A2
+configfile: pyproject.toml
+collecting ... collected 8 items
+
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_independent_minimum_image_reference PASSED [ 12%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs FAILED [ 25%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_rejects_partially_overlapping_selections PASSED [ 37%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[1-20.0] PASSED [ 50%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[2-10.0] PASSED [ 62%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[3-6.666666666666667] PASSED [ 75%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units PASSED [ 87%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_ase_reference_for_canonical_triclinic_cell PASSED [100%]
+
+================================== FAILURES ===================================
+____ test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-22/test_real_mdanalysis_interrdf_1')
+
+    def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        frames = [
+            [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+            [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    
+        result = _rdf_run(project, artifact_id, "all", "all")
+    
+        parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
+        # The source arrays are float64, but MDAnalysis XYZReader stores timestep positions
+        # as float32. The two near-edge pairs therefore cross histogram boundaries differently:
+        # float64 3.1-1.1 is exactly 2.0 while float32 is just below 2.0; float64 6.1-3.1
+        # is just below 3.0 while the float32 reader values subtract to 3.0.
+        assert float(frames[1][1][0] - frames[1][0][0]) == pytest.approx(2.0)
+        assert float(parsed_frames[1][1, 0] - parsed_frames[1][0, 0]) < 2.0
+        assert float(frames[1][2][0] - frames[1][1][0]) < 3.0
+        assert float(parsed_frames[1][2, 0] - parsed_frames[1][1, 0]) >= 3.0
+        expected_bins, expected_rdf, reference = _reference_rdf(
+            parsed_frames, [0, 1, 2], [0, 1, 2],
+            nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+            include_details=True,
+        )
+        expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
+        expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
+        expected_pair_bin_indices = [
+            [2, 5, 2, 3, 5, 3],
+            [1, 4, 1, 3, 4, 3],
+        ]
+        for frame, expected_bins_for_frame in zip(
+            reference["frames"], expected_pair_bin_indices
+        ):
+            # Exactly the three diagonal self-pairs are excluded; all six ordered
+            # off-diagonal pairs remain in the independent reference.
+            assert frame["excluded_pairs"] == expected_excluded_pairs
+            assert len(frame["excluded_pairs"]) == 3
+            assert [
+                (pair["a_index"], pair["b_index"]) for pair in frame["kept_pairs"]
+            ] == expected_kept_pairs
+            assert len(frame["kept_pairs"]) == 6
+            # Every ordered pair is assigned independently from its ASE minimum-image
+            # distance and the explicit [0, 6] Å / 1 Å bin edges.
+            assert [pair["bin_index"] for pair in frame["kept_pairs"]] == (
+                expected_bins_for_frame
+            )
+    
+        frame0_pairs = reference["frames"][0]["kept_pairs"]
+        frame1_pairs = reference["frames"][1]["kept_pairs"]
+        # Frame 0 has exactly representable 2, 3 and 5 Å distances, so those
+        # values fall in bins 2, 3 and 5 respectively (zero-based bin indices).
+        assert frame0_pairs[0]["distance_angstrom"] == pytest.approx(2.0, abs=1e-12)
+        assert frame0_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
+        assert frame0_pairs[1]["distance_angstrom"] == pytest.approx(5.0, abs=1e-12)
+        # In frame 1, float32 read-back moves 2 Å and 5 Å pairs just below their
+        # boundaries (bins 1 and 4); the 3 Å pair is exactly on its left-inclusive
+        # edge and remains in bin 3. Reverse ordered pairs are checked as well.
+        assert 1.0 < frame1_pairs[0]["distance_angstrom"] < 2.0
+        assert 4.0 < frame1_pairs[1]["distance_angstrom"] < 5.0
+        assert frame1_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
+        assert frame1_pairs[2]["bin_index"] == frame1_pairs[0]["bin_index"] == 1
+        assert frame1_pairs[4]["bin_index"] == frame1_pairs[1]["bin_index"] == 4
+        assert frame1_pairs[5]["bin_index"] == frame1_pairs[3]["bin_index"] == 3
+    
+        assert [frame["bin_counts"] for frame in reference["frames"]] == [
+            [0, 0, 2, 2, 0, 2],
+            [0, 2, 0, 2, 2, 0],
+        ]
+        assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 2, 2]
+        assert reference["normalization_pair_count_per_frame"] == 6
+        normalization = np.asarray(reference["normalization_denominator_per_bin"])
+        np.testing.assert_allclose(
+            normalization,
+            2 * (4.0 / 3.0) * np.pi * np.diff(np.linspace(0.0, 6.0, 7) ** 3) * (6 / 12.0**3),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+    
+        assert result["status"] == "completed"
+        assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+        assert result["result"]["normalization"] == "MDAnalysis InterRDF norm='rdf'"
+        np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+>       np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+E       AssertionError: 
+E       Not equal to tolerance rtol=1e-06, atol=1e-10
+E       
+E       Mismatched elements: 2 / 6 (33.3%)
+E       Mismatch at indices:
+E        [4]: 0.0 (ACTUAL), 1.1271300887819473 (DESIRED)
+E        [5]: 1.5110974816637097 (ACTUAL), 0.7555487408318549 (DESIRED)
+E       Max absolute difference among violations: 1.12713009
+E       Max relative difference among violations: 1.
+E        ACTUAL: array([0.      , 9.822134, 3.618681, 3.716483, 0.      , 1.511097])
+E        DESIRED: array([0.      , 9.822134, 3.618681, 3.716483, 1.12713 , 0.755549])
+
+tests\test_md_real_numerics.py:263: AssertionError
+========================= 1 failed, 7 passed in 1.85s =========================
+

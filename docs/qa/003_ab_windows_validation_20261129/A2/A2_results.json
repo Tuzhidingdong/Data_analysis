@@ -1,0 +1,89 @@
+{
+  "sha_before": "c633f2eb85a426a4ab7b99a41d7d27db0d4f641d",
+  "status_before": "",
+  "install": {
+    "command": "python -m pip install -e . --no-deps",
+    "exit_code": 0
+  },
+  "env": {
+    "py": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "exe": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.19044-SP0",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "MDAnalysis": "2.11.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "chem-scitoolkit": "0.1.0",
+    "jsonschema": "4.26.0",
+    "data_analysis_file": "<WORKSPACE>\\outputs\\md003_a2_20261129\\worktree_A2\\src\\data_analysis\\__init__.py",
+    "md_operations_file": "<WORKSPACE>\\outputs\\md003_a2_20261129\\worktree_A2\\src\\data_analysis\\md_operations.py",
+    "cst_direct_url": {
+      "url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git",
+      "vcs": "git",
+      "commit_id": "9fdc9d8010b854fd0a79daf912738150d4044f05"
+    }
+  },
+  "imports_from_tree": true,
+  "commands": {
+    "real_numerics": {
+      "command": "python -m pytest tests/test_md_real_numerics.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.238,
+      "summary": [
+        "1 failed, 7 passed in 1.84s"
+      ]
+    },
+    "self_pair_contract": {
+      "command": "python -m pytest tests/test_md_postprocessing.py::test_rdf_records_self_pair_exclusion_for_identical_selections -q -rs",
+      "exit_code": 0,
+      "duration_s": 0.781,
+      "summary": [
+        "1 passed in 0.53s"
+      ]
+    },
+    "compileall": {
+      "command": "python -m compileall -q src tests",
+      "exit_code": 0,
+      "duration_s": 0.13,
+      "summary": []
+    }
+  },
+  "node_status": {
+    "tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_independent_minimum_image_reference": {
+      "status": "PASSED",
+      "detail": "[ 12%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs": {
+      "status": "FAILED",
+      "detail": "[ 25%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_rejects_partially_overlapping_selections": {
+      "status": "PASSED",
+      "detail": "[ 37%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[1-20.0]": {
+      "status": "PASSED",
+      "detail": "[ 50%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[2-10.0]": {
+      "status": "PASSED",
+      "detail": "[ 62%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[3-6.666666666666667]": {
+      "status": "PASSED",
+      "detail": "[ 75%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units": {
+      "status": "PASSED",
+      "detail": "[ 87%]"
+    },
+    "tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_ase_reference_for_canonical_triclinic_cell": {
+      "status": "PASSED",
+      "detail": "[100%]"
+    }
+  },
+  "sha_after": "c633f2eb85a426a4ab7b99a41d7d27db0d4f641d",
+  "status_after": "?? src/data_analysis/__pycache__/\n?? src/scientific_data_analysis.egg-info/\n?? tests/__pycache__/"
+}
+
