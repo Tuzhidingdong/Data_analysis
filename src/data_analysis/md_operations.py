@@ -771,7 +771,8 @@ def _artifact_paths(project_root: Path, artifact_ids: Sequence[str]) -> dict[str
 def _validate_xyz_atom_mapping(
     path: Path, declared_cell: Sequence[float], declared_pbc: Sequence[bool]
 ) -> int:
-    """Read every XYZ frame with ASE and verify stable atom order and cell basis."""
+    """Use the B1 streaming reader for coordinate safety and ASE for raw cell vectors."""
+    from .md_readers import MDReaderUnavailable, iter_cp2k_xyz_frames
     try:
         from ase.io import iread
     except (ImportError, ModuleNotFoundError) as exc:
@@ -780,14 +781,19 @@ def _validate_xyz_atom_mapping(
     frame_count = 0
     frames_with_cell = 0
     reference_symbols = None
-    reference_cell = None
     reference_dimensions = None
+    reference_vectors = None
     declared_tolerances = [max(1e-4, abs(float(value)) * 1e-5) for value in declared_cell]
     try:
-        for atoms in iread(str(path), index=":"):
+        # Keep B1's registered XYZ reader checks: role, stable labels, finite
+        # coordinates and valid per-frame arrays. It exposes dimensions but not
+        # the underlying 3x3 vector basis, which is checked in the second pass.
+        for frame in iter_cp2k_xyz_frames(
+            path, trajectory_role="positions", value_unit="angstrom"
+        ):
             frame_index = frame_count
             frame_count += 1
-            symbols = tuple(str(value) for value in atoms.get_chemical_symbols())
+            symbols = tuple(str(value) for value in frame.get("symbols", []))
             if reference_symbols is None:
                 reference_symbols = symbols
             elif symbols != reference_symbols:
@@ -796,28 +802,17 @@ def _validate_xyz_atom_mapping(
                     f"XYZ atom labels/order change at frame {frame_index}",
                 )
 
-            vectors = atoms.cell.array.tolist()
-            has_cell = any(
-                abs(float(component)) > 1e-12
-                for row in vectors for component in row
-            )
-            if not has_cell:
+            current_dimensions = frame.get("cell_dimensions_angstrom")
+            if current_dimensions is None:
                 continue
-
             frames_with_cell += 1
-            current_pbc = [bool(value) for value in atoms.get_pbc()]
-            if current_pbc != list(declared_pbc):
+            if frame.get("pbc") != list(declared_pbc):
                 raise MDBlocker(
                     "PBC_METADATA_MISMATCH",
                     f"embedded XYZ PBC at frame {frame_index} differs from the explicitly supplied PBC",
                 )
-
-            _, current_dimensions, _ = _cell_dimensions_from_metadata(
-                {"vectors_angstrom": vectors}
-            )
-            if reference_cell is None:
-                reference_cell = [[float(value) for value in row] for row in vectors]
-                reference_dimensions = current_dimensions
+            if reference_dimensions is None:
+                reference_dimensions = list(current_dimensions)
                 if any(
                     abs(actual - supplied) > tolerance
                     for actual, supplied, tolerance in zip(
@@ -829,14 +824,23 @@ def _validate_xyz_atom_mapping(
                         f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
                     )
             else:
-                if not _cell_matrices_close(vectors, reference_cell):
+                tolerance = [
+                    max(1e-4, abs(value) * 1e-5)
+                    for value in reference_dimensions
+                ]
+                if any(
+                    abs(actual - expected) > allowed
+                    for actual, expected, allowed in zip(
+                        current_dimensions, reference_dimensions, tolerance
+                    )
+                ):
                     raise MDBlocker(
                         "VARIABLE_CELL_UNSUPPORTED",
-                        f"embedded XYZ cell vectors change at frame {frame_index}; this adapter supports constant cells only",
+                        f"embedded XYZ cell changes at frame {frame_index}; this adapter supports constant cells only",
                     )
                 if any(
-                    abs(actual - supplied) > tolerance
-                    for actual, supplied, tolerance in zip(
+                    abs(actual - supplied) > allowed
+                    for actual, supplied, allowed in zip(
                         current_dimensions, declared_cell, declared_tolerances
                     )
                 ):
@@ -844,18 +848,65 @@ def _validate_xyz_atom_mapping(
                         "CELL_METADATA_MISMATCH",
                         f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
                     )
+
+        if frame_count < 2:
+            raise MDBlocker("INSUFFICIENT_TRAJECTORY_FRAMES", "at least two stable XYZ frames are required")
+        if frames_with_cell not in {0, frame_count}:
+            raise MDBlocker(
+                "INCOMPLETE_CELL_METADATA",
+                "extended-XYZ cell metadata is present in only some frames",
+            )
+
+        # ASE returns the original row-vector matrix from extxyz. Comparing only
+        # lengths/angles is unsafe because MDAnalysis' six-value box is canonical
+        # and does not rotate the Cartesian coordinates.
+        raw_frame_count = 0
+        raw_frames_with_cell = 0
+        for atoms in iread(str(path), index=":"):
+            raw_frame_count += 1
+            vectors = atoms.cell.array.tolist()
+            has_cell = any(
+                abs(float(component)) > 1e-12
+                for row in vectors for component in row
+            )
+            if not has_cell:
+                continue
+            raw_frames_with_cell += 1
+            _, current_dimensions, _ = _cell_dimensions_from_metadata(
+                {"vectors_angstrom": vectors}
+            )
+            if reference_vectors is None:
+                reference_vectors = [[float(value) for value in row] for row in vectors]
+            elif not _cell_matrices_close(vectors, reference_vectors):
+                raise MDBlocker(
+                    "VARIABLE_CELL_UNSUPPORTED",
+                    f"embedded XYZ cell vectors change at frame {raw_frame_count - 1}; this adapter supports constant cells only",
+                )
+            # The first streaming pass checked all six values and PBC. The raw
+            # matrix pass independently enforces the canonical Cartesian basis.
+            if reference_dimensions is not None and any(
+                abs(actual - expected) > tolerance
+                for actual, expected, tolerance in zip(
+                    current_dimensions,
+                    reference_dimensions,
+                    [max(1e-4, abs(value) * 1e-5) for value in reference_dimensions],
+                )
+            ):
+                raise MDBlocker(
+                    "VARIABLE_CELL_UNSUPPORTED",
+                    f"embedded XYZ cell dimensions change at frame {raw_frame_count - 1}",
+                )
+        if raw_frame_count != frame_count or raw_frames_with_cell != frames_with_cell:
+            raise MDBlocker(
+                "XYZ_TOPOLOGY_OR_FRAME_INVALID",
+                "ASE raw-cell pass did not read the same number of frames/cell declarations as the validated trajectory pass",
+            )
     except MDBlocker:
         raise
+    except MDReaderUnavailable as exc:
+        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", str(exc)) from exc
     except Exception as exc:
         raise MDBlocker("XYZ_TOPOLOGY_OR_FRAME_INVALID", f"ASE XYZ frame validation failed: {exc}") from exc
-
-    if frame_count < 2:
-        raise MDBlocker("INSUFFICIENT_TRAJECTORY_FRAMES", "at least two stable XYZ frames are required")
-    if frames_with_cell not in {0, frame_count}:
-        raise MDBlocker(
-            "INCOMPLETE_CELL_METADATA",
-            "extended-XYZ cell metadata is present in only some frames",
-        )
     return frame_count
 
 
