@@ -263,6 +263,12 @@ def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypa
     assert energy["status"] == "unsupported_for_rdf_msd"
     assert energy["usable_for_operations"] == []
 
+    monkeypatch.setattr(md_operations, "_module_available", lambda name: name in {"ase.io", "MDAnalysis"})
+    energy_unavailable = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+    assert energy_unavailable["supported"] is False
+    assert energy_unavailable["reader_available"] is False
+    assert energy_unavailable["parsing_supported"] is False
+
     single_frame = md_operations.md_capabilities(format_id="xyz")
     assert single_frame["supported"] is False
     assert single_frame["status"] == "unsupported_for_rdf_msd"
