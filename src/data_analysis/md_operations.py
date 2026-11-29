@@ -433,7 +433,7 @@ def _load_mdanalysis():
 
 
 def list_md_operations() -> list[dict[str, Any]]:
-    """List registry-backed MD operations and current optional-tool availability."""
+    """List registry-backed MD operations, contract metadata and runtime availability."""
     registry = _load_operations_registry()
     mda_available = _module_available("MDAnalysis")
     ase_available = _module_available("ase.io")
@@ -443,16 +443,24 @@ def list_md_operations() -> list[dict[str, Any]]:
         if not str(operation.get("operation_id", "")).startswith("md."):
             continue
         item = dict(operation)
-        operation_id = item.get("operation_id")
-        item["available"] = mda_available and ase_available and (fitter_available if operation_id == "md.msd" else True)
+        operation_id = str(item.get("operation_id"))
+        item["operation_version"] = str(item.get("version") or _OPERATION_VERSION)
+        item["required_metadata"] = _required_metadata(operation_id)
+        item["required_parameters"] = _required_parameters(operation_id)
+        available = mda_available and ase_available and (fitter_available if operation_id == "md.msd" else True)
+        item["available"] = available
+        item["availability_status"] = "available" if available else "unavailable"
+        item["availability"] = {
+            "MDAnalysis": mda_available,
+            "ASE": ase_available,
+            "chem_scitoolkit_diffusion_fit": fitter_available if operation_id == "md.msd" else None,
+        }
         item["availability_reason"] = (
             "MDAnalysis and ASE are importable" if mda_available and ase_available
             else "MDAnalysis or ASE optional dependency is not installed"
         )
-        if operation_id == "md.msd":
-            item["diffusion_fit_available"] = fitter_available
-            if not fitter_available:
-                item["availability_reason"] += "; chem-scitoolkit diffusion fitter is unavailable"
+        if operation_id == "md.msd" and not fitter_available:
+            item["availability_reason"] += "; chem-scitoolkit diffusion fitter is unavailable"
         result.append(item)
     return result
 
@@ -465,20 +473,94 @@ def get_md_operation(operation_id: str) -> dict[str, Any]:
     raise KeyError(f"unknown MD operation: {operation_id}")
 
 
-def md_capabilities() -> dict[str, Any]:
-    """Summarize implemented MD operations and optional reader availability."""
-    return {
-        "operations": list_md_operations(),
-        "readers": md_reader_capabilities(),
+def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
+    """Return overall MD capabilities or a format-specific Pipeline capability mapping."""
+    operations = list_md_operations()
+    readers = md_reader_capabilities()
+    summary = {
+        "operations": operations,
+        "readers": readers,
         "data_analysis_version": DATA_ANALYSIS_VERSION,
         "mdanalysis_version": _distribution_version("MDAnalysis"),
         "chem_scitoolkit_version": _distribution_version("chem-scitoolkit"),
         "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
         "limitations": [
             "Only fixed-topology multi-frame XYZ position trajectories are accepted by RDF/MSD.",
-            "Cell and PBC must be supplied explicitly; ordinary XYZ does not contain a unit cell.",
+            "Cell and full PBC must be supplied explicitly; ordinary XYZ does not contain a unit cell.",
             "No topology, units, atom selection, timestep or coordinate wrapping convention is inferred.",
         ],
+    }
+    if format_id is None:
+        return summary
+    if not isinstance(format_id, str) or not format_id.strip():
+        return {
+            "format_id": format_id,
+            "supported": False,
+            "available": False,
+            "status": "unsupported",
+            "reader_available": False,
+            "required_metadata": [],
+            "reason": "format_id must be a non-empty registered format identifier",
+        }
+
+    ase_available = _module_available("ase.io")
+    mda_available = _module_available("MDAnalysis")
+    energy_reader_available = _module_available("my_sci_toolkit.simulation.cp2k.parser")
+    if format_id == "xyz_trajectory":
+        operation_availability = {
+            item["operation_id"]: {
+                "available": bool(item.get("available")),
+                "status": item.get("availability_status"),
+                "required_metadata": list(item.get("required_metadata", [])),
+                "required_parameters": list(item.get("required_parameters", [])),
+            }
+            for item in operations
+        }
+        available = ase_available and mda_available
+        return {
+            "format_id": format_id,
+            "supported": True,
+            "available": available,
+            "status": "available" if available else "unavailable",
+            "reader_id": "ase-xyz",
+            "reader_available": ase_available,
+            "analysis_tool_available": mda_available,
+            "required_metadata": ["pbc", "cell", "units", "topology"],
+            "operation_availability": operation_availability,
+            "limitations": ["Multi-frame XYZ positions only; force-role XYZ is not an RDF/MSD coordinate trajectory."],
+        }
+    if format_id == "cp2k_energy_trajectory":
+        return {
+            "format_id": format_id,
+            "supported": True,
+            "available": energy_reader_available,
+            "status": "reader_available_not_usable_for_rdf_msd" if energy_reader_available else "unavailable",
+            "reader_id": "chem-scitoolkit-cp2k-energy",
+            "reader_available": energy_reader_available,
+            "analysis_tool_available": False,
+            "usable_for_operations": [],
+            "required_metadata": [],
+            "limitations": ["CP2K .ener is a scalar energy/time series, not an XYZ coordinate trajectory for RDF/MSD."],
+        }
+    if format_id == "xyz":
+        return {
+            "format_id": format_id,
+            "supported": False,
+            "available": ase_available,
+            "status": "unsupported_for_rdf_msd",
+            "reader_id": "ase-xyz",
+            "reader_available": ase_available,
+            "required_metadata": [],
+            "reason": "single-frame XYZ is not promoted to a multi-frame MD trajectory",
+        }
+    return {
+        "format_id": format_id,
+        "supported": False,
+        "available": False,
+        "status": "unsupported",
+        "reader_available": False,
+        "required_metadata": [],
+        "reason": "format_id is not a registered input format for the Data_analysis MD dispatcher",
     }
 
 
