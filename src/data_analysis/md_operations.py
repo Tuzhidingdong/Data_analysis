@@ -173,26 +173,20 @@ def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float], str]:
     if not isinstance(raw, (list, tuple)):
         raise MDBlocker("CELL_METADATA_REQUIRED", "metadata.cell must provide six dimensions or a 3x3 cell-vector matrix")
 
-    try:
-        import numpy as np
-        from ase.cell import Cell
-    except (ImportError, ModuleNotFoundError) as exc:
-        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "ASE Cell API is required to validate cell geometry and orientation") from exc
-
     if len(raw) == 6 and all(not isinstance(item, (list, tuple)) for item in raw):
         try:
             dimensions = [float(item) for item in raw]
-            cell = Cell.fromcellpar(dimensions)
         except (TypeError, ValueError, OverflowError) as exc:
             raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be six valid numeric cell parameters") from exc
-        if not np.isfinite(cell.array).all():
-            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must define a finite cell")
-        standard_cell, _ = cell.standard_form(form="lower")
-        if np.any(np.diag(standard_cell.array) <= 0):
-            raise MDBlocker("INVALID_CELL", "metadata.cell must define a right-handed cell supported by MDAnalysis")
-        dimensions = [float(item) for item in cell.cellpar()]
+        if not all(math.isfinite(item) for item in dimensions):
+            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be finite")
         input_form = "six_dimensions_canonical_frame"
     elif len(raw) == 3 and all(isinstance(row, (list, tuple)) and len(row) == 3 for row in raw):
+        try:
+            import numpy as np
+            from ase.cell import Cell
+        except (ImportError, ModuleNotFoundError) as exc:
+            raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "ASE Cell.standard_form API is required to validate a 3x3 cell orientation") from exc
         try:
             cell = Cell(raw)
         except (TypeError, ValueError, OverflowError) as exc:
