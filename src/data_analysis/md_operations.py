@@ -17,6 +17,7 @@ from .dft_provenance import persist_dft_analysis_run
 from .artifact_store import register_derived_artifact, resolve_artifact_path
 from .inventory import detect_format, sha256_file
 from .md_readers import CHEM_SCI_TOOLKIT_SOURCE_SHA, md_reader_capabilities
+from .cp2k_md_metadata import CP2KMetadataError, resolve_cp2k_md_metadata
 
 _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
 _OPERATION_VERSION = "1.0.0"
@@ -26,10 +27,11 @@ _ALLOWED_MSD_TYPES = {"xyz", "xy", "yz", "xz", "x", "y", "z"}
 class MDBlocker(RuntimeError):
     """A typed, fail-closed blocker for an MD operation."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, *, details: Mapping[str, Any] | None = None):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.details = dict(details or {})
 
 
 def _load_operations_registry() -> dict[str, Any]:
@@ -225,6 +227,11 @@ def _set_metadata_parameter(effective: dict[str, Any], name: str, value: Any) ->
         raise MDBlocker(
             "METADATA_PARAMETER_CONFLICT",
             f"source metadata conflicts with operation parameter {name!r}; no value was silently overwritten",
+            details={
+                "field": name,
+                "operation_parameter_value": effective[name],
+                "source_metadata_value": value,
+            },
         )
     effective[name] = value
 
@@ -345,6 +352,7 @@ def _request_fingerprint(
     pipeline_task_id: str | None,
     idempotency_key: str | None,
     upstream_job_reference: str | None,
+    cp2k_md_context: Mapping[str, Any] | None = None,
 ) -> str:
     payload = {
         "operation_id": operation_id,
@@ -359,6 +367,10 @@ def _request_fingerprint(
         "pipeline_task_id": pipeline_task_id,
         "idempotency_key": idempotency_key,
         "upstream_job_reference": upstream_job_reference,
+        "cp2k_md_parser": (
+            dict(cp2k_md_context.get("parser", {}))
+            if isinstance(cp2k_md_context, Mapping) else None
+        ),
     }
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
@@ -525,7 +537,12 @@ def _list_md_operations(reader_capabilities: Mapping[str, Any]) -> list[dict[str
         item = dict(operation)
         operation_id = str(item.get("operation_id"))
         item["operation_version"] = str(item.get("version") or _OPERATION_VERSION)
-        item["required_metadata"] = _required_metadata(operation_id)
+        item["required_metadata"] = []
+        item["legacy_required_metadata"] = _required_metadata(operation_id)
+        item["required_job_artifacts"] = [
+            "same-Job registered CP2K input Artifact",
+            "same-Job registered position XYZ trajectory Artifact",
+        ]
         item["required_parameters"] = _required_parameters(operation_id)
         available = mda_available and ase_available and (fitter_available if operation_id == "md.msd" else True)
         item["available"] = available
@@ -581,9 +598,11 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
         "chem_scitoolkit_source_availability_reason": source_reason or None,
         "limitations": [
             "Only fixed-topology multi-frame XYZ position trajectories are accepted by RDF/MSD.",
-            "Cell and full PBC must be supplied explicitly; ordinary XYZ does not contain a unit cell.",
+            "Cell and full PBC must be established by registered CP2K Job Artifacts or explicit caller metadata; ordinary XYZ alone does not contain a unit cell.",
             "3x3 cell vectors and embedded extxyz cells must use the MDAnalysis canonical Cartesian frame; no coordinate rotation is performed.",
-            "No topology, units, atom selection, timestep or coordinate wrapping convention is inferred.",
+            "Legacy calls without job_artifacts require caller-supplied topology, units, cell/PBC and time basis.",
+            "Job-scoped calls parse only the registered Artifacts explicitly supplied from one upstream Job Record.",
+            "Coordinate wrapping is never inferred; MSD still requires an explicit coordinates_unwrapped declaration.",
         ],
     }
     if format_id is None:
@@ -621,7 +640,15 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
             "reader_id": "ase-xyz",
             "reader_available": ase_available,
             "analysis_tool_available": mda_available,
-            "required_metadata": ["pbc", "cell", "units", "topology"],
+            "required_metadata": [],
+            "legacy_required_metadata": ["pbc", "cell", "units", "topology"],
+            "required_job_artifacts": [
+                "same-Job registered CP2K input Artifact",
+                "same-Job registered position XYZ trajectory Artifact",
+            ],
+            "supplementary_job_artifacts": [
+                "CP2K .out, .restart and .ener Artifacts are parsed when registered for the same Job",
+            ],
             "operation_availability": operation_availability,
             "limitations": [
                 "Multi-frame XYZ positions only; force-role XYZ is not an RDF/MSD coordinate trajectory.",
@@ -887,9 +914,35 @@ def _universe(
     topology_path: Path | None,
     topology_mode: str,
     time_step_ps: float,
+    element_order: Sequence[str] | None = None,
 ):
     if topology_mode == "xyz_atom_labels":
-        return mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+        universe = mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+        if element_order is not None:
+            labels = [str(value) for value in element_order]
+            atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+            if len(labels) != atom_count:
+                raise MDBlocker(
+                    "ELEMENT_TOPOLOGY_MISMATCH",
+                    f"verified CP2K/XYZ element-order length {len(labels)} does not match MDAnalysis atom count {atom_count}",
+                )
+            try:
+                existing = list(universe.atoms.elements)
+            except Exception:
+                try:
+                    universe.add_TopologyAttr("elements", labels)
+                except Exception as exc:
+                    raise MDBlocker(
+                        "ELEMENT_TOPOLOGY_UNAVAILABLE",
+                        f"MDAnalysis could not attach the verified XYZ element labels to its elements topology attribute: {exc}",
+                    ) from exc
+            else:
+                if existing != labels:
+                    raise MDBlocker(
+                        "ELEMENT_TOPOLOGY_CONFLICT",
+                        "MDAnalysis XYZ element topology disagrees with the CP2K/XYZ verified element order",
+                    )
+        return universe
     if topology_mode == "separate_artifact" and topology_path is not None:
         return mda.Universe(str(topology_path), str(trajectory_path), dt=time_step_ps)
     raise MDBlocker(
@@ -940,6 +993,7 @@ def _run_operation(
     idempotency_key: str | None = None,
     upstream_job_reference: str | None = None,
     request_fingerprint: str | None = None,
+    cp2k_md_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if operation_id not in {"md.rdf", "md.msd"}:
         raise MDBlocker("UNSUPPORTED_OPERATION", f"operation is not implemented: {operation_id}")
@@ -1029,7 +1083,17 @@ def _run_operation(
             )
     mda, InterRDF, EinsteinMSD, NoJump = _load_mdanalysis()
     try:
-        universe = _universe(mda, trajectory_path, topology_path, topology_mode, time_step)
+        universe = _universe(
+            mda,
+            trajectory_path,
+            topology_path,
+            topology_mode,
+            time_step,
+            element_order=(
+                cp2k_md_context.get("element_order")
+                if isinstance(cp2k_md_context, Mapping) else None
+            ),
+        )
     except MDBlocker:
         raise
     except Exception as exc:
@@ -1062,7 +1126,7 @@ def _run_operation(
 
     transformations = [set_constant_cell]
     warnings = [
-        "Cell and full three-dimensional PBC were supplied by the caller when absent from XYZ; any embedded extended-XYZ cell/PBC metadata was checked against them.",
+        "Cell and full three-dimensional PBC were resolved from registered Job Artifacts and/or explicit caller metadata; embedded extended-XYZ cell/PBC metadata was cross-checked when present.",
         "Successful parsing/analysis does not constitute scientific quality control or interpretation.",
     ]
 
@@ -1353,6 +1417,7 @@ def _run_operation(
     parameters_record.pop("_cell_input_form", None)
     md_provenance = {
         "source_artifacts": source_records,
+        "cp2k_md_context": dict(cp2k_md_context) if cp2k_md_context is not None else None,
         "trajectory_artifact_id": trajectory_id,
         "topology_mode": topology_mode,
         "topology_artifact_id": parameters.get("topology_artifact_id"),
@@ -1406,7 +1471,7 @@ def _run_operation(
             "Only constant-cell, fully periodic XYZ trajectories are supported by this adapter.",
             "3x3 and embedded cell vectors must match the MDAnalysis canonical Cartesian basis; no coordinate rotation is performed.",
             "Six cell dimensions declare that coordinates are already in the MDAnalysis canonical Cartesian frame.",
-            "XYZ coordinate values are interpreted as Angstrom only after explicit caller declaration.",
+            "XYZ coordinate values are interpreted as Angstrom only after the registered CP2K trajectory unit or an explicit caller declaration establishes Angstrom.",
             "No scientific quality-control decision or mechanistic interpretation is made.",
         ],
     }
@@ -1477,6 +1542,7 @@ def run_md_operation(
     pipeline_task_id: str | None = None,
     idempotency_key: str | None = None,
     upstream_job_reference: str | None = None,
+    job_artifacts: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run a registered MD operation using either the legacy or Pipeline public contract.
 
@@ -1486,8 +1552,14 @@ def run_md_operation(
 
     Pipeline contract:
         run_md_operation(operation_id, project_root=..., input_artifacts=[...],
-                         parameters={...}, metadata={...}, pipeline_task_id=...,
-                         idempotency_key=..., upstream_job_reference=...)
+                         job_artifacts=[...], parameters={...}, metadata={...},
+                         pipeline_task_id=..., idempotency_key=...,
+                         upstream_job_reference=...)
+
+    job_artifacts is the explicit Artifact list from one upstream Job Record.
+    Every item must include job_reference matching upstream_job_reference,
+    plus its registered Artifact ID, SHA-256, format, semantic role and resolved path.
+    No directory scan or filename-based association is performed.
 
     Input paths are re-resolved by registered Artifact ID. Caller-supplied paths,
     hashes, formats and roles are verified before any operation is dispatched.
@@ -1510,34 +1582,153 @@ def run_md_operation(
                 "supply exactly one of input_artifacts (Pipeline API) or input_artifact_ids (legacy API)",
             )
 
+        supplied_parameters = dict(parameters)
+        source_metadata = dict(metadata)
+        cp2k_md_context = None
+
         if input_artifacts is not None:
-            descriptors = _registered_input_descriptors(root, input_artifacts, require_path=True)
+            selected_descriptors = _registered_input_descriptors(
+                root, input_artifacts, require_path=True
+            )
         else:
-            if not isinstance(input_artifact_ids, Sequence) or isinstance(input_artifact_ids, (str, bytes)):
+            if not isinstance(input_artifact_ids, Sequence) or isinstance(input_artifact_ids, (str, bytes)) or not input_artifact_ids:
                 raise MDBlocker("INVALID_INPUT_ARTIFACTS", "input_artifact_ids must be a non-empty sequence")
-            legacy_descriptors = []
-            for artifact_id in input_artifact_ids:
-                try:
-                    path = resolve_artifact_path(root, artifact_id)
-                    record = json.loads((root / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8"))
-                except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
-                    raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"cannot resolve registered Artifact {artifact_id}: {exc}") from exc
-                legacy_descriptors.append({
-                    "artifact_id": artifact_id,
-                    "sha256": record.get("sha256"),
-                    "format_id": record.get("format_id"),
-                    "role": "input",
-                    "path": str(path),
-                })
-            descriptors = _registered_input_descriptors(root, legacy_descriptors, require_path=False)
+            if len(set(input_artifact_ids)) != len(input_artifact_ids):
+                raise MDBlocker("INVALID_INPUT_ARTIFACTS", "input_artifact_ids must be unique")
+            if job_artifacts is not None:
+                # The Job Record supplies authoritative descriptor roles and paths;
+                # only verify legacy IDs are members of that set below.
+                selected_descriptors = [{"artifact_id": artifact_id} for artifact_id in input_artifact_ids]
+            else:
+                legacy_descriptors = []
+                for artifact_id in input_artifact_ids:
+                    try:
+                        path = resolve_artifact_path(root, artifact_id)
+                        record = json.loads(
+                            (root / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8")
+                        )
+                    except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+                        raise MDBlocker(
+                            "ARTIFACT_INTEGRITY_FAILURE",
+                            f"cannot resolve registered Artifact {artifact_id}: {exc}",
+                        ) from exc
+                    legacy_descriptors.append({
+                        "artifact_id": artifact_id,
+                        "sha256": record.get("sha256"),
+                        "format_id": record.get("format_id"),
+                        "role": "input",
+                        "path": str(path),
+                    })
+                selected_descriptors = _registered_input_descriptors(
+                    root, legacy_descriptors, require_path=False
+                )
+
+        if job_artifacts is not None:
+            if not isinstance(upstream_job_reference, str) or not upstream_job_reference.strip():
+                raise MDBlocker(
+                    "CP2K_JOB_REFERENCE_REQUIRED",
+                    "job_artifacts requires a non-empty upstream_job_reference",
+                )
+            if not isinstance(job_artifacts, Sequence) or isinstance(job_artifacts, (str, bytes)) or not job_artifacts:
+                raise MDBlocker(
+                    "CP2K_JOB_ARTIFACTS_REQUIRED",
+                    "job_artifacts must be the non-empty Artifact list from one Pipeline Job Record",
+                )
+            for index, raw in enumerate(job_artifacts):
+                if not isinstance(raw, Mapping):
+                    raise MDBlocker(
+                        "INVALID_JOB_ARTIFACT_DESCRIPTOR",
+                        f"job_artifacts[{index}] must be a mapping",
+                    )
+                declared_job = raw.get("job_reference", raw.get("upstream_job_reference"))
+                if declared_job != upstream_job_reference:
+                    raise MDBlocker(
+                        "CP2K_JOB_ARTIFACT_CROSS_JOB",
+                        f"job_artifacts[{index}] is not explicitly associated with upstream_job_reference",
+                    )
+            verified_job_descriptors = _registered_input_descriptors(
+                root, job_artifacts, require_path=True
+            )
+            job_by_id = {
+                item["artifact_id"]: item for item in verified_job_descriptors
+            }
+            for selected in selected_descriptors:
+                associated = job_by_id.get(selected["artifact_id"])
+                if associated is None:
+                    raise MDBlocker(
+                        "CP2K_INPUT_NOT_IN_JOB",
+                        f"selected input Artifact {selected['artifact_id']} is not present in the supplied Job Record",
+                    )
+                for field in ("sha256", "format_id", "path"):
+                    if field in selected and selected[field] != associated[field]:
+                        raise MDBlocker(
+                            "CP2K_JOB_ARTIFACT_IDENTITY_CONFLICT",
+                            f"selected input Artifact {selected['artifact_id']} has a different {field} from the Job Record",
+                        )
+                if input_artifacts is not None and selected["role"] != associated["role"]:
+                    raise MDBlocker(
+                        "CP2K_JOB_ARTIFACT_ROLE_CONFLICT",
+                        f"selected input Artifact {selected['artifact_id']} has a different role from the Job Record",
+                    )
+            # Retain only the source Artifacts actually used by the resolver.
+            # In particular, a same-Job force XYZ is integrity-checked as part
+            # of the supplied Job set but is not a calculation input or parent
+            # of the RDF/MSD result.
+            descriptors = verified_job_descriptors
+            declared_wrapping = supplied_parameters.get(
+                "coordinates_unwrapped", source_metadata.get("coordinates_unwrapped")
+            )
+            if not isinstance(declared_wrapping, bool):
+                wrapping = source_metadata.get("coordinate_wrapping")
+                if isinstance(wrapping, Mapping):
+                    declared_wrapping = wrapping.get("coordinates_unwrapped")
+                elif wrapping == "unwrapped":
+                    declared_wrapping = True
+                elif wrapping == "wrapped":
+                    declared_wrapping = False
+                else:
+                    declared_wrapping = None
+            try:
+                cp2k_md_context = resolve_cp2k_md_metadata(
+                    root,
+                    descriptors,
+                    trajectory_artifact_id=(
+                        supplied_parameters.get("trajectory_artifact_id")
+                        or source_metadata.get("trajectory_artifact_id")
+                    ),
+                    upstream_job_reference=upstream_job_reference,
+                    operation_id=operation_id,
+                    coordinates_unwrapped=declared_wrapping if isinstance(declared_wrapping, bool) else None,
+                )
+            except CP2KMetadataError as exc:
+                raise MDBlocker(exc.code, exc.message, details=exc.details) from exc
+            used_source_ids = {
+                item["artifact_id"] for item in cp2k_md_context.get("sources", [])
+                if isinstance(item, Mapping) and isinstance(item.get("artifact_id"), str)
+            }
+            descriptors = [
+                item for item in verified_job_descriptors
+                if item["artifact_id"] in used_source_ids
+            ]
+            effective_parameters = _merge_source_metadata(
+                operation_id,
+                supplied_parameters,
+                cp2k_md_context.get("operation_metadata", {}),
+                descriptors,
+            )
+            # Explicit caller metadata is accepted only if it agrees with the
+            # registered CP2K evidence. Conflicts are rejected.
+            effective_parameters = _merge_source_metadata(
+                operation_id, effective_parameters, source_metadata, descriptors
+            )
+        else:
+            descriptors = selected_descriptors
+            effective_parameters = _merge_source_metadata(
+                operation_id, supplied_parameters, source_metadata, descriptors
+            )
 
         ids = [item["artifact_id"] for item in descriptors]
         roles = {item["artifact_id"]: item["role"] for item in descriptors}
-        supplied_parameters = dict(parameters)
-        source_metadata = dict(metadata)
-        effective_parameters = _merge_source_metadata(
-            operation_id, supplied_parameters, source_metadata, descriptors
-        )
 
         has_pipeline_identity = pipeline_task_id is not None or idempotency_key is not None
         if has_pipeline_identity:
@@ -1565,6 +1756,7 @@ def run_md_operation(
                 pipeline_task_id,
                 idempotency_key,
                 upstream_job_reference,
+                cp2k_md_context=cp2k_md_context,
             )
 
         return _run_operation(
@@ -1579,6 +1771,7 @@ def run_md_operation(
             idempotency_key=idempotency_key,
             upstream_job_reference=upstream_job_reference,
             request_fingerprint=fingerprint,
+            cp2k_md_context=cp2k_md_context,
         )
     except MDBlocker as exc:
         status = (
@@ -1590,10 +1783,13 @@ def run_md_operation(
             if exc.code == "UNSUPPORTED_OPERATION"
             else "blocked"
         )
+        blocker = {"code": exc.code, "message": exc.message}
+        if exc.details:
+            blocker["details"] = exc.details
         return {
             "status": status,
             "operation_id": operation_id,
-            "blocker": {"code": exc.code, "message": exc.message},
+            "blocker": blocker,
             "output_artifacts": [],
             "analysis_run_id": None,
             "evidence_package": None,

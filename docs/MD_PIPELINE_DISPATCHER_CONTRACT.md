@@ -31,6 +31,91 @@ result = run_md_operation(
 )
 ~~~
 
+## Job-scoped CP2K metadata resolution (new Pipeline contract)
+
+For a CP2K molecular-dynamics Job, the caller passes the complete Artifact membership from that one Job Record in addition to the selected trajectory input. The Job Record adapter must map its explicit membership to descriptors in this shape:
+
+~~~python
+job_artifacts = [
+    {
+        "artifact_id": cp2k_input_id,
+        "sha256": cp2k_input_sha256,
+        "format_id": "cp2k_input",
+        "role": "input",
+        "path": cp2k_input_resolved_path,
+        "job_reference": upstream_job_reference,
+    },
+    {
+        "artifact_id": cp2k_output_id,
+        "sha256": cp2k_output_sha256,
+        "format_id": "cp2k_output",
+        "role": "output",
+        "path": cp2k_output_resolved_path,
+        "job_reference": upstream_job_reference,
+    },
+    {
+        "artifact_id": cp2k_restart_id,
+        "sha256": cp2k_restart_sha256,
+        "format_id": restart_registered_format_id,
+        "role": "restart",
+        "path": cp2k_restart_resolved_path,
+        "job_reference": upstream_job_reference,
+    },
+    {
+        "artifact_id": cp2k_energy_id,
+        "sha256": cp2k_energy_sha256,
+        "format_id": "cp2k_energy_trajectory",
+        "role": "energy_trajectory",
+        "path": cp2k_energy_resolved_path,
+        "job_reference": upstream_job_reference,
+    },
+    {
+        "artifact_id": position_xyz_id,
+        "sha256": position_xyz_sha256,
+        "format_id": "xyz_trajectory",
+        "role": "position_trajectory",
+        "path": position_xyz_resolved_path,
+        "job_reference": upstream_job_reference,
+    },
+]
+
+result = run_md_operation(
+    "md.rdf",
+    project_root=project_root,
+    input_artifacts=[job_artifacts[-1]],
+    job_artifacts=job_artifacts,
+    parameters={
+        "selection_a": "name H",
+        "selection_b": "name O",
+        "range_angstrom": [0.1, 5.0],
+        "nbins": 100,
+    },
+    pipeline_task_id=pipeline_task_id,
+    idempotency_key=idempotency_key,
+    upstream_job_reference=upstream_job_reference,
+)
+~~~
+
+For the restart descriptor, `restart_registered_format_id` must be copied from that Artifact's existing registry record exactly; do not relabel it as `cp2k_input` merely because the parser can read its CP2K restart text. The restart semantic role comes from the authoritative Job Record. The resolver recognizes it by role and verifies the actual registered format unchanged.
+
+The roles above are semantic Job Record roles, not filename guesses. The input role may be input, cp2k_input, input_deck or job_input; a restart uses restart, cp2k_restart, motion_restart or restart_file; the output and energy are recognized by their registered format IDs; a coordinate Artifact must be registered as position_trajectory, positions or trajectory, and force_trajectory/forces are rejected for RDF/MSD. When role is only trajectory, the CP2K input must also contain MOTION/PRINT/TRAJECTORY settings to establish that it is a position trajectory.
+
+Every descriptor must have the same job_reference as upstream_job_reference. The dispatcher resolves each Artifact again through the Artifact Store and checks its ID, SHA-256, format, semantic role and path. The selected input Artifacts must be members of this Job Record. A descriptor from another Job, an Artifact absent from the Job Record, or a conflicting identity is a typed blocker. No project-directory scan, basename match, suffix match or “nearest file” fallback is performed. All verified Job Artifacts (including metadata-only .inp/.out/.restart/.ener files) are retained in the operation's input integrity check, lineage and Analysis Run sources.
+
+### Sources, precedence and explicit limitations
+
+- CP2K .inp is the primary source for RUN_TYPE, CELL vectors or ABC/angles, CELL/PERIODIC, MOTION/MD/TIMESTEP and ENSEMBLE, trajectory output UNIT and EACH/MD cadence, and KIND/ELEMENT plus optional starting COORD labels. Only literal numeric values are evaluated; arithmetic expressions are not interpreted by this adapter. CP2K 2025.2 defaults are recorded as defaulted, not extracted: TIMESTEP=0.5 fs and ENSEMBLE=NVE ([MD reference](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/MD.html)); CELL/PERIODIC=XYZ ([CELL reference](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/FORCE_EVAL/SUBSYS/CELL.html)); trajectory UNIT=angstrom ([TRAJECTORY reference](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/PRINT/TRAJECTORY.html)); EACH/MD=1 ([EACH reference](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/PRINT/TRAJECTORY/EACH.html)).
+- CP2K .out is streamed line-by-line. Recognized run type, timestep, ensemble, periodicity and repeated cell vectors are cross-checked against the input; a changing cell is blocked. Program completion, failure or incomplete/unknown termination is retained in the context and warnings.
+- A motion .restart is parsed only as an auxiliary consistency source for cell/PBC and atom order. A restart cell alone is not selected as the constant initial cell. Missing restart fields remain unavailable rather than receiving invented defaults.
+- A same-Job .ener is read only through the existing source-verified B1 reader. When a valid time/step axis is available, its slope is compared with CP2K TIMESTEP. .ener is supplementary; failure to read it is recorded as a warning and does not replace the guarded reader.
+- The position XYZ is streamed frame-by-frame. Atom count and label order must remain stable. Element identity is mapped through CP2K KIND/ELEMENT where possible. The verified element order is attached to MDAnalysis's `elements` topology attribute, enabling ordinary `element H`/ `element O` selections without a duplicate topology file. Embedded extxyz cell/PBC metadata and step indexes are checked across frames and against the CP2K sources.
+- Current RDF/MSD still require a constant, fully periodic XYZ cell. Partial PBC, variable-cell ensembles (NPT_F, NPT_I, NPT_IA, NPE_F, NPE_I, MSST and HYDROSTATICSHOCK), changing per-frame cells, and non-Angstrom position trajectories are blocked. No cell rotation or coordinate rescaling is introduced.
+- Coordinate wrapping is deliberately unavailable unless established elsewhere by an explicit caller declaration. In particular, MSD still requires coordinates_unwrapped=True/False; this resolver never infers it from coordinate magnitudes, output names or restart presence. If a field is unavailable in the registered sources, an independently verified caller value may still be supplied through the existing metadata/parameter interface. For MSD, this includes an explicit `coordinates_unwrapped=True|False` declaration; the resolver returns `CP2K_COORDINATE_WRAPPING_UNSPECIFIED` otherwise. If both exist and disagree, dispatch is blocked.
+
+The resolved context is stored in md_provenance.cp2k_md_context with source Artifact IDs, SHA-256, parser IDs/versions, per-field extracted/defaulted/cross_validated/unavailable status, cross-source checks, output termination status, warnings and limitations. It is separate from the caller's original metadata mapping, which remains preserved as source_metadata. The CP2K context's normalized operation_metadata is merged before caller metadata; caller values are accepted only when they do not conflict with resolved source evidence.
+
+For callers that do not supply job_artifacts, the existing legacy API is unchanged. list_md_operations()/md_capabilities() report legacy_required_metadata separately from required_job_artifacts; an empty required_metadata list means the new Job-scoped source contract can provide those fields, not that legacy calls may omit them.
+
 The old keyword form remains supported for callers that have not migrated:
 
 ~~~python
@@ -43,6 +128,11 @@ run_md_operation(
 ~~~
 
 The Pipeline form is the authoritative cross-repository contract. Each input descriptor must contain a registered Artifact ID, its SHA-256, the exact registered format_id, an explicit semantic role and the path returned by resolve_artifact_path(project_root, artifact_id). Data_analysis re-resolves the Artifact ID itself and verifies registry identity, byte hash, format and path equality before dispatch. A caller path is never treated as Artifact identity.
+
+
+### Current upstream Pipeline adapter status
+
+This Data_analysis change adds the public `job_artifacts` input and documents the descriptor contract. The existing `Computation--pipeline` `RealMDDataAnalysisAdapter` currently forwards the selected trajectory through `input_artifacts` and does **not yet populate `job_artifacts` from the authoritative Job Record**. Therefore this Data_analysis PR alone does not make the upstream Pipeline workflow automatic end-to-end. The upstream adapter must next extend its request/manifest contract to carry the same Job Record's registered Artifact membership and pass it as `job_artifacts`, while keeping only the selected position XYZ in `input_artifacts`. Do not pass `.inp`, `.out`, `.restart`, `.ener` or force XYZ as coordinate-analysis inputs. Until that upstream change is made, direct callers can use the new Data_analysis API, but the existing Pipeline adapter remains on the legacy call path.
 
 ## Cell orientation and coordinate-frame boundary
 
