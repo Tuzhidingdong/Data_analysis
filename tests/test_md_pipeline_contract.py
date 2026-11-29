@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from data_analysis import md_operations, md_readers
 from data_analysis.artifact_store import resolve_artifact_path
@@ -208,6 +209,10 @@ def test_pipeline_contract_returns_persisted_run_and_compact_evidence(tmp_path: 
     assert run["md_provenance"]["cell_dimensions_angstrom"] == [10.0, 10.0, 10.0, 90.0, 90.0, 90.0]
     assert result["evidence_package_id"] == result["evidence_package"]["evidence_package_id"]
     assert result["evidence_package"]["md_analysis_run_count"] == 1
+    schema_path = Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema).validate(result["evidence_package"])
     evidence = result["evidence_package"]["md_analysis_runs"][0]
     assert evidence["analysis_run_id"] == run["analysis_run_id"]
     assert evidence["input_hashes"] == run["input_hashes"]
