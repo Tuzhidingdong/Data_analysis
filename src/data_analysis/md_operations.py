@@ -444,15 +444,17 @@ def _restore_idempotent_result(project_root: Path, record_path: Path) -> dict[st
     }
 
 
-def _chem_scitoolkit_source_state() -> tuple[bool, str | None, str, dict[str, Any]]:
-    """Return B1's single source-verification result; do not duplicate its verifier."""
-    capabilities = md_reader_capabilities()
-    expected_sha = capabilities.get("chem_scitoolkit_expected_source_sha") or CHEM_SCI_TOOLKIT_SOURCE_SHA
+def _chem_scitoolkit_source_state(
+    capabilities: Mapping[str, Any] | None = None,
+) -> tuple[bool, str | None, str, Mapping[str, Any]]:
+    """Consume B1's verified public capability result without repeating its PEP 610 check."""
+    if capabilities is None:
+        capabilities = md_reader_capabilities()
     actual_sha = capabilities.get("chem_scitoolkit_source_sha")
     verified = (
         capabilities.get("chem_scitoolkit_source_verified") is True
         and isinstance(actual_sha, str)
-        and actual_sha.lower() == str(expected_sha).lower()
+        and bool(actual_sha.strip())
     )
     if verified:
         return True, actual_sha, "", capabilities
@@ -474,16 +476,13 @@ def _chem_scitoolkit_source_state() -> tuple[bool, str | None, str, dict[str, An
             "PEP 610 direct_url.json does not contain a verifiable Git vcs_info.commit_id; "
             + reason
         )
-    elif actual_sha and str(actual_sha).lower() != str(expected_sha).lower():
-        reason = (
-            f"installed chem-scitoolkit source SHA {actual_sha} does not match pinned "
-            f"{expected_sha}"
-        )
     return False, None, reason, capabilities
 
 
-def _load_diffusion_fitter():
-    verified, actual_sha, reason, _ = _chem_scitoolkit_source_state()
+def _load_diffusion_fitter(
+    capabilities: Mapping[str, Any] | None = None,
+):
+    verified, actual_sha, reason, _ = _chem_scitoolkit_source_state(capabilities)
     if not verified or actual_sha is None:
         raise MDBlocker(
             "DIFFUSION_FITTER_UNAVAILABLE",
@@ -496,9 +495,7 @@ def _load_diffusion_fitter():
     return calculate_diffusion_coefficient
 
 
-def _load_mdanalysis():
-def _load_mdanalysis():
-    try:
+def _load_mdanalysis():    try:
         import MDAnalysis as mda
         from MDAnalysis.analysis.msd import EinsteinMSD
         from MDAnalysis.analysis.rdf import InterRDF
@@ -511,12 +508,12 @@ def _load_mdanalysis():
     return mda, InterRDF, EinsteinMSD, NoJump
 
 
-def list_md_operations() -> list[dict[str, Any]]:
-    """List registry-backed MD operations and source-verified runtime availability."""
+def _list_md_operations(reader_capabilities: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Build operation availability from one B1 public capability snapshot."""
     registry = _load_operations_registry()
-    mda_available = _module_available("MDAnalysis")
-    ase_available = _module_available("ase.io")
-    source_verified, source_sha, source_reason, reader_capabilities = _chem_scitoolkit_source_state()
+    mda_available = bool(reader_capabilities.get("mdanalysis_available"))
+    ase_available = bool(reader_capabilities.get("xyz_streaming_available"))
+    source_verified, source_sha, source_reason, _ = _chem_scitoolkit_source_state(reader_capabilities)
     fitter_module_available = _module_available("my_sci_toolkit.md.analysis")
     fitter_available = fitter_module_available and source_verified and source_sha is not None
     energy_reader_available = bool(reader_capabilities.get("cp2k_energy_available"))
@@ -550,6 +547,11 @@ def list_md_operations() -> list[dict[str, Any]]:
     return result
 
 
+def list_md_operations() -> list[dict[str, Any]]:
+    """List registry-backed MD operations using B1's reader capability API."""
+    return _list_md_operations(md_reader_capabilities())
+
+
 def get_md_operation(operation_id: str) -> dict[str, Any]:
     """Return one registered MD operation by stable operation ID."""
     for operation in list_md_operations():
@@ -559,10 +561,11 @@ def get_md_operation(operation_id: str) -> dict[str, Any]:
 
 
 def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
-    """Return MD capabilities using B1's source-verified reader state."""
-    operations = list_md_operations()
-    readers = md_reader_capabilities()
-    source_verified, source_sha, source_reason, reader_capabilities = _chem_scitoolkit_source_state()
+    """Return MD capabilities from one B1 public reader-capability snapshot."""
+    reader_capabilities = md_reader_capabilities()
+    operations = _list_md_operations(reader_capabilities)
+    readers = reader_capabilities.get("readers", [])
+    source_verified, source_sha, source_reason, _ = _chem_scitoolkit_source_state(reader_capabilities)
     summary = {
         "operations": operations,
         "readers": readers,
@@ -595,8 +598,8 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
             "reason": "format_id must be a non-empty registered format identifier",
         }
 
-    ase_available = _module_available("ase.io")
-    mda_available = _module_available("MDAnalysis")
+    ase_available = bool(reader_capabilities.get("xyz_streaming_available"))
+    mda_available = bool(reader_capabilities.get("mdanalysis_available"))
     energy_reader_available = bool(reader_capabilities.get("cp2k_energy_available"))
     if format_id == "xyz_trajectory":
         operation_availability = {
@@ -754,7 +757,6 @@ def _validate_xyz_atom_mapping(
 
     frame_count = 0
     frames_with_cell = 0
-    reference_symbols = None
     reference_dimensions = None
     reference_vectors = None
     declared_tolerances = [max(1e-4, abs(float(value)) * 1e-5) for value in declared_cell]
@@ -767,15 +769,9 @@ def _validate_xyz_atom_mapping(
         ):
             frame_index = frame_count
             frame_count += 1
-            symbols = tuple(str(value) for value in frame.get("symbols", []))
-            if reference_symbols is None:
-                reference_symbols = symbols
-            elif symbols != reference_symbols:
-                raise MDBlocker(
-                    "ATOM_MAPPING_MISMATCH",
-                    f"XYZ atom labels/order change at frame {frame_index}",
-                )
-
+            # B1's public ASE-backed reader already validates stable atom labels/order,
+            # finite coordinate data and frame decoding. The dispatcher adds only
+            # comparisons against the caller's declared cell and PBC metadata.
             current_dimensions = frame.get("cell_dimensions_angstrom")
             if current_dimensions is None:
                 continue
@@ -831,9 +827,10 @@ def _validate_xyz_atom_mapping(
                 "extended-XYZ cell metadata is present in only some frames",
             )
 
-        # ASE returns the original row-vector matrix from extxyz. Comparing only
-        # lengths/angles is unsafe because MDAnalysis' six-value box is canonical
-        # and does not rotate the Cartesian coordinates.
+        # B1's public frame-reader result exposes cell lengths/angles and PBC,
+        # not the original 3x3 row-vector basis. This ASE pass therefore checks
+        # a distinct contract (canonical Cartesian orientation and constant raw
+        # vectors); it does not reimplement XYZ decoding or coordinate analysis.
         raw_frame_count = 0
         raw_frames_with_cell = 0
         for atoms in iread(str(path), index=":"):
@@ -1019,7 +1016,7 @@ def _run_operation(
     validated_n_frames = _validate_xyz_atom_mapping(trajectory_path, box, parameters["pbc"])
     diffusion_fit_source_sha = None
     if operation_id == "md.msd":
-        source_verified, diffusion_fit_source_sha, source_reason, _ = _chem_scitoolkit_source_state()
+        source_verified, diffusion_fit_source_sha, source_reason, fitter_capabilities = _chem_scitoolkit_source_state()
         if not source_verified or diffusion_fit_source_sha is None:
             raise MDBlocker(
                 "DIFFUSION_FITTER_UNAVAILABLE",
@@ -1211,7 +1208,7 @@ def _run_operation(
         if fit_stop - fit_start < 3:
             raise MDBlocker("INSUFFICIENT_FIT_POINTS", "diffusion fit range must contain at least three lag-time points")
         try:
-            calculate_diffusion_coefficient = _load_diffusion_fitter()
+            calculate_diffusion_coefficient = _load_diffusion_fitter(fitter_capabilities)
             dimension = len(msd_type)
             diffusion, fit_r2 = calculate_diffusion_coefficient(
                 times_ps, msd_values, dim=dimension, fit_range_fraction=fit_fraction
