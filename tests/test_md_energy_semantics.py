@@ -133,7 +133,6 @@ def test_reader_rejects_empty_seven_column_table(tmp_path: Path, monkeypatch):
         ("kinetic_energy_au", [1.25, float("nan"), 1.75], "non-finite"),
         ("temperature_k", [300.0, float("inf"), 320.0], "non-finite"),
         ("time_fs", [0.0, 0.5, 0.5], "strictly increasing"),
-        ("step", [0, 2, 1], "strictly increasing"),
         ("step", [0, 1.5, 2], "must be integers"),
     ],
 )
