@@ -146,7 +146,48 @@ def _registered_input_descriptors(
     return result
 
 
-def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float]]:
+def _canonical_cell_vectors_from_dimensions(dimensions: Sequence[float]) -> list[list[float]]:
+    """Return MDAnalysis' canonical right-handed row-vector cell basis."""
+    if len(dimensions) != 6:
+        raise MDBlocker("INVALID_CELL", "cell dimensions must contain six values")
+    a, b, c, alpha, beta, gamma = (float(value) for value in dimensions)
+    if (
+        not all(math.isfinite(value) for value in (a, b, c, alpha, beta, gamma))
+        or min(a, b, c) <= 0
+        or not all(0 < angle < 180 for angle in (alpha, beta, gamma))
+    ):
+        raise MDBlocker("INVALID_CELL", "cell lengths must be positive and angles must lie between 0 and 180 degrees")
+    ar, br, gr = (math.radians(value) for value in (alpha, beta, gamma))
+    sin_gamma = math.sin(gr)
+    if abs(sin_gamma) < 1e-12:
+        raise MDBlocker("INVALID_CELL", "cell gamma angle produces a singular canonical basis")
+    cx = c * math.cos(br)
+    cy = c * (math.cos(ar) - math.cos(br) * math.cos(gr)) / sin_gamma
+    cz_squared = c * c - cx * cx - cy * cy
+    if not math.isfinite(cz_squared) or cz_squared <= max(1e-12, c * c * 1e-12):
+        raise MDBlocker("INVALID_CELL", "cell geometry does not define a positive-volume canonical basis")
+    return [
+        [a, 0.0, 0.0],
+        [b * math.cos(gr), b * sin_gamma, 0.0],
+        [cx, cy, math.sqrt(cz_squared)],
+    ]
+
+
+def _cell_matrices_close(
+    left: Sequence[Sequence[float]], right: Sequence[Sequence[float]]
+) -> bool:
+    if len(left) != 3 or len(right) != 3:
+        return False
+    for left_row, right_row in zip(left, right):
+        if len(left_row) != 3 or len(right_row) != 3:
+            return False
+        for actual, expected in zip(left_row, right_row):
+            if not math.isclose(float(actual), float(expected), rel_tol=1e-6, abs_tol=1e-5):
+                return False
+    return True
+
+
+def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float], str]:
     mode = "constant"
     raw = value
     if isinstance(value, Mapping):
@@ -167,6 +208,7 @@ def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float]]:
             dimensions = [float(item) for item in raw]
         except (TypeError, ValueError) as exc:
             raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be numeric") from exc
+        input_form = "six_dimensions_canonical_frame"
     elif len(raw) == 3 and all(isinstance(row, (list, tuple)) and len(row) == 3 for row in raw):
         try:
             vectors = [[float(component) for component in row] for row in raw]
@@ -177,20 +219,31 @@ def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float]]:
         lengths = [math.sqrt(sum(component * component for component in row)) for row in vectors]
         if any(length <= 0 for length in lengths):
             raise MDBlocker("INVALID_CELL", "metadata.cell vectors must have positive lengths")
+
         def angle(left: Sequence[float], right: Sequence[float]) -> float:
             cosine = sum(a * b for a, b in zip(left, right)) / (
                 math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
             )
             return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
+
         alpha = angle(vectors[1], vectors[2])
         beta = angle(vectors[0], vectors[2])
         gamma = angle(vectors[0], vectors[1])
         dimensions = [*lengths, alpha, beta, gamma]
+        canonical_vectors = _canonical_cell_vectors_from_dimensions(dimensions)
+        if not _cell_matrices_close(vectors, canonical_vectors):
+            raise MDBlocker(
+                "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED",
+                "the supplied 3x3 cell vectors are not in the MDAnalysis canonical Cartesian frame; "
+                "coordinate rotation is not performed, so RDF/MSD is blocked",
+            )
+        input_form = "three_by_three_vectors_angstrom_canonical_frame"
     else:
         raise MDBlocker("INVALID_CELL", "metadata.cell must be six [a,b,c,alpha,beta,gamma] values or a 3x3 cell-vector matrix")
     if not all(math.isfinite(value) for value in dimensions):
         raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be finite")
-    return mode, dimensions
+    _canonical_cell_vectors_from_dimensions(dimensions)
+    return mode, dimensions, input_form
 
 
 def _set_metadata_parameter(effective: dict[str, Any], name: str, value: Any) -> None:
@@ -225,9 +278,14 @@ def _merge_source_metadata(
         _set_metadata_parameter(effective, "pbc", list(metadata["pbc"]))
 
     if "cell" in metadata:
-        mode, dimensions = _cell_dimensions_from_metadata(metadata["cell"])
+        mode, dimensions, cell_input_form = _cell_dimensions_from_metadata(metadata["cell"])
         _set_metadata_parameter(effective, "cell_mode", mode)
         _set_metadata_parameter(effective, "cell_dimensions_angstrom", dimensions)
+        effective["_cell_input_form"] = cell_input_form
+    elif "cell_dimensions_angstrom" in effective:
+        # Six dimensions declare that the caller's Cartesian coordinates already
+        # use the MDAnalysis canonical cell frame; no implicit rotation is attempted.
+        effective["_cell_input_form"] = "six_dimensions_canonical_frame"
 
     units = metadata.get("units")
     if units is not None:
@@ -412,14 +470,59 @@ def _restore_idempotent_result(project_root: Path, record_path: Path) -> dict[st
     }
 
 
+def _chem_scitoolkit_source_state() -> tuple[bool, str | None, str, dict[str, Any]]:
+    """Return B1's single source-verification result; do not duplicate its verifier."""
+    capabilities = md_reader_capabilities()
+    expected_sha = capabilities.get("chem_scitoolkit_expected_source_sha") or CHEM_SCI_TOOLKIT_SOURCE_SHA
+    actual_sha = capabilities.get("chem_scitoolkit_source_sha")
+    verified = (
+        capabilities.get("chem_scitoolkit_source_verified") is True
+        and isinstance(actual_sha, str)
+        and actual_sha.lower() == str(expected_sha).lower()
+    )
+    if verified:
+        return True, actual_sha, "", capabilities
+
+    readers = capabilities.get("readers", [])
+    energy_reader = next(
+        (
+            item for item in readers
+            if isinstance(item, Mapping) and item.get("reader_id") == "chem-scitoolkit-cp2k-energy"
+        ),
+        {},
+    )
+    reason = str(
+        energy_reader.get("availability_reason")
+        or "B1 md_reader_capabilities() did not verify the installed chem-scitoolkit source"
+    )
+    if "installed unknown" in reason.lower():
+        reason = (
+            "PEP 610 direct_url.json does not contain a verifiable Git vcs_info.commit_id; "
+            + reason
+        )
+    elif actual_sha and str(actual_sha).lower() != str(expected_sha).lower():
+        reason = (
+            f"installed chem-scitoolkit source SHA {actual_sha} does not match pinned "
+            f"{expected_sha}"
+        )
+    return False, None, reason, capabilities
+
+
 def _load_diffusion_fitter():
+    verified, actual_sha, reason, _ = _chem_scitoolkit_source_state()
+    if not verified or actual_sha is None:
+        raise MDBlocker(
+            "DIFFUSION_FITTER_UNAVAILABLE",
+            f"exact-pinned chem-scitoolkit diffusion fitter source is not verified: {reason}",
+        )
     try:
         from my_sci_toolkit.md.analysis import calculate_diffusion_coefficient
     except (ImportError, ModuleNotFoundError) as exc:
-        raise MDBlocker("DIFFUSION_FITTER_UNAVAILABLE", "pinned chem-scitoolkit diffusion fitter is unavailable") from exc
+        raise MDBlocker("DIFFUSION_FITTER_UNAVAILABLE", "verified chem-scitoolkit diffusion fitter module is unavailable") from exc
     return calculate_diffusion_coefficient
 
 
+def _load_mdanalysis():
 def _load_mdanalysis():
     try:
         import MDAnalysis as mda
@@ -435,11 +538,14 @@ def _load_mdanalysis():
 
 
 def list_md_operations() -> list[dict[str, Any]]:
-    """List registry-backed MD operations, contract metadata and runtime availability."""
+    """List registry-backed MD operations and source-verified runtime availability."""
     registry = _load_operations_registry()
     mda_available = _module_available("MDAnalysis")
     ase_available = _module_available("ase.io")
-    fitter_available = _module_available("my_sci_toolkit.md.analysis")
+    source_verified, source_sha, source_reason, reader_capabilities = _chem_scitoolkit_source_state()
+    fitter_module_available = _module_available("my_sci_toolkit.md.analysis")
+    fitter_available = fitter_module_available and source_verified and source_sha is not None
+    energy_reader_available = bool(reader_capabilities.get("cp2k_energy_available"))
     result = []
     for operation in registry["operations"]:
         if not str(operation.get("operation_id", "")).startswith("md."):
@@ -456,13 +562,16 @@ def list_md_operations() -> list[dict[str, Any]]:
             "MDAnalysis": mda_available,
             "ASE": ase_available,
             "chem_scitoolkit_diffusion_fit": fitter_available if operation_id == "md.msd" else None,
+            "chem_scitoolkit_source_verified": source_verified if operation_id == "md.msd" else None,
+            "chem_scitoolkit_energy_reader": energy_reader_available,
         }
         item["availability_reason"] = (
             "MDAnalysis and ASE are importable" if mda_available and ase_available
             else "MDAnalysis or ASE optional dependency is not installed"
         )
         if operation_id == "md.msd" and not fitter_available:
-            item["availability_reason"] += "; chem-scitoolkit diffusion fitter is unavailable"
+            missing_reason = source_reason if not source_verified else "my_sci_toolkit.md.analysis is not importable"
+            item["availability_reason"] += f"; chem-scitoolkit diffusion fitter is unavailable: {missing_reason}"
         result.append(item)
     return result
 
@@ -476,19 +585,26 @@ def get_md_operation(operation_id: str) -> dict[str, Any]:
 
 
 def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
-    """Return overall MD capabilities or a format-specific Pipeline capability mapping."""
+    """Return MD capabilities using B1's source-verified reader state."""
     operations = list_md_operations()
     readers = md_reader_capabilities()
+    source_verified, source_sha, source_reason, reader_capabilities = _chem_scitoolkit_source_state()
     summary = {
         "operations": operations,
         "readers": readers,
         "data_analysis_version": DATA_ANALYSIS_VERSION,
         "mdanalysis_version": _distribution_version("MDAnalysis"),
         "chem_scitoolkit_version": _distribution_version("chem-scitoolkit"),
-        "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
+        "chem_scitoolkit_expected_source_sha": reader_capabilities.get(
+            "chem_scitoolkit_expected_source_sha", CHEM_SCI_TOOLKIT_SOURCE_SHA
+        ),
+        "chem_scitoolkit_source_sha": source_sha,
+        "chem_scitoolkit_source_verified": source_verified,
+        "chem_scitoolkit_source_availability_reason": source_reason or None,
         "limitations": [
             "Only fixed-topology multi-frame XYZ position trajectories are accepted by RDF/MSD.",
             "Cell and full PBC must be supplied explicitly; ordinary XYZ does not contain a unit cell.",
+            "3x3 cell vectors and embedded extxyz cells must use the MDAnalysis canonical Cartesian frame; no coordinate rotation is performed.",
             "No topology, units, atom selection, timestep or coordinate wrapping convention is inferred.",
         ],
     }
@@ -507,7 +623,7 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
 
     ase_available = _module_available("ase.io")
     mda_available = _module_available("MDAnalysis")
-    energy_reader_available = _module_available("my_sci_toolkit.simulation.cp2k.parser")
+    energy_reader_available = bool(reader_capabilities.get("cp2k_energy_available"))
     if format_id == "xyz_trajectory":
         operation_availability = {
             item["operation_id"]: {
@@ -529,7 +645,10 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
             "analysis_tool_available": mda_available,
             "required_metadata": ["pbc", "cell", "units", "topology"],
             "operation_availability": operation_availability,
-            "limitations": ["Multi-frame XYZ positions only; force-role XYZ is not an RDF/MSD coordinate trajectory."],
+            "limitations": [
+                "Multi-frame XYZ positions only; force-role XYZ is not an RDF/MSD coordinate trajectory.",
+                "3x3 cell vectors must be in the MDAnalysis canonical Cartesian frame.",
+            ],
         }
     if format_id == "cp2k_energy_trajectory":
         return {
@@ -543,6 +662,15 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
             "analysis_tool_available": False,
             "usable_for_operations": [],
             "required_metadata": [],
+            "availability_reason": next(
+                (
+                    str(item.get("availability_reason"))
+                    for item in reader_capabilities.get("readers", [])
+                    if isinstance(item, Mapping)
+                    and item.get("reader_id") == "chem-scitoolkit-cp2k-energy"
+                ),
+                source_reason,
+            ) if not energy_reader_available else None,
             "limitations": ["CP2K .ener is a scalar energy/time series, not an XYZ coordinate trajectory for RDF/MSD."],
         }
     if format_id == "xyz":
@@ -643,43 +771,84 @@ def _artifact_paths(project_root: Path, artifact_ids: Sequence[str]) -> dict[str
 def _validate_xyz_atom_mapping(
     path: Path, declared_cell: Sequence[float], declared_pbc: Sequence[bool]
 ) -> int:
-    """Stream XYZ and verify stable atom order plus any embedded cell metadata."""
-    from .md_readers import MDReaderUnavailable, iter_cp2k_xyz_frames
+    """Read every XYZ frame with ASE and verify stable atom order and cell basis."""
+    try:
+        from ase.io import iread
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "ASE is required to validate XYZ frame and cell metadata") from exc
+
     frame_count = 0
     frames_with_cell = 0
+    reference_symbols = None
     reference_cell = None
+    reference_dimensions = None
+    declared_tolerances = [max(1e-4, abs(float(value)) * 1e-5) for value in declared_cell]
     try:
-        for frame in iter_cp2k_xyz_frames(
-            path, trajectory_role="positions", value_unit="angstrom"
-        ):
+        for atoms in iread(str(path), index=":"):
+            frame_index = frame_count
             frame_count += 1
-            current_cell = frame.get("cell_dimensions_angstrom")
-            if current_cell is not None:
-                frames_with_cell += 1
-                if frame.get("pbc") != list(declared_pbc):
-                    raise MDBlocker(
-                        "PBC_METADATA_MISMATCH",
-                        f"embedded XYZ PBC at frame {frame_count - 1} differs from the explicitly supplied PBC",
+            symbols = tuple(str(value) for value in atoms.get_chemical_symbols())
+            if reference_symbols is None:
+                reference_symbols = symbols
+            elif symbols != reference_symbols:
+                raise MDBlocker(
+                    "ATOM_MAPPING_MISMATCH",
+                    f"XYZ atom labels/order change at frame {frame_index}",
+                )
+
+            vectors = atoms.cell.array.tolist()
+            has_cell = any(
+                abs(float(component)) > 1e-12
+                for row in vectors for component in row
+            )
+            if not has_cell:
+                continue
+
+            frames_with_cell += 1
+            current_pbc = [bool(value) for value in atoms.get_pbc()]
+            if current_pbc != list(declared_pbc):
+                raise MDBlocker(
+                    "PBC_METADATA_MISMATCH",
+                    f"embedded XYZ PBC at frame {frame_index} differs from the explicitly supplied PBC",
+                )
+
+            _, current_dimensions, _ = _cell_dimensions_from_metadata(
+                {"vectors_angstrom": vectors}
+            )
+            if reference_cell is None:
+                reference_cell = [[float(value) for value in row] for row in vectors]
+                reference_dimensions = current_dimensions
+                if any(
+                    abs(actual - supplied) > tolerance
+                    for actual, supplied, tolerance in zip(
+                        current_dimensions, declared_cell, declared_tolerances
                     )
-                if reference_cell is None:
-                    reference_cell = current_cell
-                tolerance = [max(1e-4, abs(value) * 1e-5) for value in declared_cell]
-                if any(abs(actual - supplied) > tol for actual, supplied, tol in zip(current_cell, declared_cell, tolerance)):
+                ):
                     raise MDBlocker(
                         "CELL_METADATA_MISMATCH",
-                        f"embedded XYZ cell at frame {frame_count - 1} differs from the explicitly supplied cell",
+                        f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
                     )
-                if any(abs(actual - expected) > tol for actual, expected, tol in zip(current_cell, reference_cell, tolerance)):
+            else:
+                if not _cell_matrices_close(vectors, reference_cell):
                     raise MDBlocker(
                         "VARIABLE_CELL_UNSUPPORTED",
-                        f"embedded XYZ cell changes at frame {frame_count - 1}; this adapter supports constant cells only",
+                        f"embedded XYZ cell vectors change at frame {frame_index}; this adapter supports constant cells only",
+                    )
+                if any(
+                    abs(actual - supplied) > tolerance
+                    for actual, supplied, tolerance in zip(
+                        current_dimensions, declared_cell, declared_tolerances
+                    )
+                ):
+                    raise MDBlocker(
+                        "CELL_METADATA_MISMATCH",
+                        f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
                     )
     except MDBlocker:
         raise
-    except MDReaderUnavailable as exc:
-        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", str(exc)) from exc
     except Exception as exc:
         raise MDBlocker("XYZ_TOPOLOGY_OR_FRAME_INVALID", f"ASE XYZ frame validation failed: {exc}") from exc
+
     if frame_count < 2:
         raise MDBlocker("INSUFFICIENT_TRAJECTORY_FRAMES", "at least two stable XYZ frames are required")
     if frames_with_cell not in {0, frame_count}:
@@ -805,6 +974,9 @@ def _run_operation(
     if position_unit.lower() not in {"angstrom", "angstroms", "å"}:
         raise MDBlocker("UNSUPPORTED_UNITS", "MDAnalysis XYZ coordinates are Angstrom; explicit position_unit='angstrom' is required")
     box, cell_heights = _cell(parameters)
+    cell_input_form = str(
+        parameters.get("_cell_input_form") or "six_dimensions_canonical_frame"
+    )
 
     time_step = parameters.get("time_step_ps")
     if operation_id == "md.msd":
@@ -820,6 +992,19 @@ def _run_operation(
             raise MDBlocker("INVALID_PARAMETERS", "time_step_ps, when supplied, must be finite and positive")
 
     validated_n_frames = _validate_xyz_atom_mapping(trajectory_path, box, parameters["pbc"])
+    diffusion_fit_source_sha = None
+    if operation_id == "md.msd":
+        source_verified, diffusion_fit_source_sha, source_reason, _ = _chem_scitoolkit_source_state()
+        if not source_verified or diffusion_fit_source_sha is None:
+            raise MDBlocker(
+                "DIFFUSION_FITTER_UNAVAILABLE",
+                f"exact-pinned chem-scitoolkit source verification failed before MDAnalysis import: {source_reason}",
+            )
+        if not _module_available("my_sci_toolkit.md.analysis"):
+            raise MDBlocker(
+                "DIFFUSION_FITTER_UNAVAILABLE",
+                "verified chem-scitoolkit source is installed but my_sci_toolkit.md.analysis is not importable",
+            )
     mda, InterRDF, EinsteinMSD, NoJump = _load_mdanalysis()
     try:
         universe = _universe(mda, trajectory_path, topology_path, topology_mode, time_step)
@@ -1064,7 +1249,11 @@ def _run_operation(
     output_dir.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex[:12]
     plot_path = None
+    chem_source_verified = False
+    chem_source_sha = None
+    chem_source_reason = "publication plot was not requested"
     if parameters.get("generate_plot", True):
+        chem_source_verified, chem_source_sha, chem_source_reason, _ = _chem_scitoolkit_source_state()
         candidate_plot = output_dir / f"{operation_id.replace('.', '-')}-{token}.png"
         try:
             _save_publication_plot(
@@ -1125,6 +1314,8 @@ def _run_operation(
                     "style_api": "my_sci_toolkit.viz.style.apply_style",
                     "export_api": "my_sci_toolkit.io.export.save_publication_figure",
                     "dpi": 600,
+                    "chem_scitoolkit_source_sha": chem_source_sha if chem_source_verified else None,
+                    "chem_scitoolkit_source_verified": chem_source_verified,
                     "pipeline_task_id": pipeline_task_id,
                     "idempotency_key": idempotency_key,
                     "request_fingerprint": request_fingerprint,
@@ -1136,6 +1327,7 @@ def _run_operation(
     chem_version = _distribution_version("chem-scitoolkit")
     parameters_record = dict(parameters)
     parameters_record.pop("_expected_topology_atom_count", None)
+    parameters_record.pop("_cell_input_form", None)
     md_provenance = {
         "source_artifacts": source_records,
         "trajectory_artifact_id": trajectory_id,
@@ -1144,9 +1336,23 @@ def _run_operation(
         "parser": {"name": "MDAnalysis XYZReader", "version": mda_version},
         "analysis_library": {"name": "MDAnalysis", "version": mda_version},
         "diffusion_fit_library": (
-            {"name": "chem-scitoolkit.my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
-             "version": chem_version, "source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA}
+            {
+                "name": "chem-scitoolkit.my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
+                "version": chem_version,
+                "source_sha": diffusion_fit_source_sha,
+                "source_verified": diffusion_fit_source_sha is not None,
+            }
             if operation_id == "md.msd" else None
+        ),
+        "plot_library": (
+            {
+                "name": "chem-scitoolkit.my_sci_toolkit.viz.style and my_sci_toolkit.io.export",
+                "version": chem_version,
+                "source_sha": chem_source_sha if chem_source_verified else None,
+                "source_verified": chem_source_verified,
+                "source_verification_reason": None if chem_source_verified else chem_source_reason,
+            }
+            if plot_path is not None else None
         ),
         "operation_id": operation_id,
         "operation_version": _OPERATION_VERSION,
@@ -1157,6 +1363,8 @@ def _run_operation(
         "frame_stride": step,
         "cell_dimensions_angstrom": box,
         "cell_mode": "constant",
+        "cell_input_form": cell_input_form,
+        "cell_orientation_handling": "canonical_frame_required_no_coordinate_rotation",
         "pbc": [True, True, True],
         "parameters": dict(parameters),
         "source_metadata": dict(source_metadata),
@@ -1168,6 +1376,8 @@ def _run_operation(
         "warnings": warnings,
         "limitations": [
             "Only constant-cell, fully periodic XYZ trajectories are supported by this adapter.",
+            "3x3 and embedded cell vectors must match the MDAnalysis canonical Cartesian basis; no coordinate rotation is performed.",
+            "Six cell dimensions declare that coordinates are already in the MDAnalysis canonical Cartesian frame.",
             "XYZ coordinate values are interpreted as Angstrom only after explicit caller declaration.",
             "No scientific quality-control decision or mechanistic interpretation is made.",
         ],
