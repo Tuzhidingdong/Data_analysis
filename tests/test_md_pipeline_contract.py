@@ -241,9 +241,14 @@ def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypa
     assert result["analysis_run"]["qc_status"] == "not_assessed"
 
 
-def _reader_capabilities(*, verified=True, source_sha="9fdc9d8010b854fd0a79daf912738150d4044f05", reason=""):
+def _reader_capabilities(
+    *, verified=True, source_sha="9fdc9d8010b854fd0a79daf912738150d4044f05",
+    reason="", ase_available=True, mdanalysis_available=True,
+):
     return {
         "cp2k_energy_available": bool(verified),
+        "xyz_streaming_available": ase_available,
+        "mdanalysis_available": mdanalysis_available,
         "chem_scitoolkit_expected_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
         "chem_scitoolkit_source_sha": source_sha if verified else None,
         "chem_scitoolkit_source_verified": verified,
@@ -255,6 +260,22 @@ def _reader_capabilities(*, verified=True, source_sha="9fdc9d8010b854fd0a79daf91
             "availability_reason": reason or ("verified exact Git source" if verified else "source is not verified"),
         }],
     }
+
+
+def test_md_capabilities_reads_b1_capabilities_once(monkeypatch):
+    calls = 0
+
+    def capabilities():
+        nonlocal calls
+        calls += 1
+        return _reader_capabilities()
+
+    monkeypatch.setattr(md_operations, "_module_available", lambda name: True)
+    monkeypatch.setattr(md_operations, "md_reader_capabilities", capabilities)
+
+    md_operations.md_capabilities(format_id="xyz_trajectory")
+
+    assert calls == 1
 
 
 def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypatch):
@@ -301,7 +322,10 @@ def test_format_capability_reports_missing_optional_tool_separately(monkeypatch)
         md_operations, "_module_available",
         lambda name: name == "ase.io",
     )
-    monkeypatch.setattr(md_operations, "md_reader_capabilities", lambda: _reader_capabilities(verified=False))
+    monkeypatch.setattr(
+        md_operations, "md_reader_capabilities",
+        lambda: _reader_capabilities(verified=False, mdanalysis_available=False),
+    )
     capability = md_operations.md_capabilities(format_id="xyz_trajectory")
     assert capability["supported"] is True
     assert capability["available"] is False
