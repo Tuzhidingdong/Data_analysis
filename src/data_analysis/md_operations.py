@@ -346,7 +346,9 @@ def _find_idempotent_analysis_run(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        provenance = record.get("md_provenance", {}) if isinstance(record, dict) else {}
+        if not isinstance(record, dict):
+            continue
+        provenance = record.get("md_provenance", {})
         if not isinstance(provenance, Mapping):
             continue
         if (
