@@ -1,0 +1,164 @@
+﻿python.exe : D:\Anaconda\Lib\site-packages\pytest_asyncio\plugin.py:300: PytestDeprecationWarning: The configuration op
+tion "asyncio_default_fixture_loop_scope" is unset.
+所在位置 F:\cp2k practical\outputs\da_pr14_acceptance_20261129\reports\run_cfix.ps1:23 字符: 5
++ $t=(& $py -m pytest -q -rs tests/test_md_pipeline_contract.py tests/t ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\Anaconda\Lib...cope" is unset.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-a
+syncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope ex
+plicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "modu
+le", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.F...............F.....................FF..........                      [100%]
+================================== FAILURES ===================================
+_____________ test_legacy_dispatcher_signature_remains_compatible _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-16/test_legacy_dispatcher_signatu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001598FD17E00>
+
+    def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        _install_fake_rdf(monkeypatch)
+    
+        legacy_parameters = _parameters(artifact_id)
+        legacy_parameters.update({
+            "pbc": [True, True, True],
+            "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+            "position_unit": "angstrom",
+            "topology_mode": "xyz_atom_labels",
+        })
+        result = md_operations.run_md_operation(
+            project_root=project,
+            operation_id="md.rdf",
+            input_artifact_ids=[artifact_id],
+            parameters=legacy_parameters,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_md_pipeline_contract.py:244: AssertionError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001598E1820C0>
+source_case = 'missing_vcs_info'
+expected_reason = 'no verifiable Git vcs_info.commit_id'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            version = "0.1.0"
+    
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+        capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+    
+        assert capability["reader_available"] is False
+        assert capability["parsing_supported"] is False
+        reason = capability["availability_reason"]
+>       assert expected_reason.lower() in str(reason).lower()
+E       AssertionError: assert 'no verifiable git vcs_info.commit_id' in 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown'
+E        +  where 'no verifiable git vcs_info.commit_id' = <built-in method lower of str object at 0x000001598E151570>()
+E        +    where <built-in method lower of str object at 0x000001598E151570> = 'no verifiable Git vcs_info.commit_id'.lower
+E        +  and   'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown' = <built-in method lower of str object at 0x0000015993597910>()
+E        +    where <built-in method lower of str object at 0x0000015993597910> = 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown'.lower
+E        +      where 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown' = str('chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown')
+
+tests\test_md_pipeline_contract.py:532: AssertionError
+_____ test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit _____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-16/test_msd_delegates_curve_to_md0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000015993657020>
+
+    def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+        monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda capabilities: (
+            lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
+        ))
+        params = _parameters(artifact_id)
+        params.update({
+            "selection": "index 0 1",
+            "msd_type": "xyz",
+            "time_step_ps": 0.5,
+            "coordinates_unwrapped": True,
+        })
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'tool_unavailable' == 'completed'
+E         
+E         - completed
+E         + tool_unavailable
+
+tests\test_md_postprocessing.py:371: AssertionError
+____________ test_msd_requires_time_basis_and_wrapping_declaration ____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-16/test_msd_requires_time_basis_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000015993657B00>
+
+    def test_msd_requires_time_basis_and_wrapping_declaration(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        params = _parameters(artifact_id)
+        params.update({"selection": "index 0", "msd_type": "xyz", "coordinates_unwrapped": True})
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+        assert result["blocker"]["code"] == "TIME_BASIS_REQUIRED"
+    
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+        params["time_step_ps"] = 0.5
+        params.pop("coordinates_unwrapped")
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+>       assert result["blocker"]["code"] == "COORDINATE_WRAPPING_UNSPECIFIED"
+E       AssertionError: assert 'DIFFUSION_FITTER_UNAVAILABLE' == 'COORDINATE_W...G_UNSPECIFIED'
+E         
+E         - COORDINATE_WRAPPING_UNSPECIFIED
+E         + DIFFUSION_FITTER_UNAVAILABLE
+
+tests\test_md_postprocessing.py:395: AssertionError
+4 failed, 47 passed in 1.97s
+

@@ -1,0 +1,52 @@
+{
+  "task": "003-C-FIX Windows exact-SHA acceptance (tester only)",
+  "authority_comment": "7255403694",
+  "implementation_report_comment": "7255326372",
+  "repository": "Tuzhidingdong/Data_analysis",
+  "branch": "fix/md-test-contract-regressions-20261129",
+  "target_sha": "18cc63908da1766d2c019ab5cda7347751771f3f",
+  "baseline_sha": "f82c8447117b95bb8618069b3c81b4e160088d73",
+  "source_identity": {
+    "method": "authenticated GitHub API tarball (git HTTPS blocked)",
+    "upstream_tree_sha": "ae91517c95ca56a7f3dd92eee0a53e82989d356c",
+    "blob_count": 85,
+    "blob_mismatches": 0,
+    "tree_exact_match": true,
+    "local_integrity_baseline_commit": "30ca2aa4a4cd6fac4bafabf3d17228f7a1101a7e"
+  },
+  "environment": {
+    "windows": "Windows 10 Enterprise G build 19044",
+    "python": "3.12.4", "pip": "24.0", "pytest": "9.2.0",
+    "numpy": "1.26.4", "scipy": "1.13.1", "ase": "3.29.0", "mdanalysis": "2.11.0",
+    "data_analysis_import": "F:\\cp2k practical\\outputs\\da_pr14_acceptance_20261129\\cfix_src\\src\\data_analysis\\__init__.py",
+    "chem_scitoolkit_version": "0.1.0",
+    "chem_scitoolkit_expected_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+    "chem_scitoolkit_source_verified": false,
+    "chem_scitoolkit_source_sha": null
+  },
+  "commands": [
+    {"command": "python -m pytest -q -rs tests/test_md_pipeline_contract.py tests/test_md_postprocessing.py", "exit_code": 1, "result": "4 failed, 47 passed in 1.97s"},
+    {"command": "python -m compileall -q src tests", "exit_code": 0, "result": "no errors"},
+    {"command": "python -m pytest -v -rs <same two files> (supplement for node status)", "exit_code": 1, "result": "4 failed, 47 passed"}
+  ],
+  "target_nodes": [
+    {"node": "test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]", "fix": "FAIL", "baseline": "FAIL"},
+    {"node": "test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_legacy_dispatcher_signature_remains_compatible", "fix": "FAIL", "baseline": "FAIL"},
+    {"node": "test_embedded_extxyz_cell_change_between_frames_is_blocked", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_xyz_preflight_blocks_embedded_pbc_mismatch", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_reader_unavailable_is_a_typed_blocker", "fix": "PASS", "baseline": "FAIL"},
+    {"node": "test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit", "fix": "FAIL", "baseline": "FAIL"}
+  ],
+  "additional_failure": {"node": "test_msd_requires_time_basis_and_wrapping_declaration", "fix": "FAIL", "baseline": "FAIL"},
+  "failure_classification": "all 4 failures are pre-existing on baseline f82c844; 3 are affected by unverified local CST PEP 610 provenance; none introduced by C-FIX",
+  "gates": {
+    "pep610_source_requirement_not_weakened": true,
+    "variable_cell_and_pbc_mismatch_blocked": true,
+    "optional_reader_typed_blocker": true
+  },
+  "post_test_integrity": {"head_before": "30ca2aa4a4cd6fac4bafabf3d17228f7a1101a7e", "head_after": "30ca2aa4a4cd6fac4bafabf3d17228f7a1101a7e", "status_porcelain": "", "pycache_left": 0, "pytest_cache_left": false, "egg_info_left": false},
+  "exclusions": {"cp2k_hpc_slurm_ssh": "NOT RUN", "user_scientific_data": "NOT USED", "source_code_modified": false, "pr_modified": false}
+}

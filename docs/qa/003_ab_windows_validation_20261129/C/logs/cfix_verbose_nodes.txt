@@ -1,0 +1,224 @@
+﻿python.exe : D:\Anaconda\Lib\site-packages\pytest_asyncio\plugin.py:300: PytestDeprecationWarning: The configuration op
+tion "asyncio_default_fixture_loop_scope" is unset.
+所在位置 F:\cp2k practical\outputs\da_pr14_acceptance_20261129\reports\run_cfix.ps1:35 字符: 6
++ $t3=(& $py -m pytest -v -rs tests/test_md_pipeline_contract.py tests/ ...
++      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\Anaconda\Lib...cope" is unset.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-a
+syncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope ex
+plicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "modu
+le", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts =============================
+platform win32 -- Python 3.12.4, pytest-9.2.0, pluggy-1.7.0 -- F:\cp2k practical\outputs\da_pr14_acceptance_20261129\venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: F:\cp2k practical\outputs\da_pr14_acceptance_20261129\cfix_src
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.5, asyncio-1.4.1.post1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 51 items
+
+tests/test_md_pipeline_contract.py::test_pipeline_contract_returns_persisted_run_and_compact_evidence PASSED [  1%]
+tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible FAILED [  3%]
+tests/test_md_pipeline_contract.py::test_md_capabilities_reads_b1_capabilities_once PASSED [  5%]
+tests/test_md_pipeline_contract.py::test_capabilities_distinguish_trajectory_energy_and_unknown_formats PASSED [  7%]
+tests/test_md_pipeline_contract.py::test_format_capability_reports_missing_optional_tool_separately PASSED [  9%]
+tests/test_md_pipeline_contract.py::test_pipeline_artifact_descriptor_is_verified_before_analysis[sha-ARTIFACT_HASH_MISMATCH] PASSED [ 11%]
+tests/test_md_pipeline_contract.py::test_pipeline_artifact_descriptor_is_verified_before_analysis[format-ARTIFACT_FORMAT_MISMATCH] PASSED [ 13%]
+tests/test_md_pipeline_contract.py::test_pipeline_artifact_descriptor_is_verified_before_analysis[path-ARTIFACT_PATH_MISMATCH] PASSED [ 15%]
+tests/test_md_pipeline_contract.py::test_parameter_metadata_conflict_blocks_without_side_effects PASSED [ 17%]
+tests/test_md_pipeline_contract.py::test_same_idempotency_request_reuses_artifacts_run_and_evidence PASSED [ 19%]
+tests/test_md_pipeline_contract.py::test_same_idempotency_key_with_changed_parameters_fails_closed PASSED [ 21%]
+tests/test_md_pipeline_contract.py::test_same_idempotency_key_with_changed_source_metadata_fails_closed PASSED [ 23%]
+tests/test_md_pipeline_contract.py::test_missing_optional_analysis_tool_blocks_before_output_creation PASSED [ 25%]
+tests/test_md_pipeline_contract.py::test_missing_required_metadata_blocks_before_output_creation PASSED [ 27%]
+tests/test_md_pipeline_contract.py::test_operation_descriptors_keep_implemented_separate_from_availability PASSED [ 29%]
+tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing] PASSED [ 31%]
+tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not] PASSED [ 33%]
+tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id] FAILED [ 35%]
+tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed] PASSED [ 37%]
+tests/test_md_pipeline_contract.py::test_msd_unverified_cst_source_blocks_before_mdanalysis_and_without_side_effects PASSED [ 39%]
+tests/test_md_pipeline_contract.py::test_msd_availability_requires_verified_cst_but_rdf_does_not PASSED [ 41%]
+tests/test_md_pipeline_contract.py::test_ase_embedded_canonical_cell_vectors_are_accepted[orthogonal] PASSED [ 43%]
+tests/test_md_pipeline_contract.py::test_ase_embedded_canonical_cell_vectors_are_accepted[triclinic] PASSED [ 45%]
+tests/test_md_pipeline_contract.py::test_rotated_orthogonal_metadata_cell_is_blocked PASSED [ 47%]
+tests/test_md_pipeline_contract.py::test_rotated_embedded_extxyz_cell_with_same_lengths_and_angles_is_blocked PASSED [ 49%]
+tests/test_md_pipeline_contract.py::test_embedded_extxyz_cell_change_between_frames_is_blocked PASSED [ 50%]
+tests/test_md_pipeline_contract.py::test_six_parameter_cell_form_is_explicitly_recorded_as_canonical_frame PASSED [ 52%]
+tests/test_md_pipeline_contract.py::test_ase_standard_form_rotation_preserves_cell_and_cartesian_geometry PASSED [ 54%]
+tests/test_md_pipeline_contract.py::test_embedded_extxyz_frame_orientation_change_is_blocked PASSED [ 56%]
+tests/test_md_pipeline_contract.py::test_canonical_3x3_metadata_is_preserved_in_analysis_run PASSED [ 58%]
+tests/test_md_pipeline_contract.py::test_partially_overlapping_rdf_selections_are_typed_blocked PASSED [ 60%]
+tests/test_md_postprocessing.py::test_content_detection_distinguishes_cp2k_ener_and_multiframe_xyz PASSED [ 62%]
+tests/test_md_postprocessing.py::test_energy_reader_uses_pinned_chem_scitoolkit_api_and_records_distinct_energy_fields PASSED [ 64%]
+tests/test_md_postprocessing.py::test_energy_reader_has_a_hard_memory_boundary PASSED [ 66%]
+tests/test_md_postprocessing.py::test_xyz_force_reader_streams_frames_and_requires_role_and_units PASSED [ 68%]
+tests/test_md_postprocessing.py::test_missing_topology_units_or_cell_returns_typed_blocker PASSED [ 70%]
+tests/test_md_postprocessing.py::test_reader_unavailable_is_a_typed_blocker PASSED [ 72%]
+tests/test_md_postprocessing.py::test_corrupt_artifact_sha_is_blocked_before_analysis PASSED [ 74%]
+tests/test_md_postprocessing.py::test_rdf_operation_registers_outputs_and_analysis_run_lineage PASSED [ 76%]
+tests/test_md_postprocessing.py::test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit FAILED [ 78%]
+tests/test_md_postprocessing.py::test_msd_requires_time_basis_and_wrapping_declaration FAILED [ 80%]
+tests/test_md_postprocessing.py::test_md_operation_requires_explicit_position_trajectory_role PASSED [ 82%]
+tests/test_md_postprocessing.py::test_embedded_xyz_pbc_must_match_user_declaration PASSED [ 84%]
+tests/test_md_postprocessing.py::test_separate_topology_requires_explicit_identity_mapping PASSED [ 86%]
+tests/test_md_postprocessing.py::test_cell_and_pbc_helper_preserves_explicit_flags PASSED [ 88%]
+tests/test_md_postprocessing.py::test_ase_xyz_reader_emits_embedded_cell_and_pbc PASSED [ 90%]
+tests/test_md_postprocessing.py::test_xyz_preflight_blocks_embedded_pbc_mismatch PASSED [ 92%]
+tests/test_md_postprocessing.py::test_md_reader_discovery_uses_the_shared_reader_registry PASSED [ 94%]
+tests/test_md_postprocessing.py::test_missing_pbc_is_blocked_not_defaulted PASSED [ 96%]
+tests/test_md_postprocessing.py::test_rdf_blocks_partially_overlapping_selections PASSED [ 98%]
+tests/test_md_postprocessing.py::test_rdf_records_self_pair_exclusion_for_identical_selections PASSED [100%]
+
+================================== FAILURES ===================================
+_____________ test_legacy_dispatcher_signature_remains_compatible _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-17/test_legacy_dispatcher_signatu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000147BC4B8E00>
+
+    def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        _install_fake_rdf(monkeypatch)
+    
+        legacy_parameters = _parameters(artifact_id)
+        legacy_parameters.update({
+            "pbc": [True, True, True],
+            "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+            "position_unit": "angstrom",
+            "topology_mode": "xyz_atom_labels",
+        })
+        result = md_operations.run_md_operation(
+            project_root=project,
+            operation_id="md.rdf",
+            input_artifact_ids=[artifact_id],
+            parameters=legacy_parameters,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_md_pipeline_contract.py:244: AssertionError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000147BFA28110>
+source_case = 'missing_vcs_info'
+expected_reason = 'no verifiable Git vcs_info.commit_id'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            version = "0.1.0"
+    
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+        capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+    
+        assert capability["reader_available"] is False
+        assert capability["parsing_supported"] is False
+        reason = capability["availability_reason"]
+>       assert expected_reason.lower() in str(reason).lower()
+E       AssertionError: assert 'no verifiable git vcs_info.commit_id' in 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown'
+E        +  where 'no verifiable git vcs_info.commit_id' = <built-in method lower of str object at 0x00000147BAABE920>()
+E        +    where <built-in method lower of str object at 0x00000147BAABE920> = 'no verifiable Git vcs_info.commit_id'.lower
+E        +  and   'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown' = <built-in method lower of str object at 0x00000147BFF27CD0>()
+E        +    where <built-in method lower of str object at 0x00000147BFF27CD0> = 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown'.lower
+E        +      where 'chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown' = str('chem-scitoolkit source revision mismatch: expected 9fdc9d8010b854fd0a79daf912738150d4044f05, installed unknown')
+
+tests\test_md_pipeline_contract.py:532: AssertionError
+_____ test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit _____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-17/test_msd_delegates_curve_to_md0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000147BFFD78C0>
+
+    def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+        monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda capabilities: (
+            lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
+        ))
+        params = _parameters(artifact_id)
+        params.update({
+            "selection": "index 0 1",
+            "msd_type": "xyz",
+            "time_step_ps": 0.5,
+            "coordinates_unwrapped": True,
+        })
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'tool_unavailable' == 'completed'
+E         
+E         - completed
+E         + tool_unavailable
+
+tests\test_md_postprocessing.py:371: AssertionError
+____________ test_msd_requires_time_basis_and_wrapping_declaration ____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-17/test_msd_requires_time_basis_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000147BFFD79B0>
+
+    def test_msd_requires_time_basis_and_wrapping_declaration(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        params = _parameters(artifact_id)
+        params.update({"selection": "index 0", "msd_type": "xyz", "coordinates_unwrapped": True})
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+        assert result["blocker"]["code"] == "TIME_BASIS_REQUIRED"
+    
+        monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+        monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+        params["time_step_ps"] = 0.5
+        params.pop("coordinates_unwrapped")
+        result = md_operations.run_md_operation(
+            project_root=project, operation_id="md.msd",
+            input_artifact_ids=[artifact_id], parameters=params,
+        )
+>       assert result["blocker"]["code"] == "COORDINATE_WRAPPING_UNSPECIFIED"
+E       AssertionError: assert 'DIFFUSION_FITTER_UNAVAILABLE' == 'COORDINATE_W...G_UNSPECIFIED'
+E         
+E         - COORDINATE_WRAPPING_UNSPECIFIED
+E         + DIFFUSION_FITTER_UNAVAILABLE
+
+tests\test_md_postprocessing.py:395: AssertionError
+======================== 4 failed, 47 passed in 1.97s =========================
+

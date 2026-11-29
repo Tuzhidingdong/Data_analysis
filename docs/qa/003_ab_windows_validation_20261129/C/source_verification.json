@@ -1,0 +1,14 @@
+{
+  "target_sha": "18cc63908da1766d2c019ab5cda7347751771f3f",
+  "target_branch": "fix/md-test-contract-regressions-20261129",
+  "upstream_tree_sha": "ae91517c95ca56a7f3dd92eee0a53e82989d356c",
+  "commit_author_date": "2026-11-29T11:43:30Z",
+  "commit_message_first_line": "Fix MD dispatcher contract regressions",
+  "parents": [
+    "f82c8447117b95bb8618069b3c81b4e160088d73"
+  ],
+  "blob_count": 85,
+  "blob_mismatches": [],
+  "tree_exact_match": true,
+  "extracted_to": "F:\\cp2k practical\\outputs\\da_pr14_acceptance_20261129\\cfix_src"
+}

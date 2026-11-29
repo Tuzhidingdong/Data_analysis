@@ -1,0 +1,112 @@
+{
+  "target_nodes": [
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible",
+      "status": "FAILED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]",
+      "status": "PASSED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]",
+      "status": "PASSED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+      "status": "FAILED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]",
+      "status": "PASSED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_pipeline_contract.py::test_embedded_extxyz_cell_change_between_frames_is_blocked",
+      "status": "PASSED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_postprocessing.py::test_reader_unavailable_is_a_typed_blocker",
+      "status": "PASSED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_postprocessing.py::test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+      "status": "FAILED"
+    },
+    {
+      "run": "FIX_18cc639",
+      "node": "tests/test_md_postprocessing.py::test_xyz_preflight_blocks_embedded_pbc_mismatch",
+      "status": "PASSED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_pipeline_contract.py::test_embedded_extxyz_cell_change_between_frames_is_blocked",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_postprocessing.py::test_reader_unavailable_is_a_typed_blocker",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_postprocessing.py::test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+      "status": "FAILED"
+    },
+    {
+      "run": "BASE_f82c844",
+      "node": "tests/test_md_postprocessing.py::test_xyz_preflight_blocks_embedded_pbc_mismatch",
+      "status": "FAILED"
+    }
+  ],
+  "all_failures_fix": [
+    "tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible",
+    "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+    "tests/test_md_postprocessing.py::test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+    "tests/test_md_postprocessing.py::test_msd_requires_time_basis_and_wrapping_declaration"
+  ],
+  "all_failures_base": [
+    "tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible",
+    "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_direct_url-direct_url.json is missing]",
+    "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_repository-installed source is not]",
+    "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]",
+    "tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[wrong_commit-installed]",
+    "tests/test_md_pipeline_contract.py::test_embedded_extxyz_cell_change_between_frames_is_blocked",
+    "tests/test_md_postprocessing.py::test_reader_unavailable_is_a_typed_blocker",
+    "tests/test_md_postprocessing.py::test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit",
+    "tests/test_md_postprocessing.py::test_msd_requires_time_basis_and_wrapping_declaration",
+    "tests/test_md_postprocessing.py::test_xyz_preflight_blocks_embedded_pbc_mismatch"
+  ]
+}
