@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -399,6 +400,8 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
         include_details=True,
     )
     trace = _capture_interrdf_distance_trace(project, artifact_id, monkeypatch)
+    print("A3_NEAR_EDGE_TRACE=" + json.dumps(trace, sort_keys=True))
+    print("A3_NEAR_EDGE_ASE_REFERENCE=" + json.dumps(reference, sort_keys=True))
 
     expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
