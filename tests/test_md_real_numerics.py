@@ -190,10 +190,13 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
 
     parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
     # The source arrays are float64, but MDAnalysis XYZReader stores timestep positions
-    # as float32. In frame 1 this makes the 0->1 distance 1.99999994 Å, not 2.0 Å;
-    # using the pre-serialization arrays would put that pair in the wrong histogram bin.
+    # as float32. The two near-edge pairs therefore cross histogram boundaries differently:
+    # float64 3.1-1.1 is exactly 2.0 while float32 is just below 2.0; float64 6.1-3.1
+    # is just below 3.0 while the float32 reader values subtract to 3.0.
     assert float(frames[1][1][0] - frames[1][0][0]) == pytest.approx(2.0)
     assert float(parsed_frames[1][1, 0] - parsed_frames[1][0, 0]) < 2.0
+    assert float(frames[1][2][0] - frames[1][1][0]) < 3.0
+    assert float(parsed_frames[1][2, 0] - parsed_frames[1][1, 0]) >= 3.0
     expected_bins, expected_rdf, reference = _reference_rdf(
         parsed_frames, [0, 1, 2], [0, 1, 2],
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
