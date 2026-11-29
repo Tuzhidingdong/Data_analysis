@@ -739,12 +739,29 @@ def _run_operation(
     operation_id: str,
     input_artifact_ids: Sequence[str],
     parameters: Mapping[str, Any],
+    input_roles: Mapping[str, str] | None = None,
+    supplied_parameters: Mapping[str, Any] | None = None,
+    source_metadata: Mapping[str, Any] | None = None,
+    pipeline_task_id: str | None = None,
+    idempotency_key: str | None = None,
+    upstream_job_reference: str | None = None,
+    request_fingerprint: str | None = None,
 ) -> dict[str, Any]:
     if operation_id not in {"md.rdf", "md.msd"}:
         raise MDBlocker("UNSUPPORTED_OPERATION", f"operation is not implemented: {operation_id}")
     if not input_artifact_ids or len(set(input_artifact_ids)) != len(input_artifact_ids):
         raise MDBlocker("INVALID_INPUT_ARTIFACTS", "one or more unique input_artifact_ids are required")
     paths = _artifact_paths(project_root, input_artifact_ids)
+    input_roles = dict(input_roles or {})
+    source_metadata = dict(source_metadata or {})
+    supplied_parameters = dict(supplied_parameters or parameters)
+    initial_hashes = {artifact_id: sha256_file(path) for artifact_id, path in paths.items()}
+    if pipeline_task_id is not None and idempotency_key is not None and request_fingerprint is not None:
+        previous = _find_idempotent_analysis_run(
+            project_root, pipeline_task_id, idempotency_key, request_fingerprint
+        )
+        if previous is not None:
+            return _restore_idempotent_result(project_root, previous)
     trajectory_id = _require_string(parameters, "trajectory_artifact_id")
     if trajectory_id not in paths:
         raise MDBlocker("INVALID_INPUT_ARTIFACTS", "trajectory_artifact_id must be included in input_artifact_ids")
@@ -784,7 +801,6 @@ def _run_operation(
         raise MDBlocker("UNITS_REQUIRED", "position_unit='angstrom' must be explicitly supplied")
     if position_unit.lower() not in {"angstrom", "angstroms", "å"}:
         raise MDBlocker("UNSUPPORTED_UNITS", "MDAnalysis XYZ coordinates are Angstrom; explicit position_unit='angstrom' is required")
-    initial_hashes = {artifact_id: sha256_file(path) for artifact_id, path in paths.items()}
     box, cell_heights = _cell(parameters)
 
     time_step = parameters.get("time_step_ps")
@@ -810,6 +826,12 @@ def _run_operation(
         raise MDBlocker("TOPOLOGY_OR_TRAJECTORY_UNREADABLE", f"MDAnalysis could not create a Universe: {exc}") from exc
     n_frames = len(universe.trajectory)
     topology_atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+    expected_atom_count = parameters.get("_expected_topology_atom_count")
+    if expected_atom_count is not None and topology_atom_count != int(expected_atom_count):
+        raise MDBlocker(
+            "TOPOLOGY_ATOM_COUNT_MISMATCH",
+            f"declared topology atom_count={expected_atom_count} but loaded topology has {topology_atom_count} atoms",
+        )
     if topology_atom_count <= 0:
         raise MDBlocker("INVALID_TOPOLOGY", "topology contains no atoms")
     if n_frames != validated_n_frames:
@@ -1031,6 +1053,7 @@ def _run_operation(
             "artifact_id": artifact_id,
             "sha256": sha256_file(paths[artifact_id]),
             "format_id": record.get("format_id"),
+            "role": input_roles.get(artifact_id, "input"),
             "stored_relative_path": record.get("stored_relative_path") or record.get("relative_path"),
         })
 
@@ -1075,6 +1098,9 @@ def _run_operation(
                 "operation_id": operation_id,
                 "operation_version": _OPERATION_VERSION,
                 "source_artifact_ids": list(input_artifact_ids),
+                "pipeline_task_id": pipeline_task_id,
+                "idempotency_key": idempotency_key,
+                "request_fingerprint": request_fingerprint,
             },
             limitations=["Numerical output only; scientific QC and interpretation are not included."],
         )
@@ -1096,6 +1122,9 @@ def _run_operation(
                     "style_api": "my_sci_toolkit.viz.style.apply_style",
                     "export_api": "my_sci_toolkit.io.export.save_publication_figure",
                     "dpi": 600,
+                    "pipeline_task_id": pipeline_task_id,
+                    "idempotency_key": idempotency_key,
+                    "request_fingerprint": request_fingerprint,
                 },
             )
         )
@@ -1103,13 +1132,7 @@ def _run_operation(
     mda_version = _distribution_version("MDAnalysis")
     chem_version = _distribution_version("chem-scitoolkit")
     parameters_record = dict(parameters)
-    parameters_record["operation_version"] = _OPERATION_VERSION
-    parameters_record["software"] = {
-        "Data_analysis": DATA_ANALYSIS_VERSION,
-        "MDAnalysis": mda_version,
-        "chem-scitoolkit": chem_version,
-        "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
-    }
+    parameters_record.pop("_expected_topology_atom_count", None)
     md_provenance = {
         "source_artifacts": source_records,
         "trajectory_artifact_id": trajectory_id,
@@ -1133,6 +1156,12 @@ def _run_operation(
         "cell_mode": "constant",
         "pbc": [True, True, True],
         "parameters": dict(parameters),
+        "source_metadata": dict(source_metadata),
+        "pipeline_task_id": pipeline_task_id,
+        "idempotency_key": idempotency_key,
+        "upstream_job_reference": upstream_job_reference,
+        "request_fingerprint": request_fingerprint,
+        "qc_status": "not_assessed",
         "warnings": warnings,
         "limitations": [
             "Only constant-cell, fully periodic XYZ trajectories are supported by this adapter.",
@@ -1156,16 +1185,41 @@ def _run_operation(
         warnings=warnings,
         assumptions=[],
         status="completed",
+        persist=False,
+    )
+    analysis_run = created["analysis_run"]
+    analysis_run["qc_status"] = "not_assessed"
+    analysis_run["metadata"] = dict(source_metadata)
+    analysis_run["pipeline_task_id"] = pipeline_task_id
+    analysis_run["idempotency_key"] = idempotency_key
+    analysis_run["upstream_job_reference"] = upstream_job_reference
+    record_path = persist_dft_analysis_run(str(project_root), analysis_run)
+    analysis_run = json.loads(Path(record_path).read_text(encoding="utf-8"))
+
+    from .evidence import build_evidence_package
+    evidence_package = build_evidence_package(
+        md_analysis_runs=[record_path],
+        question=f"MD post-processing evidence for {operation_id}",
     )
     return {
         "status": "completed",
         "operation_id": operation_id,
+        "operation_version": _OPERATION_VERSION,
         "result": output_data,
         "output_artifacts": output_artifacts,
         "plot_path": str(plot_path) if plot_path else None,
-        "analysis_run": created["analysis_run"],
-        "analysis_run_record_path": created["record_path"],
+        "analysis_run_id": analysis_run["analysis_run_id"],
+        "analysis_run_record": analysis_run,
+        "analysis_run": analysis_run,
+        "analysis_run_record_path": record_path,
+        "evidence_package_id": evidence_package["evidence_package_id"],
+        "evidence_package": evidence_package,
         "warnings": warnings,
+        "library_versions": {
+            "Data_analysis": DATA_ANALYSIS_VERSION,
+            "MDAnalysis": mda_version,
+            "chem-scitoolkit": chem_version,
+        },
     }
 
 
