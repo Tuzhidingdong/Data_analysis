@@ -155,19 +155,58 @@ def test_content_detection_distinguishes_cp2k_ener_and_multiframe_xyz(tmp_path: 
     assert detect_format(single)["confidence"] != "content_signature"
 
 
-def test_energy_reader_uses_pinned_chem_scitoolkit_api_and_records_units(tmp_path: Path, monkeypatch):
+def test_energy_reader_uses_pinned_chem_scitoolkit_api_and_records_distinct_energy_fields(
+    tmp_path: Path, monkeypatch
+):
     project, artifact_id = _project(tmp_path, "sample.ener", ENER)
+
+    class StructuredEnergyTable:
+        columns = [
+            "step",
+            "time_fs",
+            "kinetic_energy_au",
+            "temperature_k",
+            "potential_energy_au",
+            "conserved_quantity_au",
+            "used_time_s",
+        ]
+
+        values = {
+            "step": [0, 1],
+            "time_fs": [0.0, 1.0],
+            "kinetic_energy_au": [0.001, 0.002],
+            "temperature_k": [300.0, 301.0],
+            "potential_energy_au": [-10.0, -10.1],
+            "conserved_quantity_au": [-9.8, -9.7],
+            "used_time_s": [0.01, 0.02],
+        }
+
+        def __getitem__(self, name):
+            return self.values[name]
+
     monkeypatch.setattr(
         md_readers,
-        "_load_cp2k_energy_parser",
-        lambda: (lambda path: ([0.0, 0.001], [300.0, 301.0], [-10.0, -10.1])),
+        "_installed_chem_scitoolkit_source_sha",
+        lambda: md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA,
+    )
+    monkeypatch.setattr(
+        md_readers,
+        "_load_cp2k_energy_reader",
+        lambda: (lambda path: StructuredEnergyTable()),
     )
     result = md_readers.read_cp2k_energy_artifact(project, artifact_id)
 
     assert result["status"] == "parsed"
     assert result["reader_id"] == "chem-scitoolkit-cp2k-energy"
+    assert result["reader_api"] == "my_sci_toolkit.simulation.cp2k.read_cp2k_energy_file"
     assert result["reader_source_sha"] == md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
-    assert result["units"] == {"time": "ps", "temperature": "K", "total_energy": "hartree"}
+    assert result["potential_energy_hartree"] == [-10.0, -10.1]
+    assert result["conserved_quantity_hartree"] == [-9.8, -9.7]
+    assert result["potential_energy_hartree"] != result["conserved_quantity_hartree"]
+    assert result["units"]["potential_energy_hartree"] == "hartree"
+    assert result["units"]["conserved_quantity_hartree"] == "hartree"
+    assert not any("total_energy" in key.lower() for key in result)
+    assert not any("total_energy" in key.lower() for key in result["units"])
     assert result["n_records"] == 2
 
 
@@ -259,7 +298,7 @@ def test_reader_unavailable_is_a_typed_blocker(tmp_path: Path, monkeypatch):
         project_root=project, operation_id="md.rdf",
         input_artifact_ids=[artifact_id], parameters=params,
     )
-    assert result["status"] == "blocked"
+    assert result["status"] == "tool_unavailable"
     assert result["blocker"]["code"] == "OPTIONAL_TOOL_UNAVAILABLE"
 
 
@@ -314,7 +353,7 @@ def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path
     project, artifact_id = _project(tmp_path)
     monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
-    monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda: (
+    monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda capabilities: (
         lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
     ))
     params = _parameters(artifact_id)
