@@ -123,11 +123,7 @@ def _project(tmp_path: Path) -> tuple[Path, str]:
 def _metadata() -> dict:
     return {
         "pbc": [True, True, True],
-        "cell": [
-            [10.0, 0.0, 0.0],
-            [0.0, 10.0, 0.0],
-            [0.0, 0.0, 10.0],
-        ],
+        "cell": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
         "units": {"length": "angstrom", "time": "ps"},
         "topology": {"atom_count": 2, "atom_order": "source trajectory order"},
     }
@@ -618,6 +614,7 @@ def test_ase_embedded_canonical_cell_vectors_are_accepted(tmp_path: Path, cell_k
 
 
 def test_rotated_orthogonal_metadata_cell_is_blocked(tmp_path: Path):
+    pytest.importorskip("ase")
     project, artifact_id = _project(tmp_path)
     descriptor = _pipeline_descriptor(project, artifact_id)
     metadata = _metadata()
@@ -774,4 +771,30 @@ def test_embedded_extxyz_frame_orientation_change_is_blocked(tmp_path: Path):
     with pytest.raises(md_operations.MDBlocker) as error:
         md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True])
     assert error.value.code == "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED"
+
+def test_canonical_3x3_metadata_is_preserved_in_analysis_run(tmp_path: Path, monkeypatch):
+    pytest.importorskip("ase")
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    metadata = _metadata()
+    metadata["cell"] = [
+        [10.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+
+    result = _run_pipeline(project, artifact_id, metadata=metadata)
+
+    assert result["status"] == "completed"
+    run = result["analysis_run_record"]
+    assert run["metadata"] == metadata
+    assert run["md_provenance"]["source_metadata"]["cell"] == metadata["cell"]
+    assert run["md_provenance"]["cell_input_form"] == (
+        "three_by_three_vectors_angstrom_canonical_frame"
+    )
+    assert run["md_provenance"]["cell_validation_library"]["name"] == (
+        "ASE ase.cell.Cell.standard_form(form='lower')"
+    )
+    assert run["md_provenance"]["cell_validation_library"]["version"] != "not-installed"
+    assert run["software"]["ASE"] == run["md_provenance"]["cell_validation_library"]["version"]
 
