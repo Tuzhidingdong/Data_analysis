@@ -1347,6 +1347,7 @@ def _run_operation(
         )
 
     mda_version = _distribution_version("MDAnalysis")
+    ase_version = _distribution_version("ase")
     chem_version = _distribution_version("chem-scitoolkit")
     parameters_record = dict(parameters)
     parameters_record.pop("_expected_topology_atom_count", None)
@@ -1358,6 +1359,11 @@ def _run_operation(
         "topology_artifact_id": parameters.get("topology_artifact_id"),
         "parser": {"name": "MDAnalysis XYZReader", "version": mda_version},
         "analysis_library": {"name": "MDAnalysis", "version": mda_version},
+        "cell_validation_library": {
+            "name": "ASE ase.cell.Cell.standard_form(form='lower')",
+            "version": ase_version,
+            "coordinate_rotation": "not_applied; noncanonical cell orientations are blocked",
+        },
         "diffusion_fit_library": (
             {
                 "name": "chem-scitoolkit.my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
@@ -1415,6 +1421,7 @@ def _run_operation(
         software={
             "Data_analysis": DATA_ANALYSIS_VERSION,
             "MDAnalysis": mda_version,
+            "ASE": ase_version,
             "chem-scitoolkit": chem_version,
         },
         md_provenance=md_provenance,
@@ -1454,6 +1461,7 @@ def _run_operation(
         "library_versions": {
             "Data_analysis": DATA_ANALYSIS_VERSION,
             "MDAnalysis": mda_version,
+            "ASE": ase_version,
             "chem-scitoolkit": chem_version,
         },
     }
