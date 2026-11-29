@@ -714,3 +714,64 @@ def test_six_parameter_cell_form_is_explicitly_recorded_as_canonical_frame():
     assert dimensions == [10.0, 11.0, 12.0, 80.0, 75.0, 70.0]
     assert input_form == "six_dimensions_canonical_frame"
 
+def test_ase_standard_form_rotation_preserves_cell_and_cartesian_geometry():
+    pytest.importorskip("ase")
+    import numpy as np
+    from ase.cell import Cell
+
+    rotated_cell = Cell([
+        [0.0, 10.0, 0.0],
+        [-10.0, 0.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ])
+    positions_in_original_frame = np.asarray([
+        [0.5, 1.0, 1.0],
+        [9.5, 1.0, 1.0],
+        [3.0, 4.0, 2.0],
+    ])
+    canonical_cell, q = rotated_cell.standard_form(form="lower")
+    positions_in_canonical_frame = positions_in_original_frame @ q.T
+
+    # ASE supplies Q and its documented relation rcell @ Q = cell.
+    # Applying the same orthogonal transform to Cartesian positions preserves
+    # their physical pair distances; production currently blocks this input
+    # rather than applying an unverified coordinate conversion.
+    np.testing.assert_allclose(canonical_cell.array @ q, rotated_cell.array, atol=1e-10)
+    original_pair_distances = np.linalg.norm(
+        positions_in_original_frame[1:] - positions_in_original_frame[:1], axis=1
+    )
+    canonical_pair_distances = np.linalg.norm(
+        positions_in_canonical_frame[1:] - positions_in_canonical_frame[:1], axis=1
+    )
+    np.testing.assert_allclose(canonical_pair_distances, original_pair_distances, atol=1e-10)
+
+
+def test_embedded_extxyz_frame_orientation_change_is_blocked(tmp_path: Path):
+    pytest.importorskip("ase")
+    canonical = [
+        [10.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    rotated = [
+        [0.0, 10.0, 0.0],
+        [-10.0, 0.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    path = tmp_path / "orientation-changes.extxyz"
+    _write_extxyz(
+        path,
+        [
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            [[0.1, 0.0, 0.0], [1.1, 0.0, 0.0]],
+        ],
+        [canonical, rotated],
+    )
+    _, dimensions, _ = md_operations._cell_dimensions_from_metadata(
+        {"vectors_angstrom": canonical}
+    )
+
+    with pytest.raises(md_operations.MDBlocker) as error:
+        md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True])
+    assert error.value.code == "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED"
+
