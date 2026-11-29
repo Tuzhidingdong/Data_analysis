@@ -347,6 +347,36 @@ def _load_md_analysis_evidence(path: Path) -> dict[str, Any]:
     source_metadata = report.get("metadata", provenance.get("source_metadata", {}))
     if not isinstance(source_metadata, dict):
         raise ValueError("MD Analysis Run source_metadata must be an object")
+    selection = provenance.get("selections_and_atom_mapping")
+    if isinstance(selection, dict):
+        selection = {
+            key: value for key, value in selection.items()
+            if "indices_zero_based" not in key and "atom_indices" not in key
+        }
+    source_artifacts = provenance.get("source_artifacts", [])
+    compact_sources = [
+        {
+            key: item.get(key)
+            for key in ("artifact_id", "sha256", "format_id", "role")
+            if key in item
+        }
+        for item in source_artifacts if isinstance(item, dict)
+    ]
+    compact_provenance = {
+        key: provenance.get(key)
+        for key in (
+            "trajectory_artifact_id", "topology_mode", "topology_artifact_id",
+            "parser", "analysis_library", "diffusion_fit_library", "operation_id",
+            "operation_version", "units", "time_step_ps", "source_frame_time_step_ps",
+            "frame_stride", "cell_dimensions_angstrom", "cell_mode", "pbc",
+            "warnings", "limitations", "pipeline_task_id", "idempotency_key",
+            "upstream_job_reference", "request_fingerprint", "qc_status",
+        )
+        if key in provenance
+    }
+    compact_provenance["source_artifacts"] = compact_sources
+    if selection is not None:
+        compact_provenance["selections_and_atom_mapping"] = selection
     return {
         "analysis_run_id": report["analysis_run_id"],
         "operation_id": report["operation_id"],
@@ -359,7 +389,7 @@ def _load_md_analysis_evidence(path: Path) -> dict[str, Any]:
         "parameters": dict(report["parameters"]),
         "source_metadata": dict(source_metadata),
         "software": dict(report["software"]),
-        "md_provenance": dict(provenance),
+        "md_provenance": compact_provenance,
         "pipeline_task_id": report.get("pipeline_task_id", provenance.get("pipeline_task_id")),
         "idempotency_key": report.get("idempotency_key", provenance.get("idempotency_key")),
         "upstream_job_reference": report.get("upstream_job_reference", provenance.get("upstream_job_reference")),
@@ -371,7 +401,7 @@ def _load_md_analysis_evidence(path: Path) -> dict[str, Any]:
         "pbc": provenance.get("pbc"),
         "topology_mode": provenance.get("topology_mode"),
         "topology_artifact_id": provenance.get("topology_artifact_id"),
-        "selections_and_atom_mapping": provenance.get("selections_and_atom_mapping"),
+        "selections_and_atom_mapping": selection,
         "qc_status": "not_assessed",
         "warnings": list(report.get("warnings", [])),
         "limitations": list(provenance.get("limitations", [])),
