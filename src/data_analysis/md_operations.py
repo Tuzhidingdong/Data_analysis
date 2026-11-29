@@ -1224,29 +1224,118 @@ def _run_operation(
 
 
 def run_md_operation(
+    operation_id: str,
     *,
     project_root: str | Path,
-    operation_id: str,
-    input_artifact_ids: Sequence[str],
-    parameters: Mapping[str, Any],
+    input_artifacts: Sequence[Mapping[str, Any]] | None = None,
+    input_artifact_ids: Sequence[str] | None = None,
+    parameters: Mapping[str, Any] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+    pipeline_task_id: str | None = None,
+    idempotency_key: str | None = None,
+    upstream_job_reference: str | None = None,
 ) -> dict[str, Any]:
-    """Run md.rdf or md.msd through verified Artifacts and the existing custody ledger.
+    """Run a registered MD operation using either the legacy or Pipeline public contract.
 
-    Scientific algorithms are delegated to MDAnalysis and the diffusion fit to the
-    pinned chem-scitoolkit API. Missing metadata or optional dependencies produce
-    a typed blocker instead of inferred/fabricated results.
+    Legacy compatibility:
+        run_md_operation(operation_id=..., project_root=..., input_artifact_ids=[...],
+                         parameters={...})
+
+    Pipeline contract:
+        run_md_operation(operation_id, project_root=..., input_artifacts=[...],
+                         parameters={...}, metadata={...}, pipeline_task_id=...,
+                         idempotency_key=..., upstream_job_reference=...)
+
+    Input paths are re-resolved by registered Artifact ID. Caller-supplied paths,
+    hashes, formats and roles are verified before any operation is dispatched.
     """
     try:
+        if not isinstance(operation_id, str) or not operation_id.strip():
+            raise MDBlocker("INVALID_OPERATION", "operation_id must be a non-empty registered operation ID")
         root = Path(project_root).expanduser().resolve(strict=True)
         if not root.is_dir():
             raise MDBlocker("INVALID_PROJECT_ROOT", "project_root must be an existing directory")
         if not isinstance(parameters, Mapping):
             raise MDBlocker("INVALID_PARAMETERS", "parameters must be a mapping")
+        if metadata is None:
+            metadata = {}
+        if not isinstance(metadata, Mapping):
+            raise MDBlocker("INVALID_METADATA", "metadata must be a mapping")
+        if (input_artifacts is None) == (input_artifact_ids is None):
+            raise MDBlocker(
+                "INVALID_INPUT_ARTIFACTS",
+                "supply exactly one of input_artifacts (Pipeline API) or input_artifact_ids (legacy API)",
+            )
+
+        if input_artifacts is not None:
+            descriptors = _registered_input_descriptors(root, input_artifacts, require_path=True)
+        else:
+            if not isinstance(input_artifact_ids, Sequence) or isinstance(input_artifact_ids, (str, bytes)):
+                raise MDBlocker("INVALID_INPUT_ARTIFACTS", "input_artifact_ids must be a non-empty sequence")
+            legacy_descriptors = []
+            for artifact_id in input_artifact_ids:
+                try:
+                    path = resolve_artifact_path(root, artifact_id)
+                    record = json.loads((root / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8"))
+                except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+                    raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"cannot resolve registered Artifact {artifact_id}: {exc}") from exc
+                legacy_descriptors.append({
+                    "artifact_id": artifact_id,
+                    "sha256": record.get("sha256"),
+                    "format_id": record.get("format_id"),
+                    "role": "input",
+                    "path": str(path),
+                })
+            descriptors = _registered_input_descriptors(root, legacy_descriptors, require_path=False)
+
+        ids = [item["artifact_id"] for item in descriptors]
+        roles = {item["artifact_id"]: item["role"] for item in descriptors}
+        supplied_parameters = dict(parameters)
+        source_metadata = dict(metadata)
+        effective_parameters = _merge_source_metadata(
+            operation_id, supplied_parameters, source_metadata, descriptors
+        )
+
+        has_pipeline_identity = pipeline_task_id is not None or idempotency_key is not None
+        if has_pipeline_identity:
+            if (
+                not isinstance(pipeline_task_id, str) or not pipeline_task_id.strip()
+                or not isinstance(idempotency_key, str) or not idempotency_key.strip()
+            ):
+                raise MDBlocker(
+                    "IDEMPOTENCY_IDENTITY_REQUIRED",
+                    "pipeline_task_id and idempotency_key must either both be non-empty strings or both be omitted",
+                )
+        elif pipeline_task_id is not None or idempotency_key is not None:
+            raise MDBlocker("IDEMPOTENCY_IDENTITY_REQUIRED", "incomplete Pipeline idempotency identity")
+        if upstream_job_reference is not None and not isinstance(upstream_job_reference, str):
+            raise MDBlocker("INVALID_UPSTREAM_JOB_REFERENCE", "upstream_job_reference must be a string or None")
+
+        fingerprint = None
+        if has_pipeline_identity:
+            fingerprint = _request_fingerprint(
+                operation_id,
+                descriptors,
+                supplied_parameters,
+                effective_parameters,
+                source_metadata,
+                pipeline_task_id,
+                idempotency_key,
+                upstream_job_reference,
+            )
+
         return _run_operation(
             project_root=root,
             operation_id=operation_id,
-            input_artifact_ids=input_artifact_ids,
-            parameters=parameters,
+            input_artifact_ids=ids,
+            parameters=effective_parameters,
+            input_roles=roles,
+            supplied_parameters=supplied_parameters,
+            source_metadata=source_metadata,
+            pipeline_task_id=pipeline_task_id,
+            idempotency_key=idempotency_key,
+            upstream_job_reference=upstream_job_reference,
+            request_fingerprint=fingerprint,
         )
     except MDBlocker as exc:
         return {
@@ -1254,11 +1343,19 @@ def run_md_operation(
             "operation_id": operation_id,
             "blocker": {"code": exc.code, "message": exc.message},
             "output_artifacts": [],
+            "analysis_run_id": None,
+            "evidence_package": None,
+            "evidence_package_id": None,
+            "qc_status": "not_assessed",
         }
-    except (FileNotFoundError, ValueError, TypeError, KeyError) as exc:
+    except (FileNotFoundError, ValueError, TypeError, KeyError, OSError, json.JSONDecodeError) as exc:
         return {
             "status": "blocked",
             "operation_id": operation_id,
             "blocker": {"code": "INVALID_INPUT_OR_ARTIFACT", "message": str(exc)},
             "output_artifacts": [],
+            "analysis_run_id": None,
+            "evidence_package": None,
+            "evidence_package_id": None,
+            "qc_status": "not_assessed",
         }
