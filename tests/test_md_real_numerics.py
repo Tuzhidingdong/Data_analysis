@@ -201,6 +201,14 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
     )
     assert reference["frames"][0]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
     assert reference["frames"][1]["excluded_pairs"] == [[0, 0], [1, 1], [2, 2]]
+    expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
+    for frame in reference["frames"]:
+        assert [
+            (pair["a_index"], pair["b_index"]) for pair in frame["kept_pairs"]
+        ] == expected_kept_pairs
+    # The (0,1) pair straddles the 2 Å bin edge solely because of XYZReader precision.
+    assert reference["frames"][0]["kept_pairs"][0]["bin_index"] == 2
+    assert reference["frames"][1]["kept_pairs"][0]["bin_index"] == 1
     assert [frame["bin_counts"] for frame in reference["frames"]] == [
         [0, 0, 2, 2, 0, 2],
         [0, 2, 0, 2, 0, 2],
