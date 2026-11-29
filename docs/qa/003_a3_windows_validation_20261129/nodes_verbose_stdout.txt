@@ -1,0 +1,76 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.4, pytest-9.2.0, pluggy-1.7.0 -- <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <WORKSPACE>\outputs\md003_a3_20261129\worktree_A3
+configfile: pyproject.toml
+collecting ... collected 9 items
+
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_independent_minimum_image_reference PASSED [ 11%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs PASSED [ 22%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_ase FAILED [ 33%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_rejects_partially_overlapping_selections PASSED [ 44%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[1-20.0] PASSED [ 55%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[2-10.0] PASSED [ 66%]
+tests/test_md_real_numerics.py::test_real_pinned_cst_diffusion_fitter_uses_fit_window_dimension_and_units[3-6.666666666666667] PASSED [ 77%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units PASSED [ 88%]
+tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_matches_ase_reference_for_canonical_triclinic_cell PASSED [100%]
+
+================================== FAILURES ===================================
+_ test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_ase _
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-25/test_real_mdanalysis_interrdf_2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000256310D3B60>
+
+    def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_ase(
+        tmp_path: Path, monkeypatch
+    ):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        # These are the original A2 coordinates. Keep this deliberately near-edge
+        # fixture separate from the primary numerical-conformance fixture.
+        frames = [
+            [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+            [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    
+        result = _rdf_run(project, artifact_id, "all", "all")
+        parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
+        _, expected_rdf, reference = _reference_rdf(
+            parsed_frames, [0, 1, 2], [0, 1, 2],
+            nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+            include_details=True,
+        )
+        trace = _capture_interrdf_distance_trace(project, artifact_id, monkeypatch)
+        print("A3_NEAR_EDGE_TRACE=" + json.dumps(trace, sort_keys=True))
+        print("A3_NEAR_EDGE_ASE_REFERENCE=" + json.dumps(reference, sort_keys=True))
+    
+        expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
+        expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
+        for frame in trace["frames"]:
+            actual_pairs = [
+                (item["a_index"], item["b_index"])
+                for item in frame["capped_distance_pairs"]
+            ]
+>           assert [pair for pair in actual_pairs if pair[0] == pair[1]] == (
+                expected_excluded_pairs
+            )
+E           AssertionError: assert [(0, 0), (1, 1), (2, 2)] == [[0, 0], [1, 1], [2, 2]]
+E             
+E             At index 0 diff: (0, 0) != [0, 0]
+E             
+E             Full diff: (-: missing in left side, +: extra in left side)
+E               [
+E             -     [
+E             ?     ^...
+E             
+E             ...Full output truncated, use '-vv' to show
+
+tests\test_md_real_numerics.py:413: AssertionError
+---------------------------- Captured stdout call -----------------------------
+A3_NEAR_EDGE_TRACE={"aggregate_capped_histogram_counts": [0, 2, 2, 4, 0, 4], "distance_backend": "serial", "edges_angstrom": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "frames": [{"box": [12.0, 12.0, 12.0, 90.0, 90.0, 90.0], "capped_distance_pairs": [{"a_index": 0, "b_index": 0, "distance_angstrom": 0.0}, {"a_index": 0, "b_index": 1, "distance_angstrom": 2.0000000596046448}, {"a_index": 0, "b_index": 2, "distance_angstrom": 5.000000149011612}, {"a_index": 1, "b_index": 0, "distance_angstrom": 2.0000000596046448}, {"a_index": 1, "b_index": 1, "distance_angstrom": 0.0}, {"a_index": 1, "b_index": 2, "distance_angstrom": 3.000000089406967}, {"a_index": 2, "b_index": 0, "distance_angstrom": 5.000000149011612}, {"a_index": 2, "b_index": 1, "distance_angstrom": 3.000000089406967}, {"a_index": 2, "b_index": 2, "distance_angstrom": 0.0}], "cartesian_capped_distance_pairs": [{"a_index": 0, "b_index": 0, "distance_angstrom": 0.0}, {"a_index": 0, "b_index": 1, "distance_angstrom": 2.0}, {"a_index": 0, "b_index": 2, "distance_angstrom": 5.0}, {"a_index": 1, "b_index": 0, "distance_angstrom": 2.0}, {"a_index": 1, "b_index": 1, "distance_angstrom": 0.0}, {"a_index": 1, "b_index": 2, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 0, "distance_angstrom": 5.0}, {"a_index": 2, "b_index": 1, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 2, "distance_angstrom": 0.0}], "diagonal_pairs_excluded": [[0, 0], [1, 1], [2, 2]], "frame_index": 0, "histogram_counts_after_diagonal_exclusion": [0, 0, 2, 2, 0, 2], "positions": [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]], "positions_dtype": "float32", "positions_repr": [["1.0", "1.0", "1.0"], ["3.0", "1.0", "1.0"], ["6.0", "1.0", "1.0"]], "raw_histogram_counts_before_exclusion": [3, 0, 2, 2, 0, 2]}, {"box": [12.0, 12.0, 12.0, 90.0, 90.0, 90.0], "capped_distance_pairs": [{"a_index": 0, "b_index": 0, "distance_angstrom": 0.0}, {"a_index": 0, "b_index": 1, "distance_angstrom": 1.9999999403953517}, {"a_index": 0, "b_index": 2, "distance_angstrom": 5.000000149011612}, {"a_index": 1, "b_index": 0, "distance_angstrom": 1.9999999403953517}, {"a_index": 1, "b_index": 1, "distance_angstrom": 0.0}, {"a_index": 1, "b_index": 2, "distance_angstrom": 3.000000089406967}, {"a_index": 2, "b_index": 0, "distance_angstrom": 5.000000149011612}, {"a_index": 2, "b_index": 1, "distance_angstrom": 3.000000089406967}, {"a_index": 2, "b_index": 2, "distance_angstrom": 0.0}], "cartesian_capped_distance_pairs": [{"a_index": 0, "b_index": 0, "distance_angstrom": 0.0}, {"a_index": 0, "b_index": 1, "distance_angstrom": 1.9999998807907104}, {"a_index": 0, "b_index": 2, "distance_angstrom": 5.0}, {"a_index": 1, "b_index": 0, "distance_angstrom": 1.9999998807907104}, {"a_index": 1, "b_index": 1, "distance_angstrom": 0.0}, {"a_index": 1, "b_index": 2, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 0, "distance_angstrom": 5.0}, {"a_index": 2, "b_index": 1, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 2, "distance_angstrom": 0.0}], "diagonal_pairs_excluded": [[0, 0], [1, 1], [2, 2]], "frame_index": 1, "histogram_counts_after_diagonal_exclusion": [0, 2, 0, 2, 0, 2], "positions": [[1.100000023841858, 1.0, 1.0], [3.0999999046325684, 1.0, 1.0], [6.099999904632568, 1.0, 1.0]], "positions_dtype": "float32", "positions_repr": [["1.100000023841858", "1.0", "1.0"], ["3.0999999046325684", "1.0", "1.0"], ["6.099999904632568", "1.0", "1.0"]], "raw_histogram_counts_before_exclusion": [3, 2, 0, 2, 0, 2]}], "interrdf_raw_counts": [0, 2, 2, 4, 0, 4], "interrdf_rdf": [0.0, 9.822133630814113, 3.618680811352568, 3.716482995443178, 0.0, 1.5110974816637097], "interrdf_volume_cumulative_angstrom3": 3456.0, "mdanalysis_version": "2.11.0", "numpy_version": "2.5.5"}
+A3_NEAR_EDGE_ASE_REFERENCE={"aggregate_bin_counts": [0, 2, 2, 4, 2, 2], "frames": [{"bin_counts": [0, 0, 2, 2, 0, 2], "excluded_pairs": [[0, 0], [1, 1], [2, 2]], "frame_index": 0, "kept_pairs": [{"a_index": 0, "b_index": 1, "bin_index": 2, "distance_angstrom": 2.0}, {"a_index": 0, "b_index": 2, "bin_index": 5, "distance_angstrom": 5.0}, {"a_index": 1, "b_index": 0, "bin_index": 2, "distance_angstrom": 2.0}, {"a_index": 1, "b_index": 2, "bin_index": 3, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 0, "bin_index": 5, "distance_angstrom": 5.0}, {"a_index": 2, "b_index": 1, "bin_index": 3, "distance_angstrom": 3.0}]}, {"bin_counts": [0, 2, 0, 2, 2, 0], "excluded_pairs": [[0, 0], [1, 1], [2, 2]], "frame_index": 1, "kept_pairs": [{"a_index": 0, "b_index": 1, "bin_index": 1, "distance_angstrom": 1.9999998807907104}, {"a_index": 0, "b_index": 2, "bin_index": 4, "distance_angstrom": 4.9999998807907104}, {"a_index": 1, "b_index": 0, "bin_index": 1, "distance_angstrom": 1.9999998807907104}, {"a_index": 1, "b_index": 2, "bin_index": 3, "distance_angstrom": 3.0}, {"a_index": 2, "b_index": 0, "bin_index": 4, "distance_angstrom": 4.9999998807907104}, {"a_index": 2, "b_index": 1, "bin_index": 3, "distance_angstrom": 3.0}]}], "normalization_denominator_per_bin": [0.029088820866572156, 0.20362174606600508, 0.552687596464871, 1.0762863720631697, 1.7744180728609016, 2.6470826988580662], "normalization_pair_count_per_frame": 6, "shell_volumes_angstrom3": [4.1887902047863905, 29.321531433504735, 79.58701389094142, 154.98523757709646, 255.51620249196984, 381.17990863556156]}
+========================= 1 failed, 8 passed in 1.86s =========================
+

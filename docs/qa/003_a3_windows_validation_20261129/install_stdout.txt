@@ -1,0 +1,22 @@
+Obtaining file:///F:/cp2k%20practical/outputs/md003_a3_20261129/worktree_A3
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: scientific-data-analysis
+  Building editable for scientific-data-analysis (pyproject.toml): started
+  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'
+  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.1.0-0.editable-py3-none-any.whl size=5990 sha256=c5f641efae672b4b103e425f58628afbaea493e1c19ba52bbc4231bac8714b45
+  Stored in directory: <SHORT_TEMP>\pip-ephem-wheel-cache-03af17fz\wheels\40\ef\2d\65843017c9a1da2d2ff66d7018777bdaba0cb9dfc9507a331f
+Successfully built scientific-data-analysis
+Installing collected packages: scientific-data-analysis
+  Attempting uninstall: scientific-data-analysis
+    Found existing installation: scientific-data-analysis 0.1.0
+    Uninstalling scientific-data-analysis-0.1.0:
+      Successfully uninstalled scientific-data-analysis-0.1.0
+Successfully installed scientific-data-analysis-0.1.0
+
