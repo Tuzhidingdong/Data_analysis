@@ -742,6 +742,184 @@
         },
         "additionalProperties": true
       }
+    },
+    "md_analysis_run_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of compact molecular-dynamics Analysis Run provenance records included."
+    },
+    "md_analysis_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "operation_version",
+          "status",
+          "input_artifact_ids",
+          "input_hashes",
+          "output_artifact_ids",
+          "output_hashes",
+          "parameters",
+          "software",
+          "source_metadata",
+          "qc_status",
+          "summary_sha256"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "operation_version": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "input_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "output_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "source_metadata": {
+            "type": "object"
+          },
+          "software": {
+            "type": "object"
+          },
+          "md_provenance": {
+            "type": "object"
+          },
+          "pipeline_task_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upstream_job_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "units": {
+            "type": "object"
+          },
+          "time_step_ps": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "frame_stride": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cell_dimensions_angstrom": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "cell_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pbc": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "boolean"
+            }
+          },
+          "topology_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topology_artifact_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selections_and_atom_mapping": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "qc_status": {
+            "const": "not_assessed"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}"
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,
@@ -793,6 +971,13 @@
         {
           "properties": {
             "cross_modal_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "md_analysis_run_count": {
               "minimum": 1
             }
           }

@@ -127,6 +127,38 @@
     "md_provenance": {
       "type": "object",
       "description": "Molecular-dynamics input custody, reader/analysis versions, units, time basis, atom mapping, cell/PBC, parameters, warnings and limitations."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Exact source metadata supplied separately from operation parameters."
+    },
+    "qc_status": {
+      "enum": [
+        "not_assessed",
+        "passed",
+        "passed_with_warnings",
+        "failed",
+        "blocked"
+      ]
+    },
+    "pipeline_task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "upstream_job_reference": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Opaque reference to an existing upstream job."
     }
   },
   "additionalProperties": true
