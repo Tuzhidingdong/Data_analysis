@@ -10,7 +10,7 @@ No real CP2K/HPC job is run by this code or by its synthetic tests. Synthetic fi
 
 ## Pinned sources
 
-- Data_analysis implementation commit: 9aad3ff90665b6c1d1a1c8e7bf46921f6ab3668b. This commit contains the implementation and synthetic test suite; subsequent commits add the acceptance runbook and preserve format-registry ordering.
+- Data_analysis implementation commit: 7e6fbda697764a04c147f1369634d958320c1bd5. This commit includes the finalized MD adapters, registry wiring, provenance integration and synthetic tests. Use this exact SHA when running the acceptance suite.
 - chem-scitoolkit source: 87a061b309bbb9fdf4461d2d1d2873dbfd8681fb.
 - MDAnalysis optional dependency: MDAnalysis>=2.9,<3, distributed under LGPLv3+. Version 2.11.0 (released 21 October 2026) supports Python 3.11–3.14 and Windows; the 2.9 series is available for Python 3.10. The resolver chooses a release compatible with the active Python.
 - ASE optional dependency: ase>=3.22, distributed under the GNU LGPL. ASE 3.30.0 was released 27 November 2026; the project requires Python 3.10 or newer.
