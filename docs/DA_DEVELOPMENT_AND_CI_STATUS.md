@@ -159,3 +159,48 @@ missing file, outside-project path or unregistered source cannot be promoted to 
 Artifact. The resolver revalidates SHA-256 on every resolution. Focused tests are
 in tests/test_dft_artifact_api.py; execution remains subject to the repository
 Runner evidence noted above.
+
+## Agent B continuation — verified DFT Analysis Run outputs
+
+**Continuation commits on the existing PR #11 branch**
+- `4aff2e8c0900576353676321b6f9865161011b63`: route project Artifact lookup through the public `resolve_artifact_path` API and verify every supplied output Artifact against the registered record and resolved bytes before constructing an Analysis Run.
+- `b52a370ea996e38352a62ad9240f17081c433c4e`: add synthetic regression coverage for unregistered output IDs, forged output hashes, modified registered bytes, and a partial/truncated output provenance record.
+- `27857b7ac8af292b648d3c819c915670276aa4f7`: update the project-provenance storage fixture to register a real derived output Artifact instead of passing an unregistered placeholder ID.
+- `d4175848e0d445b3405c31d3e359601939059bf7`: calculate verified output digests in bounded memory.
+
+The project-backed DFT Analysis Run path now validates both inputs and outputs against the same existing Artifact registry. The output descriptor's Artifact ID must resolve, its registered SHA-256 must match the caller-supplied SHA-256, and its bytes are rechecked by the public resolver. The output role supplied by the caller is retained; format and source locator are taken from the registered record. No second registry or database was added.
+
+The new synthetic test exercises a partial result with an explicit blocked QC status, parser warnings and a truncation limitation. It verifies persisted input/output IDs and hashes, rejection of unregistered and forged output descriptors, and rejection after the registered output bytes are modified.
+
+## CI recheck after Agent B changes
+
+- Final continuation head: `d4175848e0d445b3405c31d3e359601939059bf7`
+- Push/PR workflow run: https://github.com/Tuzhidingdong/Data_analysis/actions/runs/46216916168
+- Job ID: `141202990746`
+- Conclusion: `failure`
+- Job Steps API: empty array.
+- Job Logs API: HTTP 404 `BlobNotFound`.
+
+The new run reproduces the same observability failure as the earlier runs. GitHub exposes no completed step record and no downloadable job log. Consequently there is still no evidence that dependency installation, pytest or compileall started. **The CI failure root cause remains unresolved**; it is not attributed to the DFT implementation, dependency installation or Actions infrastructure without step/log evidence. No test pass is claimed from this run.
+
+The configured hosted test commands remain:
+`python -m pip install -e ".[dev,eis]"`,
+`python -m pytest`, and
+`python -m compileall -q src`.
+The `dft` extra remains optional and is not installed by this workflow; therefore this CI workflow does not validate live compatibility with the optional CP2K parser packages.
+
+## Pipeline API contract review — runtime execution still pending
+
+The Pipeline PR #10 adapter was inspected against the pinned Data_analysis source contract:
+- `register_inputs(project_root, input_path, source_class=..., received_from=...)` returns a manifest containing `registered_count`, `artifact_ids` and `failures`.
+- `register_derived_artifact(project_root, file_path, *, source_artifact_ids, format_id, source_class, parser_id, parser_version, provenance, parse_status, parse_assurance, limitations, ...)` returns a descriptor containing `artifact_id`, `sha256`, `format_id`, `source_locator` and the stored Artifact record.
+- `resolve_artifact_path(project_root, artifact_id)` returns a `Path` after registry identity, path safety and SHA-256 verification.
+
+These parameter names and return fields match the Pipeline adapter's call sites and the existing Pipeline integration test assertions. However, Pipeline PR #10's own hosted report records its pinned real Data_analysis Artifact-chain integration test as **1 skipped**. This source-level contract review is not an executed integration test. The required Windows command and exact pinned checkout are documented in Pipeline's `docs/qa/LITERATURE_ACQUISITION_WINDOWS_ACCEPTANCE_RUNBOOK.md`; no local Windows runner was available in this execution, so the actual Pipeline → Data_analysis API call-through remains **NOT RUN / NOT ACCEPTED**.
+
+## Current DA disposition
+
+- DA-1: content-aware DFT signatures and format registry coverage are implemented with synthetic detection tests. CP2K output, CP2K PDOS, cube and force-table detection do not infer unsupported physical meaning from suffixes alone.
+- DA-2: operation dispatch is implemented; `cp2k-input-tools` and `cp2k-output-tools` remain explicitly `candidate`. Mocked adapter tests are not claimed as compatibility verification against real CP2K output variants.
+- DA-3: provenance and Evidence Package linkage reuse the existing Artifact and Analysis Run records. Both input and output Artifact references are now checked against registered bytes before project-backed Analysis Run creation.
+- No production CP2K calculation, Slurm submission or HPC connection was performed. BeiLong_HPC and UCAS_hpc were not changed.
