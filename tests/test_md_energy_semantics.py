@@ -104,11 +104,26 @@ def test_structured_energy_reader_maps_all_seven_fields_and_units(tmp_path: Path
 
 def test_reader_rejects_unexpected_or_incomplete_structured_schema(tmp_path: Path, monkeypatch):
     project, artifact_id, _ = _project(tmp_path)
-    malformed = dict(VALUES)
-    malformed.pop("potential_energy_au")
-    _install_reader_fakes(monkeypatch, malformed)
+    malformed_variants = []
+    missing_column = dict(VALUES)
+    missing_column.pop("potential_energy_au")
+    malformed_variants.append(missing_column)
+    extra_column = dict(VALUES)
+    extra_column["unregistered_extra"] = [1.0, 2.0, 3.0]
+    malformed_variants.append(extra_column)
 
-    with pytest.raises(ValueError, match="unexpected schema"):
+    for malformed in malformed_variants:
+        _install_reader_fakes(monkeypatch, malformed)
+        with pytest.raises(ValueError, match="unexpected schema"):
+            md_readers.read_cp2k_energy_artifact(project, artifact_id)
+
+
+def test_reader_rejects_empty_seven_column_table(tmp_path: Path, monkeypatch):
+    project, artifact_id, _ = _project(tmp_path)
+    empty = {name: [] for name in COLUMNS}
+    _install_reader_fakes(monkeypatch, empty)
+
+    with pytest.raises(ValueError, match="empty or have different lengths"):
         md_readers.read_cp2k_energy_artifact(project, artifact_id)
 
 
