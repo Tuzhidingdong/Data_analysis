@@ -5,13 +5,14 @@ import importlib.metadata
 import importlib.util
 import json
 import math
+from urllib.parse import urlparse
 from pathlib import Path
 from typing import Any, Iterator
 
 from .artifact_store import resolve_artifact_path
 from .inventory import detect_format, sha256_file
 
-CHEM_SCI_TOOLKIT_SOURCE_SHA = "87a061b309bbb9fdf4461d2d1d2873dbfd8681fb"
+CHEM_SCI_TOOLKIT_SOURCE_SHA = "9fdc9d8010b854fd0a79daf912738150d4044f05"
 MAX_ENER_FILE_BYTES = 16 * 1024 * 1024
 
 
@@ -36,7 +37,7 @@ def list_md_readers() -> list[dict[str, Any]]:
         if isinstance(entry, dict)
     }
     modules = {
-        "chem-scitoolkit-cp2k-energy": "my_sci_toolkit.simulation.cp2k.parser",
+        "chem-scitoolkit-cp2k-energy": "my_sci_toolkit.simulation.cp2k",
         "ase-xyz": "ase.io",
         "MDAnalysis-xyz": "MDAnalysis",
     }
@@ -68,18 +69,77 @@ def list_md_readers() -> list[dict[str, Any]]:
                 else f"optional module {module} is not installed"
             ),
         })
+        if reader_id == "chem-scitoolkit-cp2k-energy" and available:
+            try:
+                item["installed_source_sha"] = _installed_chem_scitoolkit_source_sha()
+                item["source_verified"] = True
+            except MDReaderUnavailable as exc:
+                item["available"] = False
+                item["registered_status"] = "unavailable"
+                item["source_verified"] = False
+                item["availability_reason"] = str(exc)
         selected.append(item)
     return selected
 
 
-def _load_cp2k_energy_parser():
+def _installed_chem_scitoolkit_source_sha() -> str:
+    """Return the installed CST VCS commit, failing closed when it cannot be proven."""
     try:
-        from my_sci_toolkit.simulation.cp2k.parser import read_cp2k_energy_trajectory
+        distribution = importlib.metadata.distribution("chem-scitoolkit")
+    except importlib.metadata.PackageNotFoundError as exc:
+        raise MDReaderUnavailable("chem-scitoolkit is not installed") from exc
+
+    direct_url_text = distribution.read_text("direct_url.json")
+    if not direct_url_text:
+        raise MDReaderUnavailable(
+            "chem-scitoolkit source revision is unverifiable: direct_url.json is missing"
+        )
+    try:
+        direct_url = json.loads(direct_url_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise MDReaderUnavailable(
+            "chem-scitoolkit source revision is unverifiable: direct_url.json is invalid"
+        ) from exc
+
+    parsed_url = urlparse(str(direct_url.get("url") or ""))
+    repository_path = parsed_url.path.rstrip("/")
+    if repository_path.endswith(".git"):
+        repository_path = repository_path[:-4]
+    if (
+        parsed_url.scheme not in {"https", "http"}
+        or parsed_url.netloc.lower() != "github.com"
+        or repository_path.lower() != "/tuzhidingdong/chem-scitoolkit"
+    ):
+        raise MDReaderUnavailable(
+            "chem-scitoolkit source revision is unverifiable: installed source is not "
+            "https://github.com/Tuzhidingdong/chem-scitoolkit"
+        )
+
+    vcs_info = direct_url.get("vcs_info")
+    installed_sha = str(vcs_info.get("commit_id") or "").lower() if isinstance(vcs_info, dict) else ""
+    if installed_sha != CHEM_SCI_TOOLKIT_SOURCE_SHA:
+        found = installed_sha or "unknown"
+        raise MDReaderUnavailable(
+            "chem-scitoolkit source revision mismatch: "
+            f"expected {CHEM_SCI_TOOLKIT_SOURCE_SHA}, installed {found}"
+        )
+    return installed_sha
+
+
+def _load_cp2k_energy_reader():
+    """Load CST's structured seven-column CP2K .ener reader."""
+    try:
+        from my_sci_toolkit.simulation.cp2k import read_cp2k_energy_file
     except (ImportError, ModuleNotFoundError) as exc:
         raise MDReaderUnavailable(
-            "chem-scitoolkit is unavailable; install the Data_analysis md extra to read CP2K .ener files"
+            "chem-scitoolkit read_cp2k_energy_file is unavailable; install the Data_analysis md extra"
         ) from exc
-    return read_cp2k_energy_trajectory
+    return read_cp2k_energy_file
+
+
+def _load_cp2k_energy_parser():
+    """Deprecated private alias retained only to avoid breaking old test monkeypatches."""
+    return _load_cp2k_energy_reader()
 
 
 def read_cp2k_energy_artifact(
@@ -88,10 +148,11 @@ def read_cp2k_energy_artifact(
     *,
     max_file_bytes: int = MAX_ENER_FILE_BYTES,
 ) -> dict[str, Any]:
-    """Read a registered CP2K .ener artifact via chem-scitoolkit's maintained parser.
+    """Read all seven named CP2K MD .ener fields through the pinned CST API.
 
-    A hard input-size limit bounds the pandas-backed upstream parser's peak memory.
-    The much larger CP2K .out file is deliberately not accepted by this reader.
+    The upstream pandas-backed parser is bounded by max_file_bytes. The
+    installed CST Git commit is verified from PEP 610 direct_url.json before
+    importing its structured reader; a declared pin alone is not provenance.
     """
     path = resolve_artifact_path(project_root, artifact_id)
     digest_before = sha256_file(path)
@@ -103,36 +164,92 @@ def read_cp2k_energy_artifact(
         )
     detection = detect_format(path)
     if detection.get("format_id") != "cp2k_energy_trajectory":
-        raise ValueError(f"UNSUPPORTED_FORMAT: expected CP2K .ener content, detected {detection.get('format_id')}")
-    parser = _load_cp2k_energy_parser()
-    time_ps, temperature_k, total_energy_hartree = parser(path)
-    time_values = [float(value) for value in time_ps]
-    temp_values = [float(value) for value in temperature_k]
-    energy_values = [float(value) for value in total_energy_hartree]
-    if not time_values or not (len(time_values) == len(temp_values) == len(energy_values)):
+        raise ValueError(
+            f"UNSUPPORTED_FORMAT: expected CP2K .ener content, detected {detection.get('format_id')}"
+        )
+
+    installed_source_sha = _installed_chem_scitoolkit_source_sha()
+    reader = _load_cp2k_energy_reader()
+    table = reader(path)
+    expected_columns = [
+        "step",
+        "time_fs",
+        "kinetic_energy_au",
+        "temperature_k",
+        "potential_energy_au",
+        "conserved_quantity_au",
+        "used_time_s",
+    ]
+    columns = list(getattr(table, "columns", []))
+    if columns != expected_columns:
+        raise ValueError(
+            "CORRUPT_INPUT: read_cp2k_energy_file returned an unexpected schema; "
+            f"expected {expected_columns}, found {columns}"
+        )
+
+    try:
+        raw_columns = {name: list(table[name]) for name in expected_columns}
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("CORRUPT_INPUT: structured CP2K energy columns are unreadable") from exc
+    lengths = {len(values) for values in raw_columns.values()}
+    if len(lengths) != 1 or not lengths or next(iter(lengths)) == 0:
         raise ValueError("CORRUPT_INPUT: CP2K energy columns are empty or have different lengths")
-    if not all(math.isfinite(value) for value in time_values + temp_values + energy_values):
-        raise ValueError("CORRUPT_INPUT: CP2K energy trajectory contains non-finite values")
-    if any(b <= a for a, b in zip(time_values, time_values[1:])):
+
+    numeric: dict[str, list[float]] = {}
+    for name, values in raw_columns.items():
+        try:
+            converted = [float(value) for value in values]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"CORRUPT_INPUT: CP2K energy column {name} is not numeric") from exc
+        if not all(math.isfinite(value) for value in converted):
+            raise ValueError(f"CORRUPT_INPUT: CP2K energy column {name} contains non-finite values")
+        numeric[name] = converted
+
+    if any(not value.is_integer() for value in numeric["step"]):
+        raise ValueError("CORRUPT_INPUT: CP2K step values must be integers")
+    if any(b <= a for a, b in zip(numeric["step"], numeric["step"][1:])):
+        raise ValueError("CORRUPT_INPUT: CP2K step values must be strictly increasing")
+    if any(b <= a for a, b in zip(numeric["time_fs"], numeric["time_fs"][1:])):
         raise ValueError("CORRUPT_INPUT: CP2K time values must be strictly increasing")
+
     digest_after = sha256_file(path)
     if digest_before != digest_after:
         raise ValueError("ARTIFACT_CHANGED_DURING_READ: source SHA-256 changed during parsing")
+
+    step_values = [int(value) for value in numeric["step"]]
+    time_fs = numeric["time_fs"]
     return {
         "status": "parsed",
         "format_id": "cp2k_energy_trajectory",
         "artifact_id": artifact_id,
         "source_sha256": digest_after,
         "reader_id": "chem-scitoolkit-cp2k-energy",
+        "reader_api": "my_sci_toolkit.simulation.cp2k.read_cp2k_energy_file",
         "reader_version": _distribution_version("chem-scitoolkit"),
-        "reader_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
-        "n_records": len(time_values),
-        "time_ps": time_values,
-        "temperature_K": temp_values,
-        "total_energy_hartree": energy_values,
-        "units": {"time": "ps", "temperature": "K", "total_energy": "hartree"},
+        "reader_source_sha": installed_source_sha,
+        "n_records": len(step_values),
+        "step": step_values,
+        "time_fs": time_fs,
+        "time_ps": [value / 1000.0 for value in time_fs],
+        "kinetic_energy_hartree": numeric["kinetic_energy_au"],
+        "temperature_K": numeric["temperature_k"],
+        "potential_energy_hartree": numeric["potential_energy_au"],
+        "conserved_quantity_hartree": numeric["conserved_quantity_au"],
+        "used_time_s": numeric["used_time_s"],
+        "units": {
+            "step": "1",
+            "time_fs": "fs",
+            "time_ps": "ps",
+            "kinetic_energy_hartree": "hartree",
+            "temperature_K": "K",
+            "potential_energy_hartree": "hartree",
+            "conserved_quantity_hartree": "hartree",
+            "used_time_s": "s",
+        },
         "limitations": [
             f"Upstream pandas reader is bounded by max_file_bytes={max_file_bytes}.",
+            "The installed chem-scitoolkit Git commit was verified from PEP 610 direct_url.json.",
+            "CP2K conserved quantity is ensemble-dependent and is not a universal physical-system total energy.",
             "This is parsing and packaging only; no thermodynamic or trajectory QC is implied.",
         ],
     }
@@ -271,10 +388,13 @@ def iter_cp2k_xyz_artifact_frames(
 
 def md_reader_capabilities() -> dict[str, Any]:
     readers = list_md_readers()
+    energy_reader = next(x for x in readers if x["reader_id"] == "chem-scitoolkit-cp2k-energy")
     return {
         "readers": readers,
-        "cp2k_energy_available": next(x["available"] for x in readers if x["reader_id"] == "chem-scitoolkit-cp2k-energy"),
+        "cp2k_energy_available": energy_reader["available"],
         "xyz_streaming_available": next(x["available"] for x in readers if x["reader_id"] == "ase-xyz"),
         "mdanalysis_available": next(x["available"] for x in readers if x["reader_id"] == "MDAnalysis-xyz"),
-        "chem_scitoolkit_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
+        "chem_scitoolkit_expected_source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA,
+        "chem_scitoolkit_source_sha": energy_reader.get("installed_source_sha"),
+        "chem_scitoolkit_source_verified": energy_reader.get("source_verified", False),
     }
