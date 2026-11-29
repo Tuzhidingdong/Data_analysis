@@ -1000,8 +1000,15 @@
           "properties": {
             "md_analysis_run_count": {
               "minimum": 1
+            },
+            "md_analysis_runs": {
+              "minItems": 1
             }
-          }
+          },
+          "required": [
+            "md_analysis_run_count",
+            "md_analysis_runs"
+          ]
         },
         {
           "required": [
@@ -1204,28 +1211,30 @@
     {
       "if": {
         "required": [
+          "dft_report_count",
           "dft_reports"
-        ]
+        ],
+        "properties": {
+          "dft_reports": {
+            "minItems": 1
+          }
+        }
       },
       "then": {
-        "required": [
-          "dft_report_count"
-        ],
-        "if": {
-          "properties": {
-            "dft_reports": {
-              "minItems": 1
-            }
+        "properties": {
+          "dft_report_count": {
+            "minimum": 1
           }
+        }
+      },
+      "else": {
+        "if": {
+          "required": [
+            "dft_report_count",
+            "dft_reports"
+          ]
         },
         "then": {
-          "properties": {
-            "dft_report_count": {
-              "minimum": 1
-            }
-          }
-        },
-        "else": {
           "properties": {
             "dft_report_count": {
               "const": 0
@@ -1237,58 +1246,36 @@
     {
       "if": {
         "required": [
-          "dft_report_count"
-        ]
-      },
-      "then": {
-        "required": [
-          "dft_reports"
-        ]
-      }
-    },
-    {
-      "if": {
-        "required": [
+          "md_analysis_run_count",
           "md_analysis_runs"
-        ]
+        ],
+        "properties": {
+          "md_analysis_runs": {
+            "minItems": 1
+          }
+        }
       },
       "then": {
-        "required": [
-          "md_analysis_run_count"
-        ],
-        "if": {
-          "properties": {
-            "md_analysis_runs": {
-              "minItems": 1
-            }
+        "properties": {
+          "md_analysis_run_count": {
+            "minimum": 1
           }
+        }
+      },
+      "else": {
+        "if": {
+          "required": [
+            "md_analysis_run_count",
+            "md_analysis_runs"
+          ]
         },
         "then": {
-          "properties": {
-            "md_analysis_run_count": {
-              "minimum": 1
-            }
-          }
-        },
-        "else": {
           "properties": {
             "md_analysis_run_count": {
               "const": 0
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "md_analysis_run_count"
-        ]
-      },
-      "then": {
-        "required": [
-          "md_analysis_runs"
-        ]
       }
     }
   ]
