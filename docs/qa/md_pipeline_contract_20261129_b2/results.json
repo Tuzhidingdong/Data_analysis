@@ -1,0 +1,92 @@
+{
+  "repository": "Tuzhidingdong/Data_analysis",
+  "pr": 14,
+  "pr_state": "draft_open_unmerged",
+  "target_branch": "feat/md-pipeline-contract-20261129",
+  "target_sha": "970633ae8faad42cf45962ca6d2a0fc627ecaf96",
+  "stacked_base_sha": "790dc0240ab92a44c86a50a2aa07cabf51bbc813",
+  "diagnostics_branch": "agent-test-report/md-pipeline-contract-20261129-b2",
+  "role": "tester_only_no_source_edits",
+  "checkout": {
+    "method": "authenticated GitHub API tarball (git-over-HTTPS to github.com blocked)",
+    "upstream_commit_tree_sha": "de4b72cacd157816c8540116813cf7c4763be81f",
+    "reconstructed_tree_sha": "de4b72cacd157816c8540116813cf7c4763be81f",
+    "tree_exact_match": true,
+    "blob_count": 85,
+    "blob_mismatches": 0,
+    "local_integrity_baseline_commit": "487cf04818312a198f794a781cd9698c731d7546",
+    "note": "local baseline commit is not the upstream SHA; upstream identity proven by tree/blob match"
+  },
+  "environment": {
+    "windows": "Windows 10 Enterprise G build 19044",
+    "python": "3.12.4",
+    "pip": "24.0",
+    "git": "2.56.0.windows.4",
+    "ase": "3.29.0",
+    "mdanalysis": "2.11.0",
+    "chem_scitoolkit_version": "0.1.0",
+    "chem_scitoolkit_expected_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+    "chem_scitoolkit_source_sha": null,
+    "chem_scitoolkit_source_verified": false,
+    "chem_scitoolkit_direct_url": "{\"dir_info\": {\"editable\": true}, \"url\": \"file:///C:/Users/Administrator/.gemini/config/skills/chem-scitoolkit\"}",
+    "jsonschema": "4.26.0"
+  },
+  "commands": [
+    {"command": "python -m pip install -e \".[md,dev,eis]\"", "exit_code": 1, "result": "FAIL: git clone chem-scitoolkit@9fdc9d80: Empty reply from server; git exit 128"},
+    {"command": "python -m pip install -e . --no-deps", "exit_code": 0, "result": "partial dependency restoration"},
+    {"command": "python -m pip install \"MDAnalysis>=2.9,<3\" \"pandas>=2.0\" \"scipy>=1.11\" \"numpy>=1.26\"", "exit_code": 0, "result": "partial dependency restoration; MDAnalysis 2.11.0 installed"},
+    {"command": "python -m pytest tests/test_md_pipeline_contract.py -q -rs", "exit_code": 2, "result": "1 collection error, 0 tests run"},
+    {"command": "python -m pytest tests/test_md_real_numerics.py -q -rs", "exit_code": 2, "result": "1 collection error, 0 real numerical tests run, 0 skips"},
+    {"command": "python -m pytest tests/test_md_postprocessing.py -q -rs", "exit_code": 2, "result": "1 collection error, 0 tests run"},
+    {"command": "python -m pytest tests/test_md_energy_semantics.py -q -rs", "exit_code": 1, "result": "2 failed, 10 passed"},
+    {"command": "python -m pytest -q -rs", "exit_code": 2, "result": "3 collection errors, 0 tests run"},
+    {"command": "python -m compileall -q src", "exit_code": 1, "result": "1 IndentationError in src/data_analysis/md_operations.py"}
+  ],
+  "failures": [
+    {
+      "id": "F-1",
+      "node": "collection of tests/test_md_pipeline_contract.py, tests/test_md_real_numerics.py, tests/test_md_postprocessing.py; compileall src",
+      "error": "IndentationError: expected an indented block after function definition on line 499 (md_operations.py, line 500)",
+      "cause": "duplicated 'def _load_mdanalysis():' at src/data_analysis/md_operations.py lines 499-500",
+      "attribution": "introduced by tested SHA (source byte-identical to pinned upstream)"
+    },
+    {
+      "id": "F-2",
+      "node": "tests/test_md_energy_semantics.py::test_reader_rechecks_source_sha_after_structured_parse",
+      "error": "Failed: DID NOT RAISE ValueError (ARTIFACT_CHANGED_DURING_READ) at tests/test_md_energy_semantics.py:203",
+      "attribution": "pre-existing: identical failure on stacked base 790dc024",
+      "evidence": "logs/base_md_energy_semantics.txt"
+    },
+    {
+      "id": "F-3",
+      "node": "tests/test_md_energy_semantics.py::test_reader_capability_marks_unverified_source_unavailable",
+      "error": "AttributeError: '_Distribution' object has no attribute 'version' at src/data_analysis/md_readers.py:25 via importlib/metadata/__init__.py:889",
+      "attribution": "pre-existing: identical failure on stacked base 790dc024",
+      "evidence": "logs/base_md_energy_semantics.txt"
+    }
+  ],
+  "real_numerical_tests": {
+    "InterRDF_orthogonal_triclinic": "NOT EXECUTED (collection blocked by F-1)",
+    "identical_selection": "NOT EXECUTED (collection blocked by F-1)",
+    "EinsteinMSD": "NOT EXECUTED (collection blocked by F-1)",
+    "exact_pinned_cst_fitter": "NOT EXECUTED (collection blocked by F-1; CST source verification false)"
+  },
+  "schema_validation": {
+    "analysis_run_schema_sha256": "e120f48026f85952f084f1e9bf7e71a8593917f2a11fe5fff823c21370cde9f1",
+    "evidence_package_schema_sha256": "05e3fc6761699e04fb85d8b9e46670322cabb0f4649909cd37799aca423c3692",
+    "parse_and_meta_schema_check": "PASS (Draft202012Validator, jsonschema 4.26.0)",
+    "evidence_package_fixture": "NOT BUILT: dispatcher helper import blocked by F-1; no fixture invented"
+  },
+  "post_test_integrity": {
+    "head_before": "487cf04818312a198f794a781cd9698c731d7546",
+    "head_after": "487cf04818312a198f794a781cd9698c731d7546",
+    "status_porcelain_after": "",
+    "source_modified": false
+  },
+  "exclusions": {
+    "hpc_ssh_slurm_cp2k": "NOT RUN",
+    "user_scientific_data": "NOT USED",
+    "pr_merge_or_ready": "NOT DONE",
+    "source_edits": "NONE"
+  }
+}

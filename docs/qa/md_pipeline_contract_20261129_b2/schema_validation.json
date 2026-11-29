@@ -1,0 +1,51 @@
+{
+  "classification": "SCHEMA_CONTRACT_VALIDATION_NOT_SCIENTIFIC",
+  "analysis_run.schema.json": {
+    "path": "F:\\cp2k practical\\outputs\\da_pr14_acceptance_20261129\\src\\schemas\\analysis_run.schema.json",
+    "sha256": "e120f48026f85952f084f1e9bf7e71a8593917f2a11fe5fff823c21370cde9f1",
+    "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+    "required_top_level": [
+      "schema_version",
+      "analysis_run_id",
+      "operation_id",
+      "operation_version",
+      "input_artifact_ids",
+      "parameters",
+      "software",
+      "status",
+      "output_artifact_ids"
+    ],
+    "parse_and_meta_schema_check": "PASS",
+    "validator_class": "Draft202012Validator"
+  },
+  "evidence_package.schema.json": {
+    "path": "F:\\cp2k practical\\outputs\\da_pr14_acceptance_20261129\\src\\schemas\\evidence_package.schema.json",
+    "sha256": "05e3fc6761699e04fb85d8b9e46670322cabb0f4649909cd37799aca423c3692",
+    "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+    "required_top_level": [
+      "schema_version",
+      "evidence_package_id",
+      "dataset_count",
+      "datasets",
+      "battery_report_count",
+      "battery_reports",
+      "statistics_report_count",
+      "statistics_reports",
+      "interpretation_rules",
+      "omission_policy",
+      "xrd_report_count",
+      "xrd_reports",
+      "xanes_report_count",
+      "xanes_reports",
+      "eis_report_count",
+      "eis_reports",
+      "cross_modal_report_count",
+      "cross_modal_reports"
+    ],
+    "parse_and_meta_schema_check": "PASS",
+    "validator_class": "Draft202012Validator"
+  },
+  "dispatcher_helper_import": "FAILED: IndentationError: expected an indented block after function definition on line 499 (md_operations.py, line 500)",
+  "evidence_package_fixture": "NOT_BUILT (blocked by helper import failure)",
+  "jsonschema_version": "4.26.0"
+}

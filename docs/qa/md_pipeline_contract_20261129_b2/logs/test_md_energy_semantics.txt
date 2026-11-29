@@ -1,0 +1,81 @@
+﻿python.exe : D:\Anaconda\Lib\site-packages\pytest_asyncio\plugin.py:300: PytestDeprecationWarning: The configuration op
+tion "asyncio_default_fixture_loop_scope" is unset.
+所在位置 F:\cp2k practical\outputs\da_pr14_acceptance_20261129\reports\run_tests.ps1:22 字符: 10
++   $text=(& $py @a 2>&1 | Out-String); $code=$LASTEXITCODE
++          ~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\Anaconda\Lib...cope" is unset.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-a
+syncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope ex
+plicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "modu
+le", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.........F.F                                                             [100%]
+================================== FAILURES ===================================
+___________ test_reader_rechecks_source_sha_after_structured_parse ____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-0/test_reader_rechecks_source_sh0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024C81F74110>
+
+    def test_reader_rechecks_source_sha_after_structured_parse(tmp_path: Path, monkeypatch):
+        project, artifact_id, source = _project(tmp_path)
+        frame = _Frame(VALUES)
+        monkeypatch.setattr(
+            md_readers, "_installed_chem_scitoolkit_source_sha",
+            lambda: md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA,
+        )
+    
+        def mutate_during_read(path):
+            source.write_text(source.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
+            return frame
+    
+        monkeypatch.setattr(md_readers, "_load_cp2k_energy_reader", lambda: mutate_during_read)
+>       with pytest.raises(ValueError, match="ARTIFACT_CHANGED_DURING_READ"):
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_md_energy_semantics.py:203: Failed
+_________ test_reader_capability_marks_unverified_source_unavailable __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000024C81F47B90>
+
+    def test_reader_capability_marks_unverified_source_unavailable(monkeypatch):
+        class _Distribution:
+            def read_text(self, name: str):
+                return None
+    
+        monkeypatch.setattr(
+            md_readers.importlib.metadata, "distribution", lambda name: _Distribution()
+        )
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+    
+>       readers = md_readers.list_md_readers()
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_md_energy_semantics.py:223: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\md_readers.py:64: in list_md_readers
+    "package_version": _distribution_version(package),
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\md_readers.py:25: in _distribution_version
+    return importlib.metadata.version(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+distribution_name = 'chem-scitoolkit'
+
+    def version(distribution_name):
+        """Get the version string for the named package.
+    
+        :param distribution_name: The name of the distribution package to query.
+        :return: The version string for the package as defined in the package's
+            "Version" metadata key.
+        """
+>       return distribution(distribution_name).version
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: '_Distribution' object has no attribute 'version'
+
+D:\Anaconda\Lib\importlib\metadata\__init__.py:889: AttributeError
+2 failed, 10 passed in 0.16s
+

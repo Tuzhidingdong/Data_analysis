@@ -1,0 +1,9 @@
+{
+  "target_commit": "970633ae8faad42cf45962ca6d2a0fc627ecaf96",
+  "upstream_tree_sha": "de4b72cacd157816c8540116813cf7c4763be81f",
+  "reconstructed_tree_sha": "de4b72cacd157816c8540116813cf7c4763be81f",
+  "tree_exact_match": true,
+  "blob_count": 85,
+  "tree_count": 12,
+  "blob_mismatches": []
+}

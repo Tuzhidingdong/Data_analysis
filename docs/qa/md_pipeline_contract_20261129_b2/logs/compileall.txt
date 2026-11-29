@@ -1,0 +1,3 @@
+﻿*** Error compiling 'src\\data_analysis\\md_operations.py'...
+Sorry: IndentationError: expected an indented block after function definition on line 499 (md_operations.py, line 500)
+

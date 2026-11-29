@@ -1,0 +1,91 @@
+﻿python.exe : D:\Anaconda\Lib\site-packages\pytest_asyncio\plugin.py:300: PytestDeprecationWarning: The configuration op
+tion "asyncio_default_fixture_loop_scope" is unset.
+所在位置 F:\cp2k practical\outputs\da_pr14_acceptance_20261129\reports\run_tests.ps1:29 字符: 8
++ $text=(& $py @a 2>&1 | Out-String); $code=$LASTEXITCODE
++        ~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\Anaconda\Lib...cope" is unset.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-a
+syncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope ex
+plicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "modu
+le", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+
+=================================== ERRORS ====================================
+_____________ ERROR collecting tests/test_md_pipeline_contract.py _____________
+D:\Anaconda\Lib\site-packages\_pytest\python.py:528: in importtestmodule
+    mod = import_path(
+D:\Anaconda\Lib\site-packages\_pytest\pathlib.py:640: in import_path
+    importlib.import_module(module_name)
+D:\Anaconda\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1387: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+D:\Anaconda\Lib\site-packages\_pytest\assertion\rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests\test_md_pipeline_contract.py:8: in <module>
+    from data_analysis import md_operations, md_readers
+E     File "F:\cp2k practical\outputs\da_pr14_acceptance_20261129\src\src\data_analysis\md_operations.py", line 500
+E       def _load_mdanalysis():
+E       ^^^
+E   IndentationError: expected an indented block after function definition on line 499
+______________ ERROR collecting tests/test_md_postprocessing.py _______________
+D:\Anaconda\Lib\site-packages\_pytest\python.py:528: in importtestmodule
+    mod = import_path(
+D:\Anaconda\Lib\site-packages\_pytest\pathlib.py:640: in import_path
+    importlib.import_module(module_name)
+D:\Anaconda\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1387: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+D:\Anaconda\Lib\site-packages\_pytest\assertion\rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests\test_md_postprocessing.py:9: in <module>
+    from data_analysis import md_operations, md_readers
+E     File "F:\cp2k practical\outputs\da_pr14_acceptance_20261129\src\src\data_analysis\md_operations.py", line 500
+E       def _load_mdanalysis():
+E       ^^^
+E   IndentationError: expected an indented block after function definition on line 499
+_______________ ERROR collecting tests/test_md_real_numerics.py _______________
+D:\Anaconda\Lib\site-packages\_pytest\python.py:528: in importtestmodule
+    mod = import_path(
+D:\Anaconda\Lib\site-packages\_pytest\pathlib.py:640: in import_path
+    importlib.import_module(module_name)
+D:\Anaconda\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1387: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+D:\Anaconda\Lib\site-packages\_pytest\assertion\rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests\test_md_real_numerics.py:7: in <module>
+    from data_analysis import md_operations
+E     File "F:\cp2k practical\outputs\da_pr14_acceptance_20261129\src\src\data_analysis\md_operations.py", line 500
+E       def _load_mdanalysis():
+E       ^^^
+E   IndentationError: expected an indented block after function definition on line 499
+!!!!!!!!!!!!!!!!!!! Interrupted: 3 errors during collection !!!!!!!!!!!!!!!!!!!
+3 errors in 0.49s
+
