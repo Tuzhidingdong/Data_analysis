@@ -146,48 +146,17 @@ def _registered_input_descriptors(
     return result
 
 
-def _canonical_cell_vectors_from_dimensions(dimensions: Sequence[float]) -> list[list[float]]:
-    """Return MDAnalysis' canonical right-handed row-vector cell basis."""
-    if len(dimensions) != 6:
-        raise MDBlocker("INVALID_CELL", "cell dimensions must contain six values")
-    a, b, c, alpha, beta, gamma = (float(value) for value in dimensions)
-    if (
-        not all(math.isfinite(value) for value in (a, b, c, alpha, beta, gamma))
-        or min(a, b, c) <= 0
-        or not all(0 < angle < 180 for angle in (alpha, beta, gamma))
-    ):
-        raise MDBlocker("INVALID_CELL", "cell lengths must be positive and angles must lie between 0 and 180 degrees")
-    ar, br, gr = (math.radians(value) for value in (alpha, beta, gamma))
-    sin_gamma = math.sin(gr)
-    if abs(sin_gamma) < 1e-12:
-        raise MDBlocker("INVALID_CELL", "cell gamma angle produces a singular canonical basis")
-    cx = c * math.cos(br)
-    cy = c * (math.cos(ar) - math.cos(br) * math.cos(gr)) / sin_gamma
-    cz_squared = c * c - cx * cx - cy * cy
-    if not math.isfinite(cz_squared) or cz_squared <= max(1e-12, c * c * 1e-12):
-        raise MDBlocker("INVALID_CELL", "cell geometry does not define a positive-volume canonical basis")
-    return [
-        [a, 0.0, 0.0],
-        [b * math.cos(gr), b * sin_gamma, 0.0],
-        [cx, cy, math.sqrt(cz_squared)],
-    ]
-
-
-def _cell_matrices_close(
-    left: Sequence[Sequence[float]], right: Sequence[Sequence[float]]
-) -> bool:
-    if len(left) != 3 or len(right) != 3:
-        return False
-    for left_row, right_row in zip(left, right):
-        if len(left_row) != 3 or len(right_row) != 3:
-            return False
-        for actual, expected in zip(left_row, right_row):
-            if not math.isclose(float(actual), float(expected), rel_tol=1e-6, abs_tol=1e-5):
-                return False
-    return True
+def _cell_matrix_matches(left: Sequence[Sequence[float]], right: Sequence[Sequence[float]]) -> bool:
+    """Compare raw cell vectors without deriving geometry from them."""
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "NumPy is required by the installed ASE cell API") from exc
+    return bool(np.allclose(np.asarray(left, dtype=float), np.asarray(right, dtype=float), rtol=1e-6, atol=1e-5))
 
 
 def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float], str]:
+    """Validate cell orientation with ASE's public Cell.standard_form API."""
     mode = "constant"
     raw = value
     if isinstance(value, Mapping):
@@ -203,46 +172,49 @@ def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float], str]:
         raise MDBlocker("VARIABLE_CELL_UNSUPPORTED", "MD post-processing currently requires an explicitly constant cell")
     if not isinstance(raw, (list, tuple)):
         raise MDBlocker("CELL_METADATA_REQUIRED", "metadata.cell must provide six dimensions or a 3x3 cell-vector matrix")
+
+    try:
+        import numpy as np
+        from ase.cell import Cell
+    except (ImportError, ModuleNotFoundError) as exc:
+        raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", "ASE Cell API is required to validate cell geometry and orientation") from exc
+
     if len(raw) == 6 and all(not isinstance(item, (list, tuple)) for item in raw):
         try:
             dimensions = [float(item) for item in raw]
-        except (TypeError, ValueError) as exc:
-            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be numeric") from exc
+            cell = Cell.fromcellpar(dimensions)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be six valid numeric cell parameters") from exc
+        if not np.isfinite(cell.array).all():
+            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must define a finite cell")
+        standard_cell, _ = cell.standard_form(form="lower")
+        if np.any(np.diag(standard_cell.array) <= 0):
+            raise MDBlocker("INVALID_CELL", "metadata.cell must define a right-handed cell supported by MDAnalysis")
+        dimensions = [float(item) for item in cell.cellpar()]
         input_form = "six_dimensions_canonical_frame"
     elif len(raw) == 3 and all(isinstance(row, (list, tuple)) and len(row) == 3 for row in raw):
         try:
-            vectors = [[float(component) for component in row] for row in raw]
-        except (TypeError, ValueError) as exc:
-            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be numeric") from exc
-        if not all(math.isfinite(component) for row in vectors for component in row):
-            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be finite")
-        lengths = [math.sqrt(sum(component * component for component in row)) for row in vectors]
-        if any(length <= 0 for length in lengths):
-            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must have positive lengths")
-
-        def angle(left: Sequence[float], right: Sequence[float]) -> float:
-            cosine = sum(a * b for a, b in zip(left, right)) / (
-                math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
-            )
-            return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-
-        alpha = angle(vectors[1], vectors[2])
-        beta = angle(vectors[0], vectors[2])
-        gamma = angle(vectors[0], vectors[1])
-        dimensions = [*lengths, alpha, beta, gamma]
-        canonical_vectors = _canonical_cell_vectors_from_dimensions(dimensions)
-        if not _cell_matrices_close(vectors, canonical_vectors):
+            cell = Cell(raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must form a valid ASE Cell") from exc
+        if not np.isfinite(cell.array).all() or np.any(cell.lengths() <= 0):
+            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be finite and have positive lengths")
+        standard_cell, _ = cell.standard_form(form="lower")
+        if np.any(np.diag(standard_cell.array) <= 0):
+            raise MDBlocker("INVALID_CELL", "metadata.cell must define a right-handed cell supported by MDAnalysis")
+        if not _cell_matrix_matches(cell.array, standard_cell.array):
             raise MDBlocker(
                 "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED",
-                "the supplied 3x3 cell vectors are not in the MDAnalysis canonical Cartesian frame; "
-                "coordinate rotation is not performed, so RDF/MSD is blocked",
+                "ASE Cell.standard_form('lower') identifies a noncanonical Cartesian orientation; "
+                "this adapter does not rotate coordinates, so RDF/MSD is blocked before analysis",
             )
+        dimensions = [float(item) for item in cell.cellpar()]
         input_form = "three_by_three_vectors_angstrom_canonical_frame"
     else:
         raise MDBlocker("INVALID_CELL", "metadata.cell must be six [a,b,c,alpha,beta,gamma] values or a 3x3 cell-vector matrix")
-    if not all(math.isfinite(value) for value in dimensions):
+
+    if not all(math.isfinite(item) for item in dimensions):
         raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be finite")
-    _canonical_cell_vectors_from_dimensions(dimensions)
     return mode, dimensions, input_form
 
 
@@ -877,7 +849,7 @@ def _validate_xyz_atom_mapping(
             )
             if reference_vectors is None:
                 reference_vectors = [[float(value) for value in row] for row in vectors]
-            elif not _cell_matrices_close(vectors, reference_vectors):
+            elif not _cell_matrix_matches(vectors, reference_vectors):
                 raise MDBlocker(
                     "VARIABLE_CELL_UNSUPPORTED",
                     f"embedded XYZ cell vectors change at frame {raw_frame_count - 1}; this adapter supports constant cells only",
