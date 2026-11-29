@@ -544,7 +544,8 @@
         "Uses pinned upstream read_cp2k_energy_file; pandas-backed reader is capped at 16 MiB input size.",
         "Runtime Git source commit is verified from PEP 610 direct_url.json; unknown or mismatched source is unavailable.",
         "The conserved quantity is ensemble-dependent and is not a universal physical-system total energy."
-      ]
+      ],
+      "validation": "synthetic_Data_analysis_adapter_tests; real Data_analysis reader sample validation pending"
     },
     {
       "reader_id": "ase-xyz",
