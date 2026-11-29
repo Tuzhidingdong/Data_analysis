@@ -298,7 +298,7 @@ def test_reader_unavailable_is_a_typed_blocker(tmp_path: Path, monkeypatch):
         project_root=project, operation_id="md.rdf",
         input_artifact_ids=[artifact_id], parameters=params,
     )
-    assert result["status"] == "blocked"
+    assert result["status"] == "tool_unavailable"
     assert result["blocker"]["code"] == "OPTIONAL_TOOL_UNAVAILABLE"
 
 
@@ -353,7 +353,7 @@ def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path
     project, artifact_id = _project(tmp_path)
     monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
-    monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda: (
+    monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda capabilities: (
         lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
     ))
     params = _parameters(artifact_id)

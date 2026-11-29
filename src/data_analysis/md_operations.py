@@ -765,8 +765,8 @@ def _validate_xyz_atom_mapping(
         # Keep B1's registered XYZ reader checks: role, stable labels, finite
         # coordinates and valid per-frame arrays. It exposes dimensions but not
         # the underlying 3x3 vector basis, which is checked in the second pass.
-        for frame in iter_cp2k_xyz_frames(
-            path, trajectory_role="positions", value_unit="angstrom"
+        for frame_number, frame in enumerate(
+            iter_cp2k_xyz_frames(path, trajectory_role="positions", value_unit="angstrom")
         ):
             frame_count += 1
             # B1's public ASE-backed reader already validates stable atom labels/order,
@@ -779,7 +779,7 @@ def _validate_xyz_atom_mapping(
             if frame.get("pbc") != list(declared_pbc):
                 raise MDBlocker(
                     "PBC_METADATA_MISMATCH",
-                    f"embedded XYZ PBC at frame {frame_index} differs from the explicitly supplied PBC",
+                    f"embedded XYZ PBC at frame {frame_number} differs from the explicitly supplied PBC",
                 )
             if reference_dimensions is None:
                 reference_dimensions = list(current_dimensions)
@@ -791,7 +791,7 @@ def _validate_xyz_atom_mapping(
                 ):
                     raise MDBlocker(
                         "CELL_METADATA_MISMATCH",
-                        f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
+                        f"embedded XYZ cell at frame {frame_number} differs from the explicitly supplied cell dimensions",
                     )
             else:
                 tolerance = [
@@ -806,7 +806,7 @@ def _validate_xyz_atom_mapping(
                 ):
                     raise MDBlocker(
                         "VARIABLE_CELL_UNSUPPORTED",
-                        f"embedded XYZ cell changes at frame {frame_index}; this adapter supports constant cells only",
+                        f"embedded XYZ cell changes at frame {frame_number}; this adapter supports constant cells only",
                     )
                 if any(
                     abs(actual - supplied) > allowed
@@ -816,7 +816,7 @@ def _validate_xyz_atom_mapping(
                 ):
                     raise MDBlocker(
                         "CELL_METADATA_MISMATCH",
-                        f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
+                        f"embedded XYZ cell at frame {frame_number} differs from the explicitly supplied cell dimensions",
                     )
 
         if frame_count < 2:

@@ -227,11 +227,18 @@ def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypa
     project, artifact_id = _project(tmp_path)
     _install_fake_rdf(monkeypatch)
 
+    legacy_parameters = _parameters(artifact_id)
+    legacy_parameters.update({
+        "pbc": [True, True, True],
+        "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+        "position_unit": "angstrom",
+        "topology_mode": "xyz_atom_labels",
+    })
     result = md_operations.run_md_operation(
         project_root=project,
         operation_id="md.rdf",
         input_artifact_ids=[artifact_id],
-        parameters=_parameters(artifact_id),
+        parameters=legacy_parameters,
     )
 
     assert result["status"] == "completed"
@@ -497,6 +504,8 @@ def test_b1_source_verification_reasons_flow_into_energy_capability(
     pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
 
     class Distribution:
+        version = "0.1.0"
+
         def read_text(self, name):
             assert name == "direct_url.json"
             if source_case == "missing_direct_url":
