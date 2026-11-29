@@ -1,0 +1,1832 @@
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\analysis_run_store.py:9:1
+   |
+ 7 | from datetime import datetime, timezone
+ 8 | from pathlib import Path
+ 9 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+10 |
+11 | from .artifact_store import resolve_artifact_path
+   |
+help: Import from `collections.abc`
+   |
+8  | from pathlib import Path
+   - from typing import Any, Mapping, Sequence
+9  + from typing import Any
+10 + from collections.abc import Mapping, Sequence
+11 |
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\artifact_store.py:15:1
+   |
+13 | from datetime import datetime, timezone
+14 | from pathlib import Path, PurePosixPath
+15 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+16 |
+17 | from .inventory import detect_format
+   |
+help: Import from `collections.abc`
+   |
+14 | from pathlib import Path, PurePosixPath
+   - from typing import Any, Mapping, Sequence
+15 + from typing import Any
+16 + from collections.abc import Mapping, Sequence
+17 |
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\data_analysis\battery.py:17:1
+   |
+15 | from collections import Counter, OrderedDict
+16 | from pathlib import Path
+17 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+18 |
+19 | NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Import from `collections.abc`
+   |
+16 | from pathlib import Path
+   - from typing import Any, Sequence
+17 + from typing import Any
+18 + from collections.abc import Sequence
+19 |
+   |
+
+PERF102 When using only the values of a dict use the `values()` method
+   --> src\data_analysis\battery.py:189:22
+    |
+187 |     aggregate: dict[tuple[str, str], dict[str, Any]] = {}
+188 |     warnings: list[str] = []
+189 |     for key, item in endpoints.items():
+    |                      ^^^^^^^^^^^^^^^
+190 |         segment_records.append(item)
+191 |         bucket_key = (item["cycle"], item["direction"])
+    |
+help: Replace `.items()` with `.values()`
+    |
+188 |     warnings: list[str] = []
+    -     for key, item in endpoints.items():
+189 +     for item in endpoints.values():
+190 |         segment_records.append(item)
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+PIE810 Call `startswith` once with a `tuple`
+   --> src\data_analysis\battery.py:262:45
+    |
+260 |             "charge_segment_count": charge_bucket["segment_count"] if charge_bucket else 0,
+261 |             "discharge_segment_count": discharge_bucket["segment_count"] if discharge_bucket else 0,
+262 |             "status": "complete" if not any(x.startswith("MISSING") or x.startswith("INVALID") for x in flags) else "incomplete",
+    |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+263 |             "quality_flags": flags,
+264 |         })
+    |
+help: Merge into a single `startswith` call
+    |
+261 |             "discharge_segment_count": discharge_bucket["segment_count"] if discharge_bucket else 0,
+    -             "status": "complete" if not any(x.startswith("MISSING") or x.startswith("INVALID") for x in flags) else "incomplete",
+262 +             "status": "complete" if not any(x.startswith(("MISSING", "INVALID")) for x in flags) else "incomplete",
+263 |             "quality_flags": flags,
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> src\data_analysis\cache.py:2:1
+  |
+1 |   """Content-addressed cache for deterministic parser and analysis outputs."""
+2 | / from __future__ import annotations
+3 | |
+4 | | import hashlib
+5 | | import json
+6 | | from pathlib import Path
+7 | | from typing import Any, Iterable
+  | |________________________________^
+8 |
+9 |   def _canonical_json(value: Any) -> str:
+  |
+help: Organize imports
+   |
+8  |
+9  +
+10 | def _canonical_json(value: Any) -> str:
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Iterable`
+ --> src\data_analysis\cache.py:7:1
+  |
+5 | import json
+6 | from pathlib import Path
+7 | from typing import Any, Iterable
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+8 |
+9 | def _canonical_json(value: Any) -> str:
+  |
+help: Import from `collections.abc`
+  |
+6 | from pathlib import Path
+  - from typing import Any, Iterable
+7 + from typing import Any
+8 + from collections.abc import Iterable
+9 |
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\crossmodal.py:2:1
+   |
+ 1 |   """Build explicit sample/condition-linked evidence across scientific modalities."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import argparse
+ 5 | | import hashlib
+ 6 | | import json
+ 7 | | from collections import OrderedDict
+ 8 | | from pathlib import Path
+ 9 | | from typing import Any
+10 | |
+11 | | from .evidence import (
+12 | |     _load_battery_evidence,
+13 | |     _load_statistics_evidence,
+14 | |     _load_xanes_evidence,
+15 | |     _load_xrd_evidence,
+16 | |     _sha256_file,
+17 | | )
+   | |_^
+18 |
+19 |   def _canonical(value: Any) -> str:
+   |
+help: Organize imports
+   |
+18 |
+19 +
+20 | def _canonical(value: Any) -> str:
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\crossmodal.py:78:9
+   |
+76 |     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+77 |     if not isinstance(manifest, dict) or not isinstance(manifest.get("records"), list):
+78 |         raise ValueError("manifest must be a JSON object containing a records array")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+79 |     study_id = manifest.get("study_id")
+80 |     if not isinstance(study_id, str) or not study_id.strip():
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\crossmodal.py:94:13
+   |
+92 |     for index, record in enumerate(records):
+93 |         if not isinstance(record, dict):
+94 |             raise ValueError(f"manifest record {index} must be an object")
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+95 |         record_id = record.get("record_id")
+96 |         modality = record.get("modality")
+   |
+
+F841 Local variable `operations` is assigned to but never used
+  --> src\data_analysis\dft_cli.py:34:5
+   |
+32 |     readers.add_argument("--format")
+33 |
+34 |     operations = sub.add_parser("operations", help="list registered DFT operations")
+   |     ^^^^^^^^^^
+35 |
+36 |     capabilities = sub.add_parser("capabilities", help="show DFT operations and reader availability")
+   |
+help: Remove assignment to unused variable `operations`
+   |
+33 |
+   -     operations = sub.add_parser("operations", help="list registered DFT operations")
+34 +     sub.add_parser("operations", help="list registered DFT operations")
+35 |
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\dft_operations.py:2:1
+   |
+ 1 |   """Registry-backed DFT operations with a deliberately small stable surface."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import json
+ 5 | | from pathlib import Path
+ 6 | | from typing import Any
+ 7 | |
+ 8 | | from .dft_provenance import (
+ 9 | |     create_dft_analysis_run,
+10 | |     create_dft_analysis_run_from_project,
+11 | |     persist_dft_analysis_run,
+12 | |     package_normalized_dft_result,
+13 | | )
+14 | | from .dft_readers import read_dft_file, list_dft_readers
+   | |________________________________________________________^
+15 |
+16 |   _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
+   |
+help: Organize imports
+   |
+10 |     create_dft_analysis_run_from_project,
+11 +     package_normalized_dft_result,
+12 |     persist_dft_analysis_run,
+   -     package_normalized_dft_result,
+13 | )
+   - from .dft_readers import read_dft_file, list_dft_readers
+14 + from .dft_readers import list_dft_readers, read_dft_file
+15 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\dft_provenance.py:6:1
+   |
+ 4 |   parser, PDOS algorithm, cube parser, or scientific calculation engine.
+ 5 |   """
+ 6 | / from __future__ import annotations
+ 7 | |
+ 8 | | import hashlib
+ 9 | | import json
+10 | | import re
+11 | | from pathlib import Path
+12 | | from .artifact_store import resolve_artifact_path
+13 | | from datetime import datetime, timezone
+14 | | from typing import Any, Mapping, Sequence
+   | |_________________________________________^
+15 |
+16 |   _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+   |
+help: Organize imports
+   |
+10 | import re
+   - from pathlib import Path
+   - from .artifact_store import resolve_artifact_path
+11 | from datetime import datetime, timezone
+12 + from pathlib import Path
+13 | from typing import Any, Mapping, Sequence
+14 |
+15 + from .artifact_store import resolve_artifact_path
+16 +
+17 | _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\dft_provenance.py:14:1
+   |
+12 | from .artifact_store import resolve_artifact_path
+13 | from datetime import datetime, timezone
+14 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+15 |
+16 | _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+   |
+help: Import from `collections.abc`
+   |
+13 | from datetime import datetime, timezone
+   - from typing import Any, Mapping, Sequence
+14 + from typing import Any
+15 + from collections.abc import Mapping, Sequence
+16 |
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`
+  --> src\data_analysis\dft_readers.py:18:1
+   |
+16 | import subprocess
+17 | from pathlib import Path
+18 | from typing import Any, Mapping
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+19 |
+20 | from .inventory import detect_format
+   |
+help: Import from `collections.abc`
+   |
+17 | from pathlib import Path
+   - from typing import Any, Mapping
+18 + from typing import Any
+19 + from collections.abc import Mapping
+20 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\dft_readers.py:29:9
+   |
+27 |     payload = json.loads(path.read_text(encoding="utf-8"))
+28 |     if not isinstance(payload, dict):
+29 |         raise ValueError(f"invalid registry object: {path}")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+30 |     return payload
+   |
+
+B009 [*] Do not call `getattr` with a constant attribute value. It is not any safer than normal property access.
+   --> src\data_analysis\dft_readers.py:302:32
+    |
+300 |             if executable is None:
+301 |                 module = importlib.import_module("cp2k_input_tools.parser")
+302 |                 parser_class = getattr(module, "CP2KInputParser")
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+303 |                 parser = parser_class(base_dir=str(source.parent))
+304 |                 with source.open("r", encoding="utf-8", errors="replace") as stream:
+    |
+help: Replace `getattr` with attribute access
+    |
+301 |                 module = importlib.import_module("cp2k_input_tools.parser")
+    -                 parser_class = getattr(module, "CP2KInputParser")
+302 +                 parser_class = module.CP2KInputParser
+303 |                 parser = parser_class(base_dir=str(source.parent))
+    |
+
+B009 [*] Do not call `getattr` with a constant attribute value. It is not any safer than normal property access.
+   --> src\data_analysis\dft_readers.py:405:30
+    |
+403 |         if selected_id == "ase" and detected_id == "gaussian_cube":
+404 |             cube_module = importlib.import_module("ase.io.cube")
+405 |             read_cube_data = getattr(cube_module, "read_cube_data")
+    |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+406 |             values, atoms = read_cube_data(str(source))
+407 |             symbols = atoms.get_chemical_symbols() if hasattr(atoms, "get_chemical_symbols") else []
+    |
+help: Replace `getattr` with attribute access
+    |
+404 |             cube_module = importlib.import_module("ase.io.cube")
+    -             read_cube_data = getattr(cube_module, "read_cube_data")
+405 +             read_cube_data = cube_module.read_cube_data
+406 |             values, atoms = read_cube_data(str(source))
+    |
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\data_analysis\dft_readers.py:438:12
+    |
+436 |             error=f"reader timed out after {timeout_seconds} seconds",
+437 |         )
+438 |     except Exception as exc:
+    |            ^^^^^^^^^
+439 |         return _result(
+440 |             status="parse_failed", source=source, digest=_sha256(source), detection=detection,
+    |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> src\data_analysis\eis.py:2:1
+  |
+1 |   """Script-first EIS parsing, screening metrics and explicit Randles fitting."""
+2 | / from __future__ import annotations
+3 | | import argparse, csv, hashlib, json, math, re
+4 | | from pathlib import Path
+5 | | from typing import Any, Sequence
+  | |________________________________^
+6 |
+7 |   _FLOAT = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+  |
+help: Organize imports
+   |
+2  | from __future__ import annotations
+   - import argparse, csv, hashlib, json, math, re
+3  +
+4  + import argparse
+5  + import csv
+6  + import hashlib
+7  + import json
+8  + import math
+9  + import re
+10 | from pathlib import Path
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+ --> src\data_analysis\eis.py:5:1
+  |
+3 | import argparse, csv, hashlib, json, math, re
+4 | from pathlib import Path
+5 | from typing import Any, Sequence
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+6 |
+7 | _FLOAT = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+  |
+help: Import from `collections.abc`
+  |
+4 | from pathlib import Path
+  - from typing import Any, Sequence
+5 + from typing import Any
+6 + from collections.abc import Sequence
+7 |
+  |
+
+RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+   --> src\data_analysis\eis.py:229:50
+    |
+227 |     frequencies = [row["frequency_hz"] for row in rows]
+228 |     unique_frequencies = len(set(frequencies))
+229 |     monotonic_increasing = all(b > a for a, b in zip(frequencies, frequencies[1:]))
+    |                                                  ^^^
+230 |     monotonic_decreasing = all(b < a for a, b in zip(frequencies, frequencies[1:]))
+231 |     output = _safe_output(output_dir, path)
+    |
+help: Replace `zip()` with `itertools.pairwise()`
+    |
+5   | from typing import Any, Sequence
+6   + import itertools
+7   |
+--------------------------------------------------------------------------------
+229 |     unique_frequencies = len(set(frequencies))
+    -     monotonic_increasing = all(b > a for a, b in zip(frequencies, frequencies[1:]))
+230 +     monotonic_increasing = all(b > a for a, b in itertools.pairwise(frequencies))
+231 |     monotonic_decreasing = all(b < a for a, b in zip(frequencies, frequencies[1:]))
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+   --> src\data_analysis\eis.py:230:50
+    |
+228 |     unique_frequencies = len(set(frequencies))
+229 |     monotonic_increasing = all(b > a for a, b in zip(frequencies, frequencies[1:]))
+230 |     monotonic_decreasing = all(b < a for a, b in zip(frequencies, frequencies[1:]))
+    |                                                  ^^^
+231 |     output = _safe_output(output_dir, path)
+232 |     canonical_csv = output / "eis_spectrum.csv"
+    |
+help: Replace `zip()` with `itertools.pairwise()`
+    |
+5   | from typing import Any, Sequence
+6   + import itertools
+7   |
+--------------------------------------------------------------------------------
+230 |     monotonic_increasing = all(b > a for a, b in zip(frequencies, frequencies[1:]))
+    -     monotonic_decreasing = all(b < a for a, b in zip(frequencies, frequencies[1:]))
+231 +     monotonic_decreasing = all(b < a for a, b in itertools.pairwise(frequencies))
+232 |     output = _safe_output(output_dir, path)
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\data_analysis\evidence.py:9:1
+   |
+ 7 | from datetime import datetime, timezone
+ 8 | from pathlib import Path
+ 9 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+10 |
+11 | SUMMARY_FIELDS = (
+   |
+help: Import from `collections.abc`
+   |
+8  | from pathlib import Path
+   - from typing import Any, Sequence
+9  + from typing import Any
+10 + from collections.abc import Sequence
+11 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\evidence.py:29:9
+   |
+27 |     payload = json.loads(path.read_text(encoding="utf-8"))
+28 |     if not isinstance(payload, dict) or not isinstance(payload.get("columns"), list):
+29 |         raise ValueError(f"not a supported dataset summary: {path}")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+30 |     if not payload.get("dataset_id") or not payload.get("source_sha256"):
+31 |         raise ValueError(f"dataset summary lacks stable identity/hash: {path}")
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\evidence.py:286:9
+    |
+284 |     provenance = report["dft_provenance"]
+285 |     if not isinstance(provenance, dict):
+286 |         raise ValueError(f"DFT Analysis Run has no dft_provenance object: {path}")
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+287 |     for artifact_id, digest in report["input_hashes"].items():
+288 |         if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in digest):
+    |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\evidence.py:334:9
+    |
+332 |     provenance = report["md_provenance"]
+333 |     if not isinstance(provenance, dict):
+334 |         raise ValueError(f"MD Analysis Run has no md_provenance object: {path}")
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+335 |     if report.get("qc_status", provenance.get("qc_status")) != "not_assessed":
+336 |         raise ValueError("MD evidence requires qc_status='not_assessed'; processing is not scientific QC")
+    |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\evidence.py:349:9
+    |
+347 |     source_metadata = report.get("metadata", provenance.get("source_metadata", {}))
+348 |     if not isinstance(source_metadata, dict):
+349 |         raise ValueError("MD Analysis Run source_metadata must be an object")
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+350 |     selection = provenance.get("selections_and_atom_mapping")
+351 |     if isinstance(selection, dict):
+    |
+
+UP035 [*] Import from `collections.abc` instead: `Iterable`
+  --> src\data_analysis\inventory.py:12:1
+   |
+10 | from collections import defaultdict
+11 | from pathlib import Path
+12 | from typing import Any, Iterable
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+13 |
+14 | SCHEMA_VERSION = "1.0.0"
+   |
+help: Import from `collections.abc`
+   |
+11 | from pathlib import Path
+   - from typing import Any, Iterable
+12 + from typing import Any
+13 + from collections.abc import Iterable
+14 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\inventory.py:41:9
+   |
+39 |     payload = json.loads(path.read_text(encoding="utf-8"))
+40 |     if not isinstance(payload, dict) or not isinstance(payload.get("formats"), list):
+41 |         raise ValueError(f"invalid format registry: {path}")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+42 |     return payload
+   |
+
+SIM103 Return the condition `not abs(atom_count) > 100000` directly
+  --> src\data_analysis\inventory.py:60:9
+   |
+58 |               int(fields[0])
+59 |               float(fields[1]); float(fields[2]); float(fields[3])
+60 | /         if abs(atom_count) > 100000:
+61 | |             return False
+62 | |         return True
+   | |___________________^
+63 |       except (ValueError, IndexError):
+64 |           return False
+   |
+help: Replace with `return not abs(atom_count) > 100000`
+   |
+59 |             float(fields[1]); float(fields[2]); float(fields[3])
+   -         if abs(atom_count) > 100000:
+   -             return False
+   -         return True
+60 +         return not abs(atom_count) > 100000
+61 |     except (ValueError, IndexError):
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\data_analysis\inventory.py:125:12
+    |
+123 |     except MemoryError:
+124 |         raise
+125 |     except Exception:
+    |            ^^^^^^^^^
+126 |         # ASE is optional; malformed or unsupported files remain ordinary XYZ candidates.
+127 |         return False
+    |
+
+FURB192 Prefer `min` over `sorted()` to compute the minimum value in a sequence
+   --> src\data_analysis\inventory.py:282:25
+    |
+280 |     for digest, group in by_hash.items():
+281 |         if len(group) > 1:
+282 |             canonical = sorted(group, key=lambda item: item["relative_path"])[0]
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+283 |             for duplicate in group:
+284 |                 duplicate["exact_duplicate_group"] = digest
+    |
+help: Replace with `min`
+    |
+281 |         if len(group) > 1:
+    -             canonical = sorted(group, key=lambda item: item["relative_path"])[0]
+282 +             canonical = min(group, key=lambda item: item["relative_path"])
+283 |             for duplicate in group:
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\md_operations.py:2:1
+   |
+ 1 |   """Registry-backed MD operations that delegate scientific algorithms to maintained libraries."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import hashlib
+ 5 | | import importlib.metadata
+ 6 | | import importlib.util
+ 7 | | import json
+ 8 | | import math
+ 9 | | import re
+10 | | import uuid
+11 | | from pathlib import Path
+12 | | from typing import Any, Mapping, Sequence
+13 | |
+14 | | from . import __version__ as DATA_ANALYSIS_VERSION
+15 | | from .analysis_run_store import create_analysis_run_from_project
+16 | | from .dft_provenance import persist_dft_analysis_run
+17 | | from .artifact_store import register_derived_artifact, resolve_artifact_path
+18 | | from .inventory import detect_format, sha256_file
+19 | | from .md_readers import CHEM_SCI_TOOLKIT_SOURCE_SHA, md_reader_capabilities
+   | |___________________________________________________________________________^
+20 |
+21 |   _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
+   |
+help: Organize imports
+   |
+15 | from .analysis_run_store import create_analysis_run_from_project
+16 + from .artifact_store import register_derived_artifact, resolve_artifact_path
+17 | from .dft_provenance import persist_dft_analysis_run
+   - from .artifact_store import register_derived_artifact, resolve_artifact_path
+18 | from .inventory import detect_format, sha256_file
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\md_operations.py:12:1
+   |
+10 | import uuid
+11 | from pathlib import Path
+12 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+13 |
+14 | from . import __version__ as DATA_ANALYSIS_VERSION
+   |
+help: Import from `collections.abc`
+   |
+11 | from pathlib import Path
+   - from typing import Any, Mapping, Sequence
+12 + from typing import Any
+13 + from collections.abc import Mapping, Sequence
+14 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\md_operations.py:39:9
+   |
+37 |     payload = json.loads(path.read_text(encoding="utf-8"))
+38 |     if not isinstance(payload, dict) or not isinstance(payload.get("operations"), list):
+39 |         raise ValueError(f"invalid operation registry: {path}")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+40 |     return payload
+   |
+
+F821 Undefined name `frame_index`
+   --> src\data_analysis\md_operations.py:782:50
+    |
+780 |                 raise MDBlocker(
+781 |                     "PBC_METADATA_MISMATCH",
+782 |                     f"embedded XYZ PBC at frame {frame_index} differs from the explicitly supplied PBC",
+    |                                                  ^^^^^^^^^^^
+783 |                 )
+784 |             if reference_dimensions is None:
+    |
+
+F821 Undefined name `frame_index`
+   --> src\data_analysis\md_operations.py:794:55
+    |
+792 |                     raise MDBlocker(
+793 |                         "CELL_METADATA_MISMATCH",
+794 |                         f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
+    |                                                       ^^^^^^^^^^^
+795 |                     )
+796 |             else:
+    |
+
+F821 Undefined name `frame_index`
+   --> src\data_analysis\md_operations.py:809:63
+    |
+807 |                     raise MDBlocker(
+808 |                         "VARIABLE_CELL_UNSUPPORTED",
+809 |                         f"embedded XYZ cell changes at frame {frame_index}; this adapter supports constant cells only",
+    |                                                               ^^^^^^^^^^^
+810 |                     )
+811 |                 if any(
+    |
+
+F821 Undefined name `frame_index`
+   --> src\data_analysis\md_operations.py:819:55
+    |
+817 |                     raise MDBlocker(
+818 |                         "CELL_METADATA_MISMATCH",
+819 |                         f"embedded XYZ cell at frame {frame_index} differs from the explicitly supplied cell dimensions",
+    |                                                       ^^^^^^^^^^^
+820 |                     )
+    |
+
+RUF046 [*] Value being cast to `int` is already an integer
+    --> src\data_analysis\md_operations.py:1135:36
+     |
+1133 |             "selection_a": selection_a,
+1134 |             "selection_b": selection_b,
+1135 |             "selection_a_n_atoms": int(len(group_a)),
+     |                                    ^^^^^^^^^^^^^^^^^
+1136 |             "selection_b_n_atoms": int(len(group_b)),
+1137 |             "selection_a_indices_sha256": hashlib.sha256(group_a.indices.tobytes()).hexdigest(),
+     |
+help: Remove unnecessary `int` call
+     |
+1134 |             "selection_b": selection_b,
+     -             "selection_a_n_atoms": int(len(group_a)),
+1135 +             "selection_a_n_atoms": len(group_a),
+1136 |             "selection_b_n_atoms": int(len(group_b)),
+     |
+
+RUF046 [*] Value being cast to `int` is already an integer
+    --> src\data_analysis\md_operations.py:1136:36
+     |
+1134 |             "selection_b": selection_b,
+1135 |             "selection_a_n_atoms": int(len(group_a)),
+1136 |             "selection_b_n_atoms": int(len(group_b)),
+     |                                    ^^^^^^^^^^^^^^^^^
+1137 |             "selection_a_indices_sha256": hashlib.sha256(group_a.indices.tobytes()).hexdigest(),
+1138 |             "selection_b_indices_sha256": hashlib.sha256(group_b.indices.tobytes()).hexdigest(),
+     |
+help: Remove unnecessary `int` call
+     |
+1135 |             "selection_a_n_atoms": int(len(group_a)),
+     -             "selection_b_n_atoms": int(len(group_b)),
+1136 +             "selection_b_n_atoms": len(group_b),
+1137 |             "selection_a_indices_sha256": hashlib.sha256(group_a.indices.tobytes()).hexdigest(),
+     |
+
+RUF046 [*] Value being cast to `int` is already an integer
+    --> src\data_analysis\md_operations.py:1233:33
+     |
+1231 |             "msd_type": msd_type,
+1232 |             "selection": selection,
+1233 |             "n_selected_atoms": int(len(selected)),
+     |                                 ^^^^^^^^^^^^^^^^^^
+1234 |             "n_frames": n_used,
+1235 |             "coordinates_unwrapped": coordinates_unwrapped,
+     |
+help: Remove unnecessary `int` call
+     |
+1232 |             "selection": selection,
+     -             "n_selected_atoms": int(len(selected)),
+1233 +             "n_selected_atoms": len(selected),
+1234 |             "n_frames": n_used,
+     |
+
+RUF046 [*] Value being cast to `int` is already an integer
+    --> src\data_analysis\md_operations.py:1245:33
+     |
+1243 |         selection_record = {
+1244 |             "selection": selection,
+1245 |             "n_selected_atoms": int(len(selected)),
+     |                                 ^^^^^^^^^^^^^^^^^^
+1246 |             "selected_indices_sha256": hashlib.sha256(indices.tobytes()).hexdigest(),
+1247 |         }
+     |
+help: Remove unnecessary `int` call
+     |
+1244 |             "selection": selection,
+     -             "n_selected_atoms": int(len(selected)),
+1245 +             "n_selected_atoms": len(selected),
+1246 |             "selected_indices_sha256": hashlib.sha256(indices.tobytes()).hexdigest(),
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\data_analysis\md_operations.py:1288:16
+     |
+1286 |         except MDBlocker as exc:
+1287 |             warnings.append(str(exc))
+1288 |         except Exception as exc:
+     |                ^^^^^^^^^
+1289 |             warnings.append(f"publication figure not generated: {exc}")
+     |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\md_readers.py:2:1
+   |
+ 1 |   """Narrow, streaming readers for CP2K MD energy and XYZ trajectory files."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import importlib.metadata
+ 5 | | import importlib.util
+ 6 | | import json
+ 7 | | import math
+ 8 | | from urllib.parse import urlparse
+ 9 | | from pathlib import Path
+10 | | from typing import Any, Iterator
+11 | |
+12 | | from .artifact_store import resolve_artifact_path
+13 | | from .inventory import detect_format, sha256_file
+   | |_________________________________________________^
+14 |
+15 |   CHEM_SCI_TOOLKIT_SOURCE_SHA = "9fdc9d8010b854fd0a79daf912738150d4044f05"
+   |
+help: Organize imports
+   |
+7  | import math
+   - from urllib.parse import urlparse
+8  | from pathlib import Path
+9  | from typing import Any, Iterator
+10 + from urllib.parse import urlparse
+11 |
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Iterator`
+  --> src\data_analysis\md_readers.py:10:1
+   |
+ 8 | from urllib.parse import urlparse
+ 9 | from pathlib import Path
+10 | from typing import Any, Iterator
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+11 |
+12 | from .artifact_store import resolve_artifact_path
+   |
+help: Import from `collections.abc`
+   |
+9  | from pathlib import Path
+   - from typing import Any, Iterator
+10 + from typing import Any
+11 + from collections.abc import Iterator
+12 |
+   |
+
+FURB188 [*] Prefer `str.removesuffix()` over conditionally replacing with slice.
+   --> src\data_analysis\md_readers.py:106:5
+    |
+104 |       parsed_url = urlparse(str(direct_url.get("url") or ""))
+105 |       repository_path = parsed_url.path.rstrip("/")
+106 | /     if repository_path.endswith(".git"):
+107 | |         repository_path = repository_path[:-4]
+    | |______________________________________________^
+108 |       if (
+109 |           parsed_url.scheme not in {"https", "http"}
+    |
+help: Use removesuffix instead of assignment conditional upon endswith.
+    |
+105 |     repository_path = parsed_url.path.rstrip("/")
+    -     if repository_path.endswith(".git"):
+    -         repository_path = repository_path[:-4]
+106 +     repository_path = repository_path.removesuffix(".git")
+107 |     if (
+    |
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\data_analysis\openreadout.py:13:1
+   |
+11 | import subprocess
+12 | from pathlib import Path
+13 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+14 |
+15 | ALLOWED_ACTIONS = {"info", "check", "preview", "trace", "table", "scans", "spectrum"}
+   |
+help: Import from `collections.abc`
+   |
+12 | from pathlib import Path
+   - from typing import Any, Sequence
+13 + from typing import Any
+14 + from collections.abc import Sequence
+15 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\openreadout.py:135:17
+    |
+133 |             item = json.loads(line)
+134 |             if not isinstance(item, dict):
+135 |                 raise ValueError("JSONL row must be an object")
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+136 |             payloads.append(item)
+137 |         except (json.JSONDecodeError, ValueError) as exc:
+    |
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\data_analysis\register.py:177:16
+    |
+175 |             existing_hashes.setdefault(copied_hash, artifact_id)
+176 |             records.append(record)
+177 |         except Exception as exc:
+    |                ^^^^^^^^^
+178 |             temporary.unlink(missing_ok=True)
+179 |             failures.append({"relative_path": relative, "error": str(exc)})
+    |
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\data_analysis\statistics.py:12:1
+   |
+10 | from collections import OrderedDict
+11 | from pathlib import Path
+12 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+13 |
+14 | NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Import from `collections.abc`
+   |
+11 | from pathlib import Path
+   - from typing import Any, Sequence
+12 + from typing import Any
+13 + from collections.abc import Sequence
+14 |
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Iterator`
+  --> src\data_analysis\tabular.py:13:1
+   |
+11 | from itertools import chain, islice
+12 | from pathlib import Path
+13 | from typing import Iterator
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+14 |
+15 | NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Import from `collections.abc`
+   |
+12 | from pathlib import Path
+   - from typing import Iterator
+13 + from collections.abc import Iterator
+14 |
+   |
+
+RUF059 Unpacked variable `preamble2` is never used
+   --> src\data_analysis\tabular.py:148:9
+    |
+146 |     written_rows = 0
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+148 |         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+    |         ^^^^^^^^^
+149 |         if headers2 != headers or has_header2 != has_header:
+150 |             raise RuntimeError("source structure changed between parsing passes")
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+    -         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+148 +         _preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+149 |         if headers2 != headers or has_header2 != has_header:
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF059 Unpacked variable `decimal_comma_used2` is never used
+   --> src\data_analysis\tabular.py:148:43
+    |
+146 |     written_rows = 0
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+148 |         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+    |                                           ^^^^^^^^^^^^^^^^^^^
+149 |         if headers2 != headers or has_header2 != has_header:
+150 |             raise RuntimeError("source structure changed between parsing passes")
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+    -         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+148 +         preamble2, headers2, has_header2, _decimal_comma_used2, decimal_comma_candidate2, rows = view
+149 |         if headers2 != headers or has_header2 != has_header:
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF059 Unpacked variable `decimal_comma_candidate2` is never used
+   --> src\data_analysis\tabular.py:148:64
+    |
+146 |     written_rows = 0
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+148 |         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+    |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^
+149 |         if headers2 != headers or has_header2 != has_header:
+150 |             raise RuntimeError("source structure changed between parsing passes")
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+147 |     with _table_view(source_path, encoding, delimiter, decimal_comma) as view:
+    -         preamble2, headers2, has_header2, decimal_comma_used2, decimal_comma_candidate2, rows = view
+148 +         preamble2, headers2, has_header2, decimal_comma_used2, _decimal_comma_candidate2, rows = view
+149 |         if headers2 != headers or has_header2 != has_header:
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\data_analysis\xas.py:11:1
+   |
+ 9 | import re
+10 | from pathlib import Path
+11 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12 |
+13 | FLOAT_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Import from `collections.abc`
+   |
+10 | from pathlib import Path
+   - from typing import Any, Sequence
+11 + from typing import Any
+12 + from collections.abc import Sequence
+13 |
+   |
+
+RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+   --> src\data_analysis\xas.py:113:37
+    |
+111 |     if len(set(column_labels)) != len(column_labels):
+112 |         raise ValueError("XDI column labels are not unique")
+113 |     if any(b[0] <= a[0] for a, b in zip(rows, rows[1:])):
+    |                                     ^^^
+114 |         raise ValueError("XDI abscissa must be strictly increasing; automatic sorting is not performed")
+    |
+help: Replace `zip()` with `itertools.pairwise()`
+    |
+11  | from typing import Any, Sequence
+12  + import itertools
+13  |
+--------------------------------------------------------------------------------
+113 |         raise ValueError("XDI column labels are not unique")
+    -     if any(b[0] <= a[0] for a, b in zip(rows, rows[1:])):
+114 +     if any(b[0] <= a[0] for a, b in itertools.pairwise(rows)):
+115 |         raise ValueError("XDI abscissa must be strictly increasing; automatic sorting is not performed")
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+   --> src\data_analysis\xas.py:219:31
+    |
+217 |     if len(energy) < 6:
+218 |         raise ValueError("at least six XANES points are required")
+219 |     if any(b <= a for a, b in zip(energy, energy[1:])):
+    |                               ^^^
+220 |         raise ValueError("energy axis must be strictly increasing; automatic sorting is not performed")
+221 |     if edge_energy is None:
+    |
+help: Replace `zip()` with `itertools.pairwise()`
+    |
+11  | from typing import Any, Sequence
+12  + import itertools
+13  |
+--------------------------------------------------------------------------------
+219 |         raise ValueError("at least six XANES points are required")
+    -     if any(b <= a for a, b in zip(energy, energy[1:])):
+220 +     if any(b <= a for a, b in itertools.pairwise(energy)):
+221 |         raise ValueError("energy axis must be strictly increasing; automatic sorting is not performed")
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+UP035 [*] Import from `collections.abc` instead: `Iterable`, `Sequence`
+  --> src\data_analysis\xrd.py:21:1
+   |
+19 | import xml.etree.ElementTree as ET
+20 | from pathlib import Path
+21 | from typing import Any, Iterable, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+22 |
+23 | NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Import from `collections.abc`
+   |
+20 | from pathlib import Path
+   - from typing import Any, Iterable, Sequence
+21 + from typing import Any
+22 + from collections.abc import Iterable, Sequence
+23 |
+   |
+
+F401 [*] `typing.Iterable` imported but unused
+  --> src\data_analysis\xrd.py:21:25
+   |
+19 | import xml.etree.ElementTree as ET
+20 | from pathlib import Path
+21 | from typing import Any, Iterable, Sequence
+   |                         ^^^^^^^^
+22 |
+23 | NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+   |
+help: Remove unused import: `typing.Iterable`
+   |
+20 | from pathlib import Path
+   - from typing import Any, Iterable, Sequence
+21 + from typing import Any, Sequence
+22 |
+   |
+
+RUF007 Prefer `itertools.pairwise()` over `zip()` when iterating over successive pairs
+   --> src\data_analysis\xrd.py:283:31
+    |
+281 |     if len(x_values) < 3:
+282 |         raise ValueError("at least three valid XY points are required")
+283 |     if any(b <= a for a, b in zip(x_values, x_values[1:])):
+    |                               ^^^
+284 |         raise ValueError("XRD x-axis must be strictly increasing; sorting is not performed automatically")
+285 |     return {
+    |
+help: Replace `zip()` with `itertools.pairwise()`
+    |
+21  | from typing import Any, Iterable, Sequence
+22  + import itertools
+23  |
+--------------------------------------------------------------------------------
+283 |         raise ValueError("at least three valid XY points are required")
+    -     if any(b <= a for a, b in zip(x_values, x_values[1:])):
+284 +     if any(b <= a for a, b in itertools.pairwise(x_values)):
+285 |         raise ValueError("XRD x-axis must be strictly increasing; sorting is not performed automatically")
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_battery.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import csv
+ 4 | | import json
+ 5 | | from pathlib import Path
+ 6 | |
+ 7 | | import pytest
+ 8 | |
+ 9 | | from data_analysis.battery import analyze_battery_steps
+   | |_______________________________________________________^
+10 |
+11 |   def _write(path: Path, rows: list[dict]):
+   |
+help: Organize imports
+   |
+10 |
+11 +
+12 | def _write(path: Path, rows: list[dict]):
+   |
+
+F401 [*] `json` imported but unused
+ --> tests\test_battery.py:4:8
+  |
+3 | import csv
+4 | import json
+  |        ^^^^
+5 | from pathlib import Path
+  |
+help: Remove unused import: `json`
+  |
+3 | import csv
+  - import json
+4 | from pathlib import Path
+  |
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+  --> tests\test_battery.py:50:14
+   |
+48 |           {"cycle":"1","mode":"Discharge","segment":"Discharge","capacity":"43"},
+49 |       ])
+50 |       kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+   |  ______________^
+51 | |                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh",
+52 | |                   segment_column="segment")
+   | |___________________________________________^
+53 |       with pytest.raises(ValueError):
+54 |           analyze_battery_steps(source, tmp_path / "refused", **kwargs)
+   |
+help: Rewrite as a literal
+   |
+49 |     ])
+   -     kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+   -                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh",
+   -                   segment_column="segment")
+50 +     kwargs = {"cycle_column": "cycle", "mode_column": "mode", "capacity_column": "capacity",
+51 +                   "charge_labels": ["charge"], "discharge_labels": ["discharge"], "capacity_unit": "mAh",
+52 +                   "segment_column": "segment"}
+53 |     with pytest.raises(ValueError):
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+  --> tests\test_battery.py:81:14
+   |
+79 |           {"cycle":"1","mode":"Discharge","capacity":"18"},
+80 |       ])
+81 |       kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+   |  ______________^
+82 | |                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh")
+   | |________________________________________________________________________________________________^
+83 |       report = analyze_battery_steps(source, tmp_path / "out", **kwargs)
+84 |       assert report["unknown_mode_counts"] == {"Rest": 1}
+   |
+help: Rewrite as a literal
+   |
+80 |     ])
+   -     kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+   -                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh")
+81 +     kwargs = {"cycle_column": "cycle", "mode_column": "mode", "capacity_column": "capacity",
+82 +                   "charge_labels": ["charge"], "discharge_labels": ["discharge"], "capacity_unit": "mAh"}
+83 |     report = analyze_battery_steps(source, tmp_path / "out", **kwargs)
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+   --> tests\test_battery.py:107:14
+    |
+105 |       source = tmp_path / "cycle.csv"
+106 |       _write(source, [{"cycle":"1","mode":"Charge","capacity":"2"}])
+107 |       kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+    |  ______________^
+108 | |                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh")
+    | |________________________________________________________________________________________________^
+109 |       with pytest.raises(ValueError):
+110 |           analyze_battery_steps(source, tmp_path / "original_received" / "out", **kwargs)
+    |
+help: Rewrite as a literal
+    |
+106 |     _write(source, [{"cycle":"1","mode":"Charge","capacity":"2"}])
+    -     kwargs = dict(cycle_column="cycle", mode_column="mode", capacity_column="capacity",
+    -                   charge_labels=["charge"], discharge_labels=["discharge"], capacity_unit="mAh")
+107 +     kwargs = {"cycle_column": "cycle", "mode_column": "mode", "capacity_column": "capacity",
+108 +                   "charge_labels": ["charge"], "discharge_labels": ["discharge"], "capacity_unit": "mAh"}
+109 |     with pytest.raises(ValueError):
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_cache.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | from pathlib import Path
+4 | |
+5 | | import pytest
+6 | |
+7 | | from data_analysis.cache import ExtractionCache, make_cache_key
+  | |_______________________________________________________________^
+8 |
+9 |   def test_cache_key_changes_with_operation_version_and_config():
+  |
+help: Organize imports
+   |
+8  |
+9  +
+10 | def test_cache_key_changes_with_operation_version_and_config():
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_crossmodal.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | | import json
+3 | | from pathlib import Path
+4 | | import pytest
+5 | | from data_analysis.crossmodal import build_cross_modal_evidence
+  | |_______________________________________________________________^
+6 |
+7 |   def _report(path: Path, operation: str, **fields):
+  |
+help: Organize imports
+   |
+1  | from __future__ import annotations
+2  +
+3  | import json
+4  | from pathlib import Path
+5  +
+6  | import pytest
+7  +
+8  | from data_analysis.crossmodal import build_cross_modal_evidence
+9  |
+10 +
+11 | def _report(path: Path, operation: str, **fields):
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_dft.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import hashlib
+ 4 | | from pathlib import Path
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from data_analysis.inventory import detect_format
+ 9 | | from data_analysis.dft_provenance import create_dft_analysis_run, package_normalized_dft_result
+   | |_______________________________________________________________________________________________^
+10 |
+11 |   H = lambda text: hashlib.sha256(text.encode()).hexdigest()
+   |
+help: Organize imports
+   |
+7  |
+8  + from data_analysis.dft_provenance import create_dft_analysis_run, package_normalized_dft_result
+9  | from data_analysis.inventory import detect_format
+   - from data_analysis.dft_provenance import create_dft_analysis_run, package_normalized_dft_result
+10 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_dft_evidence.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import hashlib
+ 4 | | import json
+ 5 | | from pathlib import Path
+ 6 | |
+ 7 | | from data_analysis.dft_provenance import create_dft_analysis_run
+ 8 | | from data_analysis.evidence import build_evidence_package
+   | |_________________________________________________________^
+ 9 |
+10 |   def _sha(text: str) -> str:
+   |
+help: Organize imports
+   |
+9  |
+10 +
+11 | def _sha(text: str) -> str:
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_dft_readers.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import importlib
+ 4 | | import json
+ 5 | | import subprocess
+ 6 | | from pathlib import Path
+ 7 | | from types import SimpleNamespace
+ 8 | |
+ 9 | | import pytest
+10 | |
+11 | | from data_analysis import dft_readers
+12 | | from data_analysis.dft_readers import list_dft_readers, read_dft_file
+13 | | from data_analysis.dft_operations import list_dft_operations, run_dft_operation
+   | |_______________________________________________________________________________^
+help: Organize imports
+   |
+11 | from data_analysis import dft_readers
+12 + from data_analysis.dft_operations import list_dft_operations, run_dft_operation
+13 | from data_analysis.dft_readers import list_dft_readers, read_dft_file
+   - from data_analysis.dft_operations import list_dft_operations, run_dft_operation
+14 |
+   |
+
+F401 [*] `importlib` imported but unused
+ --> tests\test_dft_readers.py:3:8
+  |
+1 | from __future__ import annotations
+2 |
+3 | import importlib
+  |        ^^^^^^^^^
+4 | import json
+5 | import subprocess
+  |
+help: Remove unused import: `importlib`
+  |
+2 |
+  - import importlib
+3 | import json
+  |
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_dft_readers.py:190:16
+    |
+189 |     class FakeBlock:
+190 |         data = {"program_info": {"started_by": "fixture"}}
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+191 |         spans = [(0, content_length)]
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_dft_readers.py:191:17
+    |
+189 |     class FakeBlock:
+190 |         data = {"program_info": {"started_by": "fixture"}}
+191 |         spans = [(0, content_length)]
+    |                 ^^^^^^^^^^^^^^^^^^^^^
+192 |
+193 |     def program_info_matcher(content, start=0, end=None, as_tree_obj=False):
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_eis.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | | import csv, json, math
+3 | | from pathlib import Path
+4 | | import pytest
+5 | | from data_analysis.eis import analyze_eis, fit_randles, parse_eis
+  | |_________________________________________________________________^
+6 |
+7 |   def _write_xy(path: Path, rows, header=("Freq/Hz", "Re(Z)/Ohm", "Im(Z)/Ohm")):
+  |
+help: Organize imports
+   |
+1  | from __future__ import annotations
+   - import csv, json, math
+2  +
+3  + import csv
+4  + import json
+5  + import math
+6  | from pathlib import Path
+7  +
+8  | import pytest
+9  +
+10 | from data_analysis.eis import analyze_eis, fit_randles, parse_eis
+11 |
+12 +
+13 | def _write_xy(path: Path, rows, header=("Freq/Hz", "Re(Z)/Ohm", "Im(Z)/Ohm")):
+   |
+
+F401 [*] `json` imported but unused
+ --> tests\test_eis.py:2:13
+  |
+1 | from __future__ import annotations
+2 | import csv, json, math
+  |             ^^^^
+3 | from pathlib import Path
+4 | import pytest
+  |
+help: Remove unused import: `json`
+  |
+1 | from __future__ import annotations
+  - import csv, json, math
+2 + import csv, math
+3 | from pathlib import Path
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_evidence.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import json
+ 4 | | from pathlib import Path
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from data_analysis.evidence import build_evidence_package
+   | |_________________________________________________________^
+ 9 |
+10 |   def _summary(path: Path, dataset_id: str, source_hash: str):
+   |
+help: Organize imports
+   |
+9  |
+10 +
+11 | def _summary(path: Path, dataset_id: str, source_hash: str):
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_inventory.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | import json
+4 | | from pathlib import Path
+5 | |
+6 | | from data_analysis.inventory import detect_format, inventory_directory, write_jsonl
+  | |___________________________________________________________________________________^
+7 |
+8 |   def test_content_signatures_override_ambiguous_extensions(tmp_path: Path):
+  |
+help: Organize imports
+  |
+7 |
+8 +
+9 | def test_content_signatures_override_ambiguous_extensions(tmp_path: Path):
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_md_energy_semantics.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import json
+ 4 | | from pathlib import Path
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from data_analysis import md_readers
+ 9 | | from data_analysis.artifact_store import resolve_artifact_path
+10 | | from data_analysis.register import register_inputs
+   | |__________________________________________________^
+help: Organize imports
+   |
+11 |
+   -
+12 | ENER = """# Step Nr. Time[fs] Kin.[a.u.] Temp[K] Pot.[a.u.] Cons Qty[a.u.] UsedTime[s]
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_md_pipeline_contract.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import json
+ 4 | | from pathlib import Path
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from data_analysis import md_operations, md_readers
+ 9 | | from data_analysis.artifact_store import resolve_artifact_path
+10 | | from data_analysis.inventory import sha256_file
+11 | | from data_analysis.register import register_inputs
+   | |__________________________________________________^
+help: Organize imports
+   |
+12 |
+   -
+13 | XYZ = """2
+   |
+
+F841 Local variable `ase` is assigned to but never used
+   --> tests\test_md_pipeline_contract.py:593:5
+    |
+592 | def _write_extxyz(path: Path, frames, cells):
+593 |     ase = pytest.importorskip("ase")
+    |     ^^^
+594 |     from ase import Atoms
+595 |     from ase.io import write
+    |
+help: Remove assignment to unused variable `ase`
+    |
+592 | def _write_extxyz(path: Path, frames, cells):
+    -     ase = pytest.importorskip("ase")
+593 +     pytest.importorskip("ase")
+594 |     from ase import Atoms
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_md_postprocessing.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import json
+ 4 | | import types
+ 5 | | from pathlib import Path
+ 6 | |
+ 7 | | import pytest
+ 8 | |
+ 9 | | from data_analysis import md_operations, md_readers
+10 | | from data_analysis.inventory import detect_format
+11 | | from data_analysis.register import register_inputs
+   | |__________________________________________________^
+help: Organize imports
+   |
+12 |
+   -
+13 | XYZ = """2
+   |
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_md_postprocessing.py:164:19
+    |
+163 |       class StructuredEnergyTable:
+164 |           columns = [
+    |  ___________________^
+165 | |             "step",
+166 | |             "time_fs",
+167 | |             "kinetic_energy_au",
+168 | |             "temperature_k",
+169 | |             "potential_energy_au",
+170 | |             "conserved_quantity_au",
+171 | |             "used_time_s",
+172 | |         ]
+    | |_________^
+173 |
+174 |           values = {
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_md_postprocessing.py:174:18
+    |
+172 |           ]
+173 |
+174 |           values = {
+    |  __________________^
+175 | |             "step": [0, 1],
+176 | |             "time_fs": [0.0, 1.0],
+177 | |             "kinetic_energy_au": [0.001, 0.002],
+178 | |             "temperature_k": [300.0, 301.0],
+179 | |             "potential_energy_au": [-10.0, -10.1],
+180 | |             "conserved_quantity_au": [-9.8, -9.7],
+181 | |             "used_time_s": [0.01, 0.02],
+182 | |         }
+    | |_________^
+183 |
+184 |           def __getitem__(self, name):
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_md_postprocessing.py:230:18
+    |
+229 |     class FakeAtoms:
+230 |         arrays = {"forces": _Matrix([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])}
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+231 |
+232 |         def get_chemical_symbols(self):
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+RUF012 Mutable default value for class attribute
+   --> tests\test_md_postprocessing.py:471:18
+    |
+470 |     class FakeAtoms:
+471 |         arrays = {}
+    |                  ^^
+472 |
+473 |         def __init__(self):
+    |
+help: Consider initializing in `__init__` or annotating with `typing.ClassVar`
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_md_real_numerics.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | from pathlib import Path
+4 | |
+5 | | import pytest
+6 | |
+7 | | from data_analysis import md_operations
+8 | | from data_analysis.register import register_inputs
+  | |__________________________________________________^
+help: Organize imports
+   |
+9  |
+   -
+10 | ORTHOGONAL_CELL = [
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_openreadout.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import json
+ 4 | | import subprocess
+ 5 | | from pathlib import Path
+ 6 | |
+ 7 | | import pytest
+ 8 | |
+ 9 | | from data_analysis.openreadout import (
+10 | |     OpenReadoutUnavailable,
+11 | |     run_openreadout,
+12 | |     run_openreadout_batch,
+13 | | )
+   | |_^
+14 |
+15 |   def test_missing_openreadout_is_explicit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+   |
+help: Organize imports
+   |
+14 |
+15 +
+16 | def test_missing_openreadout_is_explicit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_register.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | import json
+4 | | from pathlib import Path
+5 | |
+6 | | from data_analysis.register import register_inputs
+  | |__________________________________________________^
+7 |
+8 |   def test_register_preserves_exact_source_bytes(tmp_path: Path):
+  |
+help: Organize imports
+  |
+7 |
+8 +
+9 | def test_register_preserves_exact_source_bytes(tmp_path: Path):
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_statistics.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import csv
+ 4 | | from pathlib import Path
+ 5 | |
+ 6 | | import pytest
+ 7 | |
+ 8 | | from data_analysis.statistics import summarize_table
+   | |____________________________________________________^
+ 9 |
+10 |   def _write(path: Path, rows: list[dict]):
+   |
+help: Organize imports
+   |
+9  |
+10 +
+11 | def _write(path: Path, rows: list[dict]):
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_tabular.py:1:1
+  |
+1 | / from __future__ import annotations
+2 | |
+3 | | import csv
+4 | | import json
+5 | | from pathlib import Path
+6 | |
+7 | | from data_analysis.tabular import parse_delimited_table
+  | |_______________________________________________________^
+8 |
+9 |   def test_parse_csv_with_header_and_numeric_summary(tmp_path: Path):
+  |
+help: Organize imports
+   |
+8  |
+9  +
+10 | def test_parse_csv_with_header_and_numeric_summary(tmp_path: Path):
+   |
+
+F401 [*] `json` imported but unused
+ --> tests\test_tabular.py:4:8
+  |
+3 | import csv
+4 | import json
+  |        ^^^^
+5 | from pathlib import Path
+  |
+help: Remove unused import: `json`
+  |
+3 | import csv
+  - import json
+4 | from pathlib import Path
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_xas.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import csv
+ 4 | | import json
+ 5 | | import math
+ 6 | | from pathlib import Path
+ 7 | |
+ 8 | | import pytest
+ 9 | |
+10 | | from data_analysis.xas import normalize_xanes, parse_xdi, write_xdi_outputs
+   | |___________________________________________________________________________^
+11 |
+12 |   def _xdi(path: Path):
+   |
+help: Organize imports
+   |
+11 |
+12 +
+13 | def _xdi(path: Path):
+   |
+
+F401 [*] `json` imported but unused
+ --> tests\test_xas.py:4:8
+  |
+3 | import csv
+4 | import json
+  |        ^^^^
+5 | import math
+6 | from pathlib import Path
+  |
+help: Remove unused import: `json`
+  |
+3 | import csv
+  - import json
+4 | import math
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_xrd.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import csv
+ 4 | | import math
+ 5 | | from pathlib import Path
+ 6 | |
+ 7 | | import pytest
+ 8 | |
+ 9 | | from data_analysis.xrd import analyze_xrd_peaks, parse_xrd_file, parse_xrdml, parse_xy
+   | |______________________________________________________________________________________^
+10 |
+11 |   def test_parse_xy_keeps_axis_order_and_detects_header(tmp_path: Path):
+   |
+help: Organize imports
+   |
+10 |
+11 +
+12 | def test_parse_xy_keeps_axis_order_and_detects_header(tmp_path: Path):
+   |
+
+PLR0402 [*] Use `from data_analysis import openreadout` in lieu of alias
+   --> tests\test_xrd.py:110:12
+    |
+109 | def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, tmp_path: Path):
+110 |     import data_analysis.openreadout as openreadout
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+111 |     from data_analysis.xrd import parse_xrd_file
+112 |     source = tmp_path / "bruker.raw"
+    |
+help: Replace with `from data_analysis import openreadout`
+    |
+109 | def test_openreadout_vendor_scan_route_is_complete_and_provenanced(monkeypatch, tmp_path: Path):
+    -     import data_analysis.openreadout as openreadout
+110 +     from data_analysis import openreadout
+111 |     from data_analysis.xrd import parse_xrd_file
+    |
+
+Found 97 errors.
+[*] 56 fixable with `--fix` (17 unsafe fixes available with `--fix --unsafe-fixes`).
+

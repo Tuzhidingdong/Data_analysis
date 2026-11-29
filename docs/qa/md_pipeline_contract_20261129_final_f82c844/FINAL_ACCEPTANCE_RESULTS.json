@@ -1,0 +1,253 @@
+{
+  "decision": "BLOCKED",
+  "software_tests": "BLOCKED",
+  "registered_data_parsing": "PASS",
+  "scientific_qc": "NOT_ASSESSED",
+  "tested_sha": "f82c8447117b95bb8618069b3c81b4e160088d73",
+  "tested_repo": "Tuzhidingdong/Data_analysis",
+  "tested_branch": "feat/md-pipeline-contract-20261129",
+  "chem_scitoolkit": {
+    "repo": "Tuzhidingdong/chem-scitoolkit",
+    "branch": "fix/cp2k-ener-field-semantics-20261129",
+    "head": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+    "pep610": {
+      "url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git",
+      "vcs": "git",
+      "commit_id": "9fdc9d8010b854fd0a79daf912738150d4044f05"
+    },
+    "reader_verified": true,
+    "reader_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+    "md_capabilities_source_verified": true,
+    "md_capabilities_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05"
+  },
+  "versions": {
+    "scientific-data-analysis": "0.1.0",
+    "chem-scitoolkit": "0.1.0",
+    "ase": "3.30.0",
+    "MDAnalysis": "2.11.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pytest": "9.2.0",
+    "jsonschema": "4.26.0",
+    "ruff": "0.17.6"
+  },
+  "install": {
+    "pip_extras": {
+      "command": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe -m pip install -e .[md,dev,eis]",
+      "exit_code": 0,
+      "stdout_tail": "md-003\\Lib\\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (3.3.3)\nRequirement already satisfied: python-dateutil>=2.7 in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (4.0.0)\nCollecting msgpack>=1.0.0 (from mmtf-python>=1.0.0->MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)\n  Downloading msgpack-1.2.4-cp312-cp312-win_amd64.whl.metadata (8.5 kB)\nRequirement already satisfied: et-xmlfile in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from openpyxl>=3.0.0->chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (2.0.0)\nRequirement already satisfied: tzdata in <WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Lib\\site-packages (from pandas>=1.4.0->chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (2026.6)\nCollecting colorama>=0.4 (from pytest>=8.0->scientific-data-analysis==0.1.0)\n  Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)\nCollecting iniconfig>=2 (from pytest>=8.0->scientific-data-analysis==0.1.0)\n  Using cached iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)\nCollecting pluggy<2,>=1.6 (from pytest>=8.0->scientific-data-analysis==0.1.0)\n  Using cached pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)\nCollecting pygments>=2.15 (from pytest>=8.0->scientific-data-analysis==0.1.0)\n  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)\nUsing cached mdanalysis-2.11.0-cp312-cp312-win_amd64.whl (6.9 MB)\nDownloading ase-3.30.0-py3-none-any.whl (3.1 MB)\n   ---------------------------------------- 3.1/3.1 MB 1.8 MB/s  0:00:01\nUsing cached griddataformats-1.2.0-py3-none-any.whl (5.6 MB)\nDownloading joblib-1.6.0-py3-none-any.whl (306 kB)\nDownloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)\nUsing cached mmtf_python-1.1.3-py2.py3-none-any.whl (25 kB)\nDownloading msgpack-1.2.4-cp312-cp312-win_amd64.whl (77 kB)\nUsing cached pytest-9.2.0-py3-none-any.whl (411 kB)\nUsing cached pluggy-1.7.0-py3-none-any.whl (27 kB)\nUsing cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)\nUsing cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)\nUsing cached pygments-2.21.0-py3-none-any.whl (1.3 MB)\nDownloading ruff-0.17.6-py3-none-win_amd64.whl (10.4 MB)\n   ---------------------------------------- 10.4/10.4 MB 2.4 MB/s  0:00:04\nUsing cached tqdm-4.70.1-py3-none-any.whl (80 kB)\nDownloading filelock-4.3.2-py3-none-any.whl (244 kB)\nUsing cached mda_xdrlib-0.2.0-py3-none-any.whl (14 kB)\nUsing cached mrcfile-1.5.4-py2.py3-none-any.whl (45 kB)\nDownloading threadpoolctl-3.8.0-py3-none-any.whl (32 kB)\nBuilding wheels for collected packages: scientific-data-analysis\n  Building editable for scientific-data-analysis (pyproject.toml): started\n  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'\n  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.1.0-0.editable-py3-none-any.whl size=5990 sha256=da94911b8869200ff8a8ec02618710f3c955209768c1a0d0829925d735e8f9db\n  Stored in directory: C:\\Users\\<USER>\\AppData\\Local\\Temp\\pip-ephem-wheel-cache-al4il_3g\\wheels\\ba\\bf\\48\\b285e2b3508b1ca5aa4b213c620405a3087430ba78697fec69\nSuccessfully built scientific-data-analysis\nInstalling collected packages: threadpoolctl, scientific-data-analysis, ruff, pygments, pluggy, msgpack, mrcfile, mda-xdrlib, iniconfig, filelock, colorama, cloudpickle, tqdm, pytest, mmtf-python, joblib, GridDataFormats, MDAnalysis, ase\n\nSuccessfully installed GridDataFormats-1.2.0 MDAnalysis-2.11.0 ase-3.30.0 cloudpickle-3.1.3 colorama-0.4.6 filelock-4.3.2 iniconfig-2.3.1 joblib-1.6.0 mda-xdrlib-0.2.0 mmtf-python-1.1.3 mrcfile-1.5.4 msgpack-1.2.4 pluggy-1.7.0 pygments-2.21.0 pytest-9.2.0 ruff-0.17.6 scientific-data-analysis-0.1.0 threadpoolctl-3.8.0 tqdm-4.70.1\n",
+      "stderr_tail": ""
+    },
+    "pip_jsonschema": {
+      "command": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe -m pip install jsonschema>=4.26,<5",
+      "exit_code": 0,
+      "stdout_tail": "Collecting jsonschema<5,>=4.26\n  Using cached jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)\nCollecting attrs>=22.2.0 (from jsonschema<5,>=4.26)\n  Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)\nCollecting jsonschema-specifications>=2023.03.6 (from jsonschema<5,>=4.26)\n  Using cached jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)\nCollecting referencing>=0.28.4 (from jsonschema<5,>=4.26)\n  Using cached referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)\nCollecting rpds-py>=0.25.0 (from jsonschema<5,>=4.26)\n  Using cached rpds_py-2026.9.1-cp312-cp312-win_amd64.whl.metadata (4.2 kB)\nCollecting typing-extensions>=4.4.0 (from referencing>=0.28.4->jsonschema<5,>=4.26)\n  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)\nUsing cached jsonschema-4.26.0-py3-none-any.whl (90 kB)\nUsing cached attrs-26.1.0-py3-none-any.whl (67 kB)\nUsing cached jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)\nUsing cached referencing-0.37.0-py3-none-any.whl (26 kB)\nUsing cached rpds_py-2026.9.1-cp312-cp312-win_amd64.whl (222 kB)\nUsing cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)\nInstalling collected packages: typing-extensions, rpds-py, attrs, referencing, jsonschema-specifications, jsonschema\n\nSuccessfully installed attrs-26.1.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 referencing-0.37.0 rpds-py-2026.9.1 typing-extensions-4.16.0\n",
+      "stderr_tail": ""
+    }
+  },
+  "tests": {
+    "test_inventory": {
+      "command": "python -m pytest tests/test_inventory.py -q -rs",
+      "exit_code": 0,
+      "duration_s": 0.249,
+      "summary": [
+        "8 passed in 0.04s"
+      ]
+    },
+    "test_md_energy_semantics": {
+      "command": "python -m pytest tests/test_md_energy_semantics.py -q -rs",
+      "exit_code": 0,
+      "duration_s": 0.406,
+      "summary": [
+        "13 passed in 0.19s"
+      ]
+    },
+    "test_md_postprocessing": {
+      "command": "python -m pytest tests/test_md_postprocessing.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.056,
+      "summary": [
+        "3 failed, 17 passed in 1.69s"
+      ]
+    },
+    "test_md_pipeline_contract": {
+      "command": "python -m pytest tests/test_md_pipeline_contract.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.427,
+      "summary": [
+        "6 failed, 25 passed in 2.05s"
+      ]
+    },
+    "test_md_real_numerics": {
+      "command": "python -m pytest tests/test_md_real_numerics.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.166,
+      "summary": [
+        "1 failed, 6 passed in 1.76s"
+      ]
+    },
+    "full_suite": {
+      "command": "python -m pytest -q -rs",
+      "exit_code": 1,
+      "duration_s": 4.415,
+      "summary": [
+        "21 failed, 166 passed in 3.86s"
+      ]
+    },
+    "compileall": {
+      "command": "python -m compileall -q src tests",
+      "exit_code": 0,
+      "duration_s": 0.093,
+      "summary": []
+    },
+    "ruff": {
+      "command": "python -m ruff check src tests",
+      "exit_code": 1,
+      "duration_s": 0.066,
+      "summary": [
+        "[*] 56 fixable with `--fix` (17 unsafe fixes available with `--fix --unsafe-fixes`)."
+      ]
+    }
+  },
+  "critical_numerical": {
+    "collected": 7,
+    "executed": 7,
+    "skipped": 0,
+    "failed": 1,
+    "failed_node": "tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs"
+  },
+  "schema": {
+    "check_schema": {
+      "analysis_run.schema.json": {
+        "check_schema": "PASS",
+        "draft": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "evidence_package.schema.json": {
+        "check_schema": "PASS",
+        "draft": "https://json-schema.org/draft/2020-12/schema"
+      }
+    },
+    "dispatcher_evidence_package": {
+      "validate": "FAIL",
+      "error": "ValidationError: [] should be non-empty\n\nFailed validating 'minItems' in schema['properties']['datasets']:\n    {'type': 'array',\n     'minItems': 1,\n     'items': {'type': 'object',\n               'required': ['dataset_id',\n                            'source_sha256',\n                            'summary_sha256',\n                            'columns',\n                            'row_count',\n                            'warnings'],\n               'properties': {'dataset_id': {'type': 'string'},\n                              'source_artifact_ids': {'type': 'array',\n                                                      'items': {'type': 'string'}},\n                              'source_sha256': {'type': 'string',\n                                                'pattern': '^[a-fA-F0-9]{64}$'},\n                              'summary_sha256': {'type': 'string',\n                                                 'pattern': '^[a-fA-F0-9]{64}$'},\n                              'source_name': {'type': ['string', 'null']},\n                              'row_count': {'type': ['integer', 'null'],\n                                            'minimum': 0},\n                              'delimiter': {'type': ['string', 'null']},\n                              'encoding': {'type': ['string', 'null']},\n                              'has_header': {'type': ['boolean', 'null']},\n                              'decimal_comma_candidate': {'type': ['boolean',\n                                                                   'null']},\n                              'decimal_comma_applied': {'type': 'boolean'},\n                              'column_count': {'type': 'integer',\n                                               'minimum': 0},\n                              'omitted_column_count': {'type': 'integer',\n                                                       'minimum': 0},\n                              'columns': {'type': 'array',\n                                          'items': {'type': 'object'}},\n                              'irregular_row_count': {'type': 'integer',\n                                                      'minimum': 0},\n                              'irregular_rows_sample': {'type': 'array',\n                                                        'items': {'type': 'object'}},\n                              'warnings': {'type': 'array',\n                                           'items': {'type': 'string'}},\n                              'notes': {'type': 'array',\n                                        'items': {'type': 'string'}}},\n               'additionalProperties': True}}\n\nOn instance['datasets']:\n    []"
+    },
+    "idempotency": "3 passed"
+  },
+  "registered_energy_artifact": {
+    "artifact_id": "ART-C75F93FECC50408C",
+    "status": "parsed",
+    "reader_api": "my_sci_toolkit.simulation.cp2k.read_cp2k_energy_file",
+    "reader_id": "chem-scitoolkit-cp2k-energy",
+    "reader_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+    "source_sha256": "0453242c3e054d0e97868d69fba580ea4019cddafca2fdebefa7757fc07dd54a",
+    "n_records": 151,
+    "size_bytes": null,
+    "format_id": "cp2k_energy_trajectory",
+    "units": {
+      "step": "1",
+      "time_fs": "fs",
+      "time_ps": "ps",
+      "kinetic_energy_hartree": "hartree",
+      "temperature_K": "K",
+      "potential_energy_hartree": "hartree",
+      "conserved_quantity_hartree": "hartree",
+      "used_time_s": "s"
+    },
+    "limitations": [
+      "Upstream pandas reader is bounded by max_file_bytes=16777216.",
+      "The installed chem-scitoolkit Git commit was verified from PEP 610 direct_url.json.",
+      "CP2K conserved quantity is ensemble-dependent and is not a universal physical-system total energy.",
+      "This is parsing and packaging only; no thermodynamic or trajectory QC is implied."
+    ],
+    "keys": [
+      "artifact_id",
+      "conserved_quantity_hartree",
+      "format_id",
+      "kinetic_energy_hartree",
+      "limitations",
+      "n_records",
+      "potential_energy_hartree",
+      "reader_api",
+      "reader_id",
+      "reader_source_sha",
+      "reader_version",
+      "source_sha256",
+      "status",
+      "step",
+      "temperature_K",
+      "time_fs",
+      "time_ps",
+      "units",
+      "used_time_s"
+    ],
+    "fields": {
+      "step": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "time_fs": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "kinetic_energy_hartree": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "temperature_K": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "potential_energy_hartree": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "conserved_quantity_hartree": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      },
+      "used_time_s": {
+        "present": true,
+        "count": 151,
+        "exact_match": true
+      }
+    },
+    "has_total_energy_alias": false,
+    "before_sha256": "0453242c3e054d0e97868d69fba580ea4019cddafca2fdebefa7757fc07dd54a",
+    "after_sha256": "0453242c3e054d0e97868d69fba580ea4019cddafca2fdebefa7757fc07dd54a",
+    "sha_unchanged": true,
+    "cst_columns": [
+      "step",
+      "time_fs",
+      "kinetic_energy_au",
+      "temperature_k",
+      "potential_energy_au",
+      "conserved_quantity_au",
+      "used_time_s"
+    ],
+    "cst_rows": 151,
+    "time_monotonic": true
+  },
+  "blockers": [
+    "software focused/full test failures",
+    "one critical real MDAnalysis numerical failure",
+    "ruff 97 errors",
+    "dispatcher evidence package datasets=[] violates schema minItems=1",
+    "scientific QC metadata missing (topology/units/timestep/cell/PBC)"
+  ],
+  "side_effects": {
+    "source_tree_modified": false,
+    "generated_artifacts_cleaned": true,
+    "cp2k": false,
+    "hpc_ssh_slurm": false,
+    "real_ucas_rdf_msd": false,
+    "raw_data_uploaded": false,
+    "pr_modified": false
+  }
+}
+

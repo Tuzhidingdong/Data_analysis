@@ -1,0 +1,43 @@
+.F.....                                                                  [100%]
+================================== FAILURES ===================================
+____ test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-<USER>/pytest-6/test_real_mdanalysis_interrdf_1')
+
+    def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        frames = [
+            [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+            [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    
+        result = _rdf_run(project, artifact_id, "all", "all")
+    
+        expected_bins, expected_rdf = _reference_rdf(
+            frames, [0, 1, 2], [0, 1, 2],
+            nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+        )
+        assert result["status"] == "completed"
+        assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+        np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+>       np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+E       AssertionError: 
+E       Not equal to tolerance rtol=1e-06, atol=1e-10
+E       
+E       Mismatched elements: 3 / 6 (50%)
+E       Mismatch at indices:
+E        [1]: 9.822133630814113 (ACTUAL), 0.0 (DESIRED)
+E        [2]: 3.618680811352568 (ACTUAL), 10.856042434057704 (DESIRED)
+E        [3]: 3.716482995443178 (ACTUAL), 1.858241497721589 (DESIRED)
+E       Max absolute difference among violations: 9.82213363
+E       Max relative difference among violations: 1.
+E        ACTUAL: array([0.      , 9.822134, 3.618681, 3.716483, 0.      , 1.511097])
+E        DESIRED: array([ 0.      ,  0.      , 10.856042,  1.858241,  0.      ,  1.511097])
+
+tests\test_md_real_numerics.py:148: AssertionError
+1 failed, 6 passed in 1.76s
+

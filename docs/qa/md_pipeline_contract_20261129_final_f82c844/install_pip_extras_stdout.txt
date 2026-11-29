@@ -1,0 +1,92 @@
+Obtaining file:///F:/cp2k%20practical/outputs/md003_final_f82c844_20261129/src
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting pytest>=8.0 (from scientific-data-analysis==0.1.0)
+  Using cached pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting ruff>=0.6 (from scientific-data-analysis==0.1.0)
+  Downloading ruff-0.17.6-py3-none-win_amd64.whl.metadata (21 kB)
+Collecting MDAnalysis<3,>=2.9 (from scientific-data-analysis==0.1.0)
+  Using cached mdanalysis-2.11.0-cp312-cp312-win_amd64.whl.metadata (110 kB)
+Collecting ase>=3.22 (from scientific-data-analysis==0.1.0)
+  Downloading ase-3.30.0-py3-none-any.whl.metadata (4.4 kB)
+Collecting chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05 (from scientific-data-analysis==0.1.0)
+  Using cached chem_scitoolkit-0.1.0-py3-none-any.whl
+Requirement already satisfied: numpy>=1.26 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from scientific-data-analysis==0.1.0) (2.5.5)
+Requirement already satisfied: scipy>=1.11 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from scientific-data-analysis==0.1.0) (1.18.1)
+Requirement already satisfied: matplotlib>=3.8 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from scientific-data-analysis==0.1.0) (3.11.2)
+Requirement already satisfied: openpyxl>=3.0.0 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (3.1.5)
+Requirement already satisfied: pandas>=1.4.0 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (3.1.1)
+Collecting GridDataFormats>=0.4.0 (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Using cached griddataformats-1.2.0-py3-none-any.whl.metadata (5.0 kB)
+Collecting mmtf-python>=1.0.0 (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Using cached mmtf_python-1.1.3-py2.py3-none-any.whl.metadata (1.2 kB)
+Collecting joblib>=0.12 (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Downloading joblib-1.6.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting tqdm>=4.43.0 (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting threadpoolctl (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Downloading threadpoolctl-3.8.0-py3-none-any.whl.metadata (29 kB)
+Requirement already satisfied: packaging in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0) (26.4)
+Collecting filelock (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Downloading filelock-4.3.2-py3-none-any.whl.metadata (2.3 kB)
+Collecting mda-xdrlib (from MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Using cached mda_xdrlib-0.2.0-py3-none-any.whl.metadata (19 kB)
+Collecting mrcfile (from GridDataFormats>=0.4.0->MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Using cached mrcfile-1.5.4-py2.py3-none-any.whl.metadata (7.0 kB)
+Collecting cloudpickle>=3.0 (from joblib>=0.12->MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+Requirement already satisfied: contourpy>=1.0.1 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (1.4.0)
+Requirement already satisfied: cycler>=0.10 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (0.12.1)
+Requirement already satisfied: fonttools>=4.28.2 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (4.69.1)
+Requirement already satisfied: kiwisolver>=1.3.1 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (1.5.1)
+Requirement already satisfied: pillow>=9 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (13.0.0)
+Requirement already satisfied: pyparsing>=3 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (3.3.3)
+Requirement already satisfied: python-dateutil>=2.7 in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from matplotlib>=3.8->scientific-data-analysis==0.1.0) (4.0.0)
+Collecting msgpack>=1.0.0 (from mmtf-python>=1.0.0->MDAnalysis<3,>=2.9->scientific-data-analysis==0.1.0)
+  Downloading msgpack-1.2.4-cp312-cp312-win_amd64.whl.metadata (8.5 kB)
+Requirement already satisfied: et-xmlfile in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from openpyxl>=3.0.0->chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (2.0.0)
+Requirement already satisfied: tzdata in <WORKSPACE>\outputs\md003_env_prep_20261129\venv-md-003\Lib\site-packages (from pandas>=1.4.0->chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05->scientific-data-analysis==0.1.0) (2026.6)
+Collecting colorama>=0.4 (from pytest>=8.0->scientific-data-analysis==0.1.0)
+  Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+Collecting iniconfig>=2 (from pytest>=8.0->scientific-data-analysis==0.1.0)
+  Using cached iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+Collecting pluggy<2,>=1.6 (from pytest>=8.0->scientific-data-analysis==0.1.0)
+  Using cached pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+Collecting pygments>=2.15 (from pytest>=8.0->scientific-data-analysis==0.1.0)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Using cached mdanalysis-2.11.0-cp312-cp312-win_amd64.whl (6.9 MB)
+Downloading ase-3.30.0-py3-none-any.whl (3.1 MB)
+   ---------------------------------------- 3.1/3.1 MB 1.8 MB/s  0:00:01
+Using cached griddataformats-1.2.0-py3-none-any.whl (5.6 MB)
+Downloading joblib-1.6.0-py3-none-any.whl (306 kB)
+Downloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+Using cached mmtf_python-1.1.3-py2.py3-none-any.whl (25 kB)
+Downloading msgpack-1.2.4-cp312-cp312-win_amd64.whl (77 kB)
+Using cached pytest-9.2.0-py3-none-any.whl (411 kB)
+Using cached pluggy-1.7.0-py3-none-any.whl (27 kB)
+Using cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+Using cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Downloading ruff-0.17.6-py3-none-win_amd64.whl (10.4 MB)
+   ---------------------------------------- 10.4/10.4 MB 2.4 MB/s  0:00:04
+Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+Downloading filelock-4.3.2-py3-none-any.whl (244 kB)
+Using cached mda_xdrlib-0.2.0-py3-none-any.whl (14 kB)
+Using cached mrcfile-1.5.4-py2.py3-none-any.whl (45 kB)
+Downloading threadpoolctl-3.8.0-py3-none-any.whl (32 kB)
+Building wheels for collected packages: scientific-data-analysis
+  Building editable for scientific-data-analysis (pyproject.toml): started
+  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'
+  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.1.0-0.editable-py3-none-any.whl size=5990 sha256=da94911b8869200ff8a8ec02618710f3c955209768c1a0d0829925d735e8f9db
+  Stored in directory: C:\Users\<USER>\AppData\Local\Temp\pip-ephem-wheel-cache-al4il_3g\wheels\ba\bf\48\b285e2b3508b1ca5aa4b213c620405a3087430ba78697fec69
+Successfully built scientific-data-analysis
+Installing collected packages: threadpoolctl, scientific-data-analysis, ruff, pygments, pluggy, msgpack, mrcfile, mda-xdrlib, iniconfig, filelock, colorama, cloudpickle, tqdm, pytest, mmtf-python, joblib, GridDataFormats, MDAnalysis, ase
+
+Successfully installed GridDataFormats-1.2.0 MDAnalysis-2.11.0 ase-3.30.0 cloudpickle-3.1.3 colorama-0.4.6 filelock-4.3.2 iniconfig-2.3.1 joblib-1.6.0 mda-xdrlib-0.2.0 mmtf-python-1.1.3 mrcfile-1.5.4 msgpack-1.2.4 pluggy-1.7.0 pygments-2.21.0 pytest-9.2.0 ruff-0.17.6 scientific-data-analysis-0.1.0 threadpoolctl-3.8.0 tqdm-4.70.1
+
