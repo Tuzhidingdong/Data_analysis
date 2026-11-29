@@ -66,13 +66,14 @@ def _mdanalysis_xyz_frames(project: Path, artifact_id: str):
     ]
 
 
-def _capture_interrdf_distance_trace(project: Path, artifact_id: str):
-    """Capture the exact capped_distance inputs/outputs consumed by InterRDF."""
+def _capture_interrdf_distance_trace(
+    project: Path, artifact_id: str, monkeypatch
+):
+    """Capture the exact pair distances consumed inside InterRDF._single_frame."""
     pytest.importorskip("MDAnalysis")
     import numpy as np
     import MDAnalysis as mda
-    from MDAnalysis.analysis.rdf import InterRDF
-    from MDAnalysis.lib.distances import capped_distance
+    import MDAnalysis.analysis.rdf as rdf_module
 
     trajectory_path = md_operations.resolve_artifact_path(project, artifact_id)
     universe = mda.Universe(str(trajectory_path), format="XYZ", dt=1.0)
@@ -85,88 +86,104 @@ def _capture_interrdf_distance_trace(project: Path, artifact_id: str):
     group = universe.atoms
     edges = np.linspace(0.0, 6.0, 7)
     frame_records = []
+    original_capped_distance = rdf_module.distances.capped_distance
 
-    for timestep in universe.trajectory:
-        positions = np.asarray(group.positions).copy()
-        pairs, pair_distances = capped_distance(
-            positions,
-            positions,
-            max_cutoff=6.0,
-            box=timestep.dimensions,
-            backend="serial",
-        )
-        cartesian_pairs, cartesian_distances = capped_distance(
-            positions,
-            positions,
-            max_cutoff=6.0,
-            box=None,
-            backend="serial",
+    def sorted_pair_records(pair_indices, distances):
+        return sorted(
+            [
+                {
+                    "a_index": int(pair[0]),
+                    "b_index": int(pair[1]),
+                    "distance_angstrom": float(distance),
+                }
+                for pair, distance in zip(pair_indices, distances)
+            ],
+            key=lambda item: (item["a_index"], item["b_index"]),
         )
 
-        def sorted_pair_records(pair_indices, distances):
-            return sorted(
-                [
-                    {
-                        "a_index": int(pair[0]),
-                        "b_index": int(pair[1]),
-                        "distance_angstrom": float(distance),
-                    }
-                    for pair, distance in zip(pair_indices, distances)
-                ],
-                key=lambda item: (item["a_index"], item["b_index"]),
-            )
-
-        pair_records = sorted_pair_records(pairs, pair_distances)
-        cartesian_pair_records = sorted_pair_records(
-            cartesian_pairs, cartesian_distances
+    def recording_capped_distance(reference, configuration, max_cutoff, **kwargs):
+        pairs, distances = original_capped_distance(
+            reference, configuration, max_cutoff, **kwargs
         )
-        nonself_distances = [
-            item["distance_angstrom"]
-            for item in pair_records
-            if item["a_index"] != item["b_index"]
-        ]
+        positions = np.asarray(reference).copy()
+        pair_records = sorted_pair_records(pairs, distances)
+        diagonal_mask = pairs[:, 0] != pairs[:, 1]
+        after_exclusion_distances = distances[diagonal_mask]
+
+        cartesian_kwargs = {"box": None}
+        if "backend" in kwargs:
+            cartesian_kwargs["backend"] = kwargs["backend"]
+        cartesian_pairs, cartesian_distances = original_capped_distance(
+            reference, configuration, max_cutoff, **cartesian_kwargs
+        )
         frame_records.append(
             {
-                "frame_index": int(timestep.frame),
+                "frame_index": len(frame_records),
                 "positions_dtype": str(positions.dtype),
                 "positions": positions.tolist(),
                 "positions_repr": [
                     [repr(float(value)) for value in row]
                     for row in positions
                 ],
+                "box": None if kwargs.get("box") is None else np.asarray(
+                    kwargs["box"], dtype=float
+                ).tolist(),
                 "capped_distance_pairs": pair_records,
-                "cartesian_capped_distance_pairs": cartesian_pair_records,
-                "nonself_histogram_counts": np.histogram(
-                    nonself_distances, bins=edges
+                "cartesian_capped_distance_pairs": sorted_pair_records(
+                    cartesian_pairs, cartesian_distances
+                ),
+                "raw_histogram_counts_before_exclusion": np.histogram(
+                    distances, bins=edges
                 )[0].astype(int).tolist(),
+                "histogram_counts_after_diagonal_exclusion": np.histogram(
+                    after_exclusion_distances, bins=edges
+                )[0].astype(int).tolist(),
+                "diagonal_pairs_excluded": sorted(
+                    [
+                        [int(pair[0]), int(pair[1])]
+                        for pair in pairs[~diagonal_mask]
+                    ]
+                ),
             }
         )
+        return pairs, distances
 
-    analysis = InterRDF(
+    monkeypatch.setattr(
+        rdf_module.distances, "capped_distance", recording_capped_distance
+    )
+    analysis = rdf_module.InterRDF(
         group,
         group,
         nbins=6,
         range=(0.0, 6.0),
         norm="rdf",
         exclusion_block=(1, 1),
-        backend="serial",
     )
     analysis.run()
-    frame_counts = [item["nonself_histogram_counts"] for item in frame_records]
+
+    frame_counts = [
+        item["histogram_counts_after_diagonal_exclusion"]
+        for item in frame_records
+    ]
     aggregate_counts = np.sum(np.asarray(frame_counts, dtype=int), axis=0)
     return {
         "mdanalysis_version": str(mda.__version__),
         "numpy_version": str(np.__version__),
-        "distance_backend": "serial",
+        "distance_backend": str(analysis.backend),
         "edges_angstrom": edges.tolist(),
         "frames": frame_records,
         "aggregate_capped_histogram_counts": aggregate_counts.astype(int).tolist(),
-        "interrdf_raw_counts": np.asarray(analysis.results.count).astype(int).tolist(),
-        "interrdf_rdf": np.asarray(analysis.results.rdf, dtype=float).tolist(),
+        "interrdf_raw_counts": np.asarray(
+            analysis.results.count
+        ).astype(int).tolist(),
+        "interrdf_rdf": np.asarray(
+            analysis.results.rdf, dtype=float
+        ).tolist(),
         "interrdf_volume_cumulative_angstrom3": float(
             analysis.results.volume_cum
         ),
     }
+
 
 
 def _reference_rdf(
@@ -360,7 +377,7 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
 
 
 def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_ase(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ):
     pytest.importorskip("ase")
     pytest.importorskip("MDAnalysis")
@@ -381,7 +398,7 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
         include_details=True,
     )
-    trace = _capture_interrdf_distance_trace(project, artifact_id)
+    trace = _capture_interrdf_distance_trace(project, artifact_id, monkeypatch)
 
     expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
