@@ -1,0 +1,399 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis import md_operations
+from data_analysis.artifact_store import resolve_artifact_path
+from data_analysis.inventory import sha256_file
+from data_analysis.register import register_inputs
+
+
+XYZ = """2
+i = 0, time = 0.0
+H 0.0 0.0 0.0
+O 1.0 0.0 0.0
+2
+i = 1, time = 1.0
+H 0.1 0.0 0.0
+O 1.1 0.0 0.0
+2
+i = 2, time = 2.0
+H 0.2 0.0 0.0
+O 1.2 0.0 0.0
+2
+i = 3, time = 3.0
+H 0.3 0.0 0.0
+O 1.3 0.0 0.0
+2
+i = 4, time = 4.0
+H 0.4 0.0 0.0
+O 1.4 0.0 0.0
+"""
+
+
+class _Indices(list):
+    def tobytes(self) -> bytes:
+        return ",".join(str(value) for value in self).encode("ascii")
+
+
+class _Group:
+    def __init__(self, indices=(0, 1)):
+        self.indices = _Indices(indices)
+
+    def __len__(self):
+        return len(self.indices)
+
+
+class _Trajectory:
+    def __init__(self, n_frames=5):
+        self.n_frames = n_frames
+        self.transformations = []
+
+    def __len__(self):
+        return self.n_frames
+
+    def add_transformations(self, *items):
+        self.transformations.extend(items)
+
+
+class _Universe:
+    def __init__(self, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.atoms = _Group((0, 1))
+        self.trajectory = _Trajectory()
+
+    def select_atoms(self, selection):
+        if selection == "index 0":
+            return _Group((0,))
+        if selection == "index 1":
+            return _Group((1,))
+        if selection == "overlap-a":
+            return _Group((0, 1))
+        if selection == "overlap-b":
+            return _Group((1, 2))
+        return _Group((0, 1))
+
+
+class _FakeMDA:
+    Universe = _Universe
+
+
+class _FakeRDF:
+    def __init__(self, group_a, group_b, **kwargs):
+        self.group_a = group_a
+        self.group_b = group_b
+        self.kwargs = kwargs
+        self.results = type("Results", (), {
+            "bins": [0.5, 1.5, 2.5],
+            "rdf": [0.1, 0.8, 1.2],
+        })()
+
+    def run(self, **kwargs):
+        self.run_kwargs = kwargs
+        return self
+
+
+class _UnusedMSD:
+    def __init__(self, *args, **kwargs):
+        raise AssertionError("RDF contract test must not invoke EinsteinMSD")
+
+
+class _NoJump:
+    pass
+
+
+def _fake_mdanalysis():
+    return _FakeMDA, _FakeRDF, _UnusedMSD, _NoJump
+
+
+def _project(tmp_path: Path) -> tuple[Path, str]:
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = incoming / "positions.xyz"
+    source.write_text(XYZ, encoding="utf-8")
+    manifest = register_inputs(project, source, source_class="computational_output")
+    return project, manifest["artifact_ids"][0]
+
+
+def _metadata() -> dict:
+    return {
+        "pbc": [True, True, True],
+        "cell": [
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 0.0, 10.0],
+        ],
+        "units": {"length": "angstrom", "time": "ps"},
+        "topology": {"atom_count": 2, "atom_order": "source trajectory order"},
+    }
+
+
+def _parameters(artifact_id: str) -> dict:
+    return {
+        "trajectory_artifact_id": artifact_id,
+        "trajectory_role": "positions",
+        "selection_a": "index 0",
+        "selection_b": "index 1",
+        "range_angstrom": [0.1, 4.0],
+        "nbins": 3,
+        "generate_plot": False,
+    }
+
+
+def _pipeline_descriptor(project: Path, artifact_id: str, role: str = "trajectory") -> dict:
+    path = resolve_artifact_path(project, artifact_id)
+    record = json.loads(
+        (project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8")
+    )
+    return {
+        "artifact_id": artifact_id,
+        "sha256": sha256_file(path),
+        "format_id": record["format_id"],
+        "role": role,
+        "path": str(path),
+    }
+
+
+def _install_fake_rdf(monkeypatch):
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+    monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+
+
+def _artifact_records(project: Path) -> set[str]:
+    directory = project / "registry" / "artifacts"
+    return {path.stem for path in directory.glob("*.json")}
+
+
+def _run_pipeline(project: Path, artifact_id: str, *, parameters=None, metadata=None, key="idem-001"):
+    return md_operations.run_md_operation(
+        "md.rdf",
+        project_root=project,
+        input_artifacts=[_pipeline_descriptor(project, artifact_id)],
+        parameters=_parameters(artifact_id) if parameters is None else parameters,
+        metadata=_metadata() if metadata is None else metadata,
+        pipeline_task_id="pipeline-task-001",
+        idempotency_key=key,
+        upstream_job_reference="UCAS-C1:172158",
+    )
+
+
+def test_pipeline_contract_returns_persisted_run_and_compact_evidence(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    parameters = _parameters(artifact_id)
+    metadata = _metadata()
+
+    result = _run_pipeline(project, artifact_id, parameters=parameters, metadata=metadata)
+
+    assert result["status"] == "completed"
+    assert result["operation_id"] == "md.rdf"
+    assert result["operation_version"] == "1.0.0"
+    assert result["analysis_run_id"] == result["analysis_run_record"]["analysis_run_id"]
+    assert result["analysis_run"] == result["analysis_run_record"]
+    run = result["analysis_run_record"]
+    assert run["input_artifact_ids"] == [artifact_id]
+    assert run["input_hashes"] == {artifact_id: _pipeline_descriptor(project, artifact_id)["sha256"]}
+    assert run["output_artifact_ids"] == [item["artifact_id"] for item in result["output_artifacts"]]
+    assert run["output_hashes"] == {
+        item["artifact_id"]: item["sha256"] for item in result["output_artifacts"]
+    }
+    assert run["parameters"]["selection_a"] == parameters["selection_a"]
+    assert run["metadata"] == metadata
+    assert run["md_provenance"]["source_metadata"] == metadata
+    assert run["pipeline_task_id"] == "pipeline-task-001"
+    assert run["idempotency_key"] == "idem-001"
+    assert run["upstream_job_reference"] == "UCAS-C1:172158"
+    assert run["qc_status"] == "not_assessed"
+    assert result["evidence_package_id"] == result["evidence_package"]["evidence_package_id"]
+    assert result["evidence_package"]["md_analysis_run_count"] == 1
+    evidence = result["evidence_package"]["md_analysis_runs"][0]
+    assert evidence["analysis_run_id"] == run["analysis_run_id"]
+    assert evidence["input_hashes"] == run["input_hashes"]
+    assert evidence["output_hashes"] == run["output_hashes"]
+    assert evidence["source_metadata"] == metadata
+    assert evidence["qc_status"] == "not_assessed"
+    assert "msd_angstrom2" not in json.dumps(result["evidence_package"])
+    for output in result["output_artifacts"]:
+        resolved = resolve_artifact_path(project, output["artifact_id"])
+        assert sha256_file(resolved) == output["sha256"]
+    record_path = Path(result["analysis_run_record_path"])
+    assert record_path.is_file()
+    assert json.loads(record_path.read_text(encoding="utf-8"))["analysis_run_id"] == run["analysis_run_id"]
+
+
+def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+
+    result = md_operations.run_md_operation(
+        project_root=project,
+        operation_id="md.rdf",
+        input_artifact_ids=[artifact_id],
+        parameters=_parameters(artifact_id),
+    )
+
+    assert result["status"] == "completed"
+    assert result["analysis_run_id"]
+    assert result["analysis_run"]["input_artifact_ids"] == [artifact_id]
+    assert result["evidence_package_id"] == result["evidence_package"]["evidence_package_id"]
+    assert result["analysis_run"]["qc_status"] == "not_assessed"
+
+
+def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypatch):
+    available_modules = {"ase.io", "MDAnalysis", "my_sci_toolkit.simulation.cp2k.parser"}
+    monkeypatch.setattr(md_operations, "_module_available", lambda name: name in available_modules)
+
+    trajectory = md_operations.md_capabilities(format_id="xyz_trajectory")
+    assert trajectory["supported"] is True
+    assert trajectory["available"] is True
+    assert trajectory["reader_available"] is True
+    assert trajectory["required_metadata"] == ["pbc", "cell", "units", "topology"]
+
+    energy = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+    assert energy["supported"] is False
+    assert energy["available"] is True
+    assert energy["reader_available"] is True
+    assert energy["parsing_supported"] is True
+    assert energy["usable_for_operations"] == []
+
+    single_frame = md_operations.md_capabilities(format_id="xyz")
+    assert single_frame["supported"] is False
+    assert single_frame["status"] == "unsupported_for_rdf_msd"
+
+    unknown = md_operations.md_capabilities(format_id="unknown_format")
+    assert unknown["supported"] is False
+    assert unknown["available"] is False
+    assert unknown["status"] == "unsupported"
+
+
+def test_format_capability_reports_missing_optional_tool_separately(monkeypatch):
+    monkeypatch.setattr(
+        md_operations, "_module_available",
+        lambda name: name == "ase.io",
+    )
+    capability = md_operations.md_capabilities(format_id="xyz_trajectory")
+    assert capability["supported"] is True
+    assert capability["available"] is False
+    assert capability["status"] == "unavailable"
+    assert capability["reader_available"] is True
+    assert capability["analysis_tool_available"] is False
+
+
+@pytest.mark.parametrize(
+    ("mutate", "expected_code"),
+    [
+        ("sha", "ARTIFACT_HASH_MISMATCH"),
+        ("format", "ARTIFACT_FORMAT_MISMATCH"),
+        ("path", "ARTIFACT_PATH_MISMATCH"),
+    ],
+)
+def test_pipeline_artifact_descriptor_is_verified_before_analysis(
+    tmp_path: Path, monkeypatch, mutate: str, expected_code: str
+):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    descriptor = _pipeline_descriptor(project, artifact_id)
+    if mutate == "sha":
+        descriptor["sha256"] = "0" * 64
+    elif mutate == "format":
+        descriptor["format_id"] = "cp2k_energy_trajectory"
+    else:
+        descriptor["path"] = str(tmp_path / "forged.xyz")
+
+    before = _artifact_records(project)
+    result = md_operations.run_md_operation(
+        "md.rdf",
+        project_root=project,
+        input_artifacts=[descriptor],
+        parameters=_parameters(artifact_id),
+        metadata=_metadata(),
+        pipeline_task_id="bad-descriptor-task",
+        idempotency_key="bad-descriptor-key",
+    )
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == expected_code
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+
+
+def test_parameter_metadata_conflict_blocks_without_side_effects(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    parameters = _parameters(artifact_id)
+    parameters["position_unit"] = "nm"
+    metadata = _metadata()
+    before = _artifact_records(project)
+
+    result = _run_pipeline(project, artifact_id, parameters=parameters, metadata=metadata)
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "METADATA_PARAMETER_CONFLICT"
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+
+
+def test_same_idempotency_request_reuses_artifacts_run_and_evidence(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    first = _run_pipeline(project, artifact_id, key="stable-key")
+    first_artifacts = _artifact_records(project)
+    first_run_files = sorted(path.name for path in (project / "registry" / "analysis_runs").glob("*.json"))
+
+    second = _run_pipeline(project, artifact_id, key="stable-key")
+
+    assert first["status"] == second["status"] == "completed"
+    assert second["idempotent_reuse"] is True
+    assert second["analysis_run_id"] == first["analysis_run_id"]
+    assert [item["artifact_id"] for item in second["output_artifacts"]] == [
+        item["artifact_id"] for item in first["output_artifacts"]
+    ]
+    assert second["evidence_package_id"] == first["evidence_package_id"]
+    assert _artifact_records(project) == first_artifacts
+    assert sorted(path.name for path in (project / "registry" / "analysis_runs").glob("*.json")) == first_run_files
+
+
+def test_same_idempotency_key_with_changed_parameters_fails_closed(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    first = _run_pipeline(project, artifact_id, key="conflict-key")
+    before = _artifact_records(project)
+    changed = _parameters(artifact_id)
+    changed["selection_b"] = "index 0"
+
+    second = _run_pipeline(project, artifact_id, parameters=changed, key="conflict-key")
+
+    assert first["status"] == "completed"
+    assert second["status"] == "blocked"
+    assert second["blocker"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert _artifact_records(project) == before
+
+
+def test_missing_required_metadata_blocks_before_output_creation(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    metadata = _metadata()
+    metadata.pop("pbc")
+    before = _artifact_records(project)
+
+    result = _run_pipeline(project, artifact_id, metadata=metadata)
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "UNSUPPORTED_PBC"
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+
+
+def test_operation_descriptors_keep_implemented_separate_from_availability(monkeypatch):
+    monkeypatch.setattr(md_operations, "_module_available", lambda name: False)
+    operations = {item["operation_id"]: item for item in md_operations.list_md_operations()}
+    assert operations["md.rdf"]["status"] == "implemented"
+    assert operations["md.msd"]["status"] == "implemented"
+    assert operations["md.rdf"]["operation_version"] == "1.0.0"
+    assert operations["md.rdf"]["required_metadata"] == ["pbc", "cell", "units", "topology"]
+    assert operations["md.msd"]["availability_status"] == "unavailable"
