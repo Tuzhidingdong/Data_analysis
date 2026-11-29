@@ -208,10 +208,14 @@ def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]
     with stored.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
+    actual_hash = digest.hexdigest()
+    expected_hash = record.get("sha256")
+    if not isinstance(expected_hash, str) or actual_hash.lower() != expected_hash.lower():
+        raise ValueError(f"registered Artifact SHA-256 mismatch: {artifact_id}")
 
     return {
         "artifact_id": artifact_id,
-        "sha256": digest.hexdigest(),
+        "sha256": actual_hash,
         "role": record.get("format_id") or record.get("source_class") or "input",
         "format_id": record.get("format_id"),
         "source_locator": {
