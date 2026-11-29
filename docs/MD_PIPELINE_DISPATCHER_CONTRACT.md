@@ -1,0 +1,91 @@
+# Data_analysis MD dispatcher contract for Computation--pipeline
+
+## Public call surface
+
+~~~python
+from data_analysis.md_operations import (
+    list_md_operations,
+    md_capabilities,
+    run_md_operation,
+)
+
+operations = list_md_operations()
+capability = md_capabilities(format_id="xyz_trajectory")
+result = run_md_operation(
+    "md.rdf",
+    project_root=project_root,
+    input_artifacts=[
+        {
+            "artifact_id": trajectory_artifact_id,
+            "sha256": verified_sha256,
+            "format_id": "xyz_trajectory",
+            "role": "trajectory",
+            "path": resolved_artifact_path,
+        }
+    ],
+    parameters=operation_parameters,
+    metadata=source_metadata,
+    pipeline_task_id=pipeline_task_id,
+    idempotency_key=idempotency_key,
+    upstream_job_reference=existing_job_reference,
+)
+~~~
+
+The old keyword form remains supported for callers that have not migrated:
+
+~~~python
+run_md_operation(
+    project_root=project_root,
+    operation_id="md.rdf",
+    input_artifact_ids=[trajectory_artifact_id],
+    parameters=operation_parameters,
+)
+~~~
+
+The Pipeline form is the authoritative cross-repository contract. Each input descriptor must contain a registered Artifact ID, its SHA-256, the exact registered format_id, an explicit semantic role and the path returned by resolve_artifact_path(project_root, artifact_id). Data_analysis re-resolves the Artifact ID itself and verifies registry identity, byte hash, format and path equality before dispatch. A caller path is never treated as Artifact identity.
+
+## Capabilities and status semantics
+
+- list_md_operations() returns registered md.* operations with status="implemented", operation_version, required_metadata, required_parameters and separate runtime availability fields. A missing optional library does not rewrite the registry implementation status.
+- md_capabilities(format_id=...) returns a format-level mapping with supported, available, status, reader availability and required metadata.
+- xyz_trajectory is an RDF/MSD-compatible multi-frame position format when ASE and MDAnalysis are importable.
+- cp2k_energy_trajectory remains parseable by the registered energy reader but is not a coordinate trajectory and is not supported as an RDF/MSD input. reader_available / parsing_supported communicate reader status separately from operation support.
+- Single-frame xyz and unknown formats are unsupported for RDF/MSD. Missing optional tools are reported as unavailable, not as a successful capability.
+
+## Metadata boundary
+
+The top-level source metadata mapping is preserved exactly in the Analysis Run metadata and md_provenance.source_metadata fields. The dispatcher only maps explicit, documented values into operation parameters:
+
+| Source metadata key | Dispatcher use |
+|---|---|
+| pbc | Must be an explicit three-boolean full-periodic declaration for the current RDF/MSD implementation |
+| cell | Accepts six [a,b,c,alpha,beta,gamma] values or a 3×3 cell-vector matrix in Å; the matrix is converted geometrically to lengths/angles |
+| units.length / units.position / units.distance | Supplies the explicit XYZ position unit; current coordinate analysis requires Å |
+| units.time or time_basis.unit | If supplied for MSD, must declare ps |
+| topology | Must explicitly describe xyz_atom_labels / source trajectory atom order, or a separate registered topology Artifact with identity mapping verified externally |
+| time_basis.time_step_ps | Supplies the explicit MSD timestep in ps |
+| coordinate_wrapping | Must explicitly say wrapped or unwrapped (or provide coordinates_unwrapped) for MSD |
+
+Direct metadata fields such as trajectory_artifact_id, trajectory_role, position_unit, time_step_ps, topology_mode and topology_artifact_id may also be provided. If a normalized metadata value conflicts with a caller-supplied operation parameter, the dispatcher returns a typed blocker; it never silently chooses one value. Missing metadata is not synthesized from filenames, output magnitudes or an unrelated input.
+
+## Successful return and provenance
+
+A successful result returns:
+
+- status, operation_id, operation_version and the bounded numerical result;
+- registered output_artifacts, each with Artifact ID, SHA-256, format and role;
+- analysis_run_id, persisted analysis_run_record and the compatibility alias analysis_run;
+- evidence_package_id and the compact evidence_package;
+- warnings and exact library_versions.
+
+The persisted Analysis Run uses the existing registry/analysis_runs/ and registry/events/events.jsonl ledger. It records the exact ordered input/output Artifact IDs and SHA-256 maps, caller parameters, software versions, source metadata, units, time basis, cell/PBC, topology and selection/atom mapping provenance, plus Pipeline task/idempotency/upstream references. qc_status is explicitly not_assessed; successful parsing or calculation is not scientific QC.
+
+The Evidence Package reuses build_evidence_package(md_analysis_runs=[...]). It includes compact provenance and hashes, not trajectories, raw coordinate arrays or complete numerical series. It does not create a parallel Evidence database or Artifact Store.
+
+## Idempotency and failure behavior
+
+When both pipeline_task_id and idempotency_key are supplied, the dispatcher fingerprints the operation/version, ordered Artifact identities and hashes, roles, caller/effective parameters, source metadata and upstream job reference. An identical retry restores the prior output Artifacts, Analysis Run and Evidence Package without re-running MD. Reusing the same task/key with a different fingerprint returns IDEMPOTENCY_CONFLICT; ambiguous prior records or changed output bytes fail closed.
+
+Invalid Artifact identity/hash/format/path, missing metadata, unsupported operation/format, unavailable libraries, invalid selections, corrupt trajectories and resource-limit failures return typed status="blocked" results before result registration when detected during preflight/analysis. No fabricated metadata or output is returned. Upstream HPC job references are opaque provenance only: this dispatcher does not connect to HPC, submit jobs or run CP2K.
+
+The legacy API remains available so existing local callers are not forced to migrate in the same change.
