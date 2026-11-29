@@ -1,0 +1,62 @@
+{
+  "sha": "855f51cde1269797ef5325a101ed32565f1da610",
+  "status": "",
+  "install": {
+    "command": "python -m pip install -e . --no-deps",
+    "exit_code": 0
+  },
+  "env": {
+    "exe": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe",
+    "py": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "MDAnalysis": "2.11.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "chem-scitoolkit": "0.1.0",
+    "jsonschema": "4.26.0",
+    "data_analysis_file": "<WORKSPACE>\\outputs\\md003_ab_20261129\\worktree_A\\src\\data_analysis\\__init__.py",
+    "md_operations_file": "<WORKSPACE>\\outputs\\md003_ab_20261129\\worktree_A\\src\\data_analysis\\md_operations.py",
+    "cst_direct_url": {
+      "url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git",
+      "vcs": "git",
+      "commit_id": "9fdc9d8010b854fd0a79daf912738150d4044f05"
+    }
+  },
+  "imports_from_tree": true,
+  "commands": {
+    "real_numerics": {
+      "command": "python -m pytest tests/test_md_real_numerics.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.173,
+      "summary": [
+        "1 failed, 7 passed in 1.78s"
+      ]
+    },
+    "self_pair_exclusion": {
+      "command": "python -m pytest tests/test_md_postprocessing.py::test_rdf_records_self_pair_exclusion_for_identical_selections -q -rs",
+      "exit_code": 0,
+      "duration_s": 0.775,
+      "summary": [
+        "1 passed in 0.52s"
+      ]
+    },
+    "pipeline_contract": {
+      "command": "python -m pytest tests/test_md_pipeline_contract.py -q -rs",
+      "exit_code": 1,
+      "duration_s": 2.508,
+      "summary": [
+        "6 failed, 25 passed in 2.13s"
+      ]
+    },
+    "compileall": {
+      "command": "python -m compileall -q src tests",
+      "exit_code": 0,
+      "duration_s": 0.129,
+      "summary": []
+    }
+  },
+  "head_after": "855f51cde1269797ef5325a101ed32565f1da610",
+  "status_after": "?? src/data_analysis/__pycache__/\n?? src/scientific_data_analysis.egg-info/\n?? tests/__pycache__/"
+}
+

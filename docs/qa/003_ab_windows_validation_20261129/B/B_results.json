@@ -1,0 +1,54 @@
+{
+  "sha": "3a0a92d43ff5565bc771278a9e1b08af0f891185",
+  "status_before": "",
+  "install": {
+    "command": "python -m pip install -e . --no-deps",
+    "exit_code": 0
+  },
+  "env": {
+    "exe": "<WORKSPACE>\\outputs\\md003_env_prep_20261129\\venv-md-003\\Scripts\\python.exe",
+    "py": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "MDAnalysis": "2.11.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "chem-scitoolkit": "0.1.0",
+    "jsonschema": "4.26.0",
+    "data_analysis_file": "<WORKSPACE>\\outputs\\md003_ab_20261129\\worktree_B\\src\\data_analysis\\__init__.py",
+    "evidence_file": "<WORKSPACE>\\outputs\\md003_ab_20261129\\worktree_B\\src\\data_analysis\\evidence.py",
+    "cst_direct_url": {
+      "url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git",
+      "vcs": "git",
+      "commit_id": "9fdc9d8010b854fd0a79daf912738150d4044f05"
+    }
+  },
+  "imports_from_tree": true,
+  "commands": {
+    "focused_tests": {
+      "command": "python -m pytest -q -rs tests/test_evidence.py tests/test_dft_evidence.py tests/test_md_pipeline_contract.py tests/test_md_postprocessing.py",
+      "exit_code": 1,
+      "duration_s": 3.253,
+      "summary": [
+        "9 failed, 59 passed in 2.85s"
+      ]
+    },
+    "schema_check": {
+      "command": "python -c import json; from jsonschema import Draft202012Validator; s=json.load(open('schemas/evidence_package.schema.json', encoding='utf-8')); Draft202012Validator.check_schema(s); print('Draft 2020-12 schema OK')",
+      "exit_code": 0,
+      "duration_s": 0.17,
+      "summary": [
+        "Draft 2020-12 schema OK"
+      ]
+    },
+    "compileall": {
+      "command": "python -m compileall -q src tests",
+      "exit_code": 0,
+      "duration_s": 0.129,
+      "summary": []
+    }
+  },
+  "sha_after": "3a0a92d43ff5565bc771278a9e1b08af0f891185",
+  "status_after": "?? src/data_analysis/__pycache__/\n?? src/scientific_data_analysis.egg-info/\n?? tests/__pycache__/"
+}
+
