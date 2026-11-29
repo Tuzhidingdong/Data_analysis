@@ -56,7 +56,7 @@ job_artifacts = [
     {
         "artifact_id": cp2k_restart_id,
         "sha256": cp2k_restart_sha256,
-        "format_id": "cp2k_input",
+        "format_id": restart_registered_format_id,
         "role": "restart",
         "path": cp2k_restart_resolved_path,
         "job_reference": upstream_job_reference,
@@ -96,6 +96,8 @@ result = run_md_operation(
 )
 ~~~
 
+For the restart descriptor, `restart_registered_format_id` must be copied from that Artifact's existing registry record exactly; do not relabel it as `cp2k_input` merely because the parser can read its CP2K restart text. The restart semantic role comes from the authoritative Job Record. The resolver recognizes it by role and verifies the actual registered format unchanged.
+
 The roles above are semantic Job Record roles, not filename guesses. The input role may be input, cp2k_input, input_deck or job_input; a restart uses restart, cp2k_restart, motion_restart or restart_file; the output and energy are recognized by their registered format IDs; a coordinate Artifact must be registered as position_trajectory, positions or trajectory, and force_trajectory/forces are rejected for RDF/MSD. When role is only trajectory, the CP2K input must also contain MOTION/PRINT/TRAJECTORY settings to establish that it is a position trajectory.
 
 Every descriptor must have the same job_reference as upstream_job_reference. The dispatcher resolves each Artifact again through the Artifact Store and checks its ID, SHA-256, format, semantic role and path. The selected input Artifacts must be members of this Job Record. A descriptor from another Job, an Artifact absent from the Job Record, or a conflicting identity is a typed blocker. No project-directory scan, basename match, suffix match or “nearest file” fallback is performed. All verified Job Artifacts (including metadata-only .inp/.out/.restart/.ener files) are retained in the operation's input integrity check, lineage and Analysis Run sources.
@@ -106,7 +108,7 @@ Every descriptor must have the same job_reference as upstream_job_reference. The
 - CP2K .out is streamed line-by-line. Recognized run type, timestep, ensemble, periodicity and repeated cell vectors are cross-checked against the input; a changing cell is blocked. Program completion, failure or incomplete/unknown termination is retained in the context and warnings.
 - A motion .restart is parsed only as an auxiliary consistency source for cell/PBC and atom order. A restart cell alone is not selected as the constant initial cell. Missing restart fields remain unavailable rather than receiving invented defaults.
 - A same-Job .ener is read only through the existing source-verified B1 reader. When a valid time/step axis is available, its slope is compared with CP2K TIMESTEP. .ener is supplementary; failure to read it is recorded as a warning and does not replace the guarded reader.
-- The position XYZ is streamed frame-by-frame. Atom count and label order must remain stable. Element identity is mapped through CP2K KIND/ELEMENT where possible; aliases that the current MDAnalysis XYZ topology cannot expose as chemical-element selections are blocked. Embedded extxyz cell/PBC metadata and step indexes are checked across frames and against the CP2K sources.
+- The position XYZ is streamed frame-by-frame. Atom count and label order must remain stable. Element identity is mapped through CP2K KIND/ELEMENT where possible. The verified element order is attached to MDAnalysis's `elements` topology attribute, enabling ordinary `element H`/ `element O` selections without a duplicate topology file. Embedded extxyz cell/PBC metadata and step indexes are checked across frames and against the CP2K sources.
 - Current RDF/MSD still require a constant, fully periodic XYZ cell. Partial PBC, variable-cell ensembles (NPT_F, NPT_I, NPT_IA, NPE_F, NPE_I, MSST and HYDROSTATICSHOCK), changing per-frame cells, and non-Angstrom position trajectories are blocked. No cell rotation or coordinate rescaling is introduced.
 - Coordinate wrapping is deliberately unavailable unless established elsewhere by an explicit caller declaration. In particular, MSD still requires coordinates_unwrapped=True/False; this resolver never infers it from coordinate magnitudes, output names or restart presence. If a field is unavailable in the registered sources, an independently verified caller value may still be supplied through the existing metadata/parameter interface. For MSD, this includes an explicit `coordinates_unwrapped=True|False` declaration; the resolver returns `CP2K_COORDINATE_WRAPPING_UNSPECIFIED` otherwise. If both exist and disagree, dispatch is blocked.
 

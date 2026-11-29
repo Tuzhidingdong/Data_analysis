@@ -657,3 +657,66 @@ def test_dispatcher_rejects_caller_metadata_that_conflicts_with_cp2k_sources(tmp
     assert result["blocker"]["details"]["field"] == "pbc"
     assert result["blocker"]["details"]["operation_parameter_value"] == [True, True, True]
     assert result["blocker"]["details"]["source_metadata_value"] == [False, True, True]
+
+
+def test_job_resolved_elements_are_registered_for_mdanalysis_element_selection(monkeypatch, tmp_path: Path):
+    class FakeAtoms:
+        n_atoms = 2
+
+        @property
+        def elements(self):
+            raise AttributeError("XYZ reader did not provide elements")
+
+    class FakeUniverse:
+        def __init__(self):
+            self.atoms = FakeAtoms()
+            self.added = {}
+
+        def add_TopologyAttr(self, name, values):
+            self.added[name] = list(values)
+
+    universe = FakeUniverse()
+
+    class FakeMDAnalysis:
+        @staticmethod
+        def Universe(*args, **kwargs):
+            return universe
+
+    result = md_operations._universe(
+        FakeMDAnalysis,
+        tmp_path / "positions.xyz",
+        None,
+        "xyz_atom_labels",
+        0.001,
+        element_order=["H", "O"],
+    )
+    assert result is universe
+    assert universe.added["elements"] == ["H", "O"]
+
+
+def test_job_resolved_element_order_must_match_mdanalysis_atom_count(tmp_path: Path):
+    class FakeAtoms:
+        n_atoms = 3
+
+        @property
+        def elements(self):
+            raise AttributeError("XYZ reader did not provide elements")
+
+    class FakeUniverse:
+        atoms = FakeAtoms()
+
+    class FakeMDAnalysis:
+        @staticmethod
+        def Universe(*args, **kwargs):
+            return FakeUniverse()
+
+    with pytest.raises(md_operations.MDBlocker) as error:
+        md_operations._universe(
+            FakeMDAnalysis,
+            tmp_path / "positions.xyz",
+            None,
+            "xyz_atom_labels",
+            0.001,
+            element_order=["H", "O"],
+        )
+    assert error.value.code == "ELEMENT_TOPOLOGY_MISMATCH"

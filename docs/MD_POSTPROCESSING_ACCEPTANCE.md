@@ -66,7 +66,7 @@ For a CP2K Job, the Job Record adapter supplies the complete same-Job Artifact d
         upstream_job_reference=upstream_job_reference,
     )
 
-The resolver supplies a cell/PBC, trajectory unit, atom topology, and source provenance when the same Job's registered Artifacts establish them. Keep caller-provided values only for fields missing from the Job evidence; disagreement with a resolved value blocks the operation.
+The resolver supplies a cell/PBC, trajectory unit, atom topology, and source provenance when the same Job's registered Artifacts establish them. Verified CP2K/XYZ element order is attached to the MDAnalysis `elements` topology attribute, so `element H` and `element O` selections work without a separate topology Artifact. Keep caller-provided values only for fields missing from the Job evidence; disagreement with a resolved value blocks the operation.
 The RDF cutoff must not exceed half the shortest cell height. Both selections must match atoms. Identical selections are passed to MDAnalysis with exclusion_block=(1, 1) so atom-self pairs are omitted; partially overlapping but non-identical selections are blocked because the maintained API cannot safely express arbitrary index-pair exclusions. Topology may instead be supplied using topology_mode="separate_artifact", topology_artifact_id included in input_artifact_ids, and topology_atom_mapping="identity_verified" after external atom-order verification.
 
 ## MSD example

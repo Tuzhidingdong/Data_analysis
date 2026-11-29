@@ -914,9 +914,35 @@ def _universe(
     topology_path: Path | None,
     topology_mode: str,
     time_step_ps: float,
+    element_order: Sequence[str] | None = None,
 ):
     if topology_mode == "xyz_atom_labels":
-        return mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+        universe = mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+        if element_order is not None:
+            labels = [str(value) for value in element_order]
+            atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+            if len(labels) != atom_count:
+                raise MDBlocker(
+                    "ELEMENT_TOPOLOGY_MISMATCH",
+                    f"verified CP2K/XYZ element-order length {len(labels)} does not match MDAnalysis atom count {atom_count}",
+                )
+            try:
+                existing = list(universe.atoms.elements)
+            except Exception:
+                try:
+                    universe.add_TopologyAttr("elements", labels)
+                except Exception as exc:
+                    raise MDBlocker(
+                        "ELEMENT_TOPOLOGY_UNAVAILABLE",
+                        f"MDAnalysis could not attach the verified XYZ element labels to its elements topology attribute: {exc}",
+                    ) from exc
+            else:
+                if existing != labels:
+                    raise MDBlocker(
+                        "ELEMENT_TOPOLOGY_CONFLICT",
+                        "MDAnalysis XYZ element topology disagrees with the CP2K/XYZ verified element order",
+                    )
+        return universe
     if topology_mode == "separate_artifact" and topology_path is not None:
         return mda.Universe(str(topology_path), str(trajectory_path), dt=time_step_ps)
     raise MDBlocker(
@@ -1057,7 +1083,17 @@ def _run_operation(
             )
     mda, InterRDF, EinsteinMSD, NoJump = _load_mdanalysis()
     try:
-        universe = _universe(mda, trajectory_path, topology_path, topology_mode, time_step)
+        universe = _universe(
+            mda,
+            trajectory_path,
+            topology_path,
+            topology_mode,
+            time_step,
+            element_order=(
+                cp2k_md_context.get("element_order")
+                if isinstance(cp2k_md_context, Mapping) else None
+            ),
+        )
     except MDBlocker:
         raise
     except Exception as exc:
