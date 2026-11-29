@@ -174,7 +174,7 @@ The new synthetic test exercises a partial result with an explicit blocked QC st
 
 ## CI recheck after Agent B changes
 
-- Final continuation head: `d4175848e0d445b3405c31d3e359601939059bf7`
+- Code head exercised by this CI run: `d4175848e0d445b3405c31d3e359601939059bf7`
 - Push/PR workflow run: https://github.com/Tuzhidingdong/Data_analysis/actions/runs/46216916168
 - Job ID: `141202990746`
 - Conclusion: `failure`
