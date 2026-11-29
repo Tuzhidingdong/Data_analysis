@@ -13,6 +13,43 @@ SUMMARY_FIELDS = (
     "numeric_candidate", "minimum", "maximum", "mean", "sample_std",
 )
 
+_EVIDENCE_PACKAGE_COUNT_ARRAYS = (
+    ("dataset_count", "datasets"),
+    ("battery_report_count", "battery_reports"),
+    ("statistics_report_count", "statistics_reports"),
+    ("xrd_report_count", "xrd_reports"),
+    ("xanes_report_count", "xanes_reports"),
+    ("eis_report_count", "eis_reports"),
+    ("cross_modal_report_count", "cross_modal_reports"),
+    ("dft_report_count", "dft_reports"),
+    ("md_analysis_run_count", "md_analysis_runs"),
+)
+
+
+def _validate_evidence_package_contract(package: dict[str, Any]) -> dict[str, Any]:
+    """Enforce exact count/array consistency and reject packages with no evidence.
+
+    Draft 2020-12 JSON Schema can enforce empty/non-empty parity, but it cannot
+    compare a count property to the exact length of a sibling array. This
+    application-level check enforces that exact invariant for built packages.
+    """
+    total_items = 0
+    for count_field, array_field in _EVIDENCE_PACKAGE_COUNT_ARRAYS:
+        items = package.get(array_field)
+        count = package.get(count_field)
+        if not isinstance(items, list):
+            raise ValueError(f"{array_field} must be an array")
+        if type(count) is not int or count != len(items):
+            raise ValueError(
+                f"{count_field}={count!r} does not match "
+                f"len({array_field})={len(items)}"
+            )
+        total_items += len(items)
+    if total_items == 0:
+        raise ValueError("evidence package must contain at least one supported evidence source")
+    return package
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -527,7 +564,7 @@ def build_evidence_package(
         "max_peaks_per_xrd_report": max_peaks_per_xrd_report,
     }
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
-    return {
+    return _validate_evidence_package_contract({
         "schema_version": "1.0.0",
         "evidence_package_id": package_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -557,7 +594,7 @@ def build_evidence_package(
             "State uncertainty and unresolved metadata before proposing explanations.",
         ],
         "omission_policy": "No raw rows, complete spectra, image pixels, trajectories, model checkpoints or large arrays are embedded.",
-    }
+    })
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
