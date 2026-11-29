@@ -116,7 +116,11 @@ def _installed_chem_scitoolkit_source_sha() -> str:
         )
 
     vcs_info = direct_url.get("vcs_info")
-    installed_sha = str(vcs_info.get("commit_id") or "").lower() if isinstance(vcs_info, dict) else ""
+    installed_sha = (
+        str(vcs_info.get("commit_id") or "").lower()
+        if isinstance(vcs_info, dict) and vcs_info.get("vcs") == "git"
+        else ""
+    )
     if installed_sha != CHEM_SCI_TOOLKIT_SOURCE_SHA:
         found = installed_sha or "unknown"
         raise MDReaderUnavailable(
@@ -135,11 +139,6 @@ def _load_cp2k_energy_reader():
             "chem-scitoolkit read_cp2k_energy_file is unavailable; install the Data_analysis md extra"
         ) from exc
     return read_cp2k_energy_file
-
-
-def _load_cp2k_energy_parser():
-    """Deprecated private alias retained only to avoid breaking old test monkeypatches."""
-    return _load_cp2k_energy_reader()
 
 
 def read_cp2k_energy_artifact(
