@@ -52,16 +52,6 @@ def _base_parameters(artifact_id: str) -> dict:
     }
 
 
-def _minimum_image_distance(left, right, box_lengths):
-    import numpy as np
-
-    delta = np.asarray(left, dtype=float) - np.asarray(right, dtype=float)
-    delta -= np.asarray(box_lengths, dtype=float) * np.rint(
-        delta / np.asarray(box_lengths, dtype=float)
-    )
-    return float(np.linalg.norm(delta))
-
-
 def _reference_rdf(frames, indices_a, indices_b, *, nbins, radial_range, exclude_self):
     import numpy as np
 
@@ -74,11 +64,15 @@ def _reference_rdf(frames, indices_a, indices_b, *, nbins, radial_range, exclude
             for index_b in indices_b:
                 if exclude_self and index_a == index_b:
                     continue
-                distances.append(
-                    _minimum_image_distance(
-                        frame[index_a], frame[index_b], [12.0, 12.0, 12.0]
-                    )
+                from ase.geometry import find_mic
+
+                displacement = np.asarray(frame[index_a], dtype=float) - np.asarray(
+                    frame[index_b], dtype=float
                 )
+                _, minimum_image_distance = find_mic(
+                    displacement, cell=ORTHOGONAL_CELL, pbc=True
+                )
+                distances.append(float(minimum_image_distance))
         counts += np.histogram(distances, bins=edges)[0]
 
     n_pairs = len(indices_a) * len(indices_b)
