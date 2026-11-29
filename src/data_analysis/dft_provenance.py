@@ -204,9 +204,14 @@ def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]
     if not isinstance(relative, str) or not relative:
         raise ValueError(f"Artifact {artifact_id} has no stored relative path")
 
+    digest = hashlib.sha256()
+    with stored.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+
     return {
         "artifact_id": artifact_id,
-        "sha256": hashlib.sha256(stored.read_bytes()).hexdigest(),
+        "sha256": digest.hexdigest(),
         "role": record.get("format_id") or record.get("source_class") or "input",
         "format_id": record.get("format_id"),
         "source_locator": {
