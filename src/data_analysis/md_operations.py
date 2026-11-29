@@ -6,12 +6,14 @@ import importlib.metadata
 import importlib.util
 import json
 import math
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from . import __version__ as DATA_ANALYSIS_VERSION
 from .analysis_run_store import create_analysis_run_from_project
+from .dft_provenance import persist_dft_analysis_run
 from .artifact_store import register_derived_artifact, resolve_artifact_path
 from .inventory import detect_format, sha256_file
 from .md_readers import CHEM_SCI_TOOLKIT_SOURCE_SHA, md_reader_capabilities
@@ -50,6 +52,362 @@ def _module_available(name: str) -> bool:
         return importlib.util.find_spec(name) is not None
     except (ImportError, ModuleNotFoundError, ValueError):
         return False
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _required_metadata(operation_id: str) -> list[str]:
+    if operation_id in {"md.rdf", "md.msd"}:
+        return ["pbc", "cell", "units", "topology"]
+    return []
+
+
+def _required_parameters(operation_id: str) -> list[str]:
+    if operation_id == "md.rdf":
+        return ["trajectory_artifact_id", "trajectory_role", "selection_a", "selection_b", "range_angstrom"]
+    if operation_id == "md.msd":
+        return ["trajectory_artifact_id", "trajectory_role", "selection", "msd_type", "time_step_ps", "coordinates_unwrapped"]
+    return []
+
+
+def _registered_input_descriptors(
+    project_root: Path,
+    supplied: Sequence[Mapping[str, Any]],
+    *,
+    require_path: bool,
+) -> list[dict[str, str]]:
+    if not isinstance(supplied, Sequence) or isinstance(supplied, (str, bytes)) or not supplied:
+        raise MDBlocker("INVALID_INPUT_ARTIFACTS", "input_artifacts must be a non-empty sequence of descriptors")
+    result: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for raw in supplied:
+        if not isinstance(raw, Mapping):
+            raise MDBlocker("INVALID_INPUT_ARTIFACTS", "each input_artifacts item must be a mapping")
+        artifact_id = raw.get("artifact_id")
+        if not isinstance(artifact_id, str) or not artifact_id.strip() or artifact_id in seen:
+            raise MDBlocker("INVALID_INPUT_ARTIFACTS", "each input requires a unique registered artifact_id")
+        seen.add(artifact_id)
+        try:
+            authoritative_path = resolve_artifact_path(project_root, artifact_id).resolve(strict=True)
+            record_path = project_root / "registry" / "artifacts" / f"{artifact_id}.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+            raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"cannot resolve registered Artifact {artifact_id}: {exc}") from exc
+        if not isinstance(record, dict) or record.get("artifact_id") != artifact_id:
+            raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"registered Artifact identity mismatch: {artifact_id}")
+        digest = raw.get("sha256")
+        registered_digest = record.get("sha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+            raise MDBlocker("ARTIFACT_HASH_REQUIRED", f"input Artifact {artifact_id} requires a SHA-256")
+        if not isinstance(registered_digest, str) or digest.lower() != registered_digest.lower():
+            raise MDBlocker("ARTIFACT_HASH_MISMATCH", f"supplied SHA-256 does not match registered Artifact {artifact_id}")
+        actual_digest = sha256_file(authoritative_path)
+        if actual_digest.lower() != digest.lower():
+            raise MDBlocker("ARTIFACT_INTEGRITY_FAILURE", f"registered bytes do not match supplied SHA-256: {artifact_id}")
+        format_id = raw.get("format_id")
+        if not isinstance(format_id, str) or not format_id.strip():
+            raise MDBlocker("ARTIFACT_FORMAT_REQUIRED", f"input Artifact {artifact_id} requires an explicit format_id")
+        if format_id != record.get("format_id"):
+            raise MDBlocker(
+                "ARTIFACT_FORMAT_MISMATCH",
+                f"supplied format_id {format_id!r} does not match registered format_id {record.get('format_id')!r} for {artifact_id}",
+            )
+        role = raw.get("role")
+        if not isinstance(role, str) or not role.strip():
+            raise MDBlocker("ARTIFACT_ROLE_REQUIRED", f"input Artifact {artifact_id} requires an explicit semantic role")
+        registered_role = record.get("role") or record.get("artifact_role")
+        if registered_role is not None and str(registered_role) != role:
+            raise MDBlocker("ARTIFACT_ROLE_MISMATCH", f"supplied role does not match registered role for {artifact_id}")
+        if require_path and not isinstance(raw.get("path"), (str, Path)):
+            raise MDBlocker("ARTIFACT_PATH_REQUIRED", f"input Artifact {artifact_id} requires the consumer-resolved path")
+        supplied_path = raw.get("path")
+        if supplied_path is not None:
+            candidate = Path(supplied_path).expanduser()
+            if not candidate.is_absolute():
+                candidate = project_root / candidate
+            try:
+                candidate = candidate.resolve(strict=True)
+            except (FileNotFoundError, OSError) as exc:
+                raise MDBlocker("ARTIFACT_PATH_MISMATCH", f"supplied path for {artifact_id} cannot be resolved") from exc
+            if candidate != authoritative_path:
+                raise MDBlocker(
+                    "ARTIFACT_PATH_MISMATCH",
+                    f"supplied path for {artifact_id} differs from the path resolved by the registered Artifact ID",
+                )
+        result.append({
+            "artifact_id": artifact_id,
+            "sha256": actual_digest,
+            "format_id": format_id,
+            "role": role,
+            "path": str(authoritative_path),
+        })
+    return result
+
+
+def _cell_dimensions_from_metadata(value: Any) -> tuple[str, list[float]]:
+    mode = "constant"
+    raw = value
+    if isinstance(value, Mapping):
+        mode = str(value.get("mode", "constant"))
+        raw = (
+            value.get("dimensions_angstrom")
+            or value.get("cell_dimensions_angstrom")
+            or value.get("vectors_angstrom")
+            or value.get("matrix_angstrom")
+            or value.get("vectors")
+        )
+    if mode != "constant":
+        raise MDBlocker("VARIABLE_CELL_UNSUPPORTED", "MD post-processing currently requires an explicitly constant cell")
+    if not isinstance(raw, (list, tuple)):
+        raise MDBlocker("CELL_METADATA_REQUIRED", "metadata.cell must provide six dimensions or a 3x3 cell-vector matrix")
+    if len(raw) == 6 and all(not isinstance(item, (list, tuple)) for item in raw):
+        try:
+            dimensions = [float(item) for item in raw]
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be numeric") from exc
+    elif len(raw) == 3 and all(isinstance(row, (list, tuple)) and len(row) == 3 for row in raw):
+        try:
+            vectors = [[float(component) for component in row] for row in raw]
+        except (TypeError, ValueError) as exc:
+            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be numeric") from exc
+        if not all(math.isfinite(component) for row in vectors for component in row):
+            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must be finite")
+        lengths = [math.sqrt(sum(component * component for component in row)) for row in vectors]
+        if any(length <= 0 for length in lengths):
+            raise MDBlocker("INVALID_CELL", "metadata.cell vectors must have positive lengths")
+        def angle(left: Sequence[float], right: Sequence[float]) -> float:
+            cosine = sum(a * b for a, b in zip(left, right)) / (
+                math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
+            )
+            return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
+        alpha = angle(vectors[1], vectors[2])
+        beta = angle(vectors[0], vectors[2])
+        gamma = angle(vectors[0], vectors[1])
+        dimensions = [*lengths, alpha, beta, gamma]
+    else:
+        raise MDBlocker("INVALID_CELL", "metadata.cell must be six [a,b,c,alpha,beta,gamma] values or a 3x3 cell-vector matrix")
+    if not all(math.isfinite(value) for value in dimensions):
+        raise MDBlocker("INVALID_CELL", "metadata.cell dimensions must be finite")
+    return mode, dimensions
+
+
+def _set_metadata_parameter(effective: dict[str, Any], name: str, value: Any) -> None:
+    if name in effective and _canonical(effective[name]) != _canonical(value):
+        raise MDBlocker(
+            "METADATA_PARAMETER_CONFLICT",
+            f"source metadata conflicts with operation parameter {name!r}; no value was silently overwritten",
+        )
+    effective[name] = value
+
+
+def _merge_source_metadata(
+    operation_id: str,
+    parameters: Mapping[str, Any],
+    metadata: Mapping[str, Any],
+    descriptors: Sequence[Mapping[str, str]],
+) -> dict[str, Any]:
+    """Normalize only documented metadata fields; preserve the original mapping separately."""
+    effective = dict(parameters)
+    direct_fields = (
+        "trajectory_artifact_id", "trajectory_role", "position_unit", "cell_mode",
+        "cell_dimensions_angstrom", "pbc", "topology_mode", "topology_artifact_id",
+        "topology_atom_mapping", "time_step_ps", "coordinates_unwrapped",
+    )
+    for field in direct_fields:
+        if field in metadata:
+            _set_metadata_parameter(effective, field, metadata[field])
+
+    if "pbc" in metadata:
+        if not isinstance(metadata["pbc"], (list, tuple)):
+            raise MDBlocker("UNSUPPORTED_PBC", "metadata.pbc must be a three-item boolean sequence")
+        _set_metadata_parameter(effective, "pbc", list(metadata["pbc"]))
+
+    if "cell" in metadata:
+        mode, dimensions = _cell_dimensions_from_metadata(metadata["cell"])
+        _set_metadata_parameter(effective, "cell_mode", mode)
+        _set_metadata_parameter(effective, "cell_dimensions_angstrom", dimensions)
+
+    units = metadata.get("units")
+    if units is not None:
+        if not isinstance(units, Mapping):
+            raise MDBlocker("UNITS_REQUIRED", "metadata.units must be a mapping")
+        length_unit = units.get("length", units.get("position", units.get("distance")))
+        if length_unit is not None:
+            _set_metadata_parameter(effective, "position_unit", length_unit)
+        if operation_id == "md.msd" and units.get("time") not in (None, "ps", "picosecond", "picoseconds"):
+            raise MDBlocker("UNSUPPORTED_TIME_UNITS", "md.msd time_step_ps requires source metadata units.time='ps'")
+
+    topology = metadata.get("topology")
+    if topology is not None:
+        if not isinstance(topology, Mapping):
+            raise MDBlocker("TOPOLOGY_REQUIRED", "metadata.topology must be an explicit mapping")
+        mode = topology.get("mode")
+        if mode is None and topology.get("atom_order") in {
+            "source trajectory order", "trajectory order", "xyz atom labels", "trajectory labels"
+        }:
+            mode = "xyz_atom_labels"
+        if mode is not None:
+            _set_metadata_parameter(effective, "topology_mode", mode)
+        if topology.get("artifact_id") is not None:
+            _set_metadata_parameter(effective, "topology_artifact_id", topology["artifact_id"])
+        if topology.get("atom_mapping") is not None:
+            _set_metadata_parameter(effective, "topology_atom_mapping", topology["atom_mapping"])
+        if topology.get("atom_count") is not None:
+            try:
+                atom_count = int(topology["atom_count"])
+            except (TypeError, ValueError) as exc:
+                raise MDBlocker("INVALID_TOPOLOGY", "metadata.topology.atom_count must be an integer") from exc
+            if atom_count <= 0:
+                raise MDBlocker("INVALID_TOPOLOGY", "metadata.topology.atom_count must be positive")
+            _set_metadata_parameter(effective, "_expected_topology_atom_count", atom_count)
+
+    time_basis = metadata.get("time_basis")
+    if time_basis is not None:
+        if not isinstance(time_basis, Mapping):
+            raise MDBlocker("TIME_BASIS_REQUIRED", "metadata.time_basis must be an explicit mapping")
+        step = time_basis.get("time_step_ps", time_basis.get("timestep_ps"))
+        if step is not None:
+            _set_metadata_parameter(effective, "time_step_ps", step)
+        unit = time_basis.get("unit")
+        if unit is not None and unit != "ps":
+            raise MDBlocker("UNSUPPORTED_TIME_UNITS", "metadata.time_basis.unit must be 'ps'")
+
+    wrapping = metadata.get("coordinate_wrapping")
+    if wrapping is not None:
+        if isinstance(wrapping, Mapping):
+            unwrapped = wrapping.get("coordinates_unwrapped")
+        elif wrapping == "unwrapped":
+            unwrapped = True
+        elif wrapping == "wrapped":
+            unwrapped = False
+        else:
+            unwrapped = None
+        if not isinstance(unwrapped, bool):
+            raise MDBlocker("COORDINATE_WRAPPING_UNSPECIFIED", "metadata.coordinate_wrapping must explicitly declare wrapped/unwrapped coordinates")
+        _set_metadata_parameter(effective, "coordinates_unwrapped", unwrapped)
+
+    trajectory_id = effective.get("trajectory_artifact_id")
+    if trajectory_id is None:
+        candidates = [item for item in descriptors if item.get("role") in {"trajectory", "position_trajectory", "positions"}]
+        if len(candidates) == 1:
+            effective["trajectory_artifact_id"] = candidates[0]["artifact_id"]
+        elif len(candidates) > 1:
+            raise MDBlocker("AMBIGUOUS_TRAJECTORY_ARTIFACT", "more than one input Artifact has a trajectory role")
+    if effective.get("topology_mode") == "separate_artifact" and not effective.get("topology_artifact_id"):
+        candidates = [item for item in descriptors if item.get("role") in {"topology", "structure_topology"}]
+        if len(candidates) == 1:
+            effective["topology_artifact_id"] = candidates[0]["artifact_id"]
+        elif len(candidates) > 1:
+            raise MDBlocker("AMBIGUOUS_TOPOLOGY_ARTIFACT", "more than one input Artifact has a topology role")
+    return effective
+
+
+def _request_fingerprint(
+    operation_id: str,
+    descriptors: Sequence[Mapping[str, Any]],
+    supplied_parameters: Mapping[str, Any],
+    effective_parameters: Mapping[str, Any],
+    metadata: Mapping[str, Any],
+    pipeline_task_id: str | None,
+    idempotency_key: str | None,
+    upstream_job_reference: str | None,
+) -> str:
+    payload = {
+        "operation_id": operation_id,
+        "operation_version": _OPERATION_VERSION,
+        "input_artifacts": [
+            {key: item[key] for key in ("artifact_id", "sha256", "format_id", "role")}
+            for item in descriptors
+        ],
+        "supplied_parameters": dict(supplied_parameters),
+        "effective_parameters": dict(effective_parameters),
+        "source_metadata": dict(metadata),
+        "pipeline_task_id": pipeline_task_id,
+        "idempotency_key": idempotency_key,
+        "upstream_job_reference": upstream_job_reference,
+    }
+    return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+
+
+def _find_idempotent_analysis_run(
+    project_root: Path,
+    pipeline_task_id: str,
+    idempotency_key: str,
+    fingerprint: str,
+) -> Path | None:
+    run_dir = project_root / "registry" / "analysis_runs"
+    if not run_dir.is_dir():
+        return None
+    matches: list[Path] = []
+    for path in run_dir.glob("*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        provenance = record.get("md_provenance", {}) if isinstance(record, dict) else {}
+        if not isinstance(provenance, Mapping):
+            continue
+        if (
+            record.get("pipeline_task_id", provenance.get("pipeline_task_id")) == pipeline_task_id
+            and record.get("idempotency_key", provenance.get("idempotency_key")) == idempotency_key
+        ):
+            matches.append(path)
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise MDBlocker("IDEMPOTENCY_RECORD_AMBIGUOUS", "multiple Analysis Runs claim the same Pipeline task/idempotency key")
+    record = json.loads(matches[0].read_text(encoding="utf-8"))
+    provenance = record.get("md_provenance", {})
+    if provenance.get("request_fingerprint") != fingerprint:
+        raise MDBlocker(
+            "IDEMPOTENCY_CONFLICT",
+            "the Pipeline task/idempotency key already exists with different inputs, parameters or source metadata",
+        )
+    return matches[0]
+
+
+def _restore_idempotent_result(project_root: Path, record_path: Path) -> dict[str, Any]:
+    from .evidence import build_evidence_package
+
+    run = json.loads(record_path.read_text(encoding="utf-8"))
+    output_artifacts: list[dict[str, Any]] = []
+    result_data: dict[str, Any] = {}
+    for artifact_id in run.get("output_artifact_ids", []):
+        path = resolve_artifact_path(project_root, artifact_id)
+        record = json.loads((project_root / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8"))
+        actual_sha = sha256_file(path)
+        expected_sha = run.get("output_hashes", {}).get(artifact_id)
+        if not isinstance(expected_sha, str) or actual_sha.lower() != expected_sha.lower():
+            raise MDBlocker("IDEMPOTENCY_OUTPUT_INTEGRITY_FAILURE", f"prior output Artifact SHA-256 mismatch: {artifact_id}")
+        output_artifacts.append({
+            "artifact_id": artifact_id,
+            "sha256": actual_sha,
+            "format_id": record.get("format_id"),
+            "role": "derived_output",
+        })
+        if record.get("format_id") == "json_records":
+            result_data = json.loads(path.read_text(encoding="utf-8"))
+    package = build_evidence_package(
+        md_analysis_runs=[record_path],
+        question=f"MD post-processing evidence for {run.get('operation_id')}",
+    )
+    return {
+        "status": "completed",
+        "operation_id": run["operation_id"],
+        "operation_version": run["operation_version"],
+        "result": result_data,
+        "output_artifacts": output_artifacts,
+        "analysis_run_id": run["analysis_run_id"],
+        "analysis_run_record": run,
+        "analysis_run": run,
+        "analysis_run_record_path": str(record_path),
+        "evidence_package_id": package["evidence_package_id"],
+        "evidence_package": package,
+        "warnings": list(run.get("warnings", [])),
+        "idempotent_reuse": True,
+    }
 
 
 def _load_diffusion_fitter():
