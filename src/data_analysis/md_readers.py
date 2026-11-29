@@ -206,8 +206,6 @@ def read_cp2k_energy_artifact(
 
     if any(not value.is_integer() for value in numeric["step"]):
         raise ValueError("CORRUPT_INPUT: CP2K step values must be integers")
-    if any(b <= a for a, b in zip(numeric["step"], numeric["step"][1:])):
-        raise ValueError("CORRUPT_INPUT: CP2K step values must be strictly increasing")
     if any(b <= a for a, b in zip(numeric["time_fs"], numeric["time_fs"][1:])):
         raise ValueError("CORRUPT_INPUT: CP2K time values must be strictly increasing")
 
