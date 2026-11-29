@@ -534,9 +534,9 @@ def md_capabilities(format_id: str | None = None) -> dict[str, Any]:
     if format_id == "cp2k_energy_trajectory":
         return {
             "format_id": format_id,
-            "supported": True,
+            "supported": False,
             "available": energy_reader_available,
-            "status": "reader_available_not_usable_for_rdf_msd" if energy_reader_available else "unavailable",
+            "status": "unsupported_for_rdf_msd" if energy_reader_available else "reader_unavailable_and_unsupported_for_rdf_msd",
             "reader_id": "chem-scitoolkit-cp2k-energy",
             "reader_available": energy_reader_available,
             "parsing_supported": True,
