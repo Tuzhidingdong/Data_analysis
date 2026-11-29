@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from .artifact_store import resolve_artifact_path
 from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
@@ -189,38 +190,23 @@ def package_normalized_dft_result(
 
 def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]:
     root = project_root.resolve()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", artifact_id):
+    if not isinstance(artifact_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", artifact_id):
         raise ValueError(f"unsafe Artifact ID: {artifact_id!r}")
+
+    # Use the public Artifact resolver as the single authority for registry identity,
+    # path containment, symlink rejection and byte-level SHA-256 revalidation.
+    stored = resolve_artifact_path(root, artifact_id)
     record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
-    if not record_path.is_file():
-        raise FileNotFoundError(f"registered Artifact record not found: {artifact_id}")
     record = json.loads(record_path.read_text(encoding="utf-8"))
     if record.get("artifact_id") != artifact_id:
         raise ValueError(f"Artifact record identity mismatch: {artifact_id}")
-    relative = record.get("stored_relative_path")
+    relative = record.get("stored_relative_path") or record.get("relative_path")
     if not isinstance(relative, str) or not relative:
-        raise ValueError(f"Artifact {artifact_id} has no stored_relative_path")
-    supplied_path = root / relative
-    if supplied_path.is_symlink():
-        raise ValueError(f"registered Artifact is a symlink: {artifact_id}")
-    stored = supplied_path.resolve()
-    try:
-        stored.relative_to(root)
-    except ValueError as exc:
-        raise ValueError(f"Artifact {artifact_id} path escapes project root") from exc
-    if not stored.is_file():
-        raise FileNotFoundError(f"registered Artifact bytes are missing: {artifact_id}")
-    digest = hashlib.sha256()
-    with stored.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    actual_hash = digest.hexdigest()
-    expected_hash = record.get("sha256")
-    if actual_hash != expected_hash:
-        raise ValueError(f"registered Artifact SHA-256 mismatch: {artifact_id}")
+        raise ValueError(f"Artifact {artifact_id} has no stored relative path")
+
     return {
         "artifact_id": artifact_id,
-        "sha256": actual_hash,
+        "sha256": hashlib.sha256(stored.read_bytes()).hexdigest(),
         "role": record.get("format_id") or record.get("source_class") or "input",
         "format_id": record.get("format_id"),
         "source_locator": {
@@ -229,7 +215,6 @@ def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]
             "received_relative_path": record.get("received_relative_path"),
         },
     }
-
 
 def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any]) -> str:
     """Persist an Analysis Run JSON record and append its event in the existing registry."""
@@ -299,11 +284,24 @@ def create_dft_analysis_run_from_project(
     if not input_artifact_ids:
         raise ValueError("at least one registered input_artifact_id is required")
     inputs = [_registered_artifact(root, artifact_id) for artifact_id in input_artifact_ids]
+    outputs: list[dict[str, Any]] = []
+    for item in output_artifacts:
+        supplied = _descriptor(item, role="output")
+        registered = _registered_artifact(root, supplied["artifact_id"])
+        if supplied["sha256"].lower() != registered["sha256"].lower():
+            raise ValueError(
+                f"output Artifact SHA-256 mismatch: {supplied['artifact_id']}"
+            )
+        # Keep the caller's semantic role, but take format and locator only from
+        # the hash-verified Data_analysis Artifact record.
+        registered["role"] = supplied["role"]
+        outputs.append(registered)
+
     run = create_dft_analysis_run(
         operation_id=operation_id,
         operation_version=operation_version,
         input_artifacts=inputs,
-        output_artifacts=output_artifacts,
+        output_artifacts=outputs,
         parameters=parameters,
         software=software,
         **metadata,
