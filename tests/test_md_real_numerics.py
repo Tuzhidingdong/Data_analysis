@@ -52,8 +52,12 @@ def _base_parameters(artifact_id: str) -> dict:
     }
 
 
-def _reference_rdf(frames, indices_a, indices_b, *, nbins, radial_range, exclude_self):
+def _reference_rdf(
+    frames, indices_a, indices_b, *, nbins, radial_range, exclude_self,
+    cell=ORTHOGONAL_CELL, volume=12.0**3,
+):
     import numpy as np
+    from ase.geometry import find_mic
 
     r_min, r_max = radial_range
     edges = np.linspace(r_min, r_max, nbins + 1)
@@ -64,13 +68,11 @@ def _reference_rdf(frames, indices_a, indices_b, *, nbins, radial_range, exclude
             for index_b in indices_b:
                 if exclude_self and index_a == index_b:
                     continue
-                from ase.geometry import find_mic
-
                 displacement = np.asarray(frame[index_a], dtype=float) - np.asarray(
                     frame[index_b], dtype=float
                 )
                 _, minimum_image_distance = find_mic(
-                    displacement, cell=ORTHOGONAL_CELL, pbc=True
+                    displacement, cell=cell, pbc=True
                 )
                 distances.append(float(minimum_image_distance))
         counts += np.histogram(distances, bins=edges)[0]
@@ -79,7 +81,6 @@ def _reference_rdf(frames, indices_a, indices_b, *, nbins, radial_range, exclude
     if exclude_self:
         n_pairs -= len(indices_a)
     shell_volumes = (4.0 / 3.0) * np.pi * np.diff(edges**3)
-    volume = 12.0**3
     rdf = counts / (len(frames) * shell_volumes * (n_pairs / volume))
     return 0.5 * (edges[:-1] + edges[1:]), rdf
 
@@ -248,3 +249,51 @@ def test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_u
         "diffusion_coefficient": "10^-9 m^2/s",
     }
     assert result["analysis_run_record"]["qc_status"] == "not_assessed"
+
+def test_real_mdanalysis_interrdf_matches_ase_reference_for_canonical_triclinic_cell(
+    tmp_path: Path
+):
+    pytest.importorskip("ase")
+    pytest.importorskip("MDAnalysis")
+    import numpy as np
+    from ase.cell import Cell
+
+    cell = Cell.fromcellpar([12.0, 12.0, 12.0, 80.0, 75.0, 70.0])
+    frames = [
+        cell.cartesian_positions([[0.05, 0.10, 0.10], [0.95, 0.10, 0.10]]).tolist(),
+        cell.cartesian_positions([[0.06, 0.10, 0.10], [0.94, 0.10, 0.10]]).tolist(),
+        cell.cartesian_positions([[0.07, 0.10, 0.10], [0.93, 0.10, 0.10]]).tolist(),
+    ]
+    project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames, cell=cell)
+    parameters = _base_parameters(artifact_id)
+    parameters["cell_dimensions_angstrom"] = [
+        float(value) for value in cell.cellpar()
+    ]
+    parameters.update({
+        "selection_a": "index 0",
+        "selection_b": "index 1",
+        "range_angstrom": [0.0, 4.0],
+        "nbins": 4,
+    })
+
+    result = md_operations.run_md_operation(
+        project_root=project,
+        operation_id="md.rdf",
+        input_artifact_ids=[artifact_id],
+        parameters=parameters,
+    )
+
+    expected_bins, expected_rdf = _reference_rdf(
+        frames,
+        [0],
+        [1],
+        nbins=4,
+        radial_range=[0.0, 4.0],
+        exclude_self=False,
+        cell=cell,
+        volume=float(cell.volume),
+    )
+    assert result["status"] == "completed"
+    np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+
