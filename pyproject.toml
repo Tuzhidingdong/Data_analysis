@@ -19,7 +19,7 @@ dft = ["cp2k-input-tools==0.9.3", "cp2k-output-tools==0.5.0"]
 md = [
   "MDAnalysis>=2.9,<3",
   "ase>=3.22",
-  "chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@87a061b309bbb9fdf4461d2d1d2873dbfd8681fb",
+  "chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@9fdc9d8010b854fd0a79daf912738150d4044f05",
 ]
 microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
 eis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]

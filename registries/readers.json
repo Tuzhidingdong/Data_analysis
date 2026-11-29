@@ -532,18 +532,20 @@
       "status": "candidate",
       "package": "chem-scitoolkit",
       "package_version": "0.1.0",
-      "source_sha": "87a061b309bbb9fdf4461d2d1d2873dbfd8681fb",
+      "source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
       "license": "MIT",
       "formats": [
         "cp2k_energy_trajectory"
       ],
       "capabilities": [
-        "CP2K .ener trajectory time, temperature and total-energy extraction"
+        "CP2K .ener seven-column structured extraction: step, time, kinetic energy, temperature, potential energy, conserved quantity and used time"
       ],
       "limits": [
-        "Uses pinned upstream read_cp2k_energy_trajectory; pandas-backed reader is capped at 16 MiB input size.",
-        "Real CP2K .ener variant validation pending."
-      ]
+        "Uses pinned upstream read_cp2k_energy_file; pandas-backed reader is capped at 16 MiB input size.",
+        "Runtime Git source commit is verified from PEP 610 direct_url.json; unknown or mismatched source is unavailable.",
+        "The conserved quantity is ensemble-dependent and is not a universal physical-system total energy."
+      ],
+      "validation": "synthetic_Data_analysis_adapter_tests; real Data_analysis reader sample validation pending"
     },
     {
       "reader_id": "ase-xyz",
