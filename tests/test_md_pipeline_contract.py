@@ -210,6 +210,7 @@ def test_pipeline_contract_returns_persisted_run_and_compact_evidence(tmp_path: 
     assert run["idempotency_key"] == "idem-001"
     assert run["upstream_job_reference"] == "UCAS-C1:172158"
     assert run["qc_status"] == "not_assessed"
+    assert run["md_provenance"]["cell_dimensions_angstrom"] == [10.0, 10.0, 10.0, 90.0, 90.0, 90.0]
     assert result["evidence_package_id"] == result["evidence_package"]["evidence_package_id"]
     assert result["evidence_package"]["md_analysis_run_count"] == 1
     evidence = result["evidence_package"]["md_analysis_runs"][0]
@@ -260,6 +261,7 @@ def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypa
     assert energy["available"] is True
     assert energy["reader_available"] is True
     assert energy["parsing_supported"] is True
+    assert energy["status"] == "unsupported_for_rdf_msd"
     assert energy["usable_for_operations"] == []
 
     single_frame = md_operations.md_capabilities(format_id="xyz")
@@ -372,6 +374,40 @@ def test_same_idempotency_key_with_changed_parameters_fails_closed(tmp_path: Pat
     assert second["status"] == "blocked"
     assert second["blocker"]["code"] == "IDEMPOTENCY_CONFLICT"
     assert _artifact_records(project) == before
+
+
+def test_same_idempotency_key_with_changed_source_metadata_fails_closed(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    first = _run_pipeline(project, artifact_id, key="metadata-conflict-key")
+    before = _artifact_records(project)
+    changed = _metadata()
+    changed["units"] = {"length": "nanometer", "time": "ps"}
+
+    second = _run_pipeline(project, artifact_id, metadata=changed, key="metadata-conflict-key")
+
+    assert first["status"] == "completed"
+    assert second["status"] == "blocked"
+    assert second["blocker"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert _artifact_records(project) == before
+
+
+def test_missing_optional_analysis_tool_blocks_before_output_creation(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    monkeypatch.setattr(
+        md_operations, "_load_mdanalysis",
+        lambda: (_ for _ in ()).throw(md_operations.MDBlocker(
+            "OPTIONAL_TOOL_UNAVAILABLE", "MDAnalysis is not installed"
+        )),
+    )
+    before = _artifact_records(project)
+
+    result = _run_pipeline(project, artifact_id)
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "OPTIONAL_TOOL_UNAVAILABLE"
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
 
 
 def test_missing_required_metadata_blocks_before_output_creation(tmp_path: Path, monkeypatch):
