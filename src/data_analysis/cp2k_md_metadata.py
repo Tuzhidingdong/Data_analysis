@@ -613,11 +613,6 @@ def _scan_xyz(path: Path, *, kind_elements: Mapping[str, str]) -> dict[str, Any]
             "CP2K_XYZ_ELEMENT_LABEL_UNRESOLVED",
             f"trajectory labels are not element symbols and have no CP2K KIND/ELEMENT mapping: {unknown[:8]}",
         )
-    if labels != elements:
-        raise CP2KMetadataError(
-            "CP2K_XYZ_KIND_LABEL_TOPOLOGY_UNSUPPORTED",
-            "CP2K KIND aliases differ from chemical element symbols; current MDAnalysis XYZ topology adapter cannot expose trustworthy element selections from these labels",
-        )
     if cell_frame_count not in {0, frame_count}:
         raise CP2KMetadataError("CP2K_XYZ_CELL_INCOMPLETE", "extended-XYZ cell metadata is present only in some frames")
     if pbc_frame_count not in {0, frame_count}:

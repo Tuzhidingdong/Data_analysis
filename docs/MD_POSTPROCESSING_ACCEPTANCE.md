@@ -100,7 +100,7 @@ Missing cell/PBC/topology/units/timestep/selection, unavailable optional tools, 
 
 ## Synthetic tests
 
-tests/test_md_postprocessing.py and tests/test_cp2k_md_metadata.py cover content recognition, the existing .ener reader, CP2K .inp/.out/.restart parsing, streaming XYZ frame validation, default-vs-explicit provenance, cell/PBC/timestep conflicts, energy-axis cross-checks, variable-cell blockers, restart-only cell handling, cross-Job Artifact rejection, force trajectory exclusion, dispatcher metadata injection and conflicts, explicit MSD wrapping requirements, output Artifact lineage and Analysis Run hashes.
+tests/test_md_postprocessing.py and tests/test_cp2k_md_metadata.py cover content recognition, the existing .ener reader, CP2K .inp/.out/.restart parsing, CP2K KIND-alias-to-element mapping, streaming XYZ frame validation, default-vs-explicit provenance, cell/PBC/timestep conflicts, energy-axis cross-checks, variable-cell blockers, restart-only cell handling, cross-Job Artifact rejection, force trajectory exclusion, dispatcher metadata injection and conflicts, explicit MSD wrapping requirements, output Artifact lineage and Analysis Run hashes.
 
 ## Local Agent real-data acceptance (separate from synthetic tests)
 

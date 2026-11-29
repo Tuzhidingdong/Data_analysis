@@ -720,3 +720,16 @@ def test_job_resolved_element_order_must_match_mdanalysis_atom_count(tmp_path: P
             element_order=["H", "O"],
         )
     assert error.value.code == "ELEMENT_TOPOLOGY_MISMATCH"
+
+
+def test_cp2k_kind_aliases_map_to_elements_for_topology(tmp_path: Path):
+    path = tmp_path / "kind_aliases.xyz"
+    path.write_text(
+        "2\\nframe 0\\nH1 0 0 0\\nO2 1 0 0\\n"
+        "2\\nframe 1\\nH1 0.1 0 0\\nO2 1.1 0 0\\n",
+        encoding="utf-8",
+    )
+    result = _scan_xyz(path, kind_elements={"H1": "H", "O2": "O"})
+    assert result["labels"] == ["H1", "O2"]
+    assert result["elements"] == ["H", "O"]
+    assert result["element_counts"] == {"H": 1, "O": 1}
