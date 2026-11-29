@@ -66,6 +66,90 @@ def _mdanalysis_xyz_frames(project: Path, artifact_id: str):
     ]
 
 
+def _capture_interrdf_distance_trace(project: Path, artifact_id: str):
+    """Capture the exact capped_distance inputs/outputs consumed by InterRDF."""
+    pytest.importorskip("MDAnalysis")
+    import numpy as np
+    import MDAnalysis as mda
+    from MDAnalysis.analysis.rdf import InterRDF
+    from MDAnalysis.lib.distances import capped_distance
+
+    trajectory_path = md_operations.resolve_artifact_path(project, artifact_id)
+    universe = mda.Universe(str(trajectory_path), format="XYZ", dt=1.0)
+
+    def set_constant_cell(timestep):
+        timestep.dimensions = CELL_DIMENSIONS
+        return timestep
+
+    universe.trajectory.add_transformations(set_constant_cell)
+    group = universe.atoms
+    edges = np.linspace(0.0, 6.0, 7)
+    frame_records = []
+
+    for timestep in universe.trajectory:
+        positions = np.asarray(group.positions).copy()
+        pairs, pair_distances = capped_distance(
+            positions,
+            positions,
+            max_cutoff=6.0,
+            box=timestep.dimensions,
+            backend="serial",
+        )
+        pair_records = sorted(
+            [
+                {
+                    "a_index": int(pair[0]),
+                    "b_index": int(pair[1]),
+                    "distance_angstrom": float(distance),
+                }
+                for pair, distance in zip(pairs, pair_distances)
+            ],
+            key=lambda item: (item["a_index"], item["b_index"]),
+        )
+        nonself_distances = [
+            item["distance_angstrom"]
+            for item in pair_records
+            if item["a_index"] != item["b_index"]
+        ]
+        frame_records.append(
+            {
+                "frame_index": int(timestep.frame),
+                "positions_dtype": str(positions.dtype),
+                "positions": positions.tolist(),
+                "capped_distance_pairs": pair_records,
+                "nonself_histogram_counts": np.histogram(
+                    nonself_distances, bins=edges
+                )[0].astype(int).tolist(),
+            }
+        )
+
+    analysis = InterRDF(
+        group,
+        group,
+        nbins=6,
+        range=(0.0, 6.0),
+        norm="rdf",
+        exclusion_block=(1, 1),
+        backend="serial",
+    )
+    analysis.run()
+    frame_counts = [item["nonself_histogram_counts"] for item in frame_records]
+    aggregate_counts = np.sum(np.asarray(frame_counts, dtype=int), axis=0)
+    return {
+        "mdanalysis_version": str(mda.__version__),
+        "numpy_version": str(np.__version__),
+        "distance_backend": "serial",
+        "edges_angstrom": edges.tolist(),
+        "frames": frame_records,
+        "aggregate_capped_histogram_counts": aggregate_counts.astype(int).tolist(),
+        "interrdf_raw_counts": np.asarray(analysis.results.count).astype(int).tolist(),
+        "interrdf_rdf": np.asarray(analysis.results.rdf, dtype=float).tolist(),
+        "interrdf_volume_cumulative_angstrom3": float(
+            analysis.results.volume_cum
+        ),
+    }
+
+
 def _reference_rdf(
     frames, indices_a, indices_b, *, nbins, radial_range, exclude_self,
     cell=ORTHOGONAL_CELL, volume=12.0**3, include_details=False,
@@ -180,23 +264,18 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
     pytest.importorskip("MDAnalysis")
     import numpy as np
 
+    # All pair distances are at least 0.25 Å from integer histogram edges.
+    # This keeps the primary numerical oracle independent of library-specific
+    # near-edge distance-kernel precision while retaining the self-pair contract.
     frames = [
-        [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
-        [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        [[1.0, 1.0, 1.0], [3.25, 1.0, 1.0], [6.5, 1.0, 1.0]],
+        [[1.1, 1.0, 1.0], [3.35, 1.0, 1.0], [6.6, 1.0, 1.0]],
     ]
     project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
 
     result = _rdf_run(project, artifact_id, "all", "all")
 
     parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
-    # The source arrays are float64, but MDAnalysis XYZReader stores timestep positions
-    # as float32. The two near-edge pairs therefore cross histogram boundaries differently:
-    # float64 3.1-1.1 is exactly 2.0 while float32 is just below 2.0; float64 6.1-3.1
-    # is just below 3.0 while the float32 reader values subtract to 3.0.
-    assert float(frames[1][1][0] - frames[1][0][0]) == pytest.approx(2.0)
-    assert float(parsed_frames[1][1, 0] - parsed_frames[1][0, 0]) < 2.0
-    assert float(frames[1][2][0] - frames[1][1][0]) < 3.0
-    assert float(parsed_frames[1][2, 0] - parsed_frames[1][1, 0]) >= 3.0
     expected_bins, expected_rdf, reference = _reference_rdf(
         parsed_frames, [0, 1, 2], [0, 1, 2],
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
@@ -206,47 +285,30 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
     expected_pair_bin_indices = [
         [2, 5, 2, 3, 5, 3],
-        [1, 4, 1, 3, 4, 3],
+        [2, 5, 2, 3, 5, 3],
     ]
     for frame, expected_bins_for_frame in zip(
         reference["frames"], expected_pair_bin_indices
     ):
-        # Exactly the three diagonal self-pairs are excluded; all six ordered
-        # off-diagonal pairs remain in the independent reference.
         assert frame["excluded_pairs"] == expected_excluded_pairs
         assert len(frame["excluded_pairs"]) == 3
         assert [
             (pair["a_index"], pair["b_index"]) for pair in frame["kept_pairs"]
         ] == expected_kept_pairs
         assert len(frame["kept_pairs"]) == 6
-        # Every ordered pair is assigned independently from its ASE minimum-image
-        # distance and the explicit [0, 6] Å / 1 Å bin edges.
         assert [pair["bin_index"] for pair in frame["kept_pairs"]] == (
             expected_bins_for_frame
         )
-
-    frame0_pairs = reference["frames"][0]["kept_pairs"]
-    frame1_pairs = reference["frames"][1]["kept_pairs"]
-    # Frame 0 has exactly representable 2, 3 and 5 Å distances, so those
-    # values fall in bins 2, 3 and 5 respectively (zero-based bin indices).
-    assert frame0_pairs[0]["distance_angstrom"] == pytest.approx(2.0, abs=1e-12)
-    assert frame0_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
-    assert frame0_pairs[1]["distance_angstrom"] == pytest.approx(5.0, abs=1e-12)
-    # In frame 1, float32 read-back moves 2 Å and 5 Å pairs just below their
-    # boundaries (bins 1 and 4); the 3 Å pair is exactly on its left-inclusive
-    # edge and remains in bin 3. Reverse ordered pairs are checked as well.
-    assert 1.0 < frame1_pairs[0]["distance_angstrom"] < 2.0
-    assert 4.0 < frame1_pairs[1]["distance_angstrom"] < 5.0
-    assert frame1_pairs[3]["distance_angstrom"] == pytest.approx(3.0, abs=1e-12)
-    assert frame1_pairs[2]["bin_index"] == frame1_pairs[0]["bin_index"] == 1
-    assert frame1_pairs[4]["bin_index"] == frame1_pairs[1]["bin_index"] == 4
-    assert frame1_pairs[5]["bin_index"] == frame1_pairs[3]["bin_index"] == 3
+        assert min(
+            min(abs(pair["distance_angstrom"] - edge) for edge in np.linspace(0.0, 6.0, 7))
+            for pair in frame["kept_pairs"]
+        ) > 0.2
 
     assert [frame["bin_counts"] for frame in reference["frames"]] == [
         [0, 0, 2, 2, 0, 2],
-        [0, 2, 0, 2, 2, 0],
+        [0, 0, 2, 2, 0, 2],
     ]
-    assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 2, 2]
+    assert reference["aggregate_bin_counts"] == [0, 0, 4, 4, 0, 4]
     assert reference["normalization_pair_count_per_frame"] == 6
     normalization = np.asarray(reference["normalization_denominator_per_bin"])
     np.testing.assert_allclose(
@@ -274,6 +336,97 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
     assert selection_provenance["selection_b_atom_indices_zero_based"] == [0, 1, 2]
     assert selection_provenance["self_pair_policy"] == "exclude_identical_index_pairs"
     assert result["analysis_run_record"]["qc_status"] == "not_assessed"
+
+
+def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_ase(
+    tmp_path: Path,
+):
+    pytest.importorskip("ase")
+    pytest.importorskip("MDAnalysis")
+    import numpy as np
+
+    # These are the original A2 coordinates. Keep this deliberately near-edge
+    # fixture separate from the primary numerical-conformance fixture.
+    frames = [
+        [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+        [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+    ]
+    project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+
+    result = _rdf_run(project, artifact_id, "all", "all")
+    parsed_frames = _mdanalysis_xyz_frames(project, artifact_id)
+    _, expected_rdf, reference = _reference_rdf(
+        parsed_frames, [0, 1, 2], [0, 1, 2],
+        nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+        include_details=True,
+    )
+    trace = _capture_interrdf_distance_trace(project, artifact_id)
+
+    expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
+    expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
+    for frame in trace["frames"]:
+        actual_pairs = [
+            (item["a_index"], item["b_index"])
+            for item in frame["capped_distance_pairs"]
+        ]
+        assert [pair for pair in actual_pairs if pair[0] == pair[1]] == (
+            expected_excluded_pairs
+        )
+        assert [pair for pair in actual_pairs if pair[0] != pair[1]] == (
+            expected_kept_pairs
+        )
+        assert frame["positions_dtype"] == "float32"
+
+    frame1_mda_pairs = {
+        (item["a_index"], item["b_index"]): item["distance_angstrom"]
+        for item in trace["frames"][1]["capped_distance_pairs"]
+    }
+    frame1_ase_pairs = {
+        (item["a_index"], item["b_index"]): item["distance_angstrom"]
+        for item in reference["frames"][1]["kept_pairs"]
+    }
+    # The (0,2)/(2,0) pair is just below 5 Å under the independent double-
+    # precision ASE calculation but just above 5 Å from the MDAnalysis kernel.
+    # The two methods therefore intentionally occupy different bins at this edge.
+    for pair in ((0, 2), (2, 0)):
+        mda_distance = frame1_mda_pairs[pair]
+        ase_distance = frame1_ase_pairs[pair]
+        assert mda_distance > 5.0, trace
+        assert ase_distance < 5.0, reference
+        assert int(np.argmax(np.histogram([mda_distance], bins=np.linspace(0.0, 6.0, 7))[0])) == 5
+        assert int(np.argmax(np.histogram([ase_distance], bins=np.linspace(0.0, 6.0, 7))[0])) == 4
+
+    assert [frame["nonself_histogram_counts"] for frame in trace["frames"]] == [
+        [0, 0, 2, 2, 0, 2],
+        [0, 2, 0, 2, 0, 2],
+    ]
+    assert trace["aggregate_capped_histogram_counts"] == [0, 2, 2, 4, 0, 4]
+    assert trace["interrdf_raw_counts"] == [0, 2, 2, 4, 0, 4]
+    np.testing.assert_array_equal(
+        trace["aggregate_capped_histogram_counts"], trace["interrdf_raw_counts"]
+    )
+    assert reference["aggregate_bin_counts"] == [0, 2, 2, 4, 2, 2]
+    assert reference["normalization_pair_count_per_frame"] == 6
+
+    edges = np.asarray(trace["edges_angstrom"], dtype=float)
+    shell_volumes = (4.0 / 3.0) * np.pi * np.diff(edges**3)
+    mean_volume = trace["interrdf_volume_cumulative_angstrom3"] / len(frames)
+    normalization = len(frames) * shell_volumes * (6 / mean_volume)
+    np.testing.assert_allclose(
+        np.asarray(result["result"]["rdf"], dtype=float),
+        trace["interrdf_rdf"],
+        rtol=1e-12,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        np.asarray(result["result"]["rdf"], dtype=float) * normalization,
+        trace["interrdf_raw_counts"],
+        rtol=1e-6,
+        atol=1e-10,
+    )
+    assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+    assert result["analysis_run_record"]["qc_status"] == "not_assessed"
+
 
 
 def test_real_mdanalysis_interrdf_rejects_partially_overlapping_selections(tmp_path: Path):
