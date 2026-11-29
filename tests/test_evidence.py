@@ -4,8 +4,16 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator, ValidationError
 
-from data_analysis.evidence import build_evidence_package
+from data_analysis.evidence import _validate_evidence_package_contract, build_evidence_package
+
+
+def _schema_validator():
+    schema_path = Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
 
 def _summary(path: Path, dataset_id: str, source_hash: str):
     path.write_text(json.dumps({
@@ -26,6 +34,7 @@ def test_evidence_package_omits_raw_rows_and_keeps_source_hash(tmp_path: Path):
     summary = tmp_path / "dataset.json"
     _summary(summary, "DS-1", "a" * 64)
     package = build_evidence_package([summary], question="Compare the trend")
+    _schema_validator().validate(package)
     assert package["dataset_count"] == 1
     dataset = package["datasets"][0]
     assert dataset["source_sha256"] == "a" * 64
@@ -85,6 +94,7 @@ def test_evidence_package_includes_compact_battery_trends(tmp_path: Path):
     battery = tmp_path / "battery_metrics.json"
     _battery_report(battery)
     package = build_evidence_package(battery_reports=[battery], question="Compare cycle stability")
+    _schema_validator().validate(package)
     assert package["dataset_count"] == 0
     assert package["battery_report_count"] == 1
     report = package["battery_reports"][0]
@@ -269,3 +279,74 @@ def test_cross_modal_evidence_group_sampling_is_bounded(tmp_path: Path):
     assert len(compact["groups"]) == 60
     assert compact["omitted_group_count"] == 140
     assert all(item["cross_modal_match"] for item in compact["groups"])
+
+
+
+def _md_analysis_run(path: Path):
+    path.write_text(json.dumps({
+        "analysis_run_id": "MD-TEST-001",
+        "operation_id": "md.rdf",
+        "operation_version": "1.0.0",
+        "status": "completed",
+        "input_artifact_ids": ["ART-IN"],
+        "input_hashes": {"ART-IN": "a" * 64},
+        "output_artifact_ids": ["ART-OUT"],
+        "output_hashes": {"ART-OUT": "b" * 64},
+        "parameters": {"selection_a": "index 0", "selection_b": "index 1"},
+        "software": {"data-analysis": "0.1.0"},
+        "warnings": [],
+        "md_provenance": {
+            "qc_status": "not_assessed",
+            "units": {"length": "angstrom", "time": "ps"},
+            "source_metadata": {"pbc": [True, True, True]},
+        },
+    }), encoding="utf-8")
+
+
+def test_md_only_evidence_package_with_empty_datasets_passes_draft_2020_12(tmp_path: Path):
+    run = tmp_path / "md_analysis_run.json"
+    _md_analysis_run(run)
+
+    package = build_evidence_package(md_analysis_runs=[run], question="Summarize MD provenance")
+
+    assert package["datasets"] == []
+    assert package["dataset_count"] == 0
+    assert package["md_analysis_run_count"] == 1
+    assert package["md_analysis_runs"][0]["analysis_run_id"] == "MD-TEST-001"
+    _schema_validator().validate(package)
+
+
+def test_empty_evidence_package_is_rejected_by_builder_and_schema(tmp_path: Path):
+    with pytest.raises(ValueError, match="at least one"):
+        build_evidence_package()
+
+    run = tmp_path / "md_analysis_run.json"
+    _md_analysis_run(run)
+    package = build_evidence_package(md_analysis_runs=[run])
+    empty_package = dict(package)
+    empty_package["md_analysis_run_count"] = 0
+    empty_package["md_analysis_runs"] = []
+
+    with pytest.raises(ValidationError):
+        _schema_validator().validate(empty_package)
+
+
+def test_evidence_package_count_array_mismatch_is_rejected(tmp_path: Path):
+    run = tmp_path / "md_analysis_run.json"
+    _md_analysis_run(run)
+    package = build_evidence_package(md_analysis_runs=[run])
+
+    # The schema enforces zero/non-zero parity. Exact array-length equality is
+    # enforced by the builder contract because Draft 2020-12 has no sibling-value
+    # comparison keyword.
+    nonzero_mismatch = dict(package)
+    nonzero_mismatch["md_analysis_run_count"] = 2
+    with pytest.raises(ValueError, match="md_analysis_run_count"):
+        _validate_evidence_package_contract(nonzero_mismatch)
+
+    zero_mismatch = dict(package)
+    zero_mismatch["md_analysis_run_count"] = 0
+    with pytest.raises(ValueError, match="md_analysis_run_count"):
+        _validate_evidence_package_contract(zero_mismatch)
+    with pytest.raises(ValidationError):
+        _schema_validator().validate(zero_mismatch)
