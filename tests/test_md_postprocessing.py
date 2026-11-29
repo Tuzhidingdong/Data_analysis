@@ -145,7 +145,12 @@ def test_content_detection_distinguishes_cp2k_ener_and_multiframe_xyz(tmp_path: 
     single.write_text("1\none frame\nH 0 0 0\n", encoding="utf-8")
 
     assert detect_format(ener)["format_id"] == "cp2k_energy_trajectory"
-    assert detect_format(xyz)["format_id"] == "xyz_trajectory"
+    try:
+        from ase.io import iread as _ase_iread  # noqa: F401
+    except ImportError:
+        assert detect_format(xyz)["format_id"] == "xyz"
+    else:
+        assert detect_format(xyz)["format_id"] == "xyz_trajectory"
     assert detect_format(single)["format_id"] == "xyz"
     assert detect_format(single)["confidence"] != "content_signature"
 
