@@ -44,3 +44,78 @@ def test_jsonl_output_is_stable(tmp_path: Path):
     write_jsonl([{"b":2,"a":1}], output)
     loaded = json.loads(output.read_text(encoding="utf-8"))
     assert loaded == {"a":1,"b":2}
+
+
+def test_cp2k_ener_inventory_detection_uses_header_without_parsing_rows(tmp_path: Path):
+    source = tmp_path / "trajectory.ener"
+    source.write_text(
+        "# Step Nr. Time[fs] Kin.[a.u.] Temp[K] Pot.[a.u.] Cons Qty[a.u.]\n"
+        "this row is deliberately not numeric\n",
+        encoding="utf-8",
+    )
+
+    result = detect_format(source)
+
+    assert result["format_id"] == "cp2k_energy_trajectory"
+    assert result["method"] == "cp2k_energy_column_header"
+
+
+def test_xyz_trajectory_detection_delegates_to_ase_iread(tmp_path: Path, monkeypatch):
+    import sys
+    import types
+
+    source = tmp_path / "positions.xyz"
+    source.write_text("ASE owns frame decoding\n", encoding="utf-8")
+    calls = []
+
+    def fake_iread(filename, *, index):
+        calls.append((filename, index))
+        return iter(([1, 2], [3, 4]))
+
+    ase = types.ModuleType("ase")
+    ase.__path__ = []
+    ase_io = types.ModuleType("ase.io")
+    ase_io.iread = fake_iread
+    monkeypatch.setitem(sys.modules, "ase", ase)
+    monkeypatch.setitem(sys.modules, "ase.io", ase_io)
+
+    result = detect_format(source)
+
+    assert result["format_id"] == "xyz_trajectory"
+    assert calls == [(str(source), slice(0, 2))]
+
+
+def test_xyz_trajectory_detection_falls_back_when_ase_is_unavailable(tmp_path: Path, monkeypatch):
+    import sys
+
+    source = tmp_path / "positions.xyz"
+    source.write_text("ASE is not installed\n", encoding="utf-8")
+    monkeypatch.setitem(sys.modules, "ase", None)
+    monkeypatch.setitem(sys.modules, "ase.io", None)
+
+    result = detect_format(source)
+
+    assert result["format_id"] == "xyz"
+    assert result["confidence"] == "extension_candidate"
+
+
+def test_xyz_trajectory_detection_rejects_unequal_frames_and_reader_errors(tmp_path: Path, monkeypatch):
+    import sys
+    import types
+
+    source = tmp_path / "positions.xyz"
+    source.write_text("ASE validates both frames\n", encoding="utf-8")
+    ase = types.ModuleType("ase")
+    ase.__path__ = []
+    ase_io = types.ModuleType("ase.io")
+    ase_io.iread = lambda filename, *, index: iter(([1, 2], [3]))
+    monkeypatch.setitem(sys.modules, "ase", ase)
+    monkeypatch.setitem(sys.modules, "ase.io", ase_io)
+
+    assert detect_format(source)["format_id"] == "xyz"
+
+    def broken_iread(*args, **kwargs):
+        raise ValueError("invalid XYZ")
+
+    ase_io.iread = broken_iread
+    assert detect_format(source)["format_id"] == "xyz"
