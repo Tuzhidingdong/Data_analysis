@@ -44,6 +44,13 @@ run_md_operation(
 
 The Pipeline form is the authoritative cross-repository contract. Each input descriptor must contain a registered Artifact ID, its SHA-256, the exact registered format_id, an explicit semantic role and the path returned by resolve_artifact_path(project_root, artifact_id). Data_analysis re-resolves the Artifact ID itself and verifies registry identity, byte hash, format and path equality before dispatch. A caller path is never treated as Artifact identity.
 
+## Cell orientation and coordinate-frame boundary
+
+The dispatcher does not implement cell-matrix decomposition, cell standardization, coordinate rotation or periodic-distance geometry. It delegates cell orientation validation to ASE's public `ase.cell.Cell.standard_form(form="lower")` API and uses ASE's `Cell.cellpar()` to obtain the six cell parameters. MDAnalysis represents its box through `Timestep.dimensions` or `Timestep.triclinic_dimensions`; its triclinic vectors use the lower-triangular representation with the first vector along x and the second in the x/y plane. The ASE lower standard form is checked against the supplied vectors before the MDAnalysis reader is allowed to proceed.
+
+For a 3×3 metadata cell or embedded extxyz cell, a noncanonical orientation is rejected with `NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED`. This adapter deliberately does not apply the returned ASE rotation matrix `Q`; therefore it never changes a cell without applying the same transform to every frame's Cartesian coordinates. Six-parameter input is an explicit caller declaration that positions are already in the MDAnalysis canonical Cartesian frame. Exact input metadata (including a supplied 3×3 matrix) remains in `source_metadata`; the Analysis Run also records the cell input form and ASE library version/API. Canonical cells and fully periodic fixed-cell constraints remain required.
+
+
 ## Capabilities and status semantics
 
 - list_md_operations() returns registered md.* operations with status="implemented", operation_version, required_metadata, required_parameters and separate runtime availability fields. A missing optional library does not rewrite the registry implementation status.
