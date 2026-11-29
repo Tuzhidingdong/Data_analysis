@@ -261,7 +261,8 @@
         "Requires explicit topology mode, atom selections, position units, constant cell and full PBC.",
         "Delegates RDF algorithm and normalization to MDAnalysis; no custom RDF implementation.",
         "A streaming ASE preflight checks that atom count and symbol ordering remain stable across every XYZ frame.",
-        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions."
+        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions.",
+        "Identical selections use MDAnalysis exclusion_block=(1, 1) to omit atom-self pairs; partially overlapping non-identical selections are blocked."
       ]
     },
     {

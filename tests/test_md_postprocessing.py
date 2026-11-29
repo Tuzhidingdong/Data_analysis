@@ -97,6 +97,10 @@ class _Universe:
     def select_atoms(self, selection):
         if selection == "empty":
             return _Group(())
+        if selection == "overlap-a":
+            return _Group((0, 1))
+        if selection == "overlap-b":
+            return _Group((1, 2))
         return _Group((0, 1))
 
 
@@ -271,7 +275,7 @@ def test_corrupt_artifact_sha_is_blocked_before_analysis(tmp_path: Path, monkeyp
 
 def test_rdf_operation_registers_outputs_and_analysis_run_lineage(tmp_path: Path, monkeypatch):
     project, artifact_id = _project(tmp_path)
-    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path: 5)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
     params = _parameters(artifact_id)
     params.update({
@@ -303,7 +307,7 @@ def test_rdf_operation_registers_outputs_and_analysis_run_lineage(tmp_path: Path
 
 def test_msd_delegates_curve_to_mdanalysis_and_diffusion_fit_to_toolkit(tmp_path: Path, monkeypatch):
     project, artifact_id = _project(tmp_path)
-    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path: 5)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
     monkeypatch.setattr(md_operations, "_load_diffusion_fitter", lambda: (
         lambda time_ps, msd, dim, fit_range_fraction: (1.5, 0.98)
@@ -336,7 +340,7 @@ def test_msd_requires_time_basis_and_wrapping_declaration(tmp_path: Path, monkey
     )
     assert result["blocker"]["code"] == "TIME_BASIS_REQUIRED"
 
-    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path: 5)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
     params["time_step_ps"] = 0.5
     params.pop("coordinates_unwrapped")
@@ -404,3 +408,119 @@ def test_cell_and_pbc_helper_preserves_explicit_flags():
             "cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90],
             "pbc": [1, 1, 1],
         })
+
+
+def test_ase_xyz_reader_emits_embedded_cell_and_pbc(tmp_path: Path, monkeypatch):
+    source = tmp_path / "sample-extxyz.xyz"
+    source.write_text(XYZ, encoding="utf-8")
+
+    class _Matrix(list):
+        shape = (2, 3)
+
+        def tolist(self):
+            return list(self)
+
+    class _Cell:
+        array = _Matrix([[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]])
+
+    class FakeAtoms:
+        arrays = {}
+
+        def __init__(self):
+            self.cell = _Cell()
+
+        def get_chemical_symbols(self):
+            return ["H", "O"]
+
+        def get_positions(self):
+            return _Matrix([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+
+        def get_pbc(self):
+            return [True, True, True]
+
+    monkeypatch.setattr(
+        md_readers, "_load_ase_iread",
+        lambda: (lambda *args, **kwargs: iter([FakeAtoms(), FakeAtoms()])),
+    )
+    frames = list(md_readers.iter_cp2k_xyz_frames(
+        source, trajectory_role="positions", value_unit="angstrom"
+    ))
+    assert frames[0]["cell_dimensions_angstrom"] == [10.0, 10.0, 10.0, 90.0, 90.0, 90.0]
+    assert frames[0]["pbc"] == [True, True, True]
+
+
+def test_xyz_preflight_blocks_embedded_pbc_mismatch(tmp_path: Path, monkeypatch):
+    path = tmp_path / "dummy.xyz"
+    path.write_text(XYZ, encoding="utf-8")
+    frames = [
+        {"cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90], "pbc": [False, True, True]},
+        {"cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90], "pbc": [False, True, True]},
+    ]
+    monkeypatch.setattr(
+        md_readers, "iter_cp2k_xyz_frames",
+        lambda *args, **kwargs: iter(frames),
+    )
+    with pytest.raises(md_operations.MDBlocker) as error:
+        md_operations._validate_xyz_atom_mapping(
+            path, [10, 10, 10, 90, 90, 90], [True, True, True]
+        )
+    assert error.value.code == "PBC_METADATA_MISMATCH"
+
+
+def test_md_reader_discovery_uses_the_shared_reader_registry():
+    readers = md_readers.list_md_readers()
+    by_id = {entry["reader_id"]: entry for entry in readers}
+    assert {"chem-scitoolkit-cp2k-energy", "ase-xyz", "MDAnalysis-xyz"} <= set(by_id)
+    assert by_id["chem-scitoolkit-cp2k-energy"]["source_sha"] == md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    assert "capabilities" in by_id["ase-xyz"]
+    assert "limits" in by_id["MDAnalysis-xyz"]
+
+
+def test_missing_pbc_is_blocked_not_defaulted(tmp_path: Path):
+    project, artifact_id = _project(tmp_path)
+    params = _parameters(artifact_id)
+    params.pop("pbc")
+    result = md_operations.run_md_operation(
+        project_root=project, operation_id="md.rdf",
+        input_artifact_ids=[artifact_id], parameters=params,
+    )
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "UNSUPPORTED_PBC"
+
+
+def test_rdf_blocks_partially_overlapping_selections(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+    monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+    params = _parameters(artifact_id)
+    params.update({
+        "selection_a": "overlap-a",
+        "selection_b": "overlap-b",
+        "range_angstrom": [0.1, 4.0],
+        "nbins": 3,
+    })
+    result = md_operations.run_md_operation(
+        project_root=project, operation_id="md.rdf",
+        input_artifact_ids=[artifact_id], parameters=params,
+    )
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "OVERLAPPING_RDF_SELECTIONS_UNSUPPORTED"
+
+
+def test_rdf_records_self_pair_exclusion_for_identical_selections(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+    monkeypatch.setattr(md_operations, "_load_mdanalysis", _fake_mdanalysis)
+    params = _parameters(artifact_id)
+    params.update({
+        "selection_a": "same",
+        "selection_b": "same",
+        "range_angstrom": [0.1, 4.0],
+        "nbins": 3,
+    })
+    result = md_operations.run_md_operation(
+        project_root=project, operation_id="md.rdf",
+        input_artifact_ids=[artifact_id], parameters=params,
+    )
+    assert result["status"] == "completed"
+    assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"

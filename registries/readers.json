@@ -578,9 +578,8 @@
         "EinsteinMSD"
       ],
       "limits": [
-        "XYZ unit cell is not read; caller must supply cell/PBC.",
-        "MSD requires no-jump/unwrapped coordinates; MDAnalysis NoJump is applied only when explicitly declared as wrapped.",
-        "MDAnalysis 2.11 requires Python 3.11; resolver selects a Python-compatible version."
+        "MDAnalysis XYZReader does not provide reliable unit-cell/PBC metadata; the adapter checks embedded extended-XYZ cell/PBC with ASE or requires the caller to supply explicit cell/PBC.",
+        "MSD requires explicit timestep and coordinate wrapping convention; NoJump is only run over sequential frames from the first frame."
       ]
     }
   ]

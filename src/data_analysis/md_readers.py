@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
+import json
 import math
 from pathlib import Path
 from typing import Any, Iterator
@@ -26,33 +27,49 @@ def _distribution_version(name: str) -> str:
 
 
 def list_md_readers() -> list[dict[str, Any]]:
-    """Report registered MD reader candidates and actual environment availability."""
-    output = []
-    for reader_id, module, distribution, formats, notes in (
-        ("chem-scitoolkit-cp2k-energy", "my_sci_toolkit.simulation.cp2k.parser",
-         "chem-scitoolkit", ["cp2k_energy_trajectory"],
-         "Uses read_cp2k_energy_trajectory at the pinned source SHA."),
-        ("ase-xyz", "ase.io", "ase", ["xyz_trajectory"],
-         "Streams XYZ/extxyz frames and optional force arrays with ASE."),
-        ("MDAnalysis-xyz", "MDAnalysis", "MDAnalysis", ["xyz_trajectory"],
-         "Streams XYZ coordinates for RDF/MSD operations; cell data is not read from XYZ."),
-    ):
+    """Read MD reader definitions from the shared registry and probe local availability."""
+    registry_path = Path(__file__).resolve().parents[2] / "registries" / "readers.json"
+    payload = json.loads(registry_path.read_text(encoding="utf-8"))
+    registered = {
+        entry.get("reader_id"): entry
+        for entry in payload.get("readers", [])
+        if isinstance(entry, dict)
+    }
+    modules = {
+        "chem-scitoolkit-cp2k-energy": "my_sci_toolkit.simulation.cp2k.parser",
+        "ase-xyz": "ase.io",
+        "MDAnalysis-xyz": "MDAnalysis",
+    }
+    selected = []
+    for reader_id, module in modules.items():
+        reader = registered.get(reader_id)
+        if reader is None:
+            selected.append({
+                "reader_id": reader_id,
+                "available": False,
+                "registered_status": "missing",
+                "availability_reason": "reader entry is missing from registries/readers.json",
+                "module": module,
+            })
+            continue
+        package = str(reader.get("package") or reader_id)
         try:
             available = importlib.util.find_spec(module) is not None
         except (ImportError, ModuleNotFoundError, ValueError):
             available = False
-        output.append({
-            "reader_id": reader_id,
+        item = dict(reader)
+        item.update({
             "module": module,
-            "package": distribution,
-            "package_version": _distribution_version(distribution),
-            "source_sha": CHEM_SCI_TOOLKIT_SOURCE_SHA if distribution == "chem-scitoolkit" else None,
-            "formats": formats,
+            "package_version": _distribution_version(package),
             "available": available,
-            "registered_status": "candidate" if available else "unavailable",
-            "notes": notes,
+            "registered_status": reader.get("status", "candidate") if available else "unavailable",
+            "availability_reason": (
+                f"{module} is importable" if available
+                else f"optional module {module} is not installed"
+            ),
         })
-    return output
+        selected.append(item)
+    return selected
 
 
 def _load_cp2k_energy_parser():

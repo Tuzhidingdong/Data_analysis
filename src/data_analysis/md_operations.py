@@ -420,8 +420,23 @@ def _run_operation(
             raise MDBlocker("INVALID_ATOM_SELECTION", f"MDAnalysis selection failed: {exc}") from exc
         if len(group_a) == 0 or len(group_b) == 0:
             raise MDBlocker("EMPTY_ATOM_SELECTION", "both RDF selections must match at least one atom")
+        indices_a = [int(value) for value in group_a.indices]
+        indices_b = [int(value) for value in group_b.indices]
+        shared_indices = set(indices_a).intersection(indices_b)
+        if shared_indices and indices_a != indices_b:
+            raise MDBlocker(
+                "OVERLAPPING_RDF_SELECTIONS_UNSUPPORTED",
+                "partially overlapping RDF selections cannot be safely self-pair-excluded by the maintained adapter",
+            )
+        exclusion_block = (1, 1) if indices_a == indices_b else None
+        self_pair_policy = (
+            "exclude_identical_index_pairs" if exclusion_block else "no_shared_atom_pairs"
+        )
         try:
-            analysis = InterRDF(group_a, group_b, nbins=nbins, range=(r_min, r_max), norm="rdf")
+            analysis = InterRDF(
+                group_a, group_b, nbins=nbins, range=(r_min, r_max),
+                norm="rdf", exclusion_block=exclusion_block,
+            )
             analysis.run(start=start, stop=stop, step=step)
             bins = [float(value) for value in analysis.results.bins]
             values = [float(value) for value in analysis.results.rdf]
@@ -439,6 +454,7 @@ def _run_operation(
             "selection_b": selection_b,
             "n_frames": n_used,
             "normalization": "MDAnalysis InterRDF norm='rdf'",
+            "self_pair_policy": self_pair_policy,
             "units": {"distance": "angstrom", "rdf": "dimensionless"},
         }
         selection_record = {
@@ -448,6 +464,7 @@ def _run_operation(
             "selection_b_n_atoms": int(len(group_b)),
             "selection_a_indices_sha256": hashlib.sha256(group_a.indices.tobytes()).hexdigest(),
             "selection_b_indices_sha256": hashlib.sha256(group_b.indices.tobytes()).hexdigest(),
+            "self_pair_policy": self_pair_policy,
         }
         if len(group_a) <= 10000 and len(group_b) <= 10000:
             selection_record["selection_a_atom_indices_zero_based"] = [int(value) for value in group_a.indices]

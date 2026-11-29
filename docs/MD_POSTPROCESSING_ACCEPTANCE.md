@@ -15,7 +15,7 @@ No real CP2K/HPC job is run by this code or by its synthetic tests. Synthetic fi
 - MDAnalysis optional dependency: MDAnalysis>=2.9,<3, distributed under LGPLv3+. Version 2.11.0 (released 21 October 2026) supports Python 3.11–3.14 and Windows; the 2.9 series is available for Python 3.10. The resolver chooses a release compatible with the active Python.
 - ASE optional dependency: ase>=3.22, distributed under the GNU LGPL. ASE 3.30.0 was released 27 November 2026; the project requires Python 3.10 or newer.
 
-The Analysis Run records the exact installed package versions and the chem-scitoolkit source SHA. Do not treat a registry entry as runtime-available until md_capabilities() confirms it.
+The Analysis Run records the exact installed package versions and the chem-scitoolkit source SHA. Reader and operation metadata are loaded from the repository's shared readers.json and operations.json registries rather than maintained in a parallel in-code registry. Do not treat a registry entry as runtime-available until md_capabilities() confirms it.
 
 ## Windows setup
 
@@ -36,7 +36,7 @@ For an offline or controlled environment, pre-provision the pinned Git source an
         list_md_readers, read_cp2k_energy_artifact, iter_cp2k_xyz_artifact_frames
     )
 
-- list_md_operations() and md_capabilities() show registry status and whether optional readers are importable.
+- list_md_operations() reads operations.json; list_md_readers() reads readers.json; md_capabilities() reports registry status and actual local package availability. A registry candidate is not the same as an installed or sample-validated reader.
 - read_cp2k_energy_artifact(project_root, artifact_id) reads a registered .ener via the pinned chem-scitoolkit API, with a 16 MiB default input limit. Time is returned in ps, temperature in K and total energy in Hartree.
 - iter_cp2k_xyz_artifact_frames(...) streams frames through ASE. The caller must declare trajectory_role as positions or forces and provide value_unit. CP2K force-only XYZ vector columns are not distinguishable from coordinates by XYZ syntax alone; set the role explicitly.
 - run_md_operation(...) accepts only registered input Artifact IDs and verifies their SHA-256 before and after processing.
@@ -64,7 +64,7 @@ For an offline or controlled environment, pre-provision the pinned Git source an
         parameters=parameters,
     )
 
-The RDF cutoff must not exceed half the shortest cell height. Both selections must match atoms. Topology may instead be supplied using topology_mode="separate_artifact", topology_artifact_id included in input_artifact_ids, and topology_atom_mapping="identity_verified" after external atom-order verification.
+The RDF cutoff must not exceed half the shortest cell height. Both selections must match atoms. Identical selections are passed to MDAnalysis with exclusion_block=(1, 1) so atom-self pairs are omitted; partially overlapping but non-identical selections are blocked because the maintained API cannot safely express arbitrary index-pair exclusions. Identical selections are passed to MDAnalysis with exclusion_block=(1, 1) so atom-self pairs are omitted; partially overlapping but non-identical selections are blocked because the maintained API cannot safely express arbitrary index-pair exclusions. Topology may instead be supplied using topology_mode="separate_artifact", topology_artifact_id included in input_artifact_ids, and topology_atom_mapping="identity_verified" after external atom-order verification.
 
 ## MSD example
 
