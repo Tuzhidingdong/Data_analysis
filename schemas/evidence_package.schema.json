@@ -23,6 +23,20 @@
     "cross_modal_report_count",
     "cross_modal_reports"
   ],
+  "dependentRequired": {
+    "dft_report_count": [
+      "dft_reports"
+    ],
+    "dft_reports": [
+      "dft_report_count"
+    ],
+    "md_analysis_run_count": [
+      "md_analysis_runs"
+    ],
+    "md_analysis_runs": [
+      "md_analysis_run_count"
+    ]
+  },
   "properties": {
     "schema_version": {
       "type": "string"

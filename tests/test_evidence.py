@@ -350,3 +350,42 @@ def test_evidence_package_count_array_mismatch_is_rejected(tmp_path: Path):
         _validate_evidence_package_contract(zero_mismatch)
     with pytest.raises(ValidationError):
         _schema_validator().validate(zero_mismatch)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("dft_report_count", 0),
+        ("dft_reports", []),
+        ("md_analysis_run_count", 0),
+        ("md_analysis_runs", []),
+    ],
+)
+def test_dataset_only_schema_rejects_half_present_dft_md_count_array_pairs(
+    tmp_path: Path, field: str, value: int | list[object]
+):
+    summary = tmp_path / "dataset.json"
+    _summary(summary, "DS-DFT-MD-PAIR", "f" * 64)
+    package = build_evidence_package([summary], question="Validate optional evidence pairs")
+    validator = _schema_validator()
+
+    # The package is valid with both optional pairs present, and remains valid
+    # for legacy compatibility when both pairs are omitted.
+    assert package["dataset_count"] == 1
+    validator.validate(package)
+    legacy_dataset_only = dict(package)
+    for optional_field in (
+        "dft_report_count",
+        "dft_reports",
+        "md_analysis_run_count",
+        "md_analysis_runs",
+    ):
+        legacy_dataset_only.pop(optional_field, None)
+    validator.validate(legacy_dataset_only)
+
+    # A one-sided count/array field must not pass merely because Dataset evidence
+    # satisfies the schema's anyOf evidence-source requirement.
+    incomplete = dict(legacy_dataset_only)
+    incomplete[field] = value
+    with pytest.raises(ValidationError):
+        validator.validate(incomplete)
