@@ -129,6 +129,40 @@ def _load_ase_iread():
     return iread
 
 
+
+def _cell_dimensions_from_atoms(atoms: Any) -> list[float] | None:
+    """Read cell lengths/angles from extended-XYZ metadata without inventing defaults."""
+    cell = getattr(atoms, "cell", None)
+    if cell is None:
+        return None
+    matrix = getattr(cell, "array", cell)
+    try:
+        rows = matrix.tolist()
+    except AttributeError:
+        try:
+            rows = [list(vector) for vector in matrix]
+        except TypeError as exc:
+            raise ValueError("CORRUPT_INPUT: invalid extended-XYZ cell matrix") from exc
+    if len(rows) != 3 or any(len(vector) != 3 for vector in rows):
+        raise ValueError("CORRUPT_INPUT: extended-XYZ cell must be a 3x3 matrix")
+    vectors = [[float(value) for value in vector] for vector in rows]
+    lengths = [math.sqrt(sum(value * value for value in vector)) for vector in vectors]
+    if max(lengths, default=0.0) < 1e-10:
+        return None
+    if min(lengths, default=0.0) < 1e-10:
+        raise ValueError("CORRUPT_INPUT: extended-XYZ cell is incomplete or singular")
+
+    def angle(first, second):
+        dot = sum(a * b for a, b in zip(first, second))
+        cosine = dot / (math.sqrt(sum(a * a for a in first)) * math.sqrt(sum(b * b for b in second)))
+        return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
+
+    alpha = angle(vectors[1], vectors[2])
+    beta = angle(vectors[0], vectors[2])
+    gamma = angle(vectors[0], vectors[1])
+    return lengths + [alpha, beta, gamma]
+
+
 def iter_cp2k_xyz_frames(
     path: str | Path,
     *,
@@ -180,9 +214,20 @@ def iter_cp2k_xyz_frames(
             if isinstance(exc, ValueError) and str(exc).startswith("CORRUPT_INPUT"):
                 raise
             raise ValueError(f"CORRUPT_INPUT: invalid {field} values at frame {frame_index}") from exc
+        cell_dimensions = _cell_dimensions_from_atoms(atoms)
+        embedded_pbc = None
+        if cell_dimensions is not None:
+            try:
+                embedded_pbc = [bool(value) for value in atoms.get_pbc()]
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError(f"CORRUPT_INPUT: invalid extended-XYZ PBC metadata at frame {frame_index}") from exc
+            if len(embedded_pbc) != 3:
+                raise ValueError(f"CORRUPT_INPUT: extended-XYZ PBC must contain three flags at frame {frame_index}")
         yield {
             "frame_index": frame_index,
             "symbols": symbols,
+            "cell_dimensions_angstrom": cell_dimensions,
+            "pbc": embedded_pbc,
             field: values,
             "value_unit": value_unit,
             "value_source": field_source,

@@ -4,13 +4,13 @@
 
 This implementation adds registry-backed md.rdf and md.msd operations without implementing new scientific algorithms. MDAnalysis supplies InterRDF, EinsteinMSD, the XYZ reader and NoJump; the pinned chem-scitoolkit source supplies the CP2K energy reader and calculate_diffusion_coefficient fitter. ASE provides streaming XYZ/extxyz frame access, including optional force arrays. Plot output uses the existing chem-scitoolkit publication style and export APIs.
 
-The adapter is deliberately limited to fixed-topology, multi-frame XYZ position trajectories with a caller-supplied constant, fully periodic cell. It does not infer topology, atom selections, coordinate roles, units, timestep, cell or PBC. It does not read a CP2K .out file wholesale. The upstream pandas-backed .ener parser has a 16 MiB file-size guard. MSD execution has frame and estimated-memory limits.
+The adapter is deliberately limited to fixed-topology, multi-frame XYZ position trajectories with a caller-supplied constant, fully periodic cell. Where extended XYZ embeds a cell/PBC, ASE verifies that they are present in every frame and match the supplied constant cell and full-PBC declaration; trajectories with changing or incomplete embedded cell/PBC metadata are blocked. When a separate topology is used, the caller must provide topology_atom_mapping='identity_verified' after checking atom order; non-identity remapping is not implemented. It does not infer topology, atom selections, coordinate roles, units, timestep, cell or PBC. It does not read a CP2K .out file wholesale. The upstream pandas-backed .ener parser has a 16 MiB file-size guard. MSD execution has frame and estimated-memory limits.
 
 No real CP2K/HPC job is run by this code or by its synthetic tests. Synthetic fixtures establish adapter behavior only; they are not scientific validation.
 
 ## Pinned sources
 
-- Data_analysis implementation commit: 9aad3ff90665b6c1d1a1c8e7bf46921f6ab3668b. This commit contains the implementation and synthetic test suite; the runbook-only follow-up commit is separate.
+- Data_analysis implementation commit: 9aad3ff90665b6c1d1a1c8e7bf46921f6ab3668b. This commit contains the implementation and synthetic test suite; subsequent commits add the acceptance runbook and preserve format-registry ordering.
 - chem-scitoolkit source: 87a061b309bbb9fdf4461d2d1d2873dbfd8681fb.
 - MDAnalysis optional dependency: MDAnalysis>=2.9,<3, distributed under LGPLv3+. Version 2.11.0 (released 21 October 2026) supports Python 3.11–3.14 and Windows; the 2.9 series is available for Python 3.10. The resolver chooses a release compatible with the active Python.
 - ASE optional dependency: ase>=3.22, distributed under the GNU LGPL. ASE 3.30.0 was released 27 November 2026; the project requires Python 3.10 or newer.
@@ -64,7 +64,7 @@ For an offline or controlled environment, pre-provision the pinned Git source an
         parameters=parameters,
     )
 
-The RDF cutoff must not exceed half the shortest cell height. Both selections must match atoms. Topology may instead be supplied using topology_mode="separate_artifact" and topology_artifact_id included in input_artifact_ids.
+The RDF cutoff must not exceed half the shortest cell height. Both selections must match atoms. Topology may instead be supplied using topology_mode="separate_artifact", topology_artifact_id included in input_artifact_ids, and topology_atom_mapping="identity_verified" after external atom-order verification.
 
 ## MSD example
 
@@ -90,7 +90,7 @@ The RDF cutoff must not exceed half the shortest cell height. Both selections mu
         parameters=parameters,
     )
 
-coordinates_unwrapped=False applies MDAnalysis NoJump to successive saved frames. This is only defensible when the saved-frame cadence is sufficient to resolve boundary crossings; the adapter records this limitation. Already-unwrapped coordinates must be declared with coordinates_unwrapped=True. The explicit source timestep is in ps; a selected frame stride is included in the effective lag-time basis. The diffusion fit delegates to the chem-scitoolkit API and records its source SHA, installed version, dimensionality and fit fraction.
+coordinates_unwrapped=False applies MDAnalysis NoJump to successive saved frames; this mode requires frame window start=0 and step=1. A non-sequential frame window is blocked so boundary unwrapping is never silently applied to skipped frames. This is only defensible when the saved-frame cadence is sufficient to resolve boundary crossings; the adapter records this limitation. Already-unwrapped coordinates must be declared with coordinates_unwrapped=True. The explicit source timestep is in ps; a selected frame stride is included in the effective lag-time basis. The diffusion fit delegates to the chem-scitoolkit API and records its source SHA, installed version, dimensionality and fit fraction.
 
 ## Expected records and failure behavior
 
@@ -104,7 +104,7 @@ tests/test_md_postprocessing.py covers content recognition of CP2K .ener and mul
 
 ## Local Agent real-data acceptance (separate from synthetic tests)
 
-Use only the existing researcher-authorized workspace and files already downloaded there. Do not SSH to HPC, submit or re-run Slurm/CP2K, copy raw files into this public repository, alter source files or change scientific parameters to force a pass.
+Use the existing UCAS-C1 / Job 172158 project data first, only when already present and registered in the researcher-authorized workspace. Use other already-downloaded data only if that target sample is not available. Do not SSH to HPC, submit or re-run Slurm/CP2K, copy raw files into this public repository, alter source files or change scientific parameters to force a pass.
 
 1. Verify the exact Data_analysis child-PR implementation SHA and chem-scitoolkit SHA recorded in the PR and this runbook.
 2. In the existing project workspace, identify the registered CP2K .ener, position XYZ and force XYZ Artifact IDs. Record each original SHA-256, file size and format-detection result.

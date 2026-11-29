@@ -91,6 +91,7 @@ class _Universe:
     def __init__(self, *args, **kwargs):
         self.args = args
         self.kwargs = kwargs
+        self.atoms = _Group((0, 1))
         self.trajectory = _Trajectory()
 
     def select_atoms(self, selection):
@@ -237,7 +238,7 @@ def test_missing_topology_units_or_cell_returns_typed_blocker(tmp_path: Path):
 
 def test_reader_unavailable_is_a_typed_blocker(tmp_path: Path, monkeypatch):
     project, artifact_id = _project(tmp_path)
-    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path: 5)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
     monkeypatch.setattr(
         md_operations,
         "_load_mdanalysis",
@@ -362,3 +363,44 @@ def test_md_operation_requires_explicit_position_trajectory_role(tmp_path: Path)
         input_artifact_ids=[artifact_id], parameters=params,
     )
     assert result["blocker"]["code"] == "UNSUPPORTED_TRAJECTORY_ROLE"
+
+
+def test_embedded_xyz_pbc_must_match_user_declaration(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    monkeypatch.setattr(
+        md_operations,
+        "_validate_xyz_atom_mapping",
+        lambda path, cell, pbc: (_ for _ in ()).throw(
+            md_operations.MDBlocker("PBC_METADATA_MISMATCH", "embedded PBC differs")
+        ),
+    )
+    params = _parameters(artifact_id)
+    params.update({"selection_a": "index 0", "selection_b": "index 1", "range_angstrom": [0.1, 4.0]})
+    result = md_operations.run_md_operation(
+        project_root=project, operation_id="md.rdf",
+        input_artifact_ids=[artifact_id], parameters=params,
+    )
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "PBC_METADATA_MISMATCH"
+
+
+def test_separate_topology_requires_explicit_identity_mapping(tmp_path: Path):
+    project, artifact_id = _project(tmp_path)
+    params = _parameters(artifact_id)
+    params.update({"topology_mode": "separate_artifact", "topology_artifact_id": artifact_id})
+    result = md_operations.run_md_operation(
+        project_root=project, operation_id="md.rdf",
+        input_artifact_ids=[artifact_id], parameters=params,
+    )
+    assert result["blocker"]["code"] == "ATOM_MAPPING_REQUIRED"
+
+
+def test_cell_and_pbc_helper_preserves_explicit_flags():
+    pbc = [True, True, True]
+    assert all(type(value) is bool for value in pbc)
+    with pytest.raises(md_operations.MDBlocker):
+        md_operations._cell({
+            "cell_mode": "constant",
+            "cell_dimensions_angstrom": [10, 10, 10, 90, 90, 90],
+            "pbc": [1, 1, 1],
+        })

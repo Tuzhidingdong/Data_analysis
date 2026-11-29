@@ -336,7 +336,7 @@
       "capabilities": [
         "atomic structures and calculation I/O"
       ],
-      "license": "LGPL"
+      "license": "LGPL-2.1-or-later"
     },
     {
       "reader_id": "pymatgen",
@@ -550,7 +550,7 @@
       "kind": "optional_python",
       "status": "candidate",
       "package": "ase",
-      "license": "LGPL",
+      "license": "LGPL-2.1-or-later",
       "formats": [
         "xyz_trajectory"
       ],

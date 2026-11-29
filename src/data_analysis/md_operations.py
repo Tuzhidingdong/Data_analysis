@@ -135,8 +135,10 @@ def _cell(parameters: Mapping[str, Any]) -> tuple[list[float], list[float]]:
     if parameters.get("cell_mode") != "constant":
         raise MDBlocker("CELL_METADATA_REQUIRED", "cell_mode='constant' must be explicitly declared")
     pbc = parameters.get("pbc")
-    if not isinstance(pbc, (list, tuple)) or list(pbc) != [True, True, True]:
-        raise MDBlocker("UNSUPPORTED_PBC", "this MD adapter currently requires explicit pbc=[true,true,true]")
+    if (not isinstance(pbc, (list, tuple)) or len(pbc) != 3
+            or any(type(value) is not bool for value in pbc)
+            or list(pbc) != [True, True, True]):
+        raise MDBlocker("UNSUPPORTED_PBC", "this MD adapter currently requires explicit boolean pbc=[true,true,true]")
     raw = parameters.get("cell_dimensions_angstrom")
     if not isinstance(raw, (list, tuple)) or len(raw) != 6:
         raise MDBlocker(
@@ -195,21 +197,53 @@ def _artifact_paths(project_root: Path, artifact_ids: Sequence[str]) -> dict[str
 
 
 
-def _validate_xyz_atom_mapping(path: Path) -> int:
-    """Stream the XYZ with ASE and require stable atom count and symbol ordering."""
+def _validate_xyz_atom_mapping(
+    path: Path, declared_cell: Sequence[float], declared_pbc: Sequence[bool]
+) -> int:
+    """Stream XYZ and verify stable atom order plus any embedded cell metadata."""
     from .md_readers import MDReaderUnavailable, iter_cp2k_xyz_frames
     frame_count = 0
+    frames_with_cell = 0
+    reference_cell = None
     try:
-        for _frame in iter_cp2k_xyz_frames(
+        for frame in iter_cp2k_xyz_frames(
             path, trajectory_role="positions", value_unit="angstrom"
         ):
             frame_count += 1
+            current_cell = frame.get("cell_dimensions_angstrom")
+            if current_cell is not None:
+                frames_with_cell += 1
+                if frame.get("pbc") != list(declared_pbc):
+                    raise MDBlocker(
+                        "PBC_METADATA_MISMATCH",
+                        f"embedded XYZ PBC at frame {frame_count - 1} differs from the explicitly supplied PBC",
+                    )
+                if reference_cell is None:
+                    reference_cell = current_cell
+                tolerance = [max(1e-4, abs(value) * 1e-5) for value in declared_cell]
+                if any(abs(actual - supplied) > tol for actual, supplied, tol in zip(current_cell, declared_cell, tolerance)):
+                    raise MDBlocker(
+                        "CELL_METADATA_MISMATCH",
+                        f"embedded XYZ cell at frame {frame_count - 1} differs from the explicitly supplied cell",
+                    )
+                if any(abs(actual - expected) > tol for actual, expected, tol in zip(current_cell, reference_cell, tolerance)):
+                    raise MDBlocker(
+                        "VARIABLE_CELL_UNSUPPORTED",
+                        f"embedded XYZ cell changes at frame {frame_count - 1}; this adapter supports constant cells only",
+                    )
+    except MDBlocker:
+        raise
     except MDReaderUnavailable as exc:
         raise MDBlocker("OPTIONAL_TOOL_UNAVAILABLE", str(exc)) from exc
     except Exception as exc:
         raise MDBlocker("XYZ_TOPOLOGY_OR_FRAME_INVALID", f"ASE XYZ frame validation failed: {exc}") from exc
     if frame_count < 2:
         raise MDBlocker("INSUFFICIENT_TRAJECTORY_FRAMES", "at least two stable XYZ frames are required")
+    if frames_with_cell not in {0, frame_count}:
+        raise MDBlocker(
+            "INCOMPLETE_CELL_METADATA",
+            "extended-XYZ cell metadata is present in only some frames",
+        )
     return frame_count
 
 
@@ -223,7 +257,7 @@ def _universe(
     if topology_mode == "xyz_atom_labels":
         return mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
     if topology_mode == "separate_artifact" and topology_path is not None:
-        return mda.Universe(str(topology_path), str(trajectory_path), format="XYZ", dt=time_step_ps)
+        return mda.Universe(str(topology_path), str(trajectory_path), dt=time_step_ps)
     raise MDBlocker(
         "TOPOLOGY_REQUIRED",
         "declare topology_mode='xyz_atom_labels' or supply topology_artifact_id with topology_mode='separate_artifact'",
@@ -288,13 +322,21 @@ def _run_operation(
         raise MDBlocker("UNSUPPORTED_TRAJECTORY_ROLE", "RDF/MSD require a position trajectory; force trajectories are reader-only inputs")
     topology_mode = parameters.get("topology_mode")
     if not isinstance(topology_mode, str) or not topology_mode.strip():
-        raise MDBlocker("TOPOLOGY_REQUIRED", "topology_mode must explicitly declare xyz_atom_labels or a separate topology Artifact")
+        raise MDBlocker(
+            "TOPOLOGY_REQUIRED",
+            "topology_mode must explicitly declare xyz_atom_labels or a separate topology Artifact",
+        )
     topology_path = None
     if topology_mode == "separate_artifact":
         topology_id = _require_string(parameters, "topology_artifact_id")
         if topology_id not in paths:
             raise MDBlocker("TOPOLOGY_REQUIRED", "topology_artifact_id must be included in input_artifact_ids")
         topology_path = paths[topology_id]
+        if parameters.get("topology_atom_mapping") != "identity_verified":
+            raise MDBlocker(
+                "ATOM_MAPPING_REQUIRED",
+                "separate topology requires topology_atom_mapping='identity_verified' after an external atom-order check",
+            )
     elif topology_mode != "xyz_atom_labels":
         raise MDBlocker("TOPOLOGY_REQUIRED", "topology_mode must be xyz_atom_labels or separate_artifact")
     position_unit = parameters.get("position_unit")
@@ -318,7 +360,7 @@ def _run_operation(
         if not math.isfinite(time_step) or time_step <= 0:
             raise MDBlocker("INVALID_PARAMETERS", "time_step_ps, when supplied, must be finite and positive")
 
-    validated_n_frames = _validate_xyz_atom_mapping(trajectory_path)
+    validated_n_frames = _validate_xyz_atom_mapping(trajectory_path, box, parameters["pbc"])
     mda, InterRDF, EinsteinMSD, NoJump = _load_mdanalysis()
     try:
         universe = _universe(mda, trajectory_path, topology_path, topology_mode, time_step)
@@ -327,12 +369,19 @@ def _run_operation(
     except Exception as exc:
         raise MDBlocker("TOPOLOGY_OR_TRAJECTORY_UNREADABLE", f"MDAnalysis could not create a Universe: {exc}") from exc
     n_frames = len(universe.trajectory)
+    topology_atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+    if topology_atom_count <= 0:
+        raise MDBlocker("INVALID_TOPOLOGY", "topology contains no atoms")
     if n_frames != validated_n_frames:
         raise MDBlocker(
             "TRAJECTORY_FRAME_COUNT_MISMATCH",
             f"ASE validated {validated_n_frames} frames but MDAnalysis loaded {n_frames}",
         )
     start, stop, step, n_used = _frame_window(parameters, n_frames)
+    if topology_mode == "separate_artifact":
+        first_ts = universe.trajectory[0]
+        if int(first_ts.n_atoms) != topology_atom_count:
+            raise MDBlocker("ATOM_MAPPING_MISMATCH", "separate topology atom count differs from the XYZ trajectory")
     effective_time_step_ps = time_step * step
 
     def set_constant_cell(timestep):
@@ -341,7 +390,7 @@ def _run_operation(
 
     transformations = [set_constant_cell]
     warnings = [
-        "Cell and full three-dimensional PBC were supplied by the caller; the XYZ file itself does not encode them.",
+        "Cell and full three-dimensional PBC were supplied by the caller when absent from XYZ; any embedded extended-XYZ cell/PBC metadata was checked against them.",
         "Successful parsing/analysis does not constitute scientific quality control or interpretation.",
     ]
 
@@ -418,8 +467,8 @@ def _run_operation(
                 "coordinates_unwrapped must explicitly state whether the input positions are already no-jump/unwrapped",
             )
         if not coordinates_unwrapped:
-            if step != 1:
-                raise MDBlocker("INVALID_FRAME_WINDOW", "NoJump unwrapping requires step=1 to inspect adjacent saved frames")
+            if step != 1 or start != 0:
+                raise MDBlocker("INVALID_FRAME_WINDOW", "NoJump unwrapping requires start=0 and step=1 to inspect adjacent saved frames")
             transformations.append(NoJump())
         universe.trajectory.add_transformations(*transformations)
         try:
@@ -465,6 +514,10 @@ def _run_operation(
             raise MDBlocker("INVALID_PARAMETERS", "fit_range_fraction must contain two numeric fractions") from exc
         if len(fit_fraction) != 2 or not (0 <= fit_fraction[0] < fit_fraction[1] <= 1):
             raise MDBlocker("INVALID_PARAMETERS", "fit_range_fraction must satisfy 0 <= start < end <= 1")
+        fit_start = int(len(times_ps) * fit_fraction[0])
+        fit_stop = int(len(times_ps) * fit_fraction[1])
+        if fit_stop - fit_start < 3:
+            raise MDBlocker("INSUFFICIENT_FIT_POINTS", "diffusion fit range must contain at least three lag-time points")
         try:
             calculate_diffusion_coefficient = _load_diffusion_fitter()
             dimension = len(msd_type)
