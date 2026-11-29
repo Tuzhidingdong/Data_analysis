@@ -5,7 +5,7 @@
 - Repository: `Tuzhidingdong/Data_analysis`
 - Work branch: `fix/md-rdf-self-pair-20261129`
 - A2 baseline: `c633f2eb85a426a4ab7b99a41d7d27db0d4f641d`
-- A3 code HEAD: `a5c5cd135ba4c6f39e8ef258c22a892908b72fa5`
+- A3 code HEAD (includes exact JSON diagnostic output): `6a96cf2e9daaaaddfc9524856ae69bb7fb631ae8`
 - Changed code file only: `tests/test_md_real_numerics.py`
 - No production RDF/MSD source, Pipeline, B1 reader, Evidence Package branch, or PR #14 was modified.
 - No PR was created, updated, or merged.
@@ -60,7 +60,7 @@ This exactly accounts for the A2 bin-4/bin-5 discrepancy: only the two ordered `
 ## A3 code change
 
 1. The primary identical-selection numerical regression now uses distances 2.25, 3.25, and 5.5 Å, safely away from the integer histogram edges. It still compares the real InterRDF RDF against the independent ASE minimum-image reference, preserves the exact three self-pair exclusions and six ordered pairs, and retains the normalization and provenance checks.
-2. The original A2 coordinates are retained in a separate near-edge precision test. That test captures the exact InterRDF distance call, independently computes the ASE reference, compares box-aware and no-box MDAnalysis distances, and asserts that the two resulting NumPy histograms differ only at the 5 Å edge.
+2. The original A2 coordinates are retained in a separate near-edge precision test. That test captures the exact InterRDF distance call, independently computes the ASE reference, compares box-aware and no-box MDAnalysis distances, asserts that the two resulting NumPy histograms differ only at the 5 Å edge, and prints the full numeric trace for the acceptance report.
 3. No RDF production logic, tolerance, reference implementation, self-pair policy, or MSD logic was changed.
 
 ## Commands and verification status
