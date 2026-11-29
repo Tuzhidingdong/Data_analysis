@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from data_analysis import md_operations
+from data_analysis import md_operations, md_readers
 from data_analysis.artifact_store import resolve_artifact_path
 from data_analysis.inventory import sha256_file
 from data_analysis.register import register_inputs
@@ -245,9 +245,26 @@ def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypa
     assert result["analysis_run"]["qc_status"] == "not_assessed"
 
 
+def _reader_capabilities(*, verified=True, source_sha="9fdc9d8010b854fd0a79daf912738150d4044f05", reason=""):
+    return {
+        "cp2k_energy_available": bool(verified),
+        "chem_scitoolkit_expected_source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+        "chem_scitoolkit_source_sha": source_sha if verified else None,
+        "chem_scitoolkit_source_verified": verified,
+        "readers": [{
+            "reader_id": "chem-scitoolkit-cp2k-energy",
+            "available": bool(verified),
+            "source_verified": verified,
+            "installed_source_sha": source_sha if verified else None,
+            "availability_reason": reason or ("verified exact Git source" if verified else "source is not verified"),
+        }],
+    }
+
+
 def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypatch):
-    available_modules = {"ase.io", "MDAnalysis", "my_sci_toolkit.simulation.cp2k.parser"}
+    available_modules = {"ase.io", "MDAnalysis", "my_sci_toolkit.md.analysis"}
     monkeypatch.setattr(md_operations, "_module_available", lambda name: name in available_modules)
+    monkeypatch.setattr(md_operations, "md_reader_capabilities", lambda: _reader_capabilities())
 
     trajectory = md_operations.md_capabilities(format_id="xyz_trajectory")
     assert trajectory["supported"] is True
@@ -263,11 +280,15 @@ def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypa
     assert energy["status"] == "unsupported_for_rdf_msd"
     assert energy["usable_for_operations"] == []
 
-    monkeypatch.setattr(md_operations, "_module_available", lambda name: name in {"ase.io", "MDAnalysis"})
+    monkeypatch.setattr(
+        md_operations, "md_reader_capabilities",
+        lambda: _reader_capabilities(verified=False, reason="direct_url.json is missing"),
+    )
     energy_unavailable = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
     assert energy_unavailable["supported"] is False
     assert energy_unavailable["reader_available"] is False
     assert energy_unavailable["parsing_supported"] is False
+    assert "direct_url.json is missing" in energy_unavailable["availability_reason"]
 
     single_frame = md_operations.md_capabilities(format_id="xyz")
     assert single_frame["supported"] is False
@@ -284,6 +305,7 @@ def test_format_capability_reports_missing_optional_tool_separately(monkeypatch)
         md_operations, "_module_available",
         lambda name: name == "ase.io",
     )
+    monkeypatch.setattr(md_operations, "md_reader_capabilities", lambda: _reader_capabilities(verified=False))
     capability = md_operations.md_capabilities(format_id="xyz_trajectory")
     assert capability["supported"] is True
     assert capability["available"] is False
@@ -439,3 +461,256 @@ def test_operation_descriptors_keep_implemented_separate_from_availability(monke
     assert operations["md.rdf"]["operation_version"] == "1.0.0"
     assert operations["md.rdf"]["required_metadata"] == ["pbc", "cell", "units", "topology"]
     assert operations["md.msd"]["availability_status"] == "unavailable"
+
+@pytest.mark.parametrize(
+    ("source_case", "expected_reason"),
+    [
+        ("missing_direct_url", "direct_url.json is missing"),
+        ("wrong_repository", "installed source is not"),
+        ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+        ("wrong_commit", "installed"),
+    ],
+)
+def test_b1_source_verification_reasons_flow_into_energy_capability(
+    monkeypatch, source_case: str, expected_reason: str
+):
+    pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+
+    class Distribution:
+        def read_text(self, name):
+            assert name == "direct_url.json"
+            if source_case == "missing_direct_url":
+                return None
+            document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+            if source_case == "wrong_repository":
+                document["url"] = "https://github.com/other/chem-scitoolkit.git"
+            elif source_case == "missing_vcs_info":
+                pass
+            elif source_case == "wrong_commit":
+                document["vcs_info"] = {
+                    "vcs": "git",
+                    "commit_id": "0" * 40,
+                }
+            return json.dumps(document)
+
+    monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+    monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+    capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+
+    assert capability["reader_available"] is False
+    assert capability["parsing_supported"] is False
+    reason = capability["availability_reason"]
+    assert expected_reason.lower() in str(reason).lower()
+    assert pinned not in str(capability.get("chem_scitoolkit_source_sha"))
+
+
+def test_msd_unverified_cst_source_blocks_before_mdanalysis_and_without_side_effects(
+    tmp_path: Path, monkeypatch
+):
+    project, artifact_id = _project(tmp_path)
+    descriptor = _pipeline_descriptor(project, artifact_id)
+    monkeypatch.setattr(md_operations, "_validate_xyz_atom_mapping", lambda path, cell, pbc: 5)
+    monkeypatch.setattr(
+        md_operations,
+        "md_reader_capabilities",
+        lambda: _reader_capabilities(
+            verified=False,
+            reason="PEP 610 direct_url.json is missing",
+        ),
+    )
+
+    def unexpected_mdanalysis_import():
+        raise AssertionError("MDAnalysis must not be imported when the pinned CST source is unverified")
+
+    monkeypatch.setattr(md_operations, "_load_mdanalysis", unexpected_mdanalysis_import)
+    before_artifacts = _artifact_records(project)
+    parameters = {
+        "trajectory_artifact_id": artifact_id,
+        "trajectory_role": "positions",
+        "selection": "all",
+        "msd_type": "x",
+        "time_step_ps": 0.5,
+        "coordinates_unwrapped": True,
+        "generate_plot": False,
+    }
+    result = md_operations.run_md_operation(
+        "md.msd",
+        project_root=project,
+        input_artifacts=[descriptor],
+        parameters=parameters,
+        metadata=_metadata(),
+        pipeline_task_id="unverified-cst-task",
+        idempotency_key="unverified-cst-key",
+    )
+
+    assert result["status"] == "tool_unavailable"
+    assert result["blocker"]["code"] == "DIFFUSION_FITTER_UNAVAILABLE"
+    assert "direct_url.json is missing" in result["blocker"]["message"]
+    assert _artifact_records(project) == before_artifacts
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+    assert not (project / "data" / "derived" / "md").exists()
+
+
+def test_msd_availability_requires_verified_cst_but_rdf_does_not(monkeypatch):
+    modules = {"ase.io", "MDAnalysis", "my_sci_toolkit.md.analysis"}
+    monkeypatch.setattr(md_operations, "_module_available", lambda name: name in modules)
+    monkeypatch.setattr(
+        md_operations, "md_reader_capabilities",
+        lambda: _reader_capabilities(
+            verified=False,
+            reason="installed chem-scitoolkit source commit does not match the pin",
+        ),
+    )
+
+    operations = {item["operation_id"]: item for item in md_operations.list_md_operations()}
+    assert operations["md.rdf"]["available"] is True
+    assert operations["md.msd"]["available"] is False
+    assert operations["md.msd"]["availability"]["chem_scitoolkit_source_verified"] is False
+    assert "does not match the pin" in operations["md.msd"]["availability_reason"]
+
+
+def _write_extxyz(path: Path, frames, cells):
+    ase = pytest.importorskip("ase")
+    from ase import Atoms
+    from ase.io import write
+
+    atoms = [
+        Atoms(
+            symbols=["H", "O"],
+            positions=positions,
+            cell=cell,
+            pbc=[True, True, True],
+        )
+        for positions, cell in zip(frames, cells)
+    ]
+    write(str(path), atoms, format="extxyz")
+
+
+@pytest.mark.parametrize("cell_kind", ["orthogonal", "triclinic"])
+def test_ase_embedded_canonical_cell_vectors_are_accepted(tmp_path: Path, cell_kind: str):
+    pytest.importorskip("ase")
+    from ase.cell import Cell
+
+    if cell_kind == "orthogonal":
+        cell = [
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 0.0, 10.0],
+        ]
+    else:
+        cell = Cell.fromcellpar([10.0, 11.0, 12.0, 80.0, 75.0, 70.0]).array.tolist()
+    mode, dimensions, input_form = md_operations._cell_dimensions_from_metadata(
+        {"vectors_angstrom": cell}
+    )
+    path = tmp_path / f"{cell_kind}.extxyz"
+    _write_extxyz(
+        path,
+        [
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            [[0.1, 0.0, 0.0], [1.1, 0.0, 0.0]],
+        ],
+        [cell, cell],
+    )
+
+    assert mode == "constant"
+    assert input_form == "three_by_three_vectors_angstrom_canonical_frame"
+    assert md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True]) == 2
+
+
+def test_rotated_orthogonal_metadata_cell_is_blocked(tmp_path: Path):
+    project, artifact_id = _project(tmp_path)
+    descriptor = _pipeline_descriptor(project, artifact_id)
+    metadata = _metadata()
+    metadata["cell"] = [
+        [0.0, 10.0, 0.0],
+        [-10.0, 0.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    before = _artifact_records(project)
+
+    result = md_operations.run_md_operation(
+        "md.rdf",
+        project_root=project,
+        input_artifacts=[descriptor],
+        parameters=_parameters(artifact_id),
+        metadata=metadata,
+        pipeline_task_id="rotated-metadata-cell",
+        idempotency_key="rotated-metadata-cell",
+    )
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED"
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+    assert not (project / "data" / "derived" / "md").exists()
+
+
+def test_rotated_embedded_extxyz_cell_with_same_lengths_and_angles_is_blocked(
+    tmp_path: Path
+):
+    pytest.importorskip("ase")
+    canonical = [
+        [10.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    rotated = [
+        [0.0, 10.0, 0.0],
+        [-10.0, 0.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    path = tmp_path / "rotated-embedded.extxyz"
+    _write_extxyz(
+        path,
+        [
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            [[0.1, 0.0, 0.0], [1.1, 0.0, 0.0]],
+        ],
+        [rotated, rotated],
+    )
+    _, dimensions, _ = md_operations._cell_dimensions_from_metadata(
+        {"vectors_angstrom": canonical}
+    )
+
+    with pytest.raises(md_operations.MDBlocker) as error:
+        md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True])
+    assert error.value.code == "NONCANONICAL_CELL_ORIENTATION_UNSUPPORTED"
+
+
+def test_embedded_extxyz_cell_change_between_frames_is_blocked(tmp_path: Path):
+    pytest.importorskip("ase")
+    first = [
+        [10.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    second = [
+        [10.0, 0.0, 0.0],
+        [0.0, 10.2, 0.0],
+        [0.0, 0.0, 10.0],
+    ]
+    path = tmp_path / "variable-cell.extxyz"
+    _write_extxyz(
+        path,
+        [
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            [[0.1, 0.0, 0.0], [1.1, 0.0, 0.0]],
+        ],
+        [first, second],
+    )
+    _, dimensions, _ = md_operations._cell_dimensions_from_metadata(
+        {"vectors_angstrom": first}
+    )
+
+    with pytest.raises(md_operations.MDBlocker) as error:
+        md_operations._validate_xyz_atom_mapping(path, dimensions, [True, True, True])
+    assert error.value.code == "VARIABLE_CELL_UNSUPPORTED"
+
+
+def test_six_parameter_cell_form_is_explicitly_recorded_as_canonical_frame():
+    _, dimensions, input_form = md_operations._cell_dimensions_from_metadata(
+        [10.0, 11.0, 12.0, 80.0, 75.0, 70.0]
+    )
+    assert dimensions == [10.0, 11.0, 12.0, 80.0, 75.0, 70.0]
+    assert input_form == "six_dimensions_canonical_frame"
+
