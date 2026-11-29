@@ -200,10 +200,7 @@ def test_reader_rechecks_source_sha_after_structured_parse(tmp_path: Path, monke
 
     def mutate_during_read(path):
         assert Path(path).resolve() == registered_copy.resolve()
-        registered_copy.write_text(
-            registered_copy.read_text(encoding="utf-8") + "# changed\\n",
-            encoding="utf-8",
-        )
+        registered_copy.write_bytes(registered_copy.read_bytes() + b"\\n# changed")
         return frame
 
     monkeypatch.setattr(md_readers, "_load_cp2k_energy_reader", lambda: mutate_during_read)

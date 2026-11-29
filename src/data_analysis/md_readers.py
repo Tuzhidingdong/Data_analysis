@@ -281,7 +281,9 @@ def _cell_dimensions_from_atoms(atoms: Any) -> list[float] | None:
     try:
         from ase.cell import Cell
     except (ImportError, ModuleNotFoundError) as exc:
-        raise MDReaderUnavailable("ASE Cell API is unavailable; install the Data_analysis md extra") from exc
+        raise MDReaderUnavailable(
+            "ASE Cell API is unavailable; install the Data_analysis md extra"
+        ) from exc
 
     ase_cell = Cell(vectors)
     lengths = [float(value) for value in ase_cell.lengths()]
