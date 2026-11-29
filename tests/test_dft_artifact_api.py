@@ -120,3 +120,69 @@ def test_registration_requires_registered_source_artifacts(tmp_path: Path):
         register_derived_artifact(
             project, output, source_artifact_ids=["ART-NOT-REGISTERED"]
         )
+
+
+def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):
+    project, source_id = _project_with_input(tmp_path)
+    output = project / "data" / "derived" / "dft" / "partial-result.json"
+    output.parent.mkdir(parents=True)
+    output.write_text('{"status": "partial"}\\n', encoding="utf-8")
+    derived = register_derived_artifact(
+        project,
+        output,
+        source_artifact_ids=[source_id],
+        format_id="json_records",
+        source_class="other",
+        parser_id="synthetic-parser",
+        parser_version="1.0",
+        parse_status="partial",
+        parse_assurance="structurally_validated",
+        warnings=["Synthetic truncated output fixture"],
+        limitations=["Output ended before a normal-termination marker."],
+        provenance={"fixture": "truncated-output"},
+    )
+
+    common = {
+        "project_root": str(project),
+        "input_artifact_ids": [source_id],
+        "operation_id": "dft.provenance.package",
+        "operation_version": "1.0.0",
+        "parameters": {"fixture": "truncated"},
+        "software": {"data-analysis": "0.1.0"},
+        "status": "partial",
+        "parser_id": "synthetic-parser",
+        "parser_version": "1.0",
+        "warnings": ["Synthetic truncated output fixture"],
+        "qc_status": "blocked",
+    }
+
+    with pytest.raises(FileNotFoundError, match="registered Artifact record not found"):
+        create_dft_analysis_run_from_project(
+            **common,
+            output_artifacts=[{
+                "artifact_id": "ART-NOT-REGISTERED",
+                "sha256": _sha(b"forged output"),
+                "role": "dft_result",
+            }],
+        )
+
+    forged = {**derived, "sha256": _sha(b"forged output")}
+    with pytest.raises(ValueError, match="output Artifact SHA-256 mismatch"):
+        create_dft_analysis_run_from_project(**common, output_artifacts=[forged])
+
+    created = create_dft_analysis_run_from_project(**common, output_artifacts=[derived])
+    run = created["analysis_run"]
+    assert run["status"] == "partial"
+    assert run["output_artifact_ids"] == [derived["artifact_id"]]
+    assert run["output_hashes"][derived["artifact_id"]] == derived["sha256"]
+    assert run["dft_provenance"]["qc_status"] == "blocked"
+    stored_artifact = json.loads(
+        (project / "registry" / "artifacts" / f"{derived['artifact_id']}.json").read_text(encoding="utf-8")
+    )
+    assert stored_artifact["parse_status"] == "partial"
+    assert "Output ended before a normal-termination marker." in stored_artifact["limitations"]
+    assert json.loads(Path(created["record_path"]).read_text(encoding="utf-8"))["output_hashes"] == run["output_hashes"]
+
+    output.write_text('{"status": "tampered"}\\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="registered Artifact SHA-256 mismatch"):
+        create_dft_analysis_run_from_project(**common, output_artifacts=[derived])
