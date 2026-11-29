@@ -204,3 +204,10 @@ These parameter names and return fields match the Pipeline adapter's call sites 
 - DA-2: operation dispatch is implemented; `cp2k-input-tools` and `cp2k-output-tools` remain explicitly `candidate`. Mocked adapter tests are not claimed as compatibility verification against real CP2K output variants.
 - DA-3: provenance and Evidence Package linkage reuse the existing Artifact and Analysis Run records. Both input and output Artifact references are now checked against registered bytes before project-backed Analysis Run creation.
 - No production CP2K calculation, Slurm submission or HPC connection was performed. BeiLong_HPC and UCAS_hpc were not changed.
+
+
+## Final output-hash recheck
+
+- Final continuation head: `ac7916ed43b2d5f8d3c2d8fa81f5d170b8863a85`.
+- After resolving an Artifact path, the project-backed Analysis Run helper streams the bytes and compares the digest again with the registry SHA-256 before constructing the run. This closes the interval between the resolver's own integrity check and provenance record creation.
+- No new test result is attributed to this change until the corresponding Hosted workflow exposes readable job steps/logs.
