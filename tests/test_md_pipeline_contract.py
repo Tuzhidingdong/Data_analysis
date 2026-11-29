@@ -798,3 +798,18 @@ def test_canonical_3x3_metadata_is_preserved_in_analysis_run(tmp_path: Path, mon
     assert run["md_provenance"]["cell_validation_library"]["version"] != "not-installed"
     assert run["software"]["ASE"] == run["md_provenance"]["cell_validation_library"]["version"]
 
+def test_partially_overlapping_rdf_selections_are_typed_blocked(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    parameters = _parameters(artifact_id)
+    parameters["selection_a"] = "overlap-a"
+    parameters["selection_b"] = "overlap-b"
+    before = _artifact_records(project)
+
+    result = _run_pipeline(project, artifact_id, parameters=parameters, key="overlap-selection")
+
+    assert result["status"] == "blocked"
+    assert result["blocker"]["code"] == "OVERLAPPING_RDF_SELECTIONS_UNSUPPORTED"
+    assert _artifact_records(project) == before
+    assert not list((project / "registry" / "analysis_runs").glob("*.json"))
+
