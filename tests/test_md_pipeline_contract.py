@@ -404,7 +404,7 @@ def test_missing_optional_analysis_tool_blocks_before_output_creation(tmp_path: 
 
     result = _run_pipeline(project, artifact_id)
 
-    assert result["status"] == "blocked"
+    assert result["status"] == "tool_unavailable"
     assert result["blocker"]["code"] == "OPTIONAL_TOOL_UNAVAILABLE"
     assert _artifact_records(project) == before
     assert not list((project / "registry" / "analysis_runs").glob("*.json"))
