@@ -1341,8 +1341,17 @@ def run_md_operation(
             request_fingerprint=fingerprint,
         )
     except MDBlocker as exc:
+        status = (
+            "tool_unavailable"
+            if exc.code in {"OPTIONAL_TOOL_UNAVAILABLE", "DIFFUSION_FITTER_UNAVAILABLE"}
+            else "unsupported_format"
+            if exc.code == "UNSUPPORTED_TRAJECTORY_FORMAT"
+            else "unsupported_operation"
+            if exc.code == "UNSUPPORTED_OPERATION"
+            else "blocked"
+        )
         return {
-            "status": "blocked",
+            "status": status,
             "operation_id": operation_id,
             "blocker": {"code": exc.code, "message": exc.message},
             "output_artifacts": [],
