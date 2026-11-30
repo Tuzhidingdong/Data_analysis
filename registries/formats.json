@@ -186,11 +186,12 @@
       ],
       "detection": "Require a CP2K projected-DOS header; generic text and .pdos suffix alone are insufficient.",
       "reader_candidates": [
+        "cp2k-pdos-native",
         "cp2k-output-tools"
       ],
       "adapter_status": "candidate",
-      "validation": "external CLI adapter added; runtime PDOS fixture validation pending",
-      "notes": "Parser output, projections, spin and energy-grid compatibility require separate validation."
+      "validation": "native parser and two-layout regression tests authored; execution on the current branch is pending",
+      "notes": "Supports traditional MO-resolved state weights and CP2K 2026.2+ broadened curve files. Energy zero, spin, kind/list scope and source columns remain explicit; parser availability does not certify scientific quality."
     },
     {
       "format_id": "czi",
@@ -1031,6 +1032,17 @@
       "adapter_status": "candidate",
       "validation": "synthetic_fixture_only; real CP2K position/force output validation pending",
       "notes": "Position versus force role and units are caller-supplied; standard XYZ does not supply periodic cell metadata."
+    },
+    {
+      "format_id": "svg_document",
+      "family": "scientific_figure",
+      "extensions": [
+        ".svg"
+      ],
+      "detection": "Generated SVG vector figure with an SVG XML root; editable text is retained by the project figure engine.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "registered as a derived figure output by the academic Figure Engine; this is not a source-data parser"
     }
   ]
 }

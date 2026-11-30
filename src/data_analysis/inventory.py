@@ -70,6 +70,104 @@ def _looks_like_cp2k_input(text: str) -> bool:
                 re.search(r"(?m)^\s*&FORCE_EVAL\b", upper))
 
 
+def _cp2k_task_family_evidence(path: Path, *, max_bytes: int = 1024 * 1024) -> dict[str, Any]:
+    """Classify only an explicit, bounded CP2K input; never infer from a PDOS filename.
+
+    XAS_TDP is a DFT subsection rather than a RUN_TYPE, so ENERGY alone is not
+    sufficient evidence of ground-state Kohn-Sham semantics.
+    """
+    locator = {"source_file_name": path.name, "evidence_type": "cp2k_input"}
+    try:
+        before = path.stat()
+        if before.st_size > max_bytes:
+            return {**locator, "calculation_family": "unknown",
+                    "reason": "cp2k_input_exceeds_evidence_byte_limit", "source_size_bytes": before.st_size}
+        with path.open("rb") as stream:
+            payload = stream.read(max_bytes + 1)
+        after = path.stat()
+        if len(payload) > max_bytes:
+            return {**locator, "calculation_family": "unknown",
+                    "reason": "cp2k_input_exceeds_evidence_byte_limit", "source_size_bytes": len(payload)}
+        if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+            return {**locator, "calculation_family": "unknown", "reason": "cp2k_input_changed_during_evidence_read"}
+        text = payload.decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        return {**locator, "calculation_family": "unknown",
+                "reason": f"cp2k_input_unreadable:{type(exc).__name__}"}
+
+    clean_lines = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        clean = raw.split("!", 1)[0].split("#", 1)[0].rstrip()
+        clean_lines.append((number, clean))
+    include_lines = [
+        (number, line.strip()) for number, line in clean_lines
+        if re.match(r"^\s*@INCLUDE\b", line, re.IGNORECASE)
+    ]
+    xas_lines = [
+        (number, re.search(r"^\s*&\s*(XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE).group(1).upper())
+        for number, line in clean_lines
+        if re.match(r"^\s*&\s*(?:XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE)
+    ]
+    dft_lines = [number for number, line in clean_lines
+                 if re.match(r"^\s*&\s*DFT\b", line, re.IGNORECASE)]
+    run_types = [
+        (number, match.group(1).upper())
+        for number, line in clean_lines
+        if (match := re.match(r"^\s*RUN_TYPE\s+([A-Za-z_]+)\b", line, re.IGNORECASE))
+    ]
+    project_names = [
+        match.group(1).strip().strip("\"'")
+        for _, line in clean_lines
+        if (match := re.match(r"^\s*PROJECT\s+(.+?)\s*$", line, re.IGNORECASE))
+    ]
+    source_sha = hashlib.sha256(payload).hexdigest()
+    project_name = project_names[0] if project_names else path.stem
+    base = {
+        **locator,
+        "source_sha256": source_sha,
+        "source_size_bytes": len(payload),
+        "project_name": project_name,
+    }
+    if xas_lines:
+        line_number, section = xas_lines[0]
+        return {
+            **base,
+            "calculation_family": "xas_tdp",
+            "classification": "identified",
+            "method": "explicit_xas_tdp_input_section",
+            "source_locator": {"line_number": line_number, "section": section},
+        }
+    if include_lines:
+        return {
+            **base,
+            "calculation_family": "unknown",
+            "classification": "inconclusive",
+            "reason": "cp2k_input_contains_unresolved_include",
+            "source_locator": {"line_number": include_lines[0][0]},
+        }
+    unsupported_response_sections = [
+        (number, line.strip()) for number, line in clean_lines
+        if re.match(r"^\s*&\s*(?:TDDFPT|LR|RT_PROPAGATION|TDP)\b", line, re.IGNORECASE)
+    ]
+    if len(run_types) == 1 and run_types[0][1] in {"ENERGY", "ENERGY_FORCE"} and dft_lines and not unsupported_response_sections:
+        return {
+            **base,
+            "calculation_family": "ground_state_dft",
+            "classification": "identified",
+            "method": "explicit_energy_run_type_and_dft_section_without_response_section",
+            "source_locator": {"line_number": run_types[0][0], "keyword": "RUN_TYPE",
+                               "value": run_types[0][1], "dft_section_line": dft_lines[0]},
+        }
+    return {
+        **base,
+        "calculation_family": "unknown",
+        "classification": "inconclusive",
+        "reason": "ground_state_dft_not_explicitly_established",
+        "source_locator": {"run_type_lines": [item[0] for item in run_types],
+                           "dft_section_lines": dft_lines},
+    }
+
+
 def _looks_like_cp2k_output(text: str) -> bool:
     upper = text.upper()
     return ("CP2K|" in upper or "CP2K VERSION" in upper) and (
@@ -142,7 +240,13 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
     # Content-aware computational formats must be checked before ambiguous suffixes
     # such as .out and .cube are considered.
     if _looks_like_cp2k_input(text_head):
-        return {"format_id": "cp2k_input", "confidence": "content_signature", "method": "cp2k_keywords", "notes": []}
+        return {
+            "format_id": "cp2k_input",
+            "confidence": "content_signature",
+            "method": "cp2k_keywords",
+            "notes": [],
+            "calculation_family_evidence": _cp2k_task_family_evidence(path),
+        }
     if _looks_like_cp2k_output(text_head):
         return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
     if _looks_like_cp2k_ener(text_head):

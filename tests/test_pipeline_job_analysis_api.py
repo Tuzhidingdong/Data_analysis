@@ -337,3 +337,148 @@ def test_idempotent_restore_response_uses_same_pipeline_caller_fields(tmp_path: 
     assert response["consumed_input_artifacts"][0]["artifact_id"] == "IN-1"
     assert response["operation"]["operation_id"] == "md.rdf"
     assert response["operation"]["effective_parameters"] == {"temperature": 300}
+
+
+def _scf_request(project: Path, tmp_path: Path):
+    from data_analysis.register import register_inputs
+
+    incoming = tmp_path / "scf-incoming"
+    incoming.mkdir()
+    source = incoming / "pipeline-scf.out"
+    source.write_text(
+        "CP2K| version string: CP2K version 2025.2\n"
+        "GLOBAL| Run type ENERGY\n"
+        "PROGRAM STARTED AT fixture\n"
+        "SCF WAVEFUNCTION OPTIMIZATION\n"
+        "  Step     Update method      Time    Convergence         Total energy    Change\n"
+        "     1 OT DIIS    0.10E+00  1.0E-04  -10.0000000000 -1.00E+01\n"
+        "     2 OT DIIS    0.10E+00  1.0E-05  -10.1000000000 -1.00E-01\n"
+        "*** SCF run converged in 2 steps ***\n"
+        "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.1\n"
+        "PROGRAM ENDED AT fixture\n",
+        encoding="utf-8",
+    )
+    manifest = register_inputs(project, source, source_class="computational_output")
+    source_id = manifest["artifact_ids"][0]
+    record_path = project / "registry" / "artifacts" / f"{source_id}.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    reference = _reference()
+    record["semantic_role"] = "cp2k_output"
+    record["direction"] = "input"
+    record["job_reference"] = reference
+    record_path.write_text(
+        json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    member = {
+        "artifact_id": source_id,
+        "sha256": record["sha256"],
+        "format_id": record["format_id"],
+        "role": "cp2k_output",
+        "size_bytes": record["size_bytes"],
+        "parent_artifact_ids": [],
+        "direction": "input",
+        "job_reference": reference,
+    }
+    job_manifest = {
+        "schema_version": "1.0.0",
+        "job_reference": reference,
+        "artifacts": [member],
+    }
+    canonical = json.dumps(
+        job_manifest, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+    request = _request()
+    request.update({
+        "job_reference": reference,
+        "job_artifacts": [member],
+        "job_artifact_manifest_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "selected_input_artifact_ids": [source_id],
+        "operation_id": "dft.scf.convergence.plot",
+        "operation_version": "1.0.0",
+        "parameters": {"dpi": 180},
+        "idempotency_key": f"scf-{source_id}",
+        "request_id": f"SCF-{source_id}",
+    })
+    return source_id, request
+
+
+def test_scf_job_api_rejects_selected_artifact_outside_manifest(tmp_path: Path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _, request = _scf_request(project, tmp_path)
+    request["selected_input_artifact_ids"] = ["ART-NOT-IN-MANIFEST"]
+
+    response = api.run_job_analysis(request, project_root=project)
+    assert response["status"] == "blocked"
+    assert response["blocking_reasons"][0]["code"] == "MISSING_ARTIFACT"
+
+
+@pytest.mark.parametrize(
+    ("operation_status", "expected_code"),
+    [
+        ("insufficient_data", "INSUFFICIENT_DATA"),
+        ("operation_unavailable", "OPERATION_UNAVAILABLE"),
+        ("output_conflict", "OUTPUT_CONFLICT"),
+        ("unsupported_format", "UNSUPPORTED_FORMAT"),
+        ("parse_failed", "PARSE_FAILURE"),
+    ],
+)
+def test_scf_job_api_preserves_operation_status_and_diagnostics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    operation_status: str, expected_code: str,
+):
+    from data_analysis import dft_operations
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source_id, request = _scf_request(project, tmp_path)
+
+    monkeypatch.setattr(
+        dft_operations, "run_dft_operation",
+        lambda *args, **kwargs: {
+            "status": operation_status,
+            "error": f"fixture error for {operation_status}",
+        },
+    )
+    response = api.run_job_analysis(request, project_root=project)
+    assert response["status"] == "blocked"
+    blocker = response["blocking_reasons"][0]
+    assert blocker["code"] == expected_code
+    assert blocker["details"]["operation_status"] == operation_status
+    assert blocker["details"]["source_artifact_id"] == source_id
+    assert blocker["details"]["operation_error"] == f"fixture error for {operation_status}"
+
+
+def test_scf_job_api_returns_scoped_derived_artifacts_and_evidence(tmp_path: Path):
+    pytest.importorskip("matplotlib")
+    from data_analysis import artifact_store
+
+    project = tmp_path / "project"
+    project.mkdir()
+    source_id, request = _scf_request(project, tmp_path)
+    response = api.run_job_analysis(request, project_root=project)
+
+    assert response["status"] == "completed"
+    assert [item["artifact_id"] for item in response["consumed_input_artifacts"]] == [source_id]
+    assert response["analysis_run_id"]
+    assert response["evidence_package"]["artifact_id"]
+    derived = response["derived_artifacts"]
+    assert {item["format_id"] for item in derived} == {"json_records", "png_image"}
+    assert any(item["role"] == "evidence_package" for item in derived)
+    assert all(source_id in item["parent_artifact_ids"] for item in derived)
+
+    run_path = project / response["analysis_run_locator"]
+    run = json.loads(run_path.read_text(encoding="utf-8"))
+    job_scope = run["job_scoped_provenance"]
+    assert job_scope["job_record_id"] == request["job_reference"]["job_record_id"]
+    assert job_scope["request_fingerprint"]
+
+    for item in derived:
+        record = artifact_store.load_artifact_record(project, item["artifact_id"])
+        assert record["provenance"]["pipeline_job_analysis"]["job_record_id"] == job_scope["job_record_id"]
+        assert record["provenance"]["pipeline_job_analysis"]["request_fingerprint"] == job_scope["request_fingerprint"]
+        resolved = artifact_store.resolve_artifact_path(project, item["artifact_id"])
+        assert resolved.is_file()

@@ -36,6 +36,17 @@ def main() -> int:
     capabilities = sub.add_parser("capabilities", help="show DFT operations and reader availability")
     capabilities.add_argument("--format")
 
+    pdos_plot = sub.add_parser("pdos-plot", help="normalize registered CP2K PDOS Artifacts and create an academic figure")
+    pdos_plot.add_argument("--project-root", required=True, type=Path)
+    pdos_plot.add_argument("--artifact-id", action="append", required=True, dest="artifact_ids")
+    pdos_plot.add_argument("--projection", action="append", dest="projection_selectors")
+    pdos_plot.add_argument("--spin", action="append", choices=("ALPHA", "BETA"), dest="spin_channels")
+    pdos_plot.add_argument("--energy-reference", choices=("auto", "absolute", "E_minus_Efermi"), default="auto")
+    pdos_plot.add_argument("--width-class", choices=("auto", "one_third", "half", "intermediate", "full"), default="auto")
+    pdos_plot.add_argument("--width-reason")
+    pdos_plot.add_argument("--export-mode", choices=("draft", "publication"), default="draft")
+    pdos_plot.add_argument("--output", type=Path)
+
     read = sub.add_parser("read", help="read one content-identified DFT file")
     read.add_argument("--input", required=True, type=Path)
     read.add_argument("--format")
@@ -49,6 +60,20 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
+        if args.command == "pdos-plot":
+            result = run_dft_operation(
+                "dft.pdos.plot",
+                project_root=args.project_root,
+                artifact_ids=args.artifact_ids,
+                projection_selectors=args.projection_selectors,
+                spin_channels=args.spin_channels,
+                energy_reference=args.energy_reference,
+                width_class=args.width_class,
+                width_selection_reason=args.width_reason,
+                export_mode=args.export_mode,
+            )
+            _emit(result, args.output)
+            return 0 if result.get("status") == "completed" else 2
         if args.command == "readers":
             _emit(list_dft_readers(args.format))
             return 0

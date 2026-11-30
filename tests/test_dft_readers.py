@@ -228,26 +228,22 @@ def test_cp2k_output_reader_bounds_program_info_endpos_and_uses_block_api(monkey
     json.dumps(result)
 
 
-def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):
-    source = _write(tmp_path / "H.pdos", "# Projected DOS for atomic kind H at iteration step i = 1\n")
-    captured = {}
-
-    def fake_run(command, **kwargs):
-        captured["command"] = command
-        return subprocess.CompletedProcess(
-            command, 0,
-            "Energy_[eV] s p\n-1.0 0.1 0.2\n0.0 0.3 0.4\n",
-            "sigma diagnostic\n",
-        )
-
-    monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2k_pdos" if name == "cp2k_pdos" else None)
-    monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
-    result = read_dft_file(source, pdos_sigma_hartree=0.03)
+def test_pdos_reader_uses_registered_builtin_reader_and_preserves_source_columns(tmp_path: Path):
+    source = _write(
+        tmp_path / "ALPHA_k1-1_0.pdos",
+        "# Projected DOS for atomic kind H at iteration step i = 1\n"
+        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\n"
+        "#          MO Energy[a.u.]      Occupation      Total       s\n"
+        "1 -0.500000 2.000000 1.00000000 1.00000000\n"
+        "2 0.200000 0.000000 0.50000000 0.50000000\n",
+    )
+    result = read_dft_file(source)
     assert result["status"] == "parsed"
-    assert result["reader_id"] == "cp2k-output-tools"
+    assert result["reader_id"] == "cp2k-pdos-native"
     assert result["data"]["energy_unit"] == "eV"
-    assert result["data"]["broadening"]["sigma_hartree"] == pytest.approx(0.03)
-    assert captured["command"][0] == "cp2k_pdos"
+    assert result["data"]["spin_channel"] == "ALPHA"
+    assert result["data"]["projections"][1]["column_label"] == "s"
+    assert result["data"]["projections"][1]["source_locator"]["column_index_1based"] == 5
 
 
 class _FakeAtoms:

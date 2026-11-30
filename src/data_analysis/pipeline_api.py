@@ -597,6 +597,74 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 effective = dict(params)
                 warnings = list(parsed.get("warnings") or [])
 
+            elif operation_id == "dft.scf.convergence.plot":
+                if len(selected) != 1:
+                    raise PipelineJobAnalysisError(
+                        "METADATA_AMBIGUITY",
+                        "dft.scf.convergence.plot requires exactly one selected CP2K output Artifact",
+                    )
+                source = selected[0]
+                plotted = run_dft_operation(
+                    operation_id,
+                    project_root=str(root),
+                    source_artifact_id=source["artifact_id"],
+                    dpi=int(params.get("dpi", 180)),
+                )
+                if plotted.get("status") != "completed":
+                    operation_status = str(plotted.get("status") or "unknown")
+                    blocker_codes = {
+                        "insufficient_data": "INSUFFICIENT_DATA",
+                        "operation_unavailable": "OPERATION_UNAVAILABLE",
+                        "output_conflict": "OUTPUT_CONFLICT",
+                        "unsupported_format": "UNSUPPORTED_FORMAT",
+                        "parse_failed": "PARSE_FAILURE",
+                        "artifact_recovery_required": "ARTIFACT_RECOVERY_REQUIRED",
+                    }
+                    reader_result = plotted.get("reader_result")
+                    details = {
+                        "operation_id": operation_id,
+                        "operation_status": operation_status,
+                        "source_artifact_id": source["artifact_id"],
+                    }
+                    if plotted.get("error") is not None:
+                        details["operation_error"] = str(plotted["error"])
+                    for diagnostic_key in (
+                        "missing_fields", "skipped_segments", "warnings",
+                        "registered_artifact_ids", "recovery_journal_path",
+                    ):
+                        if diagnostic_key in plotted:
+                            details[diagnostic_key] = plotted[diagnostic_key]
+                    if isinstance(reader_result, Mapping):
+                        if reader_result.get("status") is not None:
+                            details["reader_status"] = str(reader_result["status"])
+                        if reader_result.get("error") is not None:
+                            details["reader_error"] = str(reader_result["error"])
+                    raise PipelineJobAnalysisError(
+                        blocker_codes.get(operation_status, "OPERATION_FAILURE"),
+                        str(plotted.get("error") or f"SCF plot operation returned {operation_status}"),
+                        details=details,
+                    )
+                run_path = Path(plotted["analysis_run_path"])
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = list(plotted.get("derived_artifacts") or [])
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(
+                        root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint}
+                    )
+                consumed = [source]
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(plotted.get("warnings") or [])
+
             elif operation_id == "dft.provenance.package":
                 if not output_members:
                     raise PipelineJobAnalysisError("MISSING_ARTIFACT", "dft.provenance.package requires at least one registered same-Job output Artifact")

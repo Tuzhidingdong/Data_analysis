@@ -291,6 +291,11 @@ The default academic figure profile and machine-readable standards are in `confi
 
 
 
+## CP2K projected density of states (PDOS)
+
+The native `cp2k-pdos-native` reader supports CP2K state-resolved `.pdos` weights and CP2K 2026.2+ broadened curve files. Register raw CP2K sources, then use `da-dft pdos-plot --project-root <project> --artifact-id <ART-ID> --projection d` to create a provenance-linked PNG/SVG figure and normalized dataset. Install `python -m pip install -e ".[dev,plotting]"`. See [CP2K PDOS reader and plotting guide](docs/CP2K_PDOS.md) for units, energy references, spin/site scope, validation boundaries and CLI options.
+
+
 ## Pipeline 001 Job-scoped analysis API
 
 A versioned Job-scoped handoff is available as
