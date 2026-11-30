@@ -609,8 +609,7 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     source_id = registered["artifact_ids"][0]
     source_record_path = project / "registry" / "artifacts" / f"{source_id}.json"
     source_record = json.loads(source_record_path.read_text(encoding="utf-8"))
-    first_ref = _reference()
-    source_record.update({"semantic_role": "volumetric_field", "direction": "input", "job_reference": first_ref})
+    source_record.update({"semantic_role": "volumetric_field", "direction": "input"})
     source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     source_member = {
         "artifact_id": source_id,

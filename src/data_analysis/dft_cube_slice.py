@@ -383,9 +383,9 @@ def plot_cube_slice(
     for output_key in ("png", "tiff", "svg", "slice_metadata", "preflight"):
         path = paths[output_key]
         format_id = {
-            "png": "png",
-            "tiff": "tiff",
-            "svg": "svg",
+            "png": "png_image",
+            "tiff": "tiff_image",
+            "svg": "svg_document",
             "slice_metadata": "dft_cube_slice_metadata",
             "preflight": "figure_preflight_report",
         }[output_key]
