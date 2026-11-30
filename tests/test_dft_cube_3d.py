@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("ase")
 
 from ase.io.cube import read_cube
+from ase.units import Bohr
 
 from data_analysis.cp2k_cube import read_cube_artifact
 from data_analysis import artifact_store as artifact_store_module
@@ -171,7 +172,7 @@ def test_cube_3d_preserves_skewed_voxel_geometry(tmp_path):
     )
     render_meta_path = project / plotted["output_artifacts"]["metadata"]["relative_path"]
     render_meta = json.loads(render_meta_path.read_text(encoding="utf-8"))
-    expected_vectors = np.asarray(vectors) * 0.529177210903
+    expected_vectors = np.asarray(vectors) * float(Bohr)
     np.testing.assert_allclose(
         render_meta["geometry"]["voxel_vectors_angstrom"],
         expected_vectors,
@@ -266,7 +267,7 @@ def test_charge_density_difference_requires_calculation_context_attestation(tmp_
 
 
 def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_path, monkeypatch):
-    plotly = pytest.importorskip("plotly")
+    pytest.importorskip("plotly")
     import plotly.graph_objects as go
 
     project, ab, a, b, _ = _inputs(tmp_path)
