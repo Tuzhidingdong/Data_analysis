@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.0.1"
 _NUM = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?"
 _NUM_RE = re.compile(rf"^{_NUM}$")
 _ENERGY_START = re.compile(r"^\s*ENERGY\|\s*Total\s+FORCE_EVAL\b", re.I)

@@ -44,6 +44,7 @@ def test_cp2k_output_reader_is_built_in_and_registered(tmp_path: Path):
     result = read_dft_file(source)
     assert result["status"] == "parsed"
     assert result["reader_id"] == "stdlib-cp2k-out"
+    assert result["reader_version"] == "1.0.1"
     assert result["data"]["program_version"] == "CP2K version 2025.2"
     segment = result["data"]["scf_segments"][0]
     assert segment["convergence_state"] == "converged"
