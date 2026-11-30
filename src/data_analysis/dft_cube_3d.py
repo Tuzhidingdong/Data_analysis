@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import tempfile
 from typing import Any, Mapping, Sequence
@@ -677,6 +678,7 @@ def plot_cube_isosurface(
     destination = _artifact_destination(root, output_dir, "cube_isosurfaces")
     fingerprint = hashlib.sha256(json.dumps({
         "operation_id": ISOSURFACE_OPERATION,
+        "output_directory": destination.relative_to(root).as_posix(),
         "volume": [volume_artifact_id, volume_record["sha256"]],
         "metadata": [metadata_artifact_id, metadata_record["sha256"]],
         "iso_value": threshold,
@@ -1027,6 +1029,7 @@ def calculate_charge_density_difference(
     destination = _artifact_destination(root, output_dir, "cube_density_differences")
     fingerprint = hashlib.sha256(json.dumps({
         "operation_id": DIFFERENCE_OPERATION,
+        "output_directory": destination.relative_to(root).as_posix(),
         "inputs": [
             [ab_volume_artifact_id, rec_ab["sha256"], ab_metadata_artifact_id, meta_rec_ab["sha256"]],
             [a_volume_artifact_id, rec_a["sha256"], a_metadata_artifact_id, meta_rec_a["sha256"]],
