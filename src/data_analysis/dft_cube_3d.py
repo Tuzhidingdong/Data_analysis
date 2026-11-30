@@ -160,7 +160,7 @@ def plot_cube_isosurface(
     try:
         import plotly
         import plotly.graph_objects as go
-    except ImportError as exc:
+    except ImportError:
         return {
             "status": "operation_unavailable",
             "operation_id": ISOSURFACE_OPERATION,
