@@ -192,7 +192,10 @@
             "position_trajectory",
             "force_trajectory",
             "stdout",
-            "stderr"
+            "stderr",
+            "pdos",
+            "volumetric_field",
+            "volumetric_metadata"
           ]
         },
         "size_bytes": {

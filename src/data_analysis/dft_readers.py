@@ -413,22 +413,11 @@ def read_dft_file(
             )
 
         if selected_id == "ase" and detected_id == "gaussian_cube":
-            cube_module = importlib.import_module("ase.io.cube")
-            read_cube_data = getattr(cube_module, "read_cube_data")
-            values, atoms = read_cube_data(str(source))
-            symbols = atoms.get_chemical_symbols() if hasattr(atoms, "get_chemical_symbols") else []
-            array_shape = tuple(int(item) for item in getattr(values, "shape", ()))
             return _result(
-                status="parsed", source=source, digest=_sha256(source), detection=detection,
+                status="unsupported_format", source=source, digest=_sha256(source), detection=detection,
                 reader_id=selected_id, reader_version=_version("ase"),
-                data={
-                    "grid_shape": array_shape,
-                    "atom_count": len(atoms) if hasattr(atoms, "__len__") else None,
-                    "chemical_symbols": symbols,
-                    "field_role": None,
-                    "warnings": ["Cube syntax does not identify density versus potential; supply the physical field role separately."],
-                },
-                warnings=["Cube field was read by ASE; physical field role and coordinate metadata remain caller-supplied."],
+                error="Gaussian Cube volumetric ingestion requires the Artifact-ID operation dft.cube.read; generic file reading does not persist or return an in-memory 3D array.",
+                warnings=["Use dft.cube.read to create a file-backed NPY volume Artifact and a separate compact metadata Artifact."],
             )
 
         return _result(

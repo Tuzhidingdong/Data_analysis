@@ -22,7 +22,7 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _JOB_ROLES = {
     "structure", "optimized_structure", "cp2k_input", "cp2k_output",
     "restart", "energy", "energy_trajectory", "position_trajectory",
-    "force_trajectory", "stdout", "stderr",
+    "force_trajectory", "stdout", "stderr", "pdos", "volumetric_field", "volumetric_metadata",
 }
 _ROLE_FORMATS = {
     "structure": {"cif", "xyz", "extxyz", "pdb", "vasp_structure"},
@@ -36,6 +36,9 @@ _ROLE_FORMATS = {
     "force_trajectory": {"xyz_trajectory"},
     "stdout": {"generic_log", "text", "cp2k_output"},
     "stderr": {"generic_log", "text", "cp2k_output"},
+    "pdos": {"cp2k_pdos"},
+    "volumetric_field": {"gaussian_cube", "dft_cube_volume_npy"},
+    "volumetric_metadata": {"dft_cube_volume_metadata"},
 }
 
 
@@ -445,6 +448,24 @@ def _response_base(request: Mapping[str, Any] | None, *, status: str, blockers: 
     }
 
 
+
+def _registered_output_descriptor(project_root: Path, artifact_id: str) -> dict[str, Any]:
+    record = load_artifact_record(project_root, artifact_id)
+    path = resolve_artifact_path(project_root, artifact_id)
+    return {
+        "artifact_id": artifact_id,
+        "sha256": sha256_file(path),
+        "format_id": record.get("format_id"),
+        "role": record.get("role") or record.get("source_class") or "derived_output",
+        "source_locator": {
+            "stored_relative_path": record.get("stored_relative_path") or record.get("relative_path"),
+            "original_name": record.get("original_name"),
+        },
+        "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+        "artifact": dict(record),
+    }
+
+
 def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) -> dict[str, Any]:
     """Execute one canonical Job-scoped request against registered Data_analysis Artifacts."""
     if not isinstance(request, Mapping):
@@ -596,6 +617,170 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 software = dict(run.get("software") or {})
                 effective = dict(params)
                 warnings = list(parsed.get("warnings") or [])
+
+            elif operation_id == "dft.pdos.plot":
+                if not selected or any(item["role"] != "pdos" or item["format_id"] != "cp2k_pdos" for item in selected):
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "dft.pdos.plot accepts only explicitly selected Job inputs with role=pdos and format_id=cp2k_pdos",
+                    )
+                plot_params = dict(params)
+                plot_params.pop("project_root", None)
+                plot_params.pop("artifact_ids", None)
+                plotted = run_dft_operation(
+                    operation_id, project_root=str(root), artifact_ids=selected_ids, **plot_params,
+                )
+                if plotted.get("status") != "completed":
+                    operation_status = str(plotted.get("status") or "unknown")
+                    raise PipelineJobAnalysisError(
+                        "OPERATION_FAILURE" if operation_status != "artifact_recovery_required" else "ARTIFACT_RECOVERY_REQUIRED",
+                        str((plotted.get("result") or {}).get("error") or plotted.get("error") or f"PDOS plot returned {operation_status}"),
+                        details={"operation_id": operation_id, "operation_status": operation_status,
+                                 "selected_input_artifact_ids": selected_ids,
+                                 "operation_result": plotted.get("result")},
+                    )
+                summary = plotted.get("result") if isinstance(plotted.get("result"), Mapping) else {}
+                run_path = Path(str(summary.get("analysis_run_path") or ""))
+                if not run_path.is_absolute():
+                    run_path = root / run_path
+                if not run_path.is_file():
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "PDOS operation did not persist a readable Analysis Run")
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                run_input_ids = list(run.get("input_artifact_ids") or [])
+                if not run_input_ids or not set(run_input_ids).issubset(set(selected_ids)):
+                    raise PipelineJobAnalysisError(
+                        "CROSS_JOB_ARTIFACT",
+                        "PDOS Analysis Run input lineage must be contained in the explicitly selected Job input Artifacts",
+                        details={"analysis_run_input_artifact_ids": run_input_ids, "selected_input_artifact_ids": selected_ids},
+                    )
+                output_artifacts = [
+                    _registered_output_descriptor(root, aid)
+                    for aid in list(run.get("output_artifact_ids") or [])
+                ]
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                consumed = [verified_by_id[aid] for aid in run_input_ids]
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(run.get("warnings") or [])
+
+            elif operation_id == "dft.cube.read":
+                if len(selected) != 1 or selected[0]["role"] != "volumetric_field" or selected[0]["format_id"] != "gaussian_cube":
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "dft.cube.read requires exactly one selected volumetric_field Artifact with format_id=gaussian_cube",
+                    )
+                source = selected[0]
+                cube_params = dict(params)
+                for reserved in ("project_root", "source_artifact_id"):
+                    cube_params.pop(reserved, None)
+                parsed = run_dft_operation(
+                    operation_id, project_root=str(root), source_artifact_id=source["artifact_id"], **cube_params,
+                )
+                if parsed.get("status") != "parsed":
+                    operation_status = str(parsed.get("status") or "unknown")
+                    blocker_codes = {
+                        "source_unavailable": "MISSING_ARTIFACT",
+                        "source_changed": "ARTIFACT_SHA_MISMATCH",
+                        "corrupt_input": "PARSE_FAILURE",
+                        "unsupported_format": "UNSUPPORTED_FORMAT",
+                        "reader_unavailable": "OPERATION_UNAVAILABLE",
+                    }
+                    raise PipelineJobAnalysisError(
+                        blocker_codes.get(operation_status, "OPERATION_FAILURE"),
+                        str(parsed.get("error") or f"Cube reader returned {operation_status}"),
+                        details={"operation_id": operation_id, "operation_status": operation_status,
+                                 "source_artifact_id": source["artifact_id"],
+                                 "failure_stage": parsed.get("failure_stage"),
+                                 "diagnostics": parsed.get("diagnostics")},
+                    )
+                run_path = Path(str(parsed.get("analysis_run_path") or ""))
+                if not run_path.is_absolute():
+                    run_path = root / run_path
+                if not run_path.is_file():
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube reader did not persist its Analysis Run")
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = [
+                    _registered_output_descriptor(root, aid)
+                    for aid in list(run.get("output_artifact_ids") or [])
+                ]
+                if len(output_artifacts) < 2:
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube reader must persist both volume and metadata Artifacts")
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                consumed = [source]
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(params)
+                warnings = list(parsed.get("warnings") or [])
+
+            elif operation_id == "dft.cube.slice.plot":
+                volume_inputs = [item for item in selected if item["role"] == "volumetric_field" and item["format_id"] == "dft_cube_volume_npy"]
+                metadata_inputs = [item for item in selected if item["role"] == "volumetric_metadata" and item["format_id"] == "dft_cube_volume_metadata"]
+                if len(selected) != 2 or len(volume_inputs) != 1 or len(metadata_inputs) != 1:
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "dft.cube.slice.plot requires exactly one selected dft_cube_volume_npy volumetric_field Artifact and one dft_cube_volume_metadata volumetric_metadata Artifact",
+                    )
+                slice_params = dict(params)
+                for reserved in ("project_root", "volume_artifact_id", "metadata_artifact_id"):
+                    slice_params.pop(reserved, None)
+                plotted = run_dft_operation(
+                    operation_id, project_root=str(root),
+                    volume_artifact_id=volume_inputs[0]["artifact_id"],
+                    metadata_artifact_id=metadata_inputs[0]["artifact_id"],
+                    **slice_params,
+                )
+                if plotted.get("status") not in {"completed", "completed_with_warnings"}:
+                    operation_status = str(plotted.get("status") or "unknown")
+                    raise PipelineJobAnalysisError(
+                        "OPERATION_FAILURE",
+                        str(plotted.get("error") or f"Cube slice operation returned {operation_status}"),
+                        details={"operation_id": operation_id, "operation_status": operation_status,
+                                 "selected_input_artifact_ids": selected_ids},
+                    )
+                run_path = Path(str(plotted.get("analysis_run_path") or ""))
+                if not run_path.is_absolute():
+                    run_path = root / run_path
+                if not run_path.is_file():
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube slice operation did not persist its Analysis Run")
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = [
+                    _registered_output_descriptor(root, aid)
+                    for aid in list(run.get("output_artifact_ids") or [])
+                ]
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                consumed = selected
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(run.get("warnings") or [])
 
             elif operation_id == "dft.scf.convergence.plot":
                 if len(selected) != 1:
