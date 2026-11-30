@@ -825,6 +825,29 @@
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
       ]
+    },
+    {
+      "operation_id": "dft.pdos.plot",
+      "family": "electronic_structure_visualization",
+      "status": "implemented",
+      "inputs": [
+        "one_to_twelve_registered_cp2k_pdos_artifact_ids",
+        "optional_exact_projection_column_selectors",
+        "energy_reference_auto_absolute_or_fermi_relative",
+        "project_root"
+      ],
+      "outputs": [
+        "normalized_cp2k_pdos_dataset_artifact",
+        "TIFF_and_editable_SVG_figure_artifacts",
+        "figure_manifest_artifact",
+        "figure_preflight_report_artifact",
+        "DFT_Analysis_Run_with_input_output_artifact_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
+      "description": "Read hash-verified registered CP2K PDOS Artifacts, preserve projection/spin/scope provenance, normalize compatible energy axes to eV, and export through the existing academic Figure Engine. Incompatible layouts, projection units or energy references fail closed; parse/preflight success does not imply scientific QC."
     }
   ]
 }

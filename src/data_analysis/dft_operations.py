@@ -12,6 +12,7 @@ from .dft_provenance import (
     package_normalized_dft_result,
 )
 from .dft_readers import read_dft_file, list_dft_readers
+from .dft_pdos_plot import run_cp2k_pdos_plot
 
 _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
 
@@ -35,6 +36,8 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
     if descriptor.get("status") != "implemented":
         return {"status": "operation_unavailable", "operation_id": operation_id,
                 "error": f"operation is registered with status {descriptor.get('status')!r}"}
+    if operation_id == "dft.pdos.plot":
+        return run_cp2k_pdos_plot(**parameters)
     if operation_id == "dft.artifact.read":
         result = read_dft_file(**parameters)
         return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}

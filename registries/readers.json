@@ -141,6 +141,26 @@
       ]
     },
     {
+      "reader_id": "cp2k-pdos-native",
+      "kind": "builtin_python",
+      "status": "candidate",
+      "formats": [
+        "cp2k_pdos"
+      ],
+      "capabilities": [
+        "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
+        "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
+        "Explicit filename ALPHA/BETA and kN/listN scope extraction",
+        "Hartree-to-eV energy and reciprocal-density unit normalization"
+      ],
+      "limits": [
+        "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
+        "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
+        "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
+      ],
+      "validation": "synthetic CP2K-layout tests authored; execution on the current branch is pending"
+    },
+    {
       "reader_id": "cp2k-output-tools",
       "kind": "optional_python",
       "status": "candidate",
@@ -156,7 +176,8 @@
         "CP2K PDOS broadening/export"
       ],
       "limits": [
-        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use"
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+        "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
       ]
     },
     {

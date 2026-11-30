@@ -32,6 +32,12 @@ jobs:
           src/data_analysis/figure_presets.py
           src/data_analysis/neware.py
           src/data_analysis/artifact_store.py
+          tests/test_cp2k_pdos.py
+          src/data_analysis/cp2k_pdos.py
+          src/data_analysis/dft_pdos_plot.py
+          src/data_analysis/dft_readers.py
+          src/data_analysis/dft_operations.py
+          src/data_analysis/dft_cli.py
           src/data_analysis/evidence.py
           src/data_analysis/capabilities.py
           tests/test_capabilities.py
@@ -50,6 +56,7 @@ jobs:
           tests/test_figure_engine.py
           tests/test_neware.py
           tests/test_dft_artifact_api.py
+          tests/test_cp2k_pdos.py
           tests/test_dft_evidence.py
           tests/test_md_pipeline_contract.py
           tests/test_pipeline_job_analysis_api.py
@@ -62,20 +69,21 @@ jobs:
 
   artifact-store-windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
-      - name: Install Artifact Store test dependencies
-        run: python -m pip install -e ".[dev]"
+      - name: Install Windows Artifact Store and PDOS test dependencies
+        run: python -m pip install -e ".[dev,plotting]"
       - name: Run Windows Artifact Store resolver regressions
         run: >-
           python -m pytest -q
           tests/test_artifact_store_paths.py
           tests/test_register.py
           tests/test_managed_handoff.py
+          tests/test_cp2k_pdos.py
       - name: Compile all package modules
         run: python -m compileall -q src

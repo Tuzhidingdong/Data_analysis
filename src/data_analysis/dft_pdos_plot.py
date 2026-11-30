@@ -1,0 +1,725 @@
+"""Artifact-backed CP2K PDOS normalization and plotting operation."""
+from __future__ import annotations
+
+import hashlib
+import importlib.metadata
+import json
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Sequence
+
+from .artifact_store import load_artifact_record, register_derived_artifact, resolve_artifact_path
+from .dft_provenance import create_dft_analysis_run_from_project
+from .dft_readers import read_dft_file
+from .figure_plotting import (
+    apply_axis_metadata,
+    configure_legend,
+    create_fixed_figure,
+    export_figure,
+    resolve_figure_width,
+    style_axes,
+)
+from .figure_preflight import preflight_figure, write_preflight_report
+from .figure_style import default_style_path, load_style_profile, publication_style
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _energy_value(record: dict[str, Any] | None) -> float | None:
+    if not record:
+        return None
+    value = record.get("value_ev")
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _can_convert_to_fermi(dataset: dict[str, Any]) -> bool:
+    reference = dataset.get("energy_reference")
+    if reference == "E_minus_Efermi":
+        return True
+    if _energy_value(dataset.get("fermi_energy")) is None:
+        return False
+    if reference == "absolute":
+        return True
+    zero = (dataset.get("energy_zero_label") or "").upper().replace(" ", "")
+    return (
+        ("HOCO" in zero)
+        and _energy_value(dataset.get("hoco_energy")) is not None
+    )
+
+
+def _convert_energy_axis(dataset: dict[str, Any], target: str) -> list[float]:
+    values = [float(value) for value in dataset["energy_values_ev"]]
+    reference = dataset.get("energy_reference")
+    fermi = _energy_value(dataset.get("fermi_energy"))
+    hoco = _energy_value(dataset.get("hoco_energy"))
+    zero = (dataset.get("energy_zero_label") or "").upper().replace(" ", "")
+
+    if target == "E_minus_Efermi":
+        if reference == "E_minus_Efermi":
+            return values
+        if reference == "absolute" and fermi is not None:
+            return [value - fermi for value in values]
+        if "HOCO" in zero and fermi is not None and hoco is not None:
+            return [value - (fermi - hoco) for value in values]
+        raise ValueError(
+            f"cannot align {dataset.get('source_file_name')} to E-E(Fermi): "
+            "the source does not provide a compatible energy zero and Fermi/HOCO metadata"
+        )
+
+    if target == "absolute":
+        if reference == "absolute":
+            return values
+        if reference == "E_minus_Efermi" and fermi is not None:
+            return [value + fermi for value in values]
+        if "HOCO" in zero and hoco is not None:
+            return [value + hoco for value in values]
+        raise ValueError(
+            f"cannot recover an absolute energy axis for {dataset.get('source_file_name')}"
+        )
+
+    if target == "source":
+        return values
+    raise ValueError(f"unsupported target energy reference: {target}")
+
+
+def _resolve_energy_reference(datasets: Sequence[dict[str, Any]], requested: str) -> tuple[str, str]:
+    if requested not in {"auto", "absolute", "E_minus_Efermi"}:
+        raise ValueError("energy_reference must be auto, absolute, or E_minus_Efermi")
+    if requested == "E_minus_Efermi":
+        if not all(_can_convert_to_fermi(item) for item in datasets):
+            raise ValueError("E-E(Fermi) alignment requires a declared Fermi reference or both Fermi and HOCO energies for every input")
+        return "E_minus_Efermi", "All inputs were converted to E-E(Fermi) using source-declared metadata."
+
+    if requested == "absolute":
+        for item in datasets:
+            _convert_energy_axis(item, "absolute")
+        return "absolute", "All inputs were converted to an absolute Kohn-Sham energy axis using source-declared metadata."
+
+    if all(_can_convert_to_fermi(item) for item in datasets):
+        return "E_minus_Efermi", "Automatic alignment selected E-E(Fermi) because every input has sufficient source metadata."
+    if all(item.get("energy_reference") == "absolute" for item in datasets):
+        return "absolute", "Automatic alignment retained absolute Kohn-Sham energies; no vacuum/electrostatic-potential alignment is implied."
+    if len(datasets) == 1:
+        item = datasets[0]
+        zero = item.get("energy_zero_label")
+        if item.get("energy_reference") == "E_minus_Efermi":
+            return "E_minus_Efermi", "The single source explicitly declares an E(Fermi)-relative energy axis."
+        if item.get("energy_reference") == "absolute":
+            return "absolute", "The single source contains absolute Kohn-Sham eigenvalues."
+        return "source", f"The single source energy zero is preserved without reinterpretation: {zero or 'unknown'}."
+    first_signature = (
+        datasets[0].get("energy_reference"),
+        datasets[0].get("energy_zero_label"),
+    )
+    same_explicit_hoco_zero = bool(first_signature[1]) and "HOCO" in str(first_signature[1]).upper()
+    if (first_signature[0] != "unknown" or same_explicit_hoco_zero) and all(
+        (item.get("energy_reference"), item.get("energy_zero_label")) == first_signature
+        for item in datasets
+    ):
+        return "source", "All inputs explicitly declare the same source energy reference; source axes are preserved."
+    raise ValueError(
+        "automatic energy alignment refused: input files have incompatible or unknown energy zeros; "
+        "choose an explicit compatible reference only when source metadata supports the conversion"
+    )
+
+
+def _label_for_dataset(dataset: dict[str, Any], artifact_id: str) -> str:
+    scope = dataset.get("scope", {})
+    parts = [artifact_id]
+    if scope.get("kind_name"):
+        parts.append(f"kind {scope['kind_name']}")
+    if scope.get("kind_index") is not None:
+        parts.append(f"k{scope['kind_index']}")
+    if scope.get("list_index") is not None:
+        parts.append(f"list{scope['list_index']}")
+    spin = dataset.get("spin_channel")
+    if spin and spin != "unknown":
+        parts.append(spin)
+    return " / ".join(parts)
+
+
+def run_cp2k_pdos_plot(
+    *,
+    project_root: str | Path,
+    artifact_ids: Sequence[str],
+    projection_selectors: Sequence[str] | None = None,
+    spin_channels: Sequence[str] | None = None,
+    energy_reference: str = "auto",
+    width_class: str = "auto",
+    width_selection_reason: str | None = None,
+    export_mode: str = "draft",
+) -> dict[str, Any]:
+    """Normalize registered CP2K PDOS Artifacts and export a provenance-linked figure."""
+    root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(root)
+    source_ids = list(dict.fromkeys(str(item) for item in artifact_ids))
+    if not source_ids or len(source_ids) > 12:
+        raise ValueError("one to twelve registered PDOS Artifact IDs are required")
+    if export_mode not in {"draft", "publication"}:
+        raise ValueError("export_mode must be draft or publication")
+
+    datasets: list[dict[str, Any]] = []
+    artifact_records: list[dict[str, Any]] = []
+    for artifact_id in source_ids:
+        record = load_artifact_record(root, artifact_id)
+        if record.get("format_id") != "cp2k_pdos":
+            raise ValueError(
+                f"Artifact {artifact_id} format_id is {record.get('format_id')!r}, expected 'cp2k_pdos'"
+            )
+        source_path = resolve_artifact_path(root, artifact_id)
+        result = read_dft_file(
+            source_path,
+            format_id="cp2k_pdos",
+            reader_id="cp2k-pdos-native",
+        )
+        if result.get("status") != "parsed":
+            raise ValueError(
+                f"CP2K PDOS parse failed for Artifact {artifact_id}: "
+                f"{result.get('error') or result.get('status')}"
+            )
+        expected_hash = str(record.get("sha256", "")).lower()
+        reader_hash = str(result.get("source_sha256", "")).lower()
+        parser_hash = str(result.get("data", {}).get("source_sha256", "")).lower()
+        if reader_hash != expected_hash or parser_hash != expected_hash:
+            raise ValueError(f"source Artifact SHA-256 changed during PDOS parsing: {artifact_id}")
+        dataset = dict(result["data"])
+        dataset["artifact_id"] = artifact_id
+        dataset["artifact_sha256"] = record["sha256"]
+        datasets.append(dataset)
+        artifact_records.append(record)
+
+    requested_spins = {str(item).strip().upper() for item in (spin_channels or []) if str(item).strip()}
+    if not requested_spins.issubset({"ALPHA", "BETA"}):
+        raise ValueError("spin_channels may contain only ALPHA and/or BETA")
+    excluded_artifact_ids: list[str] = []
+    if requested_spins:
+        if any(item.get("spin_channel") == "unknown" for item in datasets):
+            raise ValueError("cannot apply an ALPHA/BETA filter while an input Artifact has an unknown spin channel")
+        selected_pairs = [
+            (dataset, record) for dataset, record in zip(datasets, artifact_records)
+            if dataset.get("spin_channel") in requested_spins
+        ]
+        excluded_artifact_ids = [
+            dataset["artifact_id"] for dataset in datasets
+            if dataset.get("spin_channel") not in requested_spins
+        ]
+        datasets = [item[0] for item in selected_pairs]
+        artifact_records = [item[1] for item in selected_pairs]
+        if not datasets:
+            raise ValueError(f"no supplied PDOS Artifacts match spin channel(s) {sorted(requested_spins)}")
+        source_ids = [item["artifact_id"] for item in datasets]
+
+    if any(item.get("energy_unit") != "eV" or not isinstance(item.get("energy_values_ev"), list) for item in datasets):
+        raise ValueError("plotting requires an explicit supported eV or Hartree energy unit in every CP2K PDOS source; no unit is guessed")
+
+    variants = {item["format_variant"] for item in datasets}
+    if len(variants) != 1:
+        raise ValueError("state-resolved MO weights and broadened curve densities cannot be plotted on one y-axis")
+    projection_units = {
+        projection.get("projection_unit")
+        for item in datasets
+        for projection in item.get("projections", [])
+    }
+    if len(projection_units) != 1:
+        raise ValueError(f"input files have incompatible projection units: {sorted(str(x) for x in projection_units)}")
+    projection_unit = next(iter(projection_units))
+    energy_axis_reference, reference_reason = _resolve_energy_reference(datasets, energy_reference)
+
+    requested = [str(item).strip().casefold() for item in (projection_selectors or []) if str(item).strip()]
+    if len(requested) != len(set(requested)):
+        raise ValueError("projection_selectors contains duplicate labels")
+    if not requested:
+        available_labels = {
+            projection["orbital"]
+            for dataset in datasets
+            for projection in dataset["projections"]
+            if not projection.get("is_kind_total")
+        }
+        requested = sorted(available_labels) or ["total"]
+
+    plot_series: list[dict[str, Any]] = []
+    for dataset in datasets:
+        axes_values = _convert_energy_axis(dataset, energy_axis_reference)
+        for selector in requested:
+            matches = [
+                projection for projection in dataset["projections"]
+                if (
+                    projection["orbital"].casefold() == selector
+                    or (
+                        selector in {"s", "p", "d", "f"}
+                        and projection["orbital"].casefold().startswith(selector)
+                        and projection["orbital"].casefold() != "total"
+                    )
+                )
+            ]
+            if not matches:
+                raise ValueError(
+                    f"projection {selector!r} is missing from {dataset['source_file_name']}; "
+                    "no cross-file column substitution is performed"
+                )
+            for projection in matches:
+                plot_series.append({
+                    "artifact_id": dataset["artifact_id"],
+                    "source_file_name": dataset["source_file_name"],
+                    "label": f"{_label_for_dataset(dataset, dataset['artifact_id'])} / {projection['column_label']}",
+                    "projection": projection["column_label"],
+                    "projection_selector": selector,
+                    "kind_name": dataset.get("scope", {}).get("kind_name"),
+                    "kind_index": dataset.get("scope", {}).get("kind_index"),
+                    "list_index": dataset.get("scope", {}).get("list_index"),
+                    "spin_channel": dataset.get("spin_channel", "unknown"),
+                    "format_variant": dataset["format_variant"],
+                    "energy_values_ev": axes_values,
+                    "values": projection["values"],
+                    "projection_unit": projection["projection_unit"],
+                    "source_projection_unit": projection["source_projection_unit"],
+                    "projection_normalization_scale": projection["normalization_scale"],
+                    "source_column_index": projection["column_index"],
+                    "source_locator": projection["source_locator"],
+                })
+
+    profile = load_style_profile()
+    output_dir = root / "data" / "derived" / "dft" / "cp2k_pdos" / (
+        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    )
+    output_dir.mkdir(parents=True, exist_ok=False)
+    normalized_path = output_dir / "normalized_pdos.json"
+    normalized_dataset = {
+        "schema_version": "1.0.0",
+        "dataset_type": "normalized_cp2k_pdos",
+        "operation_id": "dft.pdos.plot",
+        "operation_version": "1.0.0",
+        "source_artifacts": [
+            {
+                "artifact_id": item["artifact_id"],
+                "sha256": item["artifact_sha256"],
+                "source_file_name": item["source_file_name"],
+                "format_variant": item["format_variant"],
+                "spin_channel": item["spin_channel"],
+                "scope": item["scope"],
+            }
+            for item in datasets
+        ],
+        "excluded_artifact_ids": excluded_artifact_ids,
+        "source_datasets": [
+            {
+                "artifact_id": item["artifact_id"],
+                "sha256": item["artifact_sha256"],
+                "source_file_name": item["source_file_name"],
+                "format_variant": item["format_variant"],
+                "energy_unit_source": item["energy_unit_source"],
+                "energy_normalization_scale_to_ev": item["energy_normalization_scale_to_ev"],
+                "energy_values_source": item["energy_values_source"],
+                "energy_reference": item["energy_reference"],
+                "energy_reference_assurance": item["energy_reference_assurance"],
+                "energy_zero_label": item["energy_zero_label"],
+                "fermi_energy": item["fermi_energy"],
+                "hoco_energy": item["hoco_energy"],
+                "spin_channel": item["spin_channel"],
+                "scope": item["scope"],
+                "row_count": item["row_count"],
+                "state_records": item["state_records"],
+                "source_header": item["source_header"],
+            }
+            for item in datasets
+        ],
+        "energy": {
+            "unit": "eV",
+            "reference": energy_axis_reference,
+            "reference_reason": reference_reason,
+            "fermi_zero": 0.0 if energy_axis_reference == "E_minus_Efermi" else None,
+        },
+        "projection_unit": projection_unit,
+        "projections": plot_series,
+        "assumptions": [
+            "Projection columns retain the CP2K source labels and are not remapped to inferred atomic orbitals.",
+            "Only files with explicitly compatible energy references are combined.",
+            "A successful parse or figure preflight is not a scientific-QC approval.",
+        ],
+        "warnings": list(dict.fromkeys(
+            warning for dataset in datasets for warning in dataset.get("warnings", [])
+        )),
+        "limitations": list(dict.fromkeys(
+            limitation for dataset in datasets for limitation in dataset.get("limitations", [])
+        )),
+    }
+    normalized_path.write_text(
+        json.dumps(normalized_dataset, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+    source_locators = [
+        {
+            "artifact_id": item["artifact_id"],
+            "sha256": item["artifact_sha256"],
+            "stored_relative_path": record.get("stored_relative_path") or record.get("relative_path"),
+        }
+        for item, record in zip(datasets, artifact_records)
+    ]
+    y_label = "PDOS" if datasets[0]["format_variant"] == "broadened_curve" else "MO projection weight"
+    axis_metadata = [{
+        "x": {"label": "Energy", "unit": "eV"},
+        "y": {"label": y_label, "unit": projection_unit},
+    }]
+
+    width_decision = resolve_figure_width(
+        profile,
+        width_class=width_class,
+        selection_reason=width_selection_reason,
+        series_count=max(1, len(plot_series)),
+        panel_count=1,
+        legend_mode="inside",
+        axis_labels=["Energy (eV)", y_label],
+    )
+    width_cm = float(width_decision["width_cm"])
+    height_cm = 6.5 if len(plot_series) <= 6 else 8.0
+    figure_id = "FIG-PDOS-" + uuid.uuid4().hex[:12].upper()
+    from matplotlib import pyplot as plt
+    try:
+        with publication_style(profile) as font_info:
+            fig, ax = create_fixed_figure(
+                width_cm, height_cm, profile, width_decision=width_decision
+            )
+            try:
+                for series in plot_series:
+                    if series["format_variant"] == "state_resolved":
+                        ax.scatter(
+                            series["energy_values_ev"],
+                            series["values"],
+                            s=9,
+                            linewidths=0,
+                            label=series["label"],
+                        )
+                    else:
+                        ax.plot(
+                            series["energy_values_ev"],
+                            series["values"],
+                            linewidth=0.8,
+                            label=series["label"],
+                        )
+
+                fermi_lines: list[dict[str, Any]] = []
+                if energy_axis_reference == "E_minus_Efermi":
+                    ax.axvline(0.0, linestyle="--", linewidth=0.7, label="E(Fermi)")
+                    fermi_lines.append({"x": 0.0, "unit": "eV", "reference": "E_minus_Efermi"})
+                elif energy_axis_reference == "absolute":
+                    for dataset in datasets:
+                        value = _energy_value(dataset.get("fermi_energy"))
+                        if value is not None:
+                            fermi_lines.append({
+                                "artifact_id": dataset["artifact_id"],
+                                "x": value,
+                                "unit": "eV",
+                                "reference": "absolute",
+                            })
+                    distinct = sorted({round(item["x"], 8) for item in fermi_lines})
+                    if len(distinct) == 1:
+                        ax.axvline(distinct[0], linestyle="--", linewidth=0.7, label="E(Fermi)")
+                    elif len(distinct) > 1:
+                        for index, value in enumerate(distinct, start=1):
+                            ax.axvline(value, linestyle="--", linewidth=0.6, label=f"E(Fermi) {index}")
+                elif energy_axis_reference == "source":
+                    for dataset in datasets:
+                        fermi = _energy_value(dataset.get("fermi_energy"))
+                        hoco = _energy_value(dataset.get("hoco_energy"))
+                        zero = (dataset.get("energy_zero_label") or "").upper()
+                        if fermi is None:
+                            continue
+                        position = (
+                            fermi - hoco
+                            if "HOCO" in zero and hoco is not None
+                            else 0.0
+                            if dataset.get("energy_reference") == "E_minus_Efermi"
+                            else fermi
+                            if dataset.get("energy_reference") == "absolute"
+                            else None
+                        )
+                        if position is not None:
+                            ax.axvline(position, linestyle="--", linewidth=0.6)
+                            fermi_lines.append({
+                                "artifact_id": dataset["artifact_id"],
+                                "x": position,
+                                "unit": "eV",
+                                "reference": "source",
+                            })
+
+                apply_axis_metadata([ax], axis_metadata)
+                style_axes([ax], profile)
+                configure_legend([ax], "inside", profile)
+                outputs = export_figure(fig, output_dir / "cp2k_pdos", profile, mode=export_mode)
+                preflight = preflight_figure(
+                    fig,
+                    [ax],
+                    outputs,
+                    profile,
+                    axis_metadata=axis_metadata,
+                    font_info=font_info,
+                    export_mode=export_mode,
+                )
+            finally:
+                plt.close(fig)
+    except ImportError as exc:
+        raise RuntimeError(
+            "PDOS plotting requires the existing Data_analysis [plotting] extra (Matplotlib and Pillow)"
+        ) from exc
+
+    preflight_path = output_dir / "preflight_report.json"
+    write_preflight_report(preflight_path, preflight)
+    normalized_descriptor = register_derived_artifact(
+        root,
+        normalized_path,
+        source_artifact_ids=source_ids,
+        format_id="json_records",
+        source_class="computational_output",
+        parser_id="cp2k-pdos-native",
+        parser_version="1.0.0",
+        provenance={
+            "operation_id": "dft.pdos.plot",
+            "operation_version": "1.0.0",
+            "energy_reference": energy_axis_reference,
+            "projection_selectors": requested,
+        },
+        parse_status="parsed",
+        parse_assurance="structurally_validated",
+        quality_status="not_assessed",
+        analysis_eligibility="not_assessed",
+        use_status="undecided",
+        warnings=normalized_dataset["warnings"],
+        limitations=normalized_dataset["limitations"],
+    )
+
+    figure_descriptors: list[dict[str, Any]] = []
+    for extension, record in outputs.items():
+        file_path = Path(record["path"])
+        figure_descriptors.append(register_derived_artifact(
+            root,
+            file_path,
+            source_artifact_ids=source_ids,
+            format_id="tiff_image" if extension == "tiff" else "svg_document",
+            source_class="manuscript_asset",
+            provenance={
+                "operation_id": "dft.pdos.plot",
+                "operation_version": "1.0.0",
+                "figure_id": figure_id,
+                "energy_reference": energy_axis_reference,
+                "projection_selectors": requested,
+                "export_mode": export_mode,
+            },
+            parse_status="not_attempted",
+            parse_assurance="not_applicable",
+            quality_status="not_assessed",
+            analysis_eligibility="not_assessed",
+            use_status="undecided",
+            warnings=[item["message"] for item in preflight.get("issues", [])],
+            limitations=["Figure preflight checks file/layout integrity, not scientific interpretation."],
+        ))
+
+    manifest_path = output_dir / "figure_manifest.json"
+    style_path = default_style_path()
+    manifest = {
+        "schema_version": "1.0.0",
+        "figure_id": figure_id,
+        "operation_id": "dft.pdos.plot",
+        "operation_version": "1.0.0",
+        "source_artifacts": source_locators,
+        "normalized_dataset_artifact": {
+            "artifact_id": normalized_descriptor["artifact_id"],
+            "sha256": normalized_descriptor["sha256"],
+            "path": normalized_descriptor["relative_path"],
+        },
+        "series": [
+            {
+                "artifact_id": item["artifact_id"],
+                "projection": item["projection"],
+                "spin_channel": item["spin_channel"],
+                "scope": {
+                    "kind_name": item["kind_name"],
+                    "kind_index": item["kind_index"],
+                    "list_index": item["list_index"],
+                },
+                "source_column_index": item["source_column_index"],
+            }
+            for item in plot_series
+        ],
+        "axes": axis_metadata,
+        "plot_plan": {
+            "projection_selectors": requested,
+            "spin_channels": sorted(requested_spins) if requested_spins else None,
+            "excluded_artifact_ids": excluded_artifact_ids,
+            "energy_reference": energy_axis_reference,
+            "energy_reference_reason": reference_reason,
+            "width_decision": width_decision,
+            "legend_mode": "inside",
+        },
+        "physical_canvas": {"width_cm": width_cm, "height_cm": height_cm},
+        "style_profile": {
+            "profile_id": profile["profile_id"],
+            "profile_version": profile["profile_version"],
+            "path": str(style_path),
+            "sha256": _sha256(style_path),
+        },
+        "export_mode": export_mode,
+        "outputs": {
+            extension: {
+                "path": record["path"],
+                "sha256": _sha256(Path(record["path"])),
+                "bytes": Path(record["path"]).stat().st_size,
+                "artifact_id": descriptor["artifact_id"],
+                "artifact_sha256": descriptor["sha256"],
+                "dpi": record.get("dpi"),
+            }
+            for (extension, record), descriptor in zip(outputs.items(), figure_descriptors)
+        },
+        "preflight": {
+            "status": preflight["status"],
+            "report_file": preflight_path.name,
+            "summary": preflight["summary"],
+            "fermi_lines": fermi_lines,
+        },
+        "software": {
+            "python": sys.version.split()[0],
+            "matplotlib": importlib.metadata.version("matplotlib"),
+            "data_analysis": _safe_package_version("data-analysis"),
+            "cp2k_pdos_parser": "1.0.0",
+        },
+        "warnings": normalized_dataset["warnings"] + [
+            item["message"] for item in preflight.get("issues", [])
+            if item.get("status") == "WARN"
+        ],
+        "limitations": normalized_dataset["limitations"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    preflight_descriptor = register_derived_artifact(
+        root,
+        preflight_path,
+        source_artifact_ids=source_ids,
+        format_id="json_records",
+        source_class="computational_output",
+        provenance={"operation_id": "dft.pdos.plot", "figure_id": figure_id},
+        parse_status="parsed",
+        parse_assurance="structurally_validated",
+        quality_status="not_assessed",
+        analysis_eligibility="not_assessed",
+        use_status="undecided",
+        warnings=[item["message"] for item in preflight.get("issues", [])],
+        limitations=["A passing figure preflight is not scientific QC."],
+    )
+    manifest_descriptor = register_derived_artifact(
+        root,
+        manifest_path,
+        source_artifact_ids=source_ids,
+        format_id="json_records",
+        source_class="computational_output",
+        provenance={"operation_id": "dft.pdos.plot", "figure_id": figure_id},
+        parse_status="parsed",
+        parse_assurance="structurally_validated",
+        quality_status="not_assessed",
+        analysis_eligibility="not_assessed",
+        use_status="undecided",
+        warnings=manifest["warnings"],
+        limitations=manifest["limitations"],
+    )
+
+    outputs_for_run = [
+        normalized_descriptor,
+        *figure_descriptors,
+        preflight_descriptor,
+        manifest_descriptor,
+    ]
+    analysis = create_dft_analysis_run_from_project(
+        project_root=str(root),
+        input_artifact_ids=source_ids,
+        output_artifacts=outputs_for_run,
+        operation_id="dft.pdos.plot",
+        operation_version="1.0.0",
+        parameters={
+            "artifact_ids": source_ids,
+            "projection_selectors": requested,
+            "spin_channels": sorted(requested_spins) if requested_spins else None,
+            "excluded_artifact_ids": excluded_artifact_ids,
+            "energy_reference_requested": energy_reference,
+            "energy_reference_resolved": energy_axis_reference,
+            "width_class": width_decision["width_class"],
+            "export_mode": export_mode,
+        },
+        software={
+            "data-analysis": manifest["software"]["data_analysis"],
+            "python": manifest["software"]["python"],
+            "matplotlib": manifest["software"]["matplotlib"],
+            "cp2k-pdos-native": "1.0.0",
+        },
+        parser_id="cp2k-pdos-native",
+        parser_version="1.0.0",
+        units={"energy": "eV", "projection": projection_unit},
+        assumptions=normalized_dataset["assumptions"],
+        warnings=manifest["warnings"],
+        source_locators=source_locators,
+        qc_status="not_assessed" if preflight["status"] != "FAIL" else "blocked",
+        status="completed" if preflight["status"] != "FAIL" else "partial",
+        environment={"platform": sys.platform, "export_mode": export_mode},
+    )
+
+    summary = {
+        "figure_id": figure_id,
+        "status": preflight["status"],
+        "analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
+        "analysis_run_path": analysis["record_path"],
+        "normalized_dataset_artifact": {
+            "artifact_id": normalized_descriptor["artifact_id"],
+            "sha256": normalized_descriptor["sha256"],
+            "path": normalized_descriptor["relative_path"],
+        },
+        "figure_artifacts": [
+            {
+                "artifact_id": item["artifact_id"],
+                "sha256": item["sha256"],
+                "path": item["relative_path"],
+            }
+            for item in figure_descriptors
+        ],
+        "manifest_artifact": {
+            "artifact_id": manifest_descriptor["artifact_id"],
+            "path": manifest_descriptor["relative_path"],
+        },
+        "preflight_artifact": {
+            "artifact_id": preflight_descriptor["artifact_id"],
+            "path": preflight_descriptor["relative_path"],
+        },
+        "preview_path": next(
+            (item["relative_path"] for item in figure_descriptors if item["artifact"]["original_name"].endswith(".tiff")),
+            None,
+        ),
+        "preflight_summary": preflight["summary"],
+        "issues": [
+            {"id": item["id"], "status": item["status"], "message": item["message"]}
+            for item in preflight.get("issues", [])
+        ],
+        "warnings": normalized_dataset["warnings"],
+    }
+    return {
+        "schema_version": "1.0.0",
+        "operation_id": "dft.pdos.plot",
+        "operation_version": "1.0.0",
+        "status": "completed" if preflight["status"] != "FAIL" else "preflight_failed",
+        "result": summary,
+    }
+
+
+def _safe_package_version(package: str) -> str:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"

@@ -338,6 +338,67 @@
         "Scientific QC remains independent; parse success does not mark scientific QC passed.",
         "Only registered DFT operations with explicit Job-scoped mappings and md.rdf/md.msd are dispatchable."
       ]
+    },
+    {
+      "capability_id": "reader.cp2k_pdos.native",
+      "status": "implemented",
+      "description": "Parse the two documented CP2K native PDOS .pdos layouts: traditional MO-resolved Löwdin weights and CP2K 2026.2+ broadened curves. Preserve spin, atomic-kind or atom-list scope, original columns, explicit energy zero, Fermi/HOCO metadata and source SHA.",
+      "code_refs": [
+        "src/data_analysis/cp2k_pdos.py",
+        "src/data_analysis/dft_readers.py",
+        "registries/formats.json",
+        "registries/readers.json"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_pdos.py",
+        "tests/test_dft_readers.py"
+      ],
+      "runtime_requirements": [
+        "Built-in Python standard library parser; no pymatgen or cp2k-output-tools runtime required for native .pdos reads."
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "The parser accepts only the documented native layouts and fails closed on truncated or inconsistent columns.",
+        "No element/atom mapping, spin channel, missing units, or energy zero is inferred where the source does not declare it.",
+        "Traditional state weights and broadened curve densities are separate variants and cannot be mixed on one plot."
+      ]
+    },
+    {
+      "capability_id": "dft.pdos.plot.artifact_workflow",
+      "status": "implemented",
+      "description": "Normalize one or more registered CP2K PDOS Artifacts and export an academic TIFF/SVG figure plus normalized dataset, manifest, preflight report and hash-linked DFT Analysis Run.",
+      "code_refs": [
+        "src/data_analysis/dft_pdos_plot.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/dft_cli.py",
+        "src/data_analysis/artifact_store.py",
+        "src/data_analysis/dft_provenance.py",
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_preflight.py"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_pdos.py",
+        "tests/test_dft_artifact_api.py"
+      ],
+      "runtime_requirements": [
+        "Registered input Artifact IDs and a project root",
+        "Data_analysis plotting extra (Matplotlib and Pillow)",
+        "An authorized figure font from the existing style profile"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Project figure profile emits TIFF and SVG; it does not add a PNG export that conflicts with the repository's TIFF/SVG-only figure contract.",
+        "Energy alignment requires compatible source declarations; absolute Kohn-Sham axes do not imply vacuum/electrostatic-potential alignment.",
+        "Figure preflight checks output integrity/layout, not scientific validity; Analysis Run QC remains not_assessed."
+      ]
     }
   ]
 }
