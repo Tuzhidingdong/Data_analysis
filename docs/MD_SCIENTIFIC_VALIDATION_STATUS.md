@@ -83,13 +83,14 @@ The current Computation--pipeline `RealMDDataAnalysisAdapter` was found not to p
 
 ## CP2K 2025.2 default-value audit
 
-The narrow Job metadata parser has documented defaults for fields that CP2K itself defaults. These are tagged `defaulted`, not `extracted`, and are applied only when the relevant input section exists:
+The narrow Job metadata parser has documented defaults for fields that CP2K itself defaults. These are tagged `defaulted`, not `extracted`. The MD defaults are applied while parsing a `RUN_TYPE=MD` input; cell and trajectory defaults are scoped to their corresponding `&CELL` and `&TRAJECTORY` sections:
 
 | Field | Parser default | CP2K 2025.2 manual | Status handling |
 |---|---|---|---|
 | `MOTION/MD/ENSEMBLE` | `NVE` | `NVE` | `ensemble_status=defaulted` |
 | `MOTION/MD/TIMESTEP` | `0.5 fs` | `0.5 fs` | `timestep_status=defaulted` |
 | `SUBSYS/CELL/PERIODIC` | `XYZ` | `XYZ` | `periodic_status=defaulted` |
+| `MOTION/PRINT/TRAJECTORY/FORMAT` | `XMOL` (XYZ with element labels) | `XMOL` | parser treats missing FORMAT as label-bearing, but does not emit a dedicated format-status field |
 | `MOTION/PRINT/TRAJECTORY/UNIT` | `angstrom` | `angstrom` | `trajectory_unit_status=defaulted` |
 | `MOTION/PRINT/TRAJECTORY/EACH/MD` | `1` | `1` | `trajectory_stride_status=defaulted` |
 
