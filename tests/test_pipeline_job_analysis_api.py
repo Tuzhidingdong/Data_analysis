@@ -660,6 +660,7 @@ def _assert_artifacts_confined_to_job_scope(project, response, expected_subdir):
 def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
     pytest.importorskip("ase")
     pytest.importorskip("plotly")
+    import numpy as np
     from data_analysis.register import register_inputs
 
     project = tmp_path / "project"
