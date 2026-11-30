@@ -15,12 +15,24 @@ from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_
 from data_analysis.register import register_inputs
 
 
-def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None):
+def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None, loop_order="XYZ"):
     if vectors is None:
         vectors = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    values = np.asarray(values)
+    if loop_order == "ZYX":
+        counts = tuple(reversed(counts))
+        vectors = tuple(reversed(vectors))
+        values = values.transpose((2, 1, 0))
+    elif loop_order != "XYZ":
+        raise ValueError(f"unsupported synthetic loop order: {loop_order}")
+    second_comment = (
+        "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z"
+        if loop_order == "XYZ"
+        else "OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X"
+    )
     lines = [
         "synthetic electron density; redistributable fixture",
-        "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+        second_comment,
         f"{len(atoms)} 0.0 0.0 0.0",
     ]
     for count, vector in zip(counts, vectors):
@@ -35,10 +47,13 @@ def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None):
     return "\n".join(lines) + "\n"
 
 
-def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), vectors=None, unit="e/bohr^3", explicit=True):
+def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), vectors=None, unit="e/bohr^3", explicit=True, loop_order="XYZ"):
     incoming.mkdir(parents=True, exist_ok=True)
     source = incoming / f"{name}.cube"
-    source.write_text(_cube_text(values, atoms, counts=counts, vectors=vectors), encoding="ascii")
+    source.write_text(
+        _cube_text(values, atoms, counts=counts, vectors=vectors, loop_order=loop_order),
+        encoding="ascii",
+    )
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     registered = register_inputs(project, source, source_class="computational_output")
     source_id = registered["artifact_ids"][0]
@@ -89,7 +104,11 @@ def _inputs(tmp_path, *, counts=(3, 3, 3), explicit=True, unit="e/bohr^3"):
     atom_ab = atom_a + atom_b
     ab = _read_density(project, tmp_path / "incoming-ab", "ab", rho_ab, atom_ab, counts=counts, unit=unit, explicit=explicit)
     a = _read_density(project, tmp_path / "incoming-a", "a", rho_a, atom_a, counts=counts, unit=unit, explicit=explicit)
-    b = _read_density(project, tmp_path / "incoming-b", "b", rho_b, atom_b, counts=counts, unit=unit, explicit=explicit)
+    # Use a distinct but physically equivalent source loop annotation; the stored NPY must remain XYZ.
+    b = _read_density(
+        project, tmp_path / "incoming-b", "b", rho_b, atom_b,
+        counts=counts, unit=unit, explicit=explicit, loop_order="ZYX",
+    )
     return project, ab, a, b, base
 
 
