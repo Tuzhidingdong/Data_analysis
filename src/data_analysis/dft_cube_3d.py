@@ -470,6 +470,8 @@ def _atom_subset_indices(
 
 
 def _validate_calculation_context(context: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(context, Mapping):
+        raise TypeError("calculation_context must be a JSON-compatible mapping of caller attestations")
     required = (
         "engine", "functional", "basis_set", "pseudopotential",
         "charge_spin", "density_type", "density_definition",
