@@ -56,10 +56,9 @@ def _request():
         "producer_provenance": {
             "pipeline_repository": "Tuzhidingdong/Computation--pipeline",
             "pipeline_branch": "feat/job-record-artifact-manifest-20261130",
-            "pipeline_commit_sha": "a" * 40,
+            "pipeline_commit": "a" * 40,
             "job_record_schema_version": "1.0.0",
             "project_run_id": "PRUN-1",
-            "workflow_run_id": "WF-1",
             # Project Manifest SHA is deliberately distinct from the Job Artifact Manifest SHA.
             "manifest_sha256": _sha("project-manifest"),
             "source_document_sha256": _sha("source-docx"),
@@ -69,7 +68,7 @@ def _request():
         "operation_id": "md.rdf", "operation_version": "1.0.0",
         "parameters": {"selection_a": "all", "selection_b": "all", "range_angstrom": [0.1, 4.0]},
         "confirmed_metadata": {}, "idempotency_key": "idem-1",
-        "output_policy": {"derived_artifacts": True, "evidence_package": True},
+        "output_policy": {"persist_derived_artifacts": True, "create_evidence_package": True},
     }
 
 
@@ -261,3 +260,80 @@ def test_derived_artifact_registration_reuses_verified_prior_record(tmp_path: Pa
     )
     assert result["artifact_id"] == "DERIVED-1"
     assert result["sha256"] == digest
+
+
+def test_public_response_uses_pipeline_caller_v1_0_0_field_names():
+    request = _request()
+    base = api._response_base(request, status="blocked", blockers=[])
+    assert "consumed_input_artifacts" in base
+    assert base["operation"] == {
+        "operation_id": "md.rdf",
+        "operation_version": "1.0.0",
+        "effective_parameters": {},
+    }
+    assert "input_artifacts" in base  # retained as a backward-compatible alias
+
+
+def test_pipeline_caller_v1_0_0_producer_names_and_output_policy_are_required():
+    from jsonschema import ValidationError, validate
+
+    schema_dir = Path(__file__).parents[1] / "schemas"
+    schema = json.loads((schema_dir / "pipeline_job_analysis_request.schema.json").read_text(encoding="utf-8"))
+    request = _request()
+    validate(request, schema)
+    invalid = json.loads(json.dumps(request))
+    invalid["producer_provenance"]["pipeline_commit_sha"] = invalid["producer_provenance"].pop("pipeline_commit")
+    invalid["producer_provenance"]["pipeline_commit_sha"] = "a" * 40
+    with pytest.raises(ValidationError):
+        validate(invalid, schema)
+    invalid = json.loads(json.dumps(request))
+    invalid["output_policy"] = {"derived_artifacts": True, "evidence_package": True}
+    with pytest.raises(ValidationError):
+        validate(invalid, schema)
+
+
+def test_idempotent_restore_response_uses_same_pipeline_caller_fields(tmp_path: Path, monkeypatch):
+    scope = {
+        "job_record_id": "JOBREC-1",
+        "job_artifacts": [
+            {"artifact_id": "IN-1", "format_id": "cp2k_input", "role": "cp2k_input"},
+        ],
+    }
+    run_path = tmp_path / "registry" / "analysis_runs" / "run.json"
+    run_path.parent.mkdir(parents=True)
+    run = {
+        "analysis_run_id": "RUN-1",
+        "input_artifact_ids": ["IN-1"],
+        "input_hashes": {"IN-1": "a" * 64},
+        "output_artifact_ids": [],
+        "parameters": {"temperature": 300},
+        "software": {"Data_analysis": "1.0.0"},
+        "qc_status": "not_assessed",
+        "warnings": [],
+        "job_scoped_provenance": {"derived_artifact_ids": []},
+    }
+    run_path.write_text(json.dumps(run), encoding="utf-8")
+    artifact_root = tmp_path / "registry" / "artifacts"
+    artifact_root.mkdir(parents=True)
+    evidence_path = tmp_path / "data" / "evidence.json"
+    evidence_path.parent.mkdir(parents=True)
+    evidence_payload = {"evidence_package_id": "EVID-1", "schema_version": "1.0.0", "contract_id": "evidence", "contract_version": "1.0.0"}
+    evidence_path.write_text(json.dumps(evidence_payload), encoding="utf-8")
+    digest = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+    (artifact_root / "EVID-ART.json").write_text(json.dumps({
+        "artifact_id": "EVID-ART", "format_id": "json_records", "stored_relative_path": "data/evidence.json",
+        "parent_artifact_ids": ["IN-1"], "provenance": {"evidence_package_id": "EVID-1",
+        "pipeline_job_analysis": {"job_record_id": "JOBREC-1", "request_fingerprint": "b" * 64}},
+    }), encoding="utf-8")
+    monkeypatch.setattr(api, "resolve_artifact_path", lambda root, aid: evidence_path)
+    response = api._restore_response(
+        tmp_path, run_path,
+        {"request_id": "REQ-1", "project_run_id": "PRUN-1", "workflow_run_id": "WF-1",
+         "task_id": "TASK-1", "stage_id": "STAGE-1", "job_reference": {"job_record_id": "JOBREC-1"},
+         "job_artifact_manifest_sha256": "c" * 64, "operation_id": "md.rdf", "operation_version": "1.0.0"},
+        scope, "b" * 64,
+    )
+    assert response["status"] == "completed"
+    assert response["consumed_input_artifacts"][0]["artifact_id"] == "IN-1"
+    assert response["operation"]["operation_id"] == "md.rdf"
+    assert response["operation"]["effective_parameters"] == {"temperature": 300}

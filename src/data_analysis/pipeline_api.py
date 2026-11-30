@@ -146,8 +146,8 @@ def _validate_producer(request: Mapping[str, Any], ref: Mapping[str, Any], manif
     if not isinstance(producer, Mapping):
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "producer_provenance must be an object")
     required = (
-        "pipeline_repository", "pipeline_branch", "pipeline_commit_sha",
-        "job_record_schema_version", "project_run_id", "workflow_run_id",
+        "pipeline_repository", "pipeline_branch", "pipeline_commit",
+        "job_record_schema_version", "project_run_id",
         "manifest_sha256", "source_document_sha256",
         "calculation_plan_id", "calculation_plan_sha256",
         "model_artifact_id", "model_artifact_sha256",
@@ -180,10 +180,10 @@ def _validate_producer(request: Mapping[str, Any], ref: Mapping[str, Any], manif
         raise PipelineJobAnalysisError("METADATA_SOURCE_CONFLICT", "DOCX ingest/source SHA conflicts with producer source_document_sha256")
     if producer.get("manifest_id") is not None:
         result["manifest_id"] = _text(producer, "manifest_id")
+    if not re.fullmatch(r"[a-fA-F0-9]{40,64}", result["pipeline_commit"]):
+        raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "pipeline_commit must be a full Git commit SHA")
     if result["project_run_id"] != ref.get("project_run_id") or result["project_run_id"] != request.get("project_run_id"):
         raise PipelineJobAnalysisError("CROSS_JOB_ARTIFACT", "producer Project Run does not match the Job or request")
-    if result["workflow_run_id"] != ref.get("workflow_run_id") or result["workflow_run_id"] != request.get("workflow_run_id"):
-        raise PipelineJobAnalysisError("CROSS_JOB_ARTIFACT", "producer Workflow Run does not match the Job or request")
     return result
 
 
@@ -256,6 +256,9 @@ def _scope(request: Mapping[str, Any], manifest: Mapping[str, Any], manifest_sha
             for item in manifest["artifacts"]
         ],
         "selected_input_artifact_ids": list(request["selected_input_artifact_ids"]),
+        "operation_id": request["operation_id"],
+        "operation_version": request["operation_version"],
+        "confirmed_metadata": dict(request.get("confirmed_metadata") or {}),
         "producer_provenance": dict(producer),
         "idempotency_key": request["idempotency_key"],
     }
@@ -428,8 +431,13 @@ def _response_base(request: Mapping[str, Any] | None, *, status: str, blockers: 
         "job_record_id": (request.get("job_reference") or {}).get("job_record_id") if isinstance(request.get("job_reference"), Mapping) else None,
         "job_artifact_manifest_sha256": request.get("job_artifact_manifest_sha256"),
         "analysis_run_id": None, "analysis_run_locator": None,
-        "input_artifacts": [], "derived_artifacts": [],
+        "input_artifacts": [], "consumed_input_artifacts": [], "derived_artifacts": [],
         "operation_id": request.get("operation_id"), "operation_version": request.get("operation_version"),
+        "operation": {
+            "operation_id": request.get("operation_id"),
+            "operation_version": request.get("operation_version"),
+            "effective_parameters": {},
+        },
         "effective_parameters": {}, "software": {"Data_analysis": DATA_ANALYSIS_VERSION},
         "qc": {"status": "not_assessed", "checks": []},
         "evidence_package": None, "warnings": [], "blocking_reasons": blockers,
@@ -450,13 +458,13 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
         producer_input = request.get("producer_provenance")
         if not isinstance(producer_input, Mapping):
             raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "producer_provenance must be an object")
-        if not re.fullmatch(r"[a-fA-F0-9]{40,64}", str(producer_input.get("pipeline_commit_sha", ""))):
-            raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "producer_provenance.pipeline_commit_sha must be a commit SHA")
+        if not re.fullmatch(r"[a-fA-F0-9]{40,64}", str(producer_input.get("pipeline_commit", ""))):
+            raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "producer_provenance.pipeline_commit must be a commit SHA")
         if not isinstance(request.get("parameters"), Mapping) or not isinstance(request.get("confirmed_metadata"), Mapping):
             raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "parameters and confirmed_metadata must be objects")
         output_policy = request.get("output_policy")
-        if not isinstance(output_policy, Mapping) or output_policy.get("derived_artifacts") is not True or output_policy.get("evidence_package") is not True:
-            raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "output_policy must require derived_artifacts and evidence_package")
+        if not isinstance(output_policy, Mapping) or output_policy.get("persist_derived_artifacts") is not True or output_policy.get("create_evidence_package") is not True:
+            raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "output_policy must require persist_derived_artifacts and create_evidence_package")
         root = Path(project_root).expanduser().resolve(strict=True)
         if not root.is_dir():
             raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "project_root must be an existing directory")
@@ -747,7 +755,14 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
         _attach_scope_to_artifact(root, evidence_artifact["artifact_id"], {**scope, "request_fingerprint": fingerprint})
         run = json.loads(run_path.read_text(encoding="utf-8"))
         derived_response = [
-            {k: item.get(k) for k in ("artifact_id", "sha256", "format_id", "role", "source_locator", "parent_artifact_ids")}
+            {
+                **{k: item.get(k) for k in ("artifact_id", "sha256", "format_id", "role", "source_locator")},
+                "parent_artifact_ids": list(
+                    item.get("parent_artifact_ids")
+                    or ((item.get("artifact") or {}).get("parent_artifact_ids"))
+                    or []
+                ),
+            }
             for item in output_artifacts
         ]
         derived_response.append({
@@ -761,7 +776,16 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
             "analysis_run_id": run["analysis_run_id"],
             "analysis_run_locator": run_path.relative_to(root).as_posix(),
             "input_artifacts": [{k: item.get(k) for k in ("artifact_id", "sha256", "format_id", "role")} for item in consumed],
+            "consumed_input_artifacts": [
+                {k: item.get(k) for k in ("artifact_id", "sha256", "format_id", "role")}
+                for item in consumed
+            ],
             "derived_artifacts": derived_response,
+            "operation": {
+                "operation_id": operation_id,
+                "operation_version": request["operation_version"],
+                "effective_parameters": effective,
+            },
             "effective_parameters": effective,
             "software": software,
             "qc": {"status": run.get("qc_status") or run.get("md_provenance", {}).get("qc_status") or "not_assessed", "checks": [
@@ -913,16 +937,25 @@ def _restore_response(project_root: Path, run_path: Path, request: Mapping[str, 
             "source_locator": {"stored_relative_path": evidence_record["stored_relative_path"]},
             "parent_artifact_ids": parents,
         })
+    consumed = [
+        {"artifact_id": aid, "sha256": run.get("input_hashes", {}).get(aid),
+         "format_id": next((item.get("format_id") for item in scope.get("job_artifacts", []) if item.get("artifact_id") == aid), None),
+         "role": next((item.get("role") for item in scope.get("job_artifacts", []) if item.get("artifact_id") == aid), None)}
+        for aid in run.get("input_artifact_ids", [])
+    ]
+    effective = dict(run.get("parameters") or {})
     return {
         **_response_base(request, status="completed", blockers=[]),
         "analysis_run_id": run["analysis_run_id"], "analysis_run_locator": run_path.relative_to(project_root).as_posix(),
-        "input_artifacts": [
-            {"artifact_id": aid, "sha256": run.get("input_hashes", {}).get(aid),
-             "format_id": next((item.get("format_id") for item in scope.get("job_artifacts", []) if item.get("artifact_id") == aid), None),
-             "role": next((item.get("role") for item in scope.get("job_artifacts", []) if item.get("artifact_id") == aid), None)}
-            for aid in run.get("input_artifact_ids", [])
-        ],
-        "derived_artifacts": derived, "effective_parameters": dict(run.get("parameters") or {}),
+        "input_artifacts": consumed,
+        "consumed_input_artifacts": consumed,
+        "derived_artifacts": derived,
+        "operation": {
+            "operation_id": request.get("operation_id"),
+            "operation_version": request.get("operation_version"),
+            "effective_parameters": effective,
+        },
+        "effective_parameters": effective,
         "software": dict(run.get("software") or {}), "qc": {"status": run.get("qc_status") or run.get("md_provenance", {}).get("qc_status") or "not_assessed", "checks": []},
         "evidence_package": evidence, "warnings": list(run.get("warnings", [])),
         "provenance": {**dict(scope), "request_fingerprint": fingerprint}, "idempotent_reuse": True,

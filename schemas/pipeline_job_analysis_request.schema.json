@@ -97,14 +97,14 @@
     "output_policy": {
       "type": "object",
       "required": [
-        "derived_artifacts",
-        "evidence_package"
+        "persist_derived_artifacts",
+        "create_evidence_package"
       ],
       "properties": {
-        "derived_artifacts": {
+        "persist_derived_artifacts": {
           "const": true
         },
-        "evidence_package": {
+        "create_evidence_package": {
           "const": true
         }
       },
@@ -227,7 +227,7 @@
       "required": [
         "pipeline_repository",
         "pipeline_branch",
-        "pipeline_commit_sha",
+        "pipeline_commit",
         "job_record_schema_version",
         "manifest_sha256",
         "source_document_sha256",
@@ -235,8 +235,7 @@
         "calculation_plan_sha256",
         "model_artifact_id",
         "model_artifact_sha256",
-        "project_run_id",
-        "workflow_run_id"
+        "project_run_id"
       ],
       "properties": {
         "pipeline_repository": {
@@ -246,10 +245,6 @@
         "pipeline_branch": {
           "type": "string",
           "minLength": 1
-        },
-        "pipeline_commit_sha": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{40,64}$"
         },
         "job_record_schema_version": {
           "const": "1.0.0"
@@ -311,9 +306,9 @@
           "type": "string",
           "minLength": 1
         },
-        "workflow_run_id": {
+        "pipeline_commit": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^[a-fA-F0-9]{40,64}$"
         }
       },
       "additionalProperties": false

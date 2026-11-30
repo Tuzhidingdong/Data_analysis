@@ -21,7 +21,9 @@
     "evidence_package",
     "warnings",
     "blocking_reasons",
-    "provenance"
+    "provenance",
+    "consumed_input_artifacts",
+    "operation"
   ],
   "properties": {
     "contract_id": {
@@ -215,6 +217,38 @@
     },
     "idempotent_reuse": {
       "type": "boolean"
+    },
+    "consumed_input_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifactRef"
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "operation_id",
+        "operation_version",
+        "effective_parameters"
+      ],
+      "properties": {
+        "operation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operation_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effective_parameters": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$defs": {
