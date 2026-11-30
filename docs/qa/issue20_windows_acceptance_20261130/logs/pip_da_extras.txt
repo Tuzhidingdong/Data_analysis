@@ -1,0 +1,43 @@
+﻿Obtaining file:///F:/cp2k%20practical/outputs/da_issue20_20261130/checkouts/da25
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting chem-scitoolkit@ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@2f5a65d62529ba1477a185dd6d13c9a233fbdf06 (from scientific-data-analysis==0.3.0)
+  Cloning https://github.com/Tuzhidingdong/chem-scitoolkit.git (to revision 2f5a65d62529ba1477a185dd6d13c9a233fbdf06) to c:\users\administrator\appdata\local\temp\pip-install-9ejkqs8_\chem-scitoolkit_25a32b4663244c41ac5a3eda3807adc3
+python.exe :   Running command git clone --filter=blob:none --quiet https://github.com/Tuzhidingdong/chem-scitoolkit.gi
+t 'C:\Users\Administrator\AppData\Local\Temp\pip-install-9ejkqs8_\chem-scitoolkit_25a32b4663244c41ac5a3eda3807adc3'
+所在位置 行:1 字符: 300
++ ... \da25"; $t=(& $py -m pip install -e '.[dev,eis,tabular,science-analys ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (  Running comma...5a3eda3807adc3':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  fatal: unable to access 'https://github.com/Tuzhidingdong/chem-scitoolkit.git/': Recv failure: Connection was reset
+  error: subprocess-exited-with-error
+  
+  git clone --filter=blob:none --quiet https://github.com/Tuzhidingdong/chem-scitoolkit.git 'C:\Users\Administrator\App
+Data\Local\Temp\pip-install-9ejkqs8_\chem-scitoolkit_25a32b4663244c41ac5a3eda3807adc3' did not run successfully.
+  exit code: 128
+  
+  See above for output.
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: subprocess-exited-with-error
+
+git clone --filter=blob:none --quiet https://github.com/Tuzhidingdong/chem-scitoolkit.git 'C:\Users\Administrator\AppDa
+ta\Local\Temp\pip-install-9ejkqs8_\chem-scitoolkit_25a32b4663244c41ac5a3eda3807adc3' did not run successfully.
+exit code: 128
+
+See above for output.
+
+note: This error originates from a subprocess, and is likely not a problem with pip.
+
+[notice] A new release of pip is available: 24.0 -> 26.3
+[notice] To update, run: F:\cp2k practical\outputs\da_issue20_20261130\venv003\Scripts\python.exe -m pip install --upgr
+ade pip
+

@@ -1,0 +1,49 @@
+﻿.F                                                                       [100%]
+================================== FAILURES ===================================
+_ OptionalLiveUpstreamIntegrationTests.test_live_data_analysis_synthetic_force_table_path _
+
+self = <test_real_adapters.OptionalLiveUpstreamIntegrationTests testMethod=test_live_data_analysis_synthetic_force_table_path>
+
+    @unittest.skipUnless(
+        __import__("os").environ.get("DATA_ANALYSIS_SOURCE_ROOT"),
+        "set DATA_ANALYSIS_SOURCE_ROOT to an owner-approved Data_analysis checkout/source tree",
+    )
+    def test_live_data_analysis_synthetic_force_table_path(self):
+        import os
+        import sys
+        sys.path.insert(0, str(Path(os.environ["DATA_ANALYSIS_SOURCE_ROOT"]) / "src"))
+        from data_analysis.register import register_inputs
+    
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "synthetic_forces.tsv"
+            source.write_text(
+                "displacement_id,atom_index,force_x,force_y,force_z,force_unit\n"
+                "fixture-1,0,0.1,0.2,0.3,eV/angstrom\n",
+                encoding="utf-8",
+            )
+            project = root / "da-project"
+>           manifest = register_inputs(project, source, source_class="synthetic_test")
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_real_adapters.py:507: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+project_root = WindowsPath('C:/t/tmpz7z6q1n0/da-project')
+input_path = WindowsPath('C:/t/tmpz7z6q1n0/synthetic_forces.tsv')
+source_class = 'synthetic_test', received_from = None
+
+    def register_inputs(
+        project_root: str | Path,
+        input_path: str | Path,
+        *,
+        source_class: str = "unknown",
+        received_from: str | None = None,
+    ) -> dict:
+        if source_class not in SOURCE_CLASSES:
+>           raise ValueError(f"unsupported source_class: {source_class}")
+E           ValueError: unsupported source_class: synthetic_test
+
+..\da25\src\data_analysis\register.py:108: ValueError
+1 failed, 1 passed, 13 deselected in 1.37s
+

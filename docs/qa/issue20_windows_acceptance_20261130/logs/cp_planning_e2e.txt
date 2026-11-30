@@ -1,0 +1,501 @@
+﻿..F..F                                                                   [100%]
+================================== FAILURES ===================================
+_ ScientificPlanningE2ETests.test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha _
+
+self = <test_scientific_planning_e2e.ScientificPlanningE2ETests testMethod=test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha>
+
+    def test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha(self):
+        if shutil.which("packmol") is None:
+            self.fail("Packmol must be installed in the contract-test runner; this E2E is not a mock")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            solute = _write_extxyz(root / "solute.extxyz", atoms=[("Cu", (6.0, 6.0, 6.0))])
+            solvent = _write_extxyz(root / "water.extxyz", cell=5.0,
+                                    atoms=[("O", (0.0, 0.0, 0.0)), ("H", (0.96, 0.0, 0.0)),
+                                           ("H", (-0.24, 0.93, 0.0))])
+            solute_spec = {"path": str(solute), "sha256": _sha(solute),
+                           "artifact_id": "registered-solute-001", "artifact_sha256": _sha(solute)}
+            solvent_spec = {"path": str(solvent), "sha256": _sha(solvent),
+                            "artifact_id": "registered-water-001", "artifact_sha256": _sha(solvent)}
+            invalid_dir = root / "invalid-packmol-output"
+            invalid = MODEL_PLUGIN_REGISTRY.invoke("build_explicit_solvent_box", {"recipe": {"solvents": []}},
+                                           invalid_dir)
+            self.assertEqual(invalid["status"], "NEEDS_DECISION")
+            self.assertFalse(invalid_dir.exists())
+    
+            packed_dir = root / "packmol-output"
+            packed = run_structure_plugin("build_explicit_solvent_box", {
+                "recipe": {
+                    "solute": solute_spec,
+                    "solvents": [{"id": "water", **solvent_spec, "count": 2}],
+                    "box": {"bounds_angstrom": [[0, 0, 0], [12, 12, 12]],
+                            "pbc": [False, False, False]},
+                    "distance_tolerance_angstrom": 2.0, "random_seed": 20261128,
+                    "output_format": "extxyz",
+                    "validation": {"minimum_inter_molecular_distance_angstrom": 1.0},
+                    "timeout_seconds": 120,
+                }
+            }, packed_dir)
+>           self.assertEqual(packed["status"], "VALIDATED_INITIAL_STRUCTURE")
+E           AssertionError: 'PACKING_FAILED' != 'VALIDATED_INITIAL_STRUCTURE'
+E           - PACKING_FAILED
+E           + VALIDATED_INITIAL_STRUCTURE
+
+tests\test_scientific_planning_e2e.py:593: AssertionError
+_ TestScientificReasoningVerticalSliceE2E.test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter _
+
+self = <test_scientific_planning_e2e.TestScientificReasoningVerticalSliceE2E testMethod=test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter>
+
+    def test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter(self):
+        """Actual ProjectPipeline/WorkflowStore lifecycle; all literature, Skill and Data_analysis adapters are synthetic."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target_field = "method.approved_profile_fields.dispersion"
+            issue = {
+                "code": "METHOD_PARAMETER_MISSING",
+                "field_path": target_field,
+                "status": "UNRESOLVED",
+                "message": "The project has not selected between two declared synthetic dispersion policies.",
+                "evidence_ids": [],
+            }
+            api, state_db, output_root, run_id, profile_path, data_root = _setup_project(
+                root, manifest_profile_reconciliation=[issue],
+            )
+            profile = json.loads(profile_path.read_text(encoding="utf-8"))
+            planning = profile["scientific_planning"]
+            planning["method"]["approved_profile_fields"].pop("dispersion", None)
+            planning["scientific_decisions"] = [{
+                "field_path": target_field,
+                "declared_by": "synthetic vertical-slice acceptance fixture",
+                "options": [
+                    {
+                        "option_id": "option-a", "label": "Policy A — no dispersion correction",
+                        "value": "NONE", "definition": "Synthetic option A for testing approval lineage.",
+                        "pros": ["A stated synthetic advantage"], "cons": ["A stated synthetic limitation"],
+                        "risks": ["Synthetic method-applicability uncertainty"],
+                        "downstream_impacts": ["Changes the approved dispersion field"],
+                    },
+                    {
+                        "option_id": "option-b", "label": "Policy B — D3(BJ)",
+                        "value": "D3BJ", "definition": "Synthetic option B for testing approval lineage.",
+                        "pros": ["A second stated synthetic advantage"], "cons": ["A second stated limitation"],
+                        "risks": ["Synthetic transferability uncertainty"],
+                        "downstream_impacts": ["Changes the approved dispersion field"],
+                    },
+                ],
+            }]
+            profile_path.write_text(
+                json.dumps(profile, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                encoding="utf-8",
+            )
+    
+            pipeline = ProjectPipeline(state_db, output_root)
+            try:
+                # Confirm that the parent is a real persisted Project Run and that
+                # its original Planning Bundle exists before research starts.
+                parent_info = pipeline.lifecycle.run_info(run_id)
+                parent_manifest = parent_info["manifest"]
+                parent_source_sha = parent_manifest["source_document"]["sha256"]
+                parent_source = Path(
+                    pipeline.lifecycle.stage(run_id, "DOCX_INGEST")["outputs"]["source_docx"]
+                )
+                self.assertEqual(_sha(parent_source), parent_source_sha)
+                self.assertEqual(
+                    pipeline.lifecycle.stage(run_id, "EVIDENCE_REVIEW")["status"], "COMPLETED"
+                )
+                parent_plan = pipeline.plan_scientific(
+                    run_id, profile_path=profile_path, data_analysis_api=api,
+                    data_analysis_project_root=data_root,
+                )
+                parent_bundle_path = Path(parent_plan["files"]["planning_bundle.json"])
+                self.assertTrue(parent_bundle_path.is_file())
+                parent_bundle_sha = _sha(parent_bundle_path)
+    
+                records = [
+                    {
+                        "record_id": "synthetic-paper-support-001",
+                        "database": "openalex", "doi": "10.1234/synthetic.support",
+                        "title": "Synthetic Study Supporting Policy B",
+                        "authors": ["Synthetic Author A"], "year": 2024,
+                        "publisher": "Synthetic Publisher", "work_type": "journal-article",
+                        "abstract": "SYNTHETIC ABSTRACT: a model system reports an outcome compatible with policy B.",
+                        "source_url": "https://doi.org/10.1234/synthetic.support",
+                    },
+                    {
+                        "record_id": "synthetic-paper-challenge-002",
+                        "database": "openalex", "doi": "10.1234/synthetic.challenge",
+                        "title": "Synthetic Study Challenging Policy B",
+                        "authors": ["Synthetic Author B"], "year": 2025,
+                        "publisher": "Synthetic Publisher", "work_type": "journal-article",
+                        "abstract": "SYNTHETIC ABSTRACT: a second model system reports a conflicting outcome for policy B.",
+                        "source_url": "https://doi.org/10.1234/synthetic.challenge",
+                    },
+                ]
+    
+                def synthetic_search(query, databases, *, max_records, max_calls):
+                    return [dict(item) for item in records], [{
+                        "database": "SYNTHETIC_FIXTURE", "query": query,
+                        "status": "COMPLETE", "returned_count": len(records),
+                        "fixture": True,
+                    }]
+    
+                def synthetic_crossref(url):
+                    for record in records:
+                        if url.rstrip("/").endswith(record["doi"]):
+                            return {"message": {
+                                "title": [record["title"]],
+                                "URL": record["source_url"],
+                                "update-to": [],
+                            }}
+                    raise AssertionError("Unexpected non-fixture metadata URL: " + url)
+    
+                # The fake registry contains a synthetic original MAIN source.
+                # It is not a downloaded or scientifically interpreted publication.
+                raw_source_path = root / "data" / "synthetic-main-source.pdf"
+                raw_source_path.parent.mkdir(parents=True, exist_ok=True)
+                raw_source_path.write_bytes(
+                    b"%PDF-1.4\n% SYNTHETIC FIXTURE ONLY\n"
+                    b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                    b"2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n%%EOF\n"
+                )
+                raw_source_sha = _sha(raw_source_path)
+                api.files["synthetic-raw-main"] = raw_source_path.resolve()
+                support_record = records[0]
+                synthetic_acquisition_record = {
+                    "doi": support_record["doi"],
+                    "record_id": support_record["record_id"],
+                    "title": support_record["title"],
+                    "authors": support_record["authors"],
+                    "year": support_record["year"],
+                    "publication_version": "SYNTHETIC-FIXTURE-v1",
+                    "status": "FULL_TEXT_ONLY",
+                    "source_package_status": "REGISTERED",
+                    "source_package_id": "SYNTHETIC-SOURCE-PACKAGE-001",
+                    "source_package_sha256": raw_source_sha,
+                    "source_url": support_record["source_url"],
+                    "requires_si": False,
+                    "si_dependency_status": "NOT_REQUIRED",
+                    "registration": {
+                        "status": "REGISTERED", "mock_only": True,
+                        "original_artifacts": [{
+                            "status": "REGISTERED", "role": "MAIN_PDF",
+                            "doi": support_record["doi"],
+                            "paper_title": support_record["title"],
+                            "publication_year": support_record["year"],
+                            "publication_version": "SYNTHETIC-FIXTURE-v1",
+                            "source_url": support_record["source_url"],
+                            "artifact_id": "synthetic-raw-main",
+                            "sha256": raw_source_sha,
+                            "original_name": raw_source_path.name,
+                            "format_id": "pdf", "file_extension": ".pdf",
+                            "mime_type": "application/pdf",
+                            "verified": True, "mock": True,
+                            "artifact_ref": {"source_system": "SyntheticFixture"},
+                        }],
+                        "artifacts": [],
+                    },
+                    "artifact_registration_status": "REGISTERED",
+                    "diagnostics": [],
+                }
+    
+                class SyntheticAcquisitionService:
+                    def __init__(self, config, *, data_analysis_api, data_analysis_project_root):
+                        self.config = config
+                        self.data_analysis_api = data_analysis_api
+                        self.data_analysis_project_root = data_analysis_project_root
+    
+                    def acquire(self, records, *, run_root, context, profile,
+                                enabled_override, max_candidates, project_run_id):
+                        # No cookies, browser, publisher URL, or network request is used.
+                        return {
+                            "status": "COMPLETE",
+                            "records": [dict(synthetic_acquisition_record)],
+                            "summary": {"processed": 1, "unavailable": 0, "not_implemented": 0},
+                            "security": {
+                                "cookie_contents_logged": False,
+                                "cookie_contents_artifacted": False,
+                                "daily_browser_profile_used": False,
+                                "open_access_fallback_claimed": False,
+                            },
+                            "publisher_support_matrix": [],
+                            "synthetic_fixture": True,
+                        }
+    
+                def synthetic_source_package_evidence(acquisition_report, *, literature_records=()):
+                    return [{
+                        "evidence_id": "SYNTHETIC-FULLTEXT-PAGE-001",
+                        "evidence_type": "FULL_TEXT_PAGE",
+                        "paper_record_id": support_record["record_id"],
+                        "doi": support_record["doi"],
+                        "title": support_record["title"],
+                        "authors": support_record["authors"],
+                        "year": support_record["year"],
+                        "source_urls": [support_record["source_url"]],
+                        "source_sha256": raw_source_sha,
+                        "raw_file_sha256": raw_source_sha,
+                        "raw_source_artifact_id": "synthetic-raw-main",
+                        "full_text_sha256": raw_source_sha,
+                        "source_content_sha256": hashlib.sha256(
+                            "SYNTHETIC FIXTURE PAGE — NOT A REAL PAPER".encode("utf-8")
+                        ).hexdigest(),
+                        "excerpt_sha256": hashlib.sha256(
+                            "SYNTHETIC FIXTURE PAGE — NOT A REAL PAPER".encode("utf-8")
+                        ).hexdigest(),
+                        "excerpt": "SYNTHETIC FIXTURE PAGE — NOT A REAL PAPER",
+                        "locator": {"kind": "page", "value": "MAIN page 1 (synthetic fixture)"},
+                        "access_status": "SYNTHETIC_FIXTURE_FULL_TEXT",
+                        "publication_status": "SYNTHETIC_FIXTURE",
+                        "publication_reliability": "NOT_ASSESSED",
+                        "study_design": "SYNTHETIC_FIXTURE",
+                        "method_applicability": "NOT_ASSESSED",
+                        "direct_applicability": "NOT_ASSESSED",
+                        "independence": "NOT_ASSESSED",
+                        "polarity": "UNASSESSED",
+                        "claim": None, "claim_assessments": [],
+                        "conflict_group_id": None,
+                        "source_package_id": "SYNTHETIC-SOURCE-PACKAGE-001",
+                        "source_package_sha256": raw_source_sha,
+                        "artifact_registration_status": "REGISTERED",
+                        "artifact_registration_mock_only": True,
+                        "requires_si": False, "si_dependency_status": "NOT_REQUIRED",
+                        "limitations": [
+                            "Synthetic test-only source bytes and excerpt; no real publication was acquired or interpreted."
+                        ],
+                        "boundary_conditions": [],
+                        "preprocessing_artifact_ids": [],
+                    }]
+    
+                fixture_executor_calls = []
+    
+                def synthetic_skill_executor_fixture(*, skill_name, instructions, task, payload):
+                    fixture_executor_calls.append(skill_name)
+                    if skill_name == "hypothesis-generation":
+                        return {"options": []}
+                    if skill_name == "scientific-brainstorming":
+                        return {"options": []}
+                    if skill_name != "scientific-critical-thinking":
+                        raise AssertionError("Unexpected Skill: " + skill_name)
+                    evidence = list(payload["evidence_matrix"])
+                    self.assertEqual(len(evidence), 3)
+                    support_id = next(
+                        item["evidence_id"] for item in evidence
+                        if item.get("doi") == "10.1234/synthetic.support"
+                        and item.get("locator", {}).get("kind") == "abstract"
+                    )
+                    challenge_id = next(
+                        item["evidence_id"] for item in evidence
+                        if item.get("doi") == "10.1234/synthetic.challenge"
+                        and item.get("locator", {}).get("kind") == "abstract"
+                    )
+                    page_id = next(
+                        item["evidence_id"] for item in evidence
+                        if item.get("evidence_type") == "FULL_TEXT_PAGE"
+                    )
+                    return {
+                        "recommended_option_id": "option-b",
+                        "reason": "A deliberately low-confidence synthetic assessment that retains opposing evidence.",
+                        "confidence": "LOW",
+                        "evidence_ids": [support_id, challenge_id, page_id],
+                        "option_assessments": [{
+                            "option_id": "option-b",
+                            "supporting_evidence_ids": [support_id, page_id],
+                            "challenging_evidence_ids": [challenge_id],
+                            "reason": "Both evidence directions are retained; this is not a real scientific conclusion.",
+                            "uncertainties": [
+                                "Both records and excerpts are synthetic test fixtures.",
+                                "Only abstract-form excerpts are present; full text and method applicability are not assessed.",
+                            ],
+                        }],
+                        "evidence_assessments": [
+                            {
+                                "evidence_id": support_id,
+                                "claim": "the selected correction policy changes the target observable",
+                                "polarity": "SUPPORTS",
+                                "reason": "Synthetic supportive observation only.",
+                                "limitations": ["Synthetic fixture; abstract-only excerpt."],
+                                "study_design": "SYNTHETIC_FIXTURE",
+                                "method_applicability": "NOT_ASSESSED",
+                            },
+                            {
+                                "evidence_id": challenge_id,
+                                "claim": "the selected correction policy changes the target observable",
+                                "polarity": "CHALLENGES",
+                                "reason": "Synthetic opposing observation only.",
+                                "limitations": ["Synthetic fixture; abstract-only excerpt."],
+                                "study_design": "SYNTHETIC_FIXTURE",
+                                "method_applicability": "NOT_ASSESSED",
+                            },
+                            {
+                                "evidence_id": page_id,
+                                "claim": "the selected correction policy changes the target observable",
+                                "polarity": "SUPPORTS",
+                                "reason": "Synthetic package-page observation only.",
+                                "limitations": ["Synthetic source bytes; not a real publication."],
+                                "study_design": "SYNTHETIC_FIXTURE",
+                                "method_applicability": "NOT_ASSESSED",
+                            },
+                        ],
+                    }
+    
+                synthetic_skill_executor_fixture.__pipeline_synthetic_fixture__ = True
+    
+                literature_module = "pipeline_contracts.scientific_planning.literature_engine"
+                fixture_patches = (
+                    patch(literature_module + "._search_with_lookup", side_effect=synthetic_search),
+                    patch(literature_module + "._fetch_json", side_effect=synthetic_crossref),
+                    patch(literature_module + "._fetch_text",
+                          side_effect=AssertionError("Synthetic vertical slice must not fetch live full text.")),
+                    patch("pipeline_contracts.literature_acquisition.acquisition_service.LiteratureAcquisitionService",
+                          SyntheticAcquisitionService),
+                    patch("pipeline_contracts.literature_acquisition.evidence.source_package_evidence",
+                          side_effect=synthetic_source_package_evidence),
+                )
+                literature_config_path = root / "literature-acquisition.synthetic.json"
+                literature_config_path.write_text(json.dumps({
+                    "enabled": True, "si_policy": "optional",
+                    "artifact_format_ids": {"json": "json_records"},
+                }, ensure_ascii=False, indent=2), encoding="utf-8")
+                # Negative-path coverage uses a separate immutable Project Run.
+                # Re-running research on the same parent after changing its evidence
+                # assessment would reuse the same evidence-package identity with new
+                # assessment bytes, correctly triggering immutable-write protection.
+                negative_root = root / "negative-no-executor"
+                negative_api, negative_state_db, negative_output_root, negative_run_id, negative_profile_path, negative_data_root = _setup_project(
+                    negative_root, manifest_profile_reconciliation=[issue],
+                )
+                negative_profile = json.loads(
+                    negative_profile_path.read_text(encoding="utf-8")
+                )
+                negative_planning = negative_profile["scientific_planning"]
+                negative_planning["method"]["approved_profile_fields"].pop("dispersion", None)
+                negative_planning["scientific_decisions"] = [{
+                    "field_path": target_field,
+                    "declared_by": "synthetic vertical-slice no-executor fixture",
+                    "options": [
+                        {
+                            "option_id": "option-a", "label": "Policy A",
+                            "value": "NONE", "definition": "Synthetic option A.",
+                        },
+                        {
+                            "option_id": "option-b", "label": "Policy B",
+                            "value": "D3BJ", "definition": "Synthetic option B.",
+                        },
+                    ],
+                }]
+                negative_profile_path.write_text(
+                    json.dumps(negative_profile, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                negative_pipeline = ProjectPipeline(negative_state_db, negative_output_root)
+                try:
+                    negative_pipeline.plan_scientific(
+                        negative_run_id, profile_path=negative_profile_path,
+                        data_analysis_api=negative_api,
+                        data_analysis_project_root=negative_data_root,
+                    )
+                finally:
+                    negative_pipeline.close()
+    
+                integration_holder = {
+                    "skill_executor": None, "api": negative_api,
+                    "data_root": negative_data_root,
+                }
+    
+                def synthetic_integration_factory(
+                    factory_ref, *, project_root, run_root, factory_options,
+                ):
+                    self.assertEqual(factory_ref, "synthetic-test:integration-factory")
+                    return {
+                        "data_analysis_api": integration_holder["api"],
+                        "data_analysis_project_root": integration_holder["data_root"],
+                        "skill_executor": integration_holder["skill_executor"],
+                    }
+    
+                negative_research_cli = [
+                    "project", "research", negative_run_id,
+                    "--state-db", str(negative_state_db),
+                    "--output-root", str(negative_output_root),
+                    "--project-profile", str(negative_profile_path),
+                    "--integration-factory", "synthetic-test:integration-factory",
+                    "--data-analysis-project-root", str(negative_data_root),
+                    "--allow-external-ai",
+                ]
+                positive_research_cli = [
+                    "project", "research", run_id,
+                    "--state-db", str(state_db),
+                    "--output-root", str(output_root),
+                    "--project-profile", str(profile_path),
+                    "--integration-factory", "synthetic-test:integration-factory",
+                    "--data-analysis-project-root", str(data_root),
+                    "--literature-config", str(literature_config_path),
+                    "--allow-external-ai",
+                ]
+    
+                # Route both standard CLI paths through a test-only integration factory.
+                # The negative run has no executor/no full-text acquisition; the positive
+                # run has explicit local-evidence consent and synthetic acquisition.
+                pipeline.close()
+                pipeline = None
+                with fixture_patches[0], fixture_patches[1], fixture_patches[2], fixture_patches[3], fixture_patches[4], patch(
+                    "pipeline_contracts.project_pipeline.load_integration_factory",
+                    side_effect=synthetic_integration_factory,
+                ):
+                    unassessed_result, _ = _run_cli(negative_research_cli)
+                    reader = ProjectPipeline(negative_state_db, negative_output_root)
+                    try:
+                        unassessed_dossier = reader.scientific_decisions(negative_run_id)
+                    finally:
+                        reader.close()
+                    self.assertEqual(unassessed_dossier["approval_state"], "PENDING")
+                    unassessed_target = next(
+                        item for item in unassessed_dossier["decisions"]
+                        if item["subject"] == target_field
+                    )
+                    self.assertEqual(
+                        unassessed_target["assessment"]["status"],
+                        "NO_RECOMMENDATION_INSUFFICIENT_EVIDENCE",
+                    )
+                    self.assertIsNone(unassessed_target["assessment"]["option_id"])
+    
+                    integration_holder["api"] = api
+                    integration_holder["data_root"] = data_root
+                    integration_holder["skill_executor"] = synthetic_skill_executor_fixture
+                    # Local full-text evidence is excluded by default. This test
+                    # explicitly opts in only for the positive synthetic evaluation.
+                    result, _ = _run_cli(
+                        positive_research_cli + ["--allow-local-evidence-to-external-ai"]
+                    )
+    
+                pipeline = ProjectPipeline(state_db, output_root)
+                dossier = pipeline.scientific_decisions(run_id)
+                target_decision = next(
+                    item for item in dossier["decisions"]
+                    if item["subject"] == target_field
+                )
+                dossier_path = Path(result["json_path"])
+                markdown_path = Path(result["markdown_path"])
+                self.assertTrue(dossier_path.is_file())
+                self.assertTrue(markdown_path.is_file())
+                self.assertEqual(result["status"], "PROPOSED")
+                self.assertEqual(dossier["approval_state"], "PENDING")
+                self.assertEqual(target_decision["status"], "PROPOSED")
+                self.assertEqual(target_decision["approval_status"], "PENDING")
+>               self.assertEqual(
+                    target_decision["assessment"]["option_id"], "option-b",
+                    msg=json.dumps({
+                        "target_issue": [
+                            item for item in dossier["issues"]
+                            if target_field in item.get("affected_fields", [])
+                        ],
+                        "target_decision": target_decision,
+                        "skill_trace": dossier["search"].get("skill_executor", []),
+                    }, ensure_ascii=False, default=str),
+                )
+E               AssertionError: None != 'option-b' : {"target_issue": [{"affected_fields": ["method.approved_profile_fields.dispersion"], "classification": "GENUINE_SCIENTIFIC_DECISION", "classification_basis": "No unique hash-pinned source claim resolves this declared scientific/methodological field, and the issue is not a Pipeline interpretation defect.", "current_status": "REQUIRES_SCIENTIFIC_DECISION", "description": "The project has not selected between two declared synthetic dispersion policies.", "evidence_ids": [], "issue_id": "sci-issue-6d49c79f2e6405290fab", "related_planning_objects": ["ProjectProfile", "ScientificIntent", "ResearchPlan"], "source": {"evidence_ids": [], "manifest_location": null, "source_type": "Project Profile reconciliation"}, "source_resolution": null}], "target_decision": {"affected_planning_objects": ["ProjectProfile", "ScientificIntent", "ResearchPlan"], "approval_status": "PENDING", "assessment": {"confidence": "INSUFFICIENT", "evidence_ids": [], "option_id": null, "reason": "Retrieved bibliographic/abstract evidence has not been independently assessed against each declared option; no unique scientific recommendation is justified.", "status": "NO_RECOMMENDATION_INSUFFICIENT_EVIDENCE", "uncertainties": ["Full-text access and/or a configured evidence assessor may be unavailable."]}, "decision_id": "decision-0025513f2291eec3eb8a", "issue_id": "sci-issue-6d49c79f2e6405290fab", "option_enumeration_status": "DECLARED", "options": [{"applicability": "", "assessment_reason": "", "assessment_uncertainties": [], "challenging_evidence_ids": [], "cons": ["A stated synthetic limitation"], "declared_by": "synthetic vertical-slice acceptance fixture", "definition": "Synthetic option A for testing approval lineage.", "downstream_impacts": ["Changes the approved dispersion field"], "label": "Policy A — no dispersion correction", "missing_information": [], "option_id": "option-a", "preconditions": [], "proposal_origin": "PROJECT_PROFILE_DECLARED", "pros": ["A stated synthetic advantage"], "risks": ["Synthetic method-applicability uncertainty"], "supporting_evidence_ids": [], "uncertainties": [], "value": "NONE"}, {"applicability": "", "assessment_reason": "", "assessment_uncertainties": [], "challenging_evidence_ids": [], "cons": ["A second stated limitation"], "declared_by": "synthetic vertical-slice acceptance fixture", "definition": "Synthetic option B for testing approval lineage.", "downstream_impacts": ["Changes the approved dispersion field"], "label": "Policy B — D3(BJ)", "missing_information": [], "option_id": "option-b", "preconditions": [], "proposal_origin": "PROJECT_PROFILE_DECLARED", "pros": ["A second stated synthetic advantage"], "risks": ["Synthetic transferability uncertainty"], "supporting_evidence_ids": [], "uncertainties": [], "value": "D3BJ"}], "question": "The project has not selected between two declared synthetic dispersion policies.", "requires_user_approval": true, "selected_option_id": null, "status": "PROPOSED", "subject": "method.approved_profile_fields.dispersion"}, "skill_trace": [{"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/hypothesis-generation/SKILL.md: expected 5bccec0437d96d61821ec2095e7e32b61e8634cd8c02f11f42da953121e92719, got 687f107710a8f4ff5991458b26bccd0743325d35b828d8ecb431eb22677f5e52", "issue_id": "sci-issue-6d49c79f2e6405290fab", "skill": "hypothesis-generation", "status": "DEGRADED"}, {"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/scientific-brainstorming/SKILL.md: expected 06f73b71556356a7f488c369b9445d7943543a3f14d159b2168fd3f621d6f8a9, got 4442ad43bdf61804ee4426a41c6770e4ac5059616a44b1f9e5204614bdc87605", "issue_id": "sci-issue-6d49c79f2e6405290fab", "skill": "scientific-brainstorming", "status": "DEGRADED"}, {"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/scientific-critical-thinking/SKILL.md: expected 563af70571b7dcd6a96bf2e303bedfdcba623b4e9f082d58f04aacbc961fdae4, got cd80217c03ac740b6c835b826f8d98d016b157e8cedd96419c84072b7225fa43", "issue_id": "sci-issue-6d49c79f2e6405290fab", "skill": "scientific-critical-thinking", "status": "DEGRADED"}, {"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/hypothesis-generation/SKILL.md: expected 5bccec0437d96d61821ec2095e7e32b61e8634cd8c02f11f42da953121e92719, got 687f107710a8f4ff5991458b26bccd0743325d35b828d8ecb431eb22677f5e52", "issue_id": "sci-issue-e1323f57e84276c71516", "skill": "hypothesis-generation", "status": "DEGRADED"}, {"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/scientific-brainstorming/SKILL.md: expected 06f73b71556356a7f488c369b9445d7943543a3f14d159b2168fd3f621d6f8a9, got 4442ad43bdf61804ee4426a41c6770e4ac5059616a44b1f9e5204614bdc87605", "issue_id": "sci-issue-e1323f57e84276c71516", "skill": "scientific-brainstorming", "status": "DEGRADED"}, {"diagnostic": "SkillIntegrityError: SHA-256 mismatch for pipeline_contracts/scientific_planning/_vendor/kdense/skills/scientific-critical-thinking/SKILL.md: expected 563af70571b7dcd6a96bf2e303bedfdcba623b4e9f082d58f04aacbc961fdae4, got cd80217c03ac740b6c835b826f8d98d016b157e8cedd96419c84072b7225fa43", "issue_id": "sci-issue-e1323f57e84276c71516", "skill": "scientific-critical-thinking", "status": "DEGRADED"}]}
+
+tests\test_scientific_planning_e2e.py:1270: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_scientific_planning_e2e.py::ScientificPlanningE2ETests::test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha
+FAILED tests/test_scientific_planning_e2e.py::TestScientificReasoningVerticalSliceE2E::test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter
+2 failed, 4 passed in 2.67s
+

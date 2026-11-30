@@ -1,0 +1,36 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.11.10, pytest-9.2.0, pluggy-1.7.0 -- F:\cp2k practical\outputs\da_issue20_20261130\venv003\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: F:\cp2k practical\outputs\da_issue20_20261130\checkouts\da25
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9
+collecting ... collected 25 items
+
+tests/test_pipeline_job_analysis_api.py::test_manifest_matches_pipeline_canonicalization_and_keeps_two_manifest_hashes_separate PASSED [  4%]
+tests/test_pipeline_job_analysis_api.py::test_manifest_id_is_optional_but_source_sha_conflict_blocks PASSED [  8%]
+tests/test_pipeline_job_analysis_api.py::test_manifest_digest_tampering_is_rejected PASSED [ 12%]
+tests/test_pipeline_job_analysis_api.py::test_selected_ids_must_be_unique_manifest_members PASSED [ 16%]
+tests/test_pipeline_job_analysis_api.py::test_all_members_are_re_resolved_and_registry_job_identity_is_checked PASSED [ 20%]
+tests/test_pipeline_job_analysis_api.py::test_registered_size_and_sha_are_verified PASSED [ 24%]
+tests/test_pipeline_job_analysis_api.py::test_idempotency_key_fingerprint_conflict_is_not_overwritten PASSED [ 28%]
+tests/test_pipeline_job_analysis_api.py::test_missing_project_manifest_id_is_not_a_readiness_gate PASSED [ 32%]
+tests/test_pipeline_job_analysis_api.py::test_request_fingerprint_ignores_envelope_request_id_but_tracks_scope_and_parameters PASSED [ 36%]
+tests/test_pipeline_job_analysis_api.py::test_request_and_response_json_schemas_accept_valid_contract_and_reject_missing_lineage PASSED [ 40%]
+tests/test_pipeline_job_analysis_api.py::test_public_api_rejects_unregistered_operation_without_fallback PASSED [ 44%]
+tests/test_pipeline_job_analysis_api.py::test_dft_provenance_operation_uses_one_existing_dispatcher PASSED [ 48%]
+tests/test_pipeline_job_analysis_api.py::test_derived_json_writer_reuses_identical_output_but_never_overwrites PASSED [ 52%]
+tests/test_pipeline_job_analysis_api.py::test_derived_artifact_registration_reuses_verified_prior_record PASSED [ 56%]
+tests/test_pipeline_job_analysis_api.py::test_public_response_uses_pipeline_caller_v1_0_0_field_names PASSED [ 60%]
+tests/test_pipeline_job_analysis_api.py::test_pipeline_caller_v1_0_0_producer_names_and_output_policy_are_required PASSED [ 64%]
+tests/test_pipeline_job_analysis_api.py::test_idempotent_restore_response_uses_same_pipeline_caller_fields PASSED [ 68%]
+tests/test_cp2k_trajectory_format_contract.py::test_explicit_non_xmol_format_cannot_be_silently_read_as_xyz[PDB] PASSED [ 72%]
+tests/test_cp2k_trajectory_format_contract.py::test_explicit_non_xmol_format_cannot_be_silently_read_as_xyz[DCD] PASSED [ 76%]
+tests/test_cp2k_trajectory_format_contract.py::test_explicit_non_xmol_format_cannot_be_silently_read_as_xyz[ATOMIC] PASSED [ 80%]
+tests/test_cp2k_trajectory_format_contract.py::test_missing_format_is_explicitly_defaulted_to_xmol_and_xyz_is_accepted PASSED [ 84%]
+tests/test_cp2k_trajectory_format_contract.py::test_verified_same_job_conversion_requires_source_hash_and_parent_lineage PASSED [ 88%]
+tests/test_cp2k_trajectory_format_contract.py::test_explicit_xyz_format_is_parsed_as_declared_not_defaulted PASSED [ 92%]
+tests/test_chem_scitoolkit_unified_pin.py::test_unified_cp2k_builder_and_named_energy_reader_import_from_same_distribution PASSED [ 96%]
+tests/test_chem_scitoolkit_unified_pin.py::test_legacy_cp2k_energy_tuple_api_retains_original_semantics PASSED [100%]
+
+============================= 25 passed in 1.38s ==============================
+

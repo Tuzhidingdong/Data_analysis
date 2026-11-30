@@ -1,0 +1,29 @@
+﻿
+=================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_eis.py ______________________
+tests\test_eis.py:7: in <module>
+    from data_analysis.eis import analyze_eis, fit_randles, parse_eis
+src\data_analysis\eis.py:27: in <module>
+    _UNIT_SUFFIX = re.compile(
+D:\Anaconda\envs\bw\Lib\re\__init__.py:227: in compile
+    return _compile(pattern, flags)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\__init__.py:294: in _compile
+    p = _compiler.compile(pattern, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_compiler.py:745: in compile
+    p = _parser.parse(p, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_parser.py:989: in parse
+    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_parser.py:464: in _parse_sub
+    itemsappend(_parse(source, state, verbose, nested + 1,
+D:\Anaconda\envs\bw\Lib\re\_parser.py:874: in _parse
+    raise source.error("missing ), unterminated subpattern",
+E   re.error: missing ), unterminated subpattern at position 4
+=========================== short test summary info ===========================
+ERROR tests/test_eis.py - re.error: missing ), unterminated subpattern at pos...
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 2.25s
+

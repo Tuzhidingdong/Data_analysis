@@ -1,0 +1,9 @@
+﻿.......................................                    [100%]
+============================== warnings summary ===============================
+tests/scientific_planning/test_model_recipe_planner.py::test_finite_cluster_planner_recipe_runs_unchanged_through_real_ase_builder_when_combined
+  F:\cp2k practical\outputs\da_issue20_20261130\checkouts\cp57\tests\scientific_planning\test_model_recipe_planner.py:768: UserWarning: SYNTHETIC_T2_TO_T3_FINITE_CLUSTER operation_id=build_finite_metal_cluster builder=ase_finite_metal_cluster atom_count=13 composition={'Cu': 13} sha256=303b11babbf30a9b7c25e87a36b1d0bd41343b2f5f4c0281e76c1188fa4de946 readback=PASS
+    warnings.warn(receipt_line, UserWarning, stacklevel=1)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+39 passed, 1 warning, 14 subtests passed in 1.95s
+

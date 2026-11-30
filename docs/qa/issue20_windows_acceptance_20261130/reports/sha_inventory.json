@@ -1,0 +1,7 @@
+{
+  "da_provider_pr25": {"required": "2a167cd0a432e1925b657e34d9be0e27ad15d0f3", "tree_sha": "c73ee8ec12a329bf0503ebc3b9d839a74bff120f", "blob_count": 147, "tree_exact_match": true, "local_baseline_commit": "aebecd393ed11fded2aaed128c819f64d519730e"},
+  "da_baseline_pr22": {"required": "613fcf6d0e6fad5d78b158d813c8ffa9a0e8d764", "tree_sha": "6cdef8baa8a53e5b64b48dce45da532c0b2d0cc9", "tree_exact_match": true, "local_baseline_commit": "2bc94c3e2942ec4a9f97a4cf32e9ed82663ccc76"},
+  "cp_caller_pr57": {"required": "c47382d82a8f95b6f9e2aff8ccd9779913fdcd52", "actual": "c47382d82a8f95b6f9e2aff8ccd9779913fdcd52", "clean": true},
+  "cp_producer_pr49": {"required": "eeae3ad106eb9a1e104cea22c580ae6499f9f353", "actual": "eeae3ad106eb9a1e104cea22c580ae6499f9f353", "clean": true},
+  "chem_scitoolkit": {"required": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06", "actual": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06", "clean": true, "pep610_commit_id": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06"}
+}

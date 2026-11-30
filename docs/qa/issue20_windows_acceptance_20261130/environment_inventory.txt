@@ -1,0 +1,23 @@
+﻿WINDOWS=Microsoft Windows 10 企业版 G  build=19044
+PYTHON=Python 3.11.10
+PIP=pip 24.0 from F:\cp2k practical\outputs\da_issue20_20261130\venv003\Lib\site-packages\pip (python 3.11) 
+PYTEST=pytest 9.2.0
+ase=3.30.0
+jsonschema=4.26.0
+numpy=2.4.6
+pandas=3.1.1
+MDAnalysis=2.11.0
+chem-scitoolkit=0.1.0
+pytest=9.2.0
+PyMuPDF=2.2
+python-docx=1.2.0
+requests=2.34.2
+scipy=1.17.1
+cp2k-input-tools=0.9.3
+cp2k-output-tools=0.5.0
+da25 HEAD=aebecd393ed11fded2aaed128c819f64d519730e
+da22 HEAD=2bc94c3e2942ec4a9f97a4cf32e9ed82663ccc76
+cp57 HEAD=c47382d82a8f95b6f9e2aff8ccd9779913fdcd52
+cp49 HEAD=eeae3ad106eb9a1e104cea22c580ae6499f9f353
+cst HEAD=2f5a65d62529ba1477a185dd6d13c9a233fbdf06
+DATA_ANALYSIS_IMPORT=F:\cp2k practical\outputs\da_issue20_20261130\checkouts\da25\src\data_analysis\__init__.py

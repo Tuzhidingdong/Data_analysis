@@ -1,0 +1,1918 @@
+﻿.................................F.....FF.FFF...........F....F..F.FFF... [ 20%]
+..F.F...................F.FFFFFF.FFFFF.........................F........ [ 40%]
+...............F.................FFF....FFFF.FFF..............F.F....... [ 60%]
+...F..F..................................F...F.......F.................. [ 80%]
+.....................F..............................................     [100%]
+=================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_eis.py ______________________
+tests\test_eis.py:7: in <module>
+    from data_analysis.eis import analyze_eis, fit_randles, parse_eis
+src\data_analysis\eis.py:27: in <module>
+    _UNIT_SUFFIX = re.compile(
+D:\Anaconda\envs\bw\Lib\re\__init__.py:227: in compile
+    return _compile(pattern, flags)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\__init__.py:294: in _compile
+    p = _compiler.compile(pattern, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_compiler.py:745: in compile
+    p = _parser.parse(p, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_parser.py:989: in parse
+    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Anaconda\envs\bw\Lib\re\_parser.py:464: in _parse_sub
+    itemsappend(_parse(source, state, verbose, nested + 1,
+D:\Anaconda\envs\bw\Lib\re\_parser.py:874: in _parse
+    raise source.error("missing ), unterminated subpattern",
+E   re.error: missing ), unterminated subpattern at position 4
+================================== FAILURES ===================================
+_________ test_rdf_does_not_require_consistent_energy_or_md_time_axis _________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_rdf_does_not_require_cons0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB74583010>
+
+    def test_rdf_does_not_require_consistent_energy_or_md_time_axis(tmp_path: Path, monkeypatch):
+        files = _write_fixture(tmp_path)
+        monkeypatch.setattr(
+            md_readers,
+            "read_cp2k_energy_artifact",
+            lambda project_root, artifact_id: {
+                "reader_version": "test-reader",
+                "step": [0, 2, 4],
+                "time_fs": [0.0, 1.5, 3.0],
+            },
+        )
+        context = resolve_cp2k_md_metadata(
+            tmp_path, _descriptors(files), trajectory_artifact_id=None,
+            upstream_job_reference="JOB-172158", operation_id="md.rdf",
+        )
+        assert context["md_timestep_fs"] == pytest.approx(0.5)
+>       assert context["energy_fs_per_md_step"] == pytest.approx(0.75)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'energy_fs_per_md_step'
+
+tests\test_cp2k_md_metadata.py:505: KeyError
+_________ test_rdf_ignores_nonuniform_xyz_step_axis_but_msd_blocks_it _________
+
+path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_rdf_ignores_nonuniform_xy0/positions.xyz')
+kind_elements = {'H': 'H', 'O': 'O'}
+
+    def _scan_xyz(path: Path, *, kind_elements: Mapping[str, str]) -> dict[str, Any]:
+        """Read one XYZ frame at a time, retaining labels and compact frame metadata only."""
+        frame_count = 0
+        atom_count = None
+        labels: list[str] | None = None
+        previous_step = None
+        frame_stride = None
+        embedded_cell = None
+        cell_frame_count = 0
+        embedded_pbc = None
+        pbc_frame_count = 0
+        xyz_step_conflict = False
+        xyz_step_count = 0
+        with path.open("r", encoding="utf-8", errors="replace") as stream:
+            while True:
+                first = stream.readline()
+                while first and not first.strip():
+                    first = stream.readline()
+                if not first:
+                    break
+                try:
+>                   count = int(first.strip())
+                            ^^^^^^^^^^^^^^^^^^
+E                   ValueError: invalid literal for int() with base 10: '2\\ni = 0\\nH 0 0 0\\nO 1 0 0\\n2\\ni = 2\\nH 0.1 0 0\\nO 1.1 0 0\\n2\\ni = 5\\nH 0.2 0 0\\nO 1.2 0 0\\n'
+
+src\data_analysis\cp2k_md_metadata.py:549: ValueError
+
+The above exception was the direct cause of the following exception:
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_rdf_ignores_nonuniform_xy0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB748CDA50>
+
+    def test_rdf_ignores_nonuniform_xyz_step_axis_but_msd_blocks_it(tmp_path: Path, monkeypatch):
+        files = _write_fixture(tmp_path, with_energy=False)
+        files["positions"].write_text(
+            "2\\ni = 0\\nH 0 0 0\\nO 1 0 0\\n"
+            "2\\ni = 2\\nH 0.1 0 0\\nO 1.1 0 0\\n"
+            "2\\ni = 5\\nH 0.2 0 0\\nO 1.2 0 0\\n",
+            encoding="utf-8",
+        )
+        descriptors = _descriptors(files)
+>       rdf = resolve_cp2k_md_metadata(
+            tmp_path, descriptors, trajectory_artifact_id=None,
+            upstream_job_reference="JOB-172158", operation_id="md.rdf",
+        )
+
+tests\test_cp2k_md_metadata.py:602: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\cp2k_md_metadata.py:842: in resolve_cp2k_md_metadata
+    xyz = _scan_xyz(Path(trajectory_artifact["path"]), kind_elements=parsed_input.get("kind_elements", {}))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_rdf_ignores_nonuniform_xy0/positions.xyz')
+kind_elements = {'H': 'H', 'O': 'O'}
+
+    def _scan_xyz(path: Path, *, kind_elements: Mapping[str, str]) -> dict[str, Any]:
+        """Read one XYZ frame at a time, retaining labels and compact frame metadata only."""
+        frame_count = 0
+        atom_count = None
+        labels: list[str] | None = None
+        previous_step = None
+        frame_stride = None
+        embedded_cell = None
+        cell_frame_count = 0
+        embedded_pbc = None
+        pbc_frame_count = 0
+        xyz_step_conflict = False
+        xyz_step_count = 0
+        with path.open("r", encoding="utf-8", errors="replace") as stream:
+            while True:
+                first = stream.readline()
+                while first and not first.strip():
+                    first = stream.readline()
+                if not first:
+                    break
+                try:
+                    count = int(first.strip())
+                except ValueError as exc:
+>                   raise CP2KMetadataError(
+                        "CP2K_XYZ_INVALID",
+                        f"trajectory frame {frame_count} does not start with an integer atom count",
+                    ) from exc
+E                   data_analysis.cp2k_md_metadata.CP2KMetadataError: trajectory frame 0 does not start with an integer atom count
+
+src\data_analysis\cp2k_md_metadata.py:551: CP2KMetadataError
+______ test_rdf_does_not_divide_by_zero_for_invalid_energy_step_sequence ______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_rdf_does_not_divide_by_ze0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB7481FD90>
+
+    def test_rdf_does_not_divide_by_zero_for_invalid_energy_step_sequence(tmp_path: Path, monkeypatch):
+        files = _write_fixture(tmp_path)
+        monkeypatch.setattr(
+            md_readers,
+            "read_cp2k_energy_artifact",
+            lambda project_root, artifact_id: {
+                "reader_version": "test-reader",
+                "step": [0, 2, 2],
+                "time_fs": [0.0, 1.0, 2.0],
+            },
+        )
+        context = resolve_cp2k_md_metadata(
+            tmp_path, _descriptors(files), trajectory_artifact_id=None,
+            upstream_job_reference="JOB-172158", operation_id="md.rdf",
+        )
+>       assert context["energy_fs_per_md_step"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'energy_fs_per_md_step'
+
+tests\test_cp2k_md_metadata.py:631: KeyError
+_ test_job_resolved_elements_are_registered_for_mdanalysis_element_selection __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB74996110>
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_job_resolved_elements_are0')
+
+    def test_job_resolved_elements_are_registered_for_mdanalysis_element_selection(monkeypatch, tmp_path: Path):
+        class FakeAtoms:
+            n_atoms = 2
+    
+            @property
+            def elements(self):
+                raise AttributeError("XYZ reader did not provide elements")
+    
+        class FakeUniverse:
+            def __init__(self):
+                self.atoms = FakeAtoms()
+                self.added = {}
+    
+            def add_TopologyAttr(self, name, values):
+                self.added[name] = list(values)
+    
+        universe = FakeUniverse()
+    
+        class FakeMDAnalysis:
+            @staticmethod
+            def Universe(*args, **kwargs):
+                return universe
+    
+>       result = md_operations._universe(
+            FakeMDAnalysis,
+            tmp_path / "positions.xyz",
+            None,
+            "xyz_atom_labels",
+            0.001,
+            element_order=["H", "O"],
+        )
+
+tests\test_cp2k_md_metadata.py:685: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mda = <class 'test_cp2k_md_metadata.test_job_resolved_elements_are_registered_for_mdanalysis_element_selection.<locals>.FakeMDAnalysis'>
+trajectory_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_job_resolved_elements_are0/positions.xyz')
+topology_path = None, topology_mode = 'xyz_atom_labels', time_step_ps = 0.001
+element_order = ['H', 'O']
+
+    def _universe(
+        mda: Any,
+        trajectory_path: Path,
+        topology_path: Path | None,
+        topology_mode: str,
+        time_step_ps: float,
+        element_order: Sequence[str] | None = None,
+    ):
+        if topology_mode == "xyz_atom_labels":
+            universe = mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+            if element_order is not None:
+                labels = [str(value) for value in element_order]
+>               atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+                                                                    ^^^^^^^^^^^^^^^^^^^
+E               TypeError: object of type 'FakeAtoms' has no len()
+
+src\data_analysis\md_operations.py:955: TypeError
+______ test_job_resolved_element_order_must_match_mdanalysis_atom_count _______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_job_resolved_element_orde0')
+
+    def test_job_resolved_element_order_must_match_mdanalysis_atom_count(tmp_path: Path):
+        class FakeAtoms:
+            n_atoms = 3
+    
+            @property
+            def elements(self):
+                raise AttributeError("XYZ reader did not provide elements")
+    
+        class FakeUniverse:
+            atoms = FakeAtoms()
+    
+        class FakeMDAnalysis:
+            @staticmethod
+            def Universe(*args, **kwargs):
+                return FakeUniverse()
+    
+        with pytest.raises(md_operations.MDBlocker) as error:
+>           md_operations._universe(
+                FakeMDAnalysis,
+                tmp_path / "positions.xyz",
+                None,
+                "xyz_atom_labels",
+                0.001,
+                element_order=["H", "O"],
+            )
+
+tests\test_cp2k_md_metadata.py:714: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mda = <class 'test_cp2k_md_metadata.test_job_resolved_element_order_must_match_mdanalysis_atom_count.<locals>.FakeMDAnalysis'>
+trajectory_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_job_resolved_element_orde0/positions.xyz')
+topology_path = None, topology_mode = 'xyz_atom_labels', time_step_ps = 0.001
+element_order = ['H', 'O']
+
+    def _universe(
+        mda: Any,
+        trajectory_path: Path,
+        topology_path: Path | None,
+        topology_mode: str,
+        time_step_ps: float,
+        element_order: Sequence[str] | None = None,
+    ):
+        if topology_mode == "xyz_atom_labels":
+            universe = mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
+            if element_order is not None:
+                labels = [str(value) for value in element_order]
+>               atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+                                                                    ^^^^^^^^^^^^^^^^^^^
+E               TypeError: object of type 'FakeAtoms' has no len()
+
+src\data_analysis\md_operations.py:955: TypeError
+_____________ test_cp2k_kind_aliases_map_to_elements_for_topology _____________
+
+path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_cp2k_kind_aliases_map_to_0/kind_aliases.xyz')
+kind_elements = {'H1': 'H', 'O2': 'O'}
+
+    def _scan_xyz(path: Path, *, kind_elements: Mapping[str, str]) -> dict[str, Any]:
+        """Read one XYZ frame at a time, retaining labels and compact frame metadata only."""
+        frame_count = 0
+        atom_count = None
+        labels: list[str] | None = None
+        previous_step = None
+        frame_stride = None
+        embedded_cell = None
+        cell_frame_count = 0
+        embedded_pbc = None
+        pbc_frame_count = 0
+        xyz_step_conflict = False
+        xyz_step_count = 0
+        with path.open("r", encoding="utf-8", errors="replace") as stream:
+            while True:
+                first = stream.readline()
+                while first and not first.strip():
+                    first = stream.readline()
+                if not first:
+                    break
+                try:
+>                   count = int(first.strip())
+                            ^^^^^^^^^^^^^^^^^^
+E                   ValueError: invalid literal for int() with base 10: '2\\nframe 0\\nH1 0 0 0\\nO2 1 0 0\\n2\\nframe 1\\nH1 0.1 0 0\\nO2 1.1 0 0\\n'
+
+src\data_analysis\cp2k_md_metadata.py:549: ValueError
+
+The above exception was the direct cause of the following exception:
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_cp2k_kind_aliases_map_to_0')
+
+    def test_cp2k_kind_aliases_map_to_elements_for_topology(tmp_path: Path):
+        path = tmp_path / "kind_aliases.xyz"
+        path.write_text(
+            "2\\nframe 0\\nH1 0 0 0\\nO2 1 0 0\\n"
+            "2\\nframe 1\\nH1 0.1 0 0\\nO2 1.1 0 0\\n",
+            encoding="utf-8",
+        )
+>       result = _scan_xyz(path, kind_elements={"H1": "H", "O2": "O"})
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_cp2k_md_metadata.py:732: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_cp2k_kind_aliases_map_to_0/kind_aliases.xyz')
+kind_elements = {'H1': 'H', 'O2': 'O'}
+
+    def _scan_xyz(path: Path, *, kind_elements: Mapping[str, str]) -> dict[str, Any]:
+        """Read one XYZ frame at a time, retaining labels and compact frame metadata only."""
+        frame_count = 0
+        atom_count = None
+        labels: list[str] | None = None
+        previous_step = None
+        frame_stride = None
+        embedded_cell = None
+        cell_frame_count = 0
+        embedded_pbc = None
+        pbc_frame_count = 0
+        xyz_step_conflict = False
+        xyz_step_count = 0
+        with path.open("r", encoding="utf-8", errors="replace") as stream:
+            while True:
+                first = stream.readline()
+                while first and not first.strip():
+                    first = stream.readline()
+                if not first:
+                    break
+                try:
+                    count = int(first.strip())
+                except ValueError as exc:
+>                   raise CP2KMetadataError(
+                        "CP2K_XYZ_INVALID",
+                        f"trajectory frame {frame_count} does not start with an integer atom count",
+                    ) from exc
+E                   data_analysis.cp2k_md_metadata.CP2KMetadataError: trajectory frame 0 does not start with an integer atom count
+
+src\data_analysis\cp2k_md_metadata.py:551: CP2KMetadataError
+______ test_force_table_requires_all_explicit_mapping_and_vector_columns ______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_force_table_requires_all_0')
+
+    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):
+        header = "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
+        assert _detect(tmp_path, "forces.csv", header)["format_id"] == "finite_displacement_force_table"
+>       assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "unknown"
+E       AssertionError: assert 'delimited_text' == 'unknown'
+E         
+E         - unknown
+E         + delimited_text
+
+tests\test_dft.py:41: AssertionError
+_____________ test_resolver_rechecks_sha256_and_rejects_tampering _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_resolver_rechecks_sha256_0')
+
+    def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "parsed.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"parsed": true}\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project, output, source_artifact_ids=[source_id], format_id="json_records"
+        )
+    
+        assert resolve_artifact_path(project, derived["artifact_id"]) == output.resolve()
+        output.write_text('{"parsed": false}\n', encoding="utf-8")
+>       with pytest.raises(ValueError, match="SHA-256 mismatch"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'SHA-256 mismatch'
+E         Actual message: 'artifact size mismatch: expected 18, found 19'
+
+tests\test_dft_artifact_api.py:94: AssertionError
+_ test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts _
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_project_analysis_run_reje0')
+
+    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "dft" / "partial-result.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"status": "partial"}\\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[source_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0",
+            parse_status="partial",
+            parse_assurance="structurally_validated",
+            warnings=["Synthetic truncated output fixture"],
+            limitations=["Output ended before a normal-termination marker."],
+            provenance={"fixture": "truncated-output"},
+        )
+    
+        common = {
+            "project_root": str(project),
+            "input_artifact_ids": [source_id],
+            "operation_id": "dft.provenance.package",
+            "operation_version": "1.0.0",
+            "parameters": {"fixture": "truncated"},
+            "software": {"data-analysis": "0.1.0"},
+            "status": "partial",
+            "parser_id": "synthetic-parser",
+            "parser_version": "1.0",
+            "warnings": ["Synthetic truncated output fixture"],
+            "qc_status": "blocked",
+        }
+    
+        with pytest.raises(FileNotFoundError, match="registered Artifact record not found"):
+            create_dft_analysis_run_from_project(
+                **common,
+                output_artifacts=[{
+                    "artifact_id": "ART-NOT-REGISTERED",
+>                   "sha256": _sha(b"forged output"),
+                              ^^^^^^^^^^^^^^^^^^^^^^
+                    "role": "dft_result",
+                }],
+            )
+
+tests\test_dft_artifact_api.py:164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = b'forged output'
+
+    def _sha(path: Path) -> str:
+>       return hashlib.sha256(path.read_bytes()).hexdigest()
+                              ^^^^^^^^^^^^^^^
+E       AttributeError: 'bytes' object has no attribute 'read_bytes'
+
+tests\test_dft_artifact_api.py:15: AttributeError
+__ test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance __
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_combined_dft_md_evidence_0')
+
+    def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tmp_path: Path):
+        dft_run = create_dft_analysis_run(
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            input_artifacts=[{"artifact_id": "ART-DFT-IN", "sha256": _sha("dft-input"), "role": "cp2k_output"}],
+            output_artifacts=[{"artifact_id": "ART-DFT-OUT", "sha256": _sha("dft-output"), "role": "normalized_result"}],
+            parameters={"run_type": "ENERGY_FORCE"},
+            software={"cp2k": "2025.2", "data-analysis": "0.3.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy": "hartree"},
+            warnings=["synthetic DFT fixture"],
+            assumptions=["Synthetic report for contract validation only."],
+            qc_status="not_assessed",
+        )
+        dft_path = tmp_path / "dft_analysis_run.json"
+        dft_path.write_text(json.dumps(dft_run), encoding="utf-8")
+    
+        md_run = {
+            "schema_version": "1.0.0",
+            "analysis_run_id": "MD-RUN-SYNTH-001",
+            "operation_id": "md.rdf",
+            "operation_version": "1.0.0",
+            "input_artifact_ids": ["ART-MD-IN"],
+            "input_hashes": {"ART-MD-IN": _sha("md-input")},
+            "output_artifact_ids": ["ART-MD-OUT"],
+            "output_hashes": {"ART-MD-OUT": _sha("md-output")},
+            "parameters": {"selection_a": "index 0", "selection_b": "index 1"},
+            "software": {"MDAnalysis": "2.x", "data-analysis": "0.3.0"},
+            "status": "completed",
+            "warnings": [],
+            "metadata": {"time_step_ps": 1.0, "units": {"length": "angstrom", "time": "ps"}},
+            "md_provenance": {
+                "qc_status": "not_assessed",
+                "units": {"length": "angstrom", "time": "ps"},
+                "time_step_ps": 1.0,
+                "frame_stride": 1,
+                "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+                "cell_mode": "orthorhombic",
+                "pbc": [True, True, True],
+                "source_artifacts": [
+                    {"artifact_id": "ART-MD-IN", "sha256": _sha("md-input"), "format_id": "xyz", "role": "trajectory"}
+                ],
+                "limitations": ["Synthetic contract fixture; no scientific QC is implied."],
+            },
+        }
+        md_path = tmp_path / "md_analysis_run.json"
+        md_path.write_text(json.dumps(md_run), encoding="utf-8")
+    
+        package = build_evidence_package(
+            dft_analysis_runs=[dft_path],
+            md_analysis_runs=[md_path],
+            question="Validate DFT and MD provenance handoff",
+        )
+        instance_path = tmp_path / "evidence_package.json"
+        instance_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        instance = json.loads(instance_path.read_text(encoding="utf-8"))
+        schema = json.loads(
+            (Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8")
+        )
+        Draft202012Validator.check_schema(schema)
+>       Draft202012Validator(schema).validate(instance)
+
+tests\test_dft_evidence.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+_ test_project_provenance_verifies_registered_artifact_hash_and_persists_run __
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_project_provenance_verifi0')
+
+    def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "cp2k.inp"
+        payload = b"&GLOBAL\n PROJECT synthetic\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n"
+        source.write_bytes(payload)
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        output = project / "data" / "derived" / "dft" / "normalized-result.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"synthetic output")
+        output_descriptor = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[artifact_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0.0",
+            parse_status="parsed",
+            parse_assurance="structurally_validated",
+            provenance={"fixture": "project Analysis Run output"},
+        )
+    
+>       created = run_dft_operation(
+            "dft.provenance.package",
+            project_root=str(project),
+            input_artifact_ids=[artifact_id],
+            output_artifacts=[output_descriptor],
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            parameters={"run_type":"ENERGY"},
+            software={"cp2k":"2025.2","data-analysis":"0.1.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy":"hartree"},
+            warnings=["synthetic warning"],
+            assumptions=["synthetic fixture"],
+            qc_status="passed_with_warnings",
+        )
+E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:41: TypeError
+_________ test_project_provenance_rejects_modified_registered_source __________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_project_provenance_reject0')
+
+    def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "result.out"
+        source.write_text("CP2K VERSION 2025.2\nPROGRAM STARTED\nENERGY|", encoding="utf-8")
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        record = json.loads(next((project / "registry" / "artifacts").glob("*.json")).read_text(encoding="utf-8"))
+        stored = project / record["stored_relative_path"]
+        stored.write_text("tampered", encoding="utf-8")
+        try:
+>           run_dft_operation(
+            "dft.provenance.package",
+                project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
+                operation_id="dft.provenance.package", operation_version="1.0.0",
+                parameters={}, software={"cp2k":"2025.2"}, status="partial",
+            )
+E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:102: TypeError
+_____ test_cp2k_input_reader_missing_tool_is_distinct_from_parse_failure ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB7497D910>
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_cp2k_input_reader_missing0')
+
+    def test_cp2k_input_reader_missing_tool_is_distinct_from_parse_failure(monkeypatch, tmp_path: Path):
+        source = _write(tmp_path / "cp2k.inp", "&GLOBAL\n PROJECT synthetic\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n")
+        monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda _: None)
+        availability = list_dft_readers("cp2k_input")
+        assert availability[0]["registered_status"] == "candidate"
+>       assert availability[0]["available"] is False
+E       assert True is False
+
+tests\test_dft_readers.py:78: AssertionError
+__________________ test_cp2k_input_cli_success_is_shell_free __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB74994B90>
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_cp2k_input_cli_success_is0')
+
+    def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
+        source = _write(tmp_path / "cp2k.inp", "&GLOBAL\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n")
+        captured = {}
+    
+        def fake_run(command, **kwargs):
+            captured["command"] = command
+            captured["kwargs"] = kwargs
+            return subprocess.CompletedProcess(command, 0, "All done! Happy calculating!\n", "")
+    
+        monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2klint" if name == "cp2klint" else None)
+        monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
+        result = read_dft_file(source)
+>       assert result["status"] == "validated"
+E       AssertionError: assert 'parsed' == 'validated'
+E         
+E         - validated
+E         + parsed
+
+tests\test_dft_readers.py:121: AssertionError
+________ test_evidence_exchange_contract_and_uniform_report_provenance ________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_evidence_exchange_contrac0')
+
+    def test_evidence_exchange_contract_and_uniform_report_provenance(tmp_path: Path):
+        dataset = tmp_path / "dataset.json"
+        _summary(dataset, "DS-ALL", "1" * 64)
+        battery = tmp_path / "battery.json"
+        _battery_report(battery)
+        statistics = tmp_path / "statistics.json"
+        _statistics_report(statistics)
+        xrd = tmp_path / "xrd.json"
+        _xrd_report(xrd)
+        xanes = tmp_path / "xanes.json"
+        _xanes_report(xanes)
+        eis = tmp_path / "eis.json"
+        _eis_report(eis)
+        cross = tmp_path / "cross.json"
+        _cross_modal_report(cross)
+        package = build_evidence_package(
+            [dataset], battery_reports=[battery], statistics_reports=[statistics],
+            xrd_reports=[xrd], xanes_reports=[xanes], eis_reports=[eis],
+            cross_modal_reports=[cross], question="Synthetic provenance contract check",
+        )
+        assert package["contract_id"] == "scientific-evidence-export"
+>       assert package["contract_version"] == "1.0.0"
+E       AssertionError: assert '1.1.0' == '1.0.0'
+E         
+E         - 1.0.0
+E         + 1.1.0
+
+tests\test_evidence.py:301: AssertionError
+_____________ test_production_schema_accepts_dataset_only_package _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_production_schema_accepts0')
+
+    def test_production_schema_accepts_dataset_only_package(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package([fixtures["dataset"]])
+        )
+
+tests\test_evidence.py:387: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+___ test_production_schema_accepts_battery_only_package_with_empty_datasets ___
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_production_schema_accepts1')
+
+    def test_production_schema_accepts_battery_only_package_with_empty_datasets(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(battery_reports=[fixtures["battery"]])
+        )
+
+tests\test_evidence.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+_____ test_production_schema_accepts_xrd_only_package_with_empty_datasets _____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_production_schema_accepts2')
+
+    def test_production_schema_accepts_xrd_only_package_with_empty_datasets(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(xrd_reports=[fixtures["xrd"]])
+        )
+
+tests\test_evidence.py:411: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+_______ test_production_schema_accepts_statistics_and_xanes_combination _______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_production_schema_accepts3')
+
+    def test_production_schema_accepts_statistics_and_xanes_combination(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(
+                statistics_reports=[fixtures["statistics"]],
+                xanes_reports=[fixtures["xanes"]],
+            )
+        )
+
+tests\test_evidence.py:422: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+________ test_production_schema_accepts_all_seven_evidence_categories _________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_production_schema_accepts4')
+
+    def test_production_schema_accepts_all_seven_evidence_categories(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(
+                [fixtures["dataset"]],
+                battery_reports=[fixtures["battery"]],
+                statistics_reports=[fixtures["statistics"]],
+                xrd_reports=[fixtures["xrd"]],
+                xanes_reports=[fixtures["xanes"]],
+                eis_reports=[fixtures["eis"]],
+                cross_modal_reports=[fixtures["cross_modal"]],
+            )
+        )
+
+tests\test_evidence.py:439: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+___________ test_all_seven_count_fields_equal_actual_array_lengths ____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_all_seven_count_fields_eq0')
+
+    def test_all_seven_count_fields_equal_actual_array_lengths(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(
+                [fixtures["dataset"], fixtures["dataset"]],
+                battery_reports=[fixtures["battery"], fixtures["battery"]],
+                statistics_reports=[fixtures["statistics"], fixtures["statistics"]],
+                xrd_reports=[fixtures["xrd"], fixtures["xrd"]],
+                xanes_reports=[fixtures["xanes"], fixtures["xanes"]],
+                eis_reports=[fixtures["eis"], fixtures["eis"]],
+                cross_modal_reports=[fixtures["cross_modal"], fixtures["cross_modal"]],
+            )
+        )
+
+tests\test_evidence.py:456: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+_________ test_report_provenance_schema_models_actual_nullable_fields _________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_report_provenance_schema_0')
+
+    def test_report_provenance_schema_models_actual_nullable_fields(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+        # Several report producers legitimately omit optional provenance or warning fields.
+        for report_path in (
+            fixtures["battery"], fixtures["statistics"], fixtures["xrd"],
+            fixtures["xanes"], fixtures["eis"], fixtures["cross_modal"],
+        ):
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            report.pop("source_artifact_ids", None)
+            report.pop("dataset_id", None)
+            report.pop("warnings", None)
+            report.pop("limitations", None)
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(
+                [fixtures["dataset"]],
+                battery_reports=[fixtures["battery"]],
+                statistics_reports=[fixtures["statistics"]],
+                xrd_reports=[fixtures["xrd"]],
+                xanes_reports=[fixtures["xanes"]],
+                eis_reports=[fixtures["eis"]],
+                cross_modal_reports=[fixtures["cross_modal"]],
+            )
+        )
+
+tests\test_evidence.py:515: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+__________ test_generated_dataset_id_is_nonempty_and_not_synthesized __________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_generated_dataset_id_is_n0')
+
+    def test_generated_dataset_id_is_nonempty_and_not_synthesized(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package([fixtures["dataset"]])
+        )
+
+tests\test_evidence.py:540: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+____ test_battery_only_example_has_a_real_schema_validated_generated_shape ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_battery_only_example_has_0')
+
+    def test_battery_only_example_has_a_real_schema_validated_generated_shape(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       package = _assert_generated_package_matches_contract(
+            build_evidence_package(battery_reports=[fixtures["battery"]])
+        )
+
+tests\test_evidence.py:551: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+______ test_checked_in_battery_only_example_matches_real_builder_output _______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_checked_in_battery_only_e0')
+
+    def test_checked_in_battery_only_example_matches_real_builder_output(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+>       generated = _assert_generated_package_matches_contract(
+            build_evidence_package(battery_reports=[fixtures["battery"]])
+        )
+
+tests\test_evidence.py:568: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+______ test_checked_in_dataset_only_example_matches_real_builder_output _______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_checked_in_dataset_only_e0')
+
+    def test_checked_in_dataset_only_example_matches_real_builder_output(tmp_path: Path):
+        fixtures = _all_report_fixture_paths(tmp_path)
+        summary = json.loads(fixtures["dataset"].read_text(encoding="utf-8"))
+        summary["dataset_id"] = "DS-EXAMPLE"
+        summary["source_sha256"] = "a" * 64
+        fixtures["dataset"].write_text(json.dumps(summary), encoding="utf-8")
+>       generated = _assert_generated_package_matches_contract(
+            build_evidence_package([fixtures["dataset"]])
+        )
+
+tests\test_evidence.py:592: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_evidence.py:350: in _assert_generated_package_matches_contract
+    jsonschema.Draft202012Validator(_production_evidence_schema()).validate(package)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+_ test_register_parse_analyze_and_evidence_package_form_a_traceable_analysis_loop _
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_register_parse_analyze_an0')
+
+    def test_register_parse_analyze_and_evidence_package_form_a_traceable_analysis_loop(tmp_path: Path):
+        source = _make_workbook(tmp_path / "end-to-end.xlsx")
+        project, artifact_id, record = _register(tmp_path, source)
+        parse_dir = tmp_path / "derived" / "parse"
+        parse_registered_workbook(project, artifact_id, _mapping(record), parse_dir)
+        dataset_json = parse_dir / "regions" / "R001" / "dataset.json"
+        analysis_dir = tmp_path / "derived" / "analysis"
+        report = analyze_parsed_region(parse_dir, analysis_dir, region_id="R001")
+        assert report["operation_id"] == "statistics.descriptive"
+        assert report["source_artifact_ids"] == [artifact_id]
+        assert report["upstream_source_sha256"] == record["sha256"]
+        assert report["input_row_count"] == 4
+        assert report["group_count"] == 2
+        assert report["source_hashes"] == sorted({record["sha256"], report["normalized_input_sha256"]})
+    
+        package = build_evidence_package(
+            [dataset_json], statistics_reports=[analysis_dir / "statistics_summary.json"]
+        )
+        schema_path = Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+>       Draft202012Validator(schema).validate(package)
+
+tests\test_excel.py:637: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\venv003\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+____________ test_missing_axis_units_are_a_hard_preflight_failure _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_missing_axis_units_are_a_0')
+
+    def test_missing_axis_units_are_a_hard_preflight_failure(tmp_path: Path):
+        _matplotlib()
+        from data_analysis.figure_style import publication_style
+        from data_analysis.figure_plotting import create_fixed_figure, style_axes
+        from data_analysis.figure_preflight import preflight_figure
+        profile, _ = _profile_and_font()
+        import matplotlib.pyplot as plt
+        with publication_style(profile) as font_info:
+            fig, ax = create_fixed_figure(8.5, 7.0, profile)
+            ax.plot([0, 1, 2], [1, 2, 3])
+            style_axes([ax], profile)
+>           report = preflight_figure(
+                fig, [ax], {}, profile,
+                axis_metadata=[{
+                    "x": {"label": "Potential (V)", "unit": "V"},
+                    "y": {"label": "Response", "unit": ""},
+                }],
+                font_info=font_info,
+            )
+
+tests\test_figure_engine.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\figure_preflight.py:215: in preflight_figure
+    normalized_label = format_axis_label(visible_label, axis_info.get("unit"))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+label = '', unit = ''
+
+    def format_axis_label(label: str, unit: str | None) -> str:
+        """Format quantity plus unit, omitting placeholders for dimensionless axes."""
+        base = (label or "").strip()
+        unit_text = (unit or "").strip()
+        if not base:
+>           raise ValueError("axis quantity label must not be empty")
+E           ValueError: axis quantity label must not be empty
+
+src\data_analysis\figure_labels.py:26: ValueError
+_______ test_valid_handoff_import_is_external_and_does_not_copy_source ________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_valid_handoff_import_is_e0')
+
+    def test_valid_handoff_import_is_external_and_does_not_copy_source(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+        original = storage / "sample.csv"
+        original_bytes = original.read_bytes()
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+_________________ test_duplicate_handoff_import_is_idempotent _________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_duplicate_handoff_import_0')
+
+    def test_duplicate_handoff_import_is_idempotent(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+>       first = import_managed_handoff(project, handoff, storage)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+___ test_same_hash_with_different_managed_file_ids_keeps_distinct_identity ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_same_hash_with_different_0')
+
+    def test_same_hash_with_different_managed_file_ids_keeps_distinct_identity(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        content = b"a,b\n1,2\n"
+        _make_handoff(storage, handoff, entries=[("MF-A", "a.csv", content), ("MF-B", "b.csv", content)])
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:94: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'a.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+____________________ test_missing_managed_file_is_rejected ____________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_missing_managed_file_is_r0')
+
+    def test_missing_managed_file_is_rejected(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+        (storage / "sample.csv").unlink()
+>       assert import_managed_handoff(project, handoff, storage)["failed_count"] == 1
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+_______________ test_sha256_mismatch_is_rejected_during_import ________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_sha256_mismatch_is_reject0')
+
+    def test_sha256_mismatch_is_rejected_during_import(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+        payload = json.loads(handoff.read_text(encoding="utf-8"))
+        payload["records"][0]["files"][0]["sha256"] = "0" * 64
+        handoff.write_text(json.dumps(payload), encoding="utf-8")
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:134: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+________ test_modified_external_file_fails_hash_check_on_reader_access ________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_modified_external_file_fa0')
+
+    def test_modified_external_file_fails_hash_check_on_reader_access(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:144: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+____________ test_open_artifact_returns_verified_read_only_stream _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_open_artifact_returns_ver0')
+
+    def test_open_artifact_returns_verified_read_only_stream(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+___________________ test_symlinked_managed_file_is_rejected ___________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_symlinked_managed_file_is0')
+
+    def test_symlinked_managed_file_is_rejected(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        outside = tmp_path / "outside.csv"
+        outside.write_text("a,b\n1,2\n", encoding="utf-8")
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff, entries=[("MF-SYM", "link.csv", outside.read_bytes())])
+        (storage / "link.csv").unlink()
+        (storage / "link.csv").symlink_to(outside)
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:194: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'link.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+______ test_upstream_revision_or_hash_change_creates_a_distinct_artifact ______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_upstream_revision_or_hash0')
+
+    def test_upstream_revision_or_hash_change_creates_a_distinct_artifact(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff, entries=[
+            ("MF-REVISED", "old.csv", b"old,bytes\n1,2\n"),
+            ("MF-REVISED", "new.csv", b"new,bytes\n3,4\n"),
+        ])
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:207: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'old.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+______ test_artifact_record_lookup_rejects_symlinked_registry_directory _______
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_artifact_record_lookup_re0')
+
+    def test_artifact_record_lookup_rejects_symlinked_registry_directory(tmp_path: Path):
+        storage = tmp_path / "managed"
+        storage.mkdir()
+        handoff = tmp_path / "handoff.json"
+        project = tmp_path / "analysis"
+        _make_handoff(storage, handoff)
+>       receipt = import_managed_handoff(project, handoff, storage)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_managed_handoff.py:224: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\managed_handoff.py:153: in import_managed_handoff
+    path, relative = _resolve_managed_file(storage, managed_file.get("relative_path"))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\managed_handoff.py:60: in _resolve_managed_file
+    path = _resolve_without_symlinks(storage_root, normalized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\artifact_store.py:57: in _resolve_without_symlinks
+    rel = _safe_relative_path(relative)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = 'sample.csv'
+
+    def _safe_relative_path(raw: str) -> PurePosixPath:
+        if not isinstance(raw, str) or not raw or "\x00" in raw:
+            raise ValueError("artifact path must be a non-empty relative path")
+        normalized = raw.replace("\\", "/")
+>       windows = PureWindowsPath(raw)
+                  ^^^^^^^^^^^^^^^
+E       NameError: name 'PureWindowsPath' is not defined
+
+src\data_analysis\artifact_store.py:45: NameError
+_____________ test_legacy_dispatcher_signature_remains_compatible _____________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_legacy_dispatcher_signatu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB025DAD90>
+
+    def test_legacy_dispatcher_signature_remains_compatible(tmp_path: Path, monkeypatch):
+        project, artifact_id = _project(tmp_path)
+        _install_fake_rdf(monkeypatch)
+    
+        legacy_parameters = _parameters(artifact_id)
+        legacy_parameters.update({
+            "pbc": [True, True, True],
+            "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+            "position_unit": "angstrom",
+            "topology_mode": "xyz_atom_labels",
+        })
+        result = md_operations.run_md_operation(
+            project_root=project,
+            operation_id="md.rdf",
+            input_artifact_ids=[artifact_id],
+            parameters=legacy_parameters,
+        )
+    
+>       assert result["status"] == "completed"
+E       AssertionError: assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_md_pipeline_contract.py:244: AssertionError
+_____ test_capabilities_distinguish_trajectory_energy_and_unknown_formats _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB02494B90>
+
+    def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypatch):
+        available_modules = {"ase.io", "MDAnalysis", "my_sci_toolkit.md.analysis"}
+        monkeypatch.setattr(md_operations, "_module_available", lambda name: name in available_modules)
+        monkeypatch.setattr(md_operations, "md_reader_capabilities", lambda: _reader_capabilities())
+    
+        trajectory = md_operations.md_capabilities(format_id="xyz_trajectory")
+        assert trajectory["supported"] is True
+        assert trajectory["available"] is True
+        assert trajectory["reader_available"] is True
+>       assert trajectory["required_metadata"] == ["pbc", "cell", "units", "topology"]
+E       AssertionError: assert [] == ['pbc', 'cell...', 'topology']
+E         
+E         Right contains 4 more items, first extra item: 'pbc'
+E         Use -v to get more diff
+
+tests\test_md_pipeline_contract.py:297: AssertionError
+___ test_operation_descriptors_keep_implemented_separate_from_availability ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB0261DB90>
+
+    def test_operation_descriptors_keep_implemented_separate_from_availability(monkeypatch):
+        monkeypatch.setattr(md_operations, "_module_available", lambda name: False)
+        operations = {item["operation_id"]: item for item in md_operations.list_md_operations()}
+        assert operations["md.rdf"]["status"] == "implemented"
+        assert operations["md.msd"]["status"] == "implemented"
+        assert operations["md.rdf"]["operation_version"] == "1.0.0"
+>       assert operations["md.rdf"]["required_metadata"] == ["pbc", "cell", "units", "topology"]
+E       AssertionError: assert [] == ['pbc', 'cell...', 'topology']
+E         
+E         Right contains 4 more items, first extra item: 'pbc'
+E         Use -v to get more diff
+
+tests\test_md_pipeline_contract.py:489: AssertionError
+_ test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FB026AD950>
+source_case = 'missing_vcs_info'
+expected_reason = 'no verifiable Git vcs_info.commit_id'
+
+    @pytest.mark.parametrize(
+        ("source_case", "expected_reason"),
+        [
+            ("missing_direct_url", "direct_url.json is missing"),
+            ("wrong_repository", "installed source is not"),
+            ("missing_vcs_info", "no verifiable Git vcs_info.commit_id"),
+            ("wrong_commit", "installed"),
+        ],
+    )
+    def test_b1_source_verification_reasons_flow_into_energy_capability(
+        monkeypatch, source_case: str, expected_reason: str
+    ):
+        pinned = md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA
+    
+        class Distribution:
+            version = "0.1.0"
+    
+            def read_text(self, name):
+                assert name == "direct_url.json"
+                if source_case == "missing_direct_url":
+                    return None
+                document = {"url": "https://github.com/Tuzhidingdong/chem-scitoolkit.git"}
+                if source_case == "wrong_repository":
+                    document["url"] = "https://github.com/other/chem-scitoolkit.git"
+                elif source_case == "missing_vcs_info":
+                    pass
+                elif source_case == "wrong_commit":
+                    document["vcs_info"] = {
+                        "vcs": "git",
+                        "commit_id": "0" * 40,
+                    }
+                return json.dumps(document)
+    
+        monkeypatch.setattr(md_readers.importlib.util, "find_spec", lambda module: object())
+        monkeypatch.setattr(md_readers.importlib.metadata, "distribution", lambda name: Distribution())
+        capability = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
+    
+        assert capability["reader_available"] is False
+        assert capability["parsing_supported"] is False
+        reason = capability["availability_reason"]
+>       assert expected_reason.lower() in str(reason).lower()
+E       AssertionError: assert 'no verifiable git vcs_info.commit_id' in 'chem-scitoolkit source revision mismatch: expected 2f5a65d62529ba1477a185dd6d13c9a233fbdf06, installed unknown'
+E        +  where 'no verifiable git vcs_info.commit_id' = <built-in method lower of str object at 0x000001FB7463FC30>()
+E        +    where <built-in method lower of str object at 0x000001FB7463FC30> = 'no verifiable Git vcs_info.commit_id'.lower
+E        +  and   'chem-scitoolkit source revision mismatch: expected 2f5a65d62529ba1477a185dd6d13c9a233fbdf06, installed unknown' = <built-in method lower of str object at 0x000001FB0240A5B0>()
+E        +    where <built-in method lower of str object at 0x000001FB0240A5B0> = 'chem-scitoolkit source revision mismatch: expected 2f5a65d62529ba1477a185dd6d13c9a233fbdf06, installed unknown'.lower
+E        +      where 'chem-scitoolkit source revision mismatch: expected 2f5a65d62529ba1477a185dd6d13c9a233fbdf06, installed unknown' = str('chem-scitoolkit source revision mismatch: expected 2f5a65d62529ba1477a185dd6d13c9a233fbdf06, installed unknown')
+
+tests\test_md_pipeline_contract.py:532: AssertionError
+____ test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs ____
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_real_mdanalysis_interrdf_1')
+
+    def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        frames = [
+            [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
+            [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+    
+        result = _rdf_run(project, artifact_id, "all", "all")
+    
+        expected_bins, expected_rdf = _reference_rdf(
+            frames, [0, 1, 2], [0, 1, 2],
+            nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
+        )
+        assert result["status"] == "completed"
+        assert result["result"]["self_pair_policy"] == "exclude_identical_index_pairs"
+        np.testing.assert_allclose(result["result"]["distance_angstrom"], expected_bins, rtol=0, atol=1e-12)
+>       np.testing.assert_allclose(result["result"]["rdf"], expected_rdf, rtol=1e-6, atol=1e-10)
+E       AssertionError: 
+E       Not equal to tolerance rtol=1e-06, atol=1e-10
+E       
+E       Mismatched elements: 3 / 6 (50%)
+E       Mismatch at indices:
+E        [1]: 9.822133630814113 (ACTUAL), 0.0 (DESIRED)
+E        [2]: 3.618680811352568 (ACTUAL), 10.856042434057704 (DESIRED)
+E        [3]: 3.716482995443178 (ACTUAL), 1.858241497721589 (DESIRED)
+E       Max absolute difference among violations: 9.82213363
+E       Max relative difference among violations: 1.
+E        ACTUAL: array([0.      , 9.822134, 3.618681, 3.716483, 0.      , 1.511097])
+E        DESIRED: array([ 0.      ,  0.      , 10.856042,  1.858241,  0.      ,  1.511097])
+
+tests\test_md_real_numerics.py:148: AssertionError
+_ test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units _
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_real_mdanalysis_einstein_0')
+
+    def test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units(
+        tmp_path: Path
+    ):
+        pytest.importorskip("ase")
+        pytest.importorskip("MDAnalysis")
+        import numpy as np
+    
+        _require_exact_cst_fitter()
+        frames = [
+            [
+                [1.0 + 0.2 * frame, 1.0, 1.0],
+                [4.0 + 0.35 * frame, 2.0, 1.0],
+            ]
+            for frame in range(8)
+        ]
+        project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
+        parameters = _base_parameters(artifact_id)
+        parameters.update({
+            "selection": "all",
+            "msd_type": "x",
+            "time_step_ps": 0.25,
+            "coordinates_unwrapped": True,
+            "start": 0,
+            "stop": 8,
+            "step": 2,
+            "fit_range_fraction": [0.0, 1.0],
+        })
+    
+        result = md_operations.run_md_operation(
+            project_root=project,
+            operation_id="md.msd",
+            input_artifact_ids=[artifact_id],
+            parameters=parameters,
+        )
+    
+        sampled_frames = frames[::2]
+        expected_msd = _reference_msd_x(sampled_frames)
+        assert result["status"] == "completed"
+        np.testing.assert_allclose(result["result"]["time_ps"], [0.0, 0.5, 1.0, 1.5], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(result["result"]["msd_angstrom2"], expected_msd, rtol=1e-6, atol=1e-10)
+        assert result["analysis_run_record"]["md_provenance"]["time_step_ps"] == pytest.approx(0.5)
+        assert result["analysis_run_record"]["md_provenance"]["source_frame_time_step_ps"] == pytest.approx(0.25)
+        assert result["analysis_run_record"]["md_provenance"]["frame_stride"] == 2
+>       assert result["analysis_run_record"]["md_provenance"]["diffusion_fit_library"]["source_sha"] == (
+            "9fdc9d8010b854fd0a79daf912738150d4044f05"
+        )
+E       AssertionError: assert '2f5a65d62529...3c9a233fbdf06' == '9fdc9d8010b8...38150d4044f05'
+E         
+E         - 9fdc9d8010b854fd0a79daf912738150d4044f05
+E         + 2f5a65d62529ba1477a185dd6d13c9a233fbdf06
+
+tests\test_md_real_numerics.py:242: AssertionError
+_____________________ test_auxiliary_only_is_not_dataset ______________________
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_auxiliary_only_is_not_dat0')
+
+    def test_auxiliary_only_is_not_dataset(tmp_path: Path):
+        folder = tmp_path / "aux"
+>       folder.mkdir()
+
+tests\test_neware.py:123: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_auxiliary_only_is_not_dat0/aux')
+mode = 511, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           NotADirectoryError: [WinError 267] 目录名称无效。: 'C:\\t\\pytest-of-Wangchunli\\pytest-32\\test_auxiliary_only_is_not_dat0\\aux'
+
+D:\Anaconda\envs\bw\Lib\pathlib.py:1116: NotADirectoryError
+_ test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence _
+
+tmp_path = WindowsPath('C:/t/pytest-of-Wangchunli/pytest-32/test_p1_generates_condition_pl0')
+
+    def test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence(tmp_path: Path):
+        source, design_path, plan_path = _p1_inputs(tmp_path)
+        output = tmp_path / "analysis"
+        design_schema = json.loads((ROOT / "schemas" / "study_design.schema.json").read_text(encoding="utf-8"))
+        plan_schema = json.loads((ROOT / "schemas" / "analysis_plan.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator(design_schema, format_checker=FormatChecker()).validate(
+            json.loads(design_path.read_text(encoding="utf-8"))
+        )
+        Draft202012Validator(plan_schema, format_checker=FormatChecker()).validate(
+            json.loads(plan_path.read_text(encoding="utf-8"))
+        )
+        result = run_scientific_analysis(source, design_path, plan_path, output)
+    
+        assert result["status"] == "COMPLETED_WITH_FIGURE_QC_BLOCK"
+        assert result["figure_annotation_status"] == "SKILL_NOT_LOCATED"
+        assert result["figure_qc_status"] == "BLOCKED"
+        assert result["input_rows"] == 16
+        assert result["hypothesis_candidate_count"] > 0
+        assert result["hypothesis_synthesis_status"] == "REQUIRES_SCIENTIFIC_REASONING"
+        hypothesis_payload = json.loads((output / "hypothesis_discovery.json").read_text(encoding="utf-8"))
+        assert hypothesis_payload["analysis_run_id"] == result["analysis_run_id"]
+        assert hypothesis_payload["candidate_count"] == result["hypothesis_candidate_count"]
+        assert (output / "hypothesis_candidates.csv").is_file()
+        assert (output / "condition_profiles.csv").is_file()
+        assert (output / "HYPOTHESIS_DISCOVERY_REPORT.md").is_file()
+        signal_report = (output / "HYPOTHESIS_DISCOVERY_REPORT.md").read_text(encoding="utf-8")
+        assert "not the scientific hypotheses report" in signal_report.lower()
+        main_report = (output / "ANALYSIS_REPORT.md").read_text(encoding="utf-8")
+        assert "Machine-generated hypothesis signals" in main_report
+        assert "scientific synthesis still required" in main_report
+        manifest = json.loads((output / "figures" / "plot_manifest.json").read_text(encoding="utf-8"))
+        assert manifest["source_artifact_ids"] == ["ART-SYNTHETIC-001"]
+        assert manifest["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+        assert manifest["annotation_contract_version"] == "1.0.0"
+        manifest_schema = json.loads((ROOT / "schemas" / "figure_annotation_manifest.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator(manifest_schema, format_checker=FormatChecker()).validate(manifest)
+        assert manifest["plot_font_support"]["status"] in {"CJK_FONT_AVAILABLE", "CJK_FONT_NOT_AVAILABLE"}
+        kinds = {item["figure_type"] for item in manifest["figures"] if item.get("status") == "GENERATED"}
+        assert {"strip_box", "scatter", "interaction_means", "sample_trajectories"} <= kinds
+        for figure in manifest["figures"]:
+            if figure.get("status") != "GENERATED":
+                continue
+            image = output / figure["image_path"]
+            data = output / figure["plot_data_path"]
+            assert image.is_file() and data.is_file()
+            assert hashlib.sha256(image.read_bytes()).hexdigest() == figure["image_sha256"]
+            assert hashlib.sha256(data.read_bytes()).hexdigest() == figure["plot_data_sha256"]
+            if figure["figure_type"] in {"strip_box", "scatter"}:
+                with data.open("r", encoding="utf-8", newline="") as stream:
+                    assert "facet" not in next(csv.reader(stream))
+            assert figure["analysis_run_id"] == result["analysis_run_id"]
+        analysis_run = json.loads((output / "analysis_run.json").read_text(encoding="utf-8"))
+        assert analysis_run["input_artifact_ids"] == ["ART-SYNTHETIC-001"]
+        assert analysis_run["input_dataset_ids"] == ["DATASET-SYNTHETIC-001"]
+        assert analysis_run["output_hashes"]["figures/plot_manifest.json"]
+        assert all("\\" not in key for key in analysis_run["output_hashes"])
+        package = json.loads((output / "evidence_package.json").read_text(encoding="utf-8"))
+        assert package["contract_id"] == "scientific-evidence-export"
+>       assert package["contract_version"] == "1.0.0"
+E       AssertionError: assert '1.1.0' == '1.0.0'
+E         
+E         - 1.0.0
+E         + 1.1.0
+
+tests\test_scientific_analysis.py:195: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_cp2k_md_metadata.py::test_rdf_does_not_require_consistent_energy_or_md_time_axis
+FAILED tests/test_cp2k_md_metadata.py::test_rdf_ignores_nonuniform_xyz_step_axis_but_msd_blocks_it
+FAILED tests/test_cp2k_md_metadata.py::test_rdf_does_not_divide_by_zero_for_invalid_energy_step_sequence
+FAILED tests/test_cp2k_md_metadata.py::test_job_resolved_elements_are_registered_for_mdanalysis_element_selection
+FAILED tests/test_cp2k_md_metadata.py::test_job_resolved_element_order_must_match_mdanalysis_atom_count
+FAILED tests/test_cp2k_md_metadata.py::test_cp2k_kind_aliases_map_to_elements_for_topology
+FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns
+FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering
+FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts
+FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance
+FAILED tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run
+FAILED tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source
+FAILED tests/test_dft_readers.py::test_cp2k_input_reader_missing_tool_is_distinct_from_parse_failure
+FAILED tests/test_dft_readers.py::test_cp2k_input_cli_success_is_shell_free
+FAILED tests/test_evidence.py::test_evidence_exchange_contract_and_uniform_report_provenance
+FAILED tests/test_evidence.py::test_production_schema_accepts_dataset_only_package
+FAILED tests/test_evidence.py::test_production_schema_accepts_battery_only_package_with_empty_datasets
+FAILED tests/test_evidence.py::test_production_schema_accepts_xrd_only_package_with_empty_datasets
+FAILED tests/test_evidence.py::test_production_schema_accepts_statistics_and_xanes_combination
+FAILED tests/test_evidence.py::test_production_schema_accepts_all_seven_evidence_categories
+FAILED tests/test_evidence.py::test_all_seven_count_fields_equal_actual_array_lengths
+FAILED tests/test_evidence.py::test_report_provenance_schema_models_actual_nullable_fields
+FAILED tests/test_evidence.py::test_generated_dataset_id_is_nonempty_and_not_synthesized
+FAILED tests/test_evidence.py::test_battery_only_example_has_a_real_schema_validated_generated_shape
+FAILED tests/test_evidence.py::test_checked_in_battery_only_example_matches_real_builder_output
+FAILED tests/test_evidence.py::test_checked_in_dataset_only_example_matches_real_builder_output
+FAILED tests/test_excel.py::test_register_parse_analyze_and_evidence_package_form_a_traceable_analysis_loop
+FAILED tests/test_figure_engine.py::test_missing_axis_units_are_a_hard_preflight_failure
+FAILED tests/test_managed_handoff.py::test_valid_handoff_import_is_external_and_does_not_copy_source
+FAILED tests/test_managed_handoff.py::test_duplicate_handoff_import_is_idempotent
+FAILED tests/test_managed_handoff.py::test_same_hash_with_different_managed_file_ids_keeps_distinct_identity
+FAILED tests/test_managed_handoff.py::test_missing_managed_file_is_rejected
+FAILED tests/test_managed_handoff.py::test_sha256_mismatch_is_rejected_during_import
+FAILED tests/test_managed_handoff.py::test_modified_external_file_fails_hash_check_on_reader_access
+FAILED tests/test_managed_handoff.py::test_open_artifact_returns_verified_read_only_stream
+FAILED tests/test_managed_handoff.py::test_symlinked_managed_file_is_rejected
+FAILED tests/test_managed_handoff.py::test_upstream_revision_or_hash_change_creates_a_distinct_artifact
+FAILED tests/test_managed_handoff.py::test_artifact_record_lookup_rejects_symlinked_registry_directory
+FAILED tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible
+FAILED tests/test_md_pipeline_contract.py::test_capabilities_distinguish_trajectory_energy_and_unknown_formats
+FAILED tests/test_md_pipeline_contract.py::test_operation_descriptors_keep_implemented_separate_from_availability
+FAILED tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]
+FAILED tests/test_md_real_numerics.py::test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs
+FAILED tests/test_md_real_numerics.py::test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_units
+FAILED tests/test_neware.py::test_auxiliary_only_is_not_dataset - NotADirecto...
+FAILED tests/test_scientific_analysis.py::test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence
+ERROR tests/test_eis.py - re.error: missing ), unterminated subpattern at pos...
+46 failed, 310 passed, 1 error in 11.47s
+

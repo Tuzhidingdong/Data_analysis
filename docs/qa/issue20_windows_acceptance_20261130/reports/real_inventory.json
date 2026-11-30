@@ -1,0 +1,705 @@
+{
+  "databases": [
+    {
+      "path": "F:\\cp2k practical\\outputs\\audit_real_upstream_20261129\\reports\\real_api_workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\audit_real_upstream_20261129\\reports\\stage1_real_run\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\local_e2e_hpc_20261129\\section_a\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr10_real_da_acceptance_20261129\\reports\\phase_a_workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr15_p0_e2e_20261129\\reports\\section_a\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr15_phase2_acceptance_20261129\\reports\\section_a\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr20_docx_compile_20261129\\reports\\compile_run\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\hyy\\real_docx_data_analysis_acceptance_20261128\\qa_state.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\hyy\\_corr_v41_acceptance\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    },
+    {
+      "path": "F:\\cp2k practical\\hyy\\_corr_v41_revision1_acceptance\\workflow.sqlite",
+      "job_or_analysis_tables": [],
+      "counts": {}
+    }
+  ],
+  "artifact_registries": [
+    {
+      "path": "F:\\cp2k practical\\outputs\\corr_real_flow_20261128\\tmp\\pytest-of-Wangchunli\\pytest-0\\test_pr11_real_data_analysis_a0\\data-analysis-project\\registry\\artifacts",
+      "artifact_count": 5,
+      "sample": [
+        {
+          "id": "ART-8C08BAFF5ACF4B69",
+          "source_class": "other",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-9E663F80F19B4E8C",
+          "source_class": "literature_document",
+          "format_id": "pdf_document",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-C9C361DD73A14264",
+          "source_class": "other",
+          "format_id": "pdf_document",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\corr_real_flow_20261128\\tmp\\pytest-of-Wangchunli\\pytest-0\\test_pr11_real_data_analysis_acurrent\\data-analysis-project\\registry\\artifacts",
+      "artifact_count": 5,
+      "sample": [
+        {
+          "id": "ART-8C08BAFF5ACF4B69",
+          "source_class": "other",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-9E663F80F19B4E8C",
+          "source_class": "literature_document",
+          "format_id": "pdf_document",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-C9C361DD73A14264",
+          "source_class": "other",
+          "format_id": "pdf_document",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\data_analysis_api_e2e_20261128\\projects\\format_project\\registry\\artifacts",
+      "artifact_count": 7,
+      "sample": [
+        {
+          "id": "ART-2B9BC4C40B8844F8",
+          "source_class": "literature_document",
+          "format_id": "unknown",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-34C6ADF0F4FB4B51",
+          "source_class": "literature_document",
+          "format_id": "unknown",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-4143F604538B40A0",
+          "source_class": "literature_document",
+          "format_id": "pdf_document",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\data_analysis_api_e2e_20261128\\projects\\synthetic_project_01\\registry\\artifacts",
+      "artifact_count": 4,
+      "sample": [
+        {
+          "id": "ART-07A07EED2AC040BA",
+          "source_class": "computational_output",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-7840EDD9707E4D7F",
+          "source_class": "computational_output",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-7A2D99B3B02F4DD0",
+          "source_class": "computational_output",
+          "format_id": "json_records",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\part003_ucas_c1_import_20261129\\da_project\\registry\\artifacts",
+      "artifact_count": 9,
+      "sample": [
+        {
+          "id": "ART-185227A5DF23441A",
+          "source_class": "computational_output",
+          "format_id": "xyz",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-244CE7BB98354C8F",
+          "source_class": "computational_output",
+          "format_id": "unknown",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-920972D500C847FB",
+          "source_class": "computational_output",
+          "format_id": "unknown",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pipeline_pr9_artifact_chain_20261128\\tmp\\pytest-of-Wangchunli\\pytest-0\\test_pr11_real_data_analysis_a0\\data-analysis-project\\registry\\artifacts",
+      "artifact_count": 5,
+      "sample": [
+        {
+          "id": "ART-315AF8FBE612463F",
+          "source_class": "other",
+          "format_id": "markdown",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-4523A79DAE14439C",
+          "source_class": "literature_document",
+          "format_id": "pdf_document",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-461A7EF7A7C64123",
+          "source_class": "other",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pipeline_pr9_artifact_chain_20261128\\tmp\\pytest-of-Wangchunli\\pytest-0\\test_pr11_real_data_analysis_acurrent\\data-analysis-project\\registry\\artifacts",
+      "artifact_count": 5,
+      "sample": [
+        {
+          "id": "ART-315AF8FBE612463F",
+          "source_class": "other",
+          "format_id": "markdown",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-4523A79DAE14439C",
+          "source_class": "literature_document",
+          "format_id": "pdf_document",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-461A7EF7A7C64123",
+          "source_class": "other",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr15_p0_e2e_20261129\\reports\\real_api_project\\registry\\artifacts",
+      "artifact_count": 2,
+      "sample": [
+        {
+          "id": "ART-6E669EBCA02D43C7",
+          "source_class": "computational_output",
+          "format_id": "json_records",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-B9E3097DB09D468B",
+          "source_class": "computational_output",
+          "format_id": "delimited_text",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr15_phase2_acceptance_20261129\\reports\\section_b_api\\project\\registry\\artifacts",
+      "artifact_count": 2,
+      "sample": [
+        {
+          "id": "ART-06EF9A30C49F4555",
+          "source_class": "computational_output",
+          "format_id": "unknown",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-9657FF180DC74146",
+          "source_class": "computational_output",
+          "format_id": "cp2k_input",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "F:\\cp2k practical\\outputs\\pr15_phase2_acceptance_20261129\\reports\\section_c\\da_project\\registry\\artifacts",
+      "artifact_count": 3,
+      "sample": [
+        {
+          "id": "ART-79EDC0EAAE1E4A9F",
+          "source_class": "computational_output",
+          "format_id": "cp2k_input",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        },
+        {
+          "id": "ART-ABC95DFE45584D44",
+          "source_class": "computational_output",
+          "format_id": "delimited_text",
+          "parse_status": "not_attempted",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "batch_id",
+            "custody_class",
+            "exact_duplicate_of",
+            "format",
+            "format_id",
+            "original_name",
+            "parse_assurance",
+            "parse_status",
+            "quality_status",
+            "receipt_time"
+          ]
+        },
+        {
+          "id": "ART-E35BA7A3120A452F",
+          "source_class": "computational_output",
+          "format_id": "extxyz",
+          "parse_status": "parsed",
+          "has_job_binding": false,
+          "keys": [
+            "analysis_eligibility",
+            "artifact_id",
+            "custody_class",
+            "derived_from_artifact_ids",
+            "format",
+            "format_id",
+            "limitations",
+            "original_name",
+            "parent_artifact_ids",
+            "parse_assurance",
+            "parse_status",
+            "parser_id"
+          ]
+        }
+      ]
+    }
+  ],
+  "job_record_json_hits": []
+}

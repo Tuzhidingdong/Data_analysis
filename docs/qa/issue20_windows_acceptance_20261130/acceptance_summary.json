@@ -1,0 +1,42 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#20",
+  "authority_comment": "7269314629",
+  "date": "2026-11-30",
+  "role": "tester_only_no_source_edits_no_merge",
+  "pinned_shas": {
+    "da_provider_pr25": "2a167cd0a432e1925b657e34d9be0e27ad15d0f3",
+    "da_baseline_pr22": "613fcf6d0e6fad5d78b158d813c8ffa9a0e8d764",
+    "cp_caller_pr57": "c47382d82a8f95b6f9e2aff8ccd9779913fdcd52",
+    "cp_producer_pr49": "eeae3ad106eb9a1e104cea22c580ae6499f9f353",
+    "chem_scitoolkit": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06"
+  },
+  "ancestry": {"pr49_to_pr57": "ahead 2, behind 0, merge_base=eeae3ad106eb9a1e104cea22c580ae6499f9f353"},
+  "environment": {
+    "os": "Windows 10 Enterprise G build 19044",
+    "python": "3.11.10",
+    "pip": "24.0",
+    "pytest": "9.2.0",
+    "ase": "3.30.0",
+    "numpy": "2.4.6",
+    "jsonschema": "4.26.0",
+    "pip_check_incompatibilities": ["cp2k-output-tools 0.5.0 requires numpy<2.0, found 2.4.6", "cp2k-output-tools 0.5.0 requires regex<2022.0, found 2026.11.25"],
+    "cst_source_verified": true
+  },
+  "sections": {
+    "provider_tests": {"result": "FAIL", "focused": "33 failed, 166 passed", "full": "blocked by collection error; continue-on-collection-errors 46 failed, 310 passed, 1 error", "compileall": "PASS"},
+    "pipeline_tests": {"result": "FAIL", "full": "39 failed, 418 passed, 3 skipped", "targeted_pass": ["source_preprocessor", "project_pipeline_e2e", "task4b", "model_recipe_planner"], "targeted_fail": ["scientific_planning_e2e 2 failed"], "compileall": "PASS"},
+    "cst_tests": {"result": "PASS", "count": "46 passed"},
+    "live_handoff": {"result": "FAIL", "detail": "PR57 live DA synthetic force-table test rejected source_class=synthetic_test by PR25; CST live builder PASS"},
+    "real_dft_e2e": {"result": "BLOCKED", "reason": "no real Job Record with job_record_id and same-Job Artifact Manifest in local sqlite DBs or DA registries"},
+    "real_md_e2e": {"result": "BLOCKED", "reason": "no qualifying real MD Job/Artifact with provenance for cell/PBC/timestep/units/wrapping"},
+    "isolated_contract": {"result": "PASS", "count": "25 passed", "covers": ["idempotency conflict", "fail-closed registry/SHA/size/cross-job", "FORMAT contract", "unified CST pin"]},
+    "qc": {"result": "NOT_ASSESSED_PRESERVED"}
+  },
+  "candidate_defects": [
+    "artifact_store.py:45 NameError: PureWindowsPath not imported",
+    "evidence contract_version 1.1.0 emitted while schema/tests require 1.0.0",
+    "eis.py:27 invalid regex escape causing re.error at import",
+    "PR57 live test source_class=synthetic_test rejected by PR25 register_inputs"
+  ],
+  "boundaries": {"cp2k_hpc_slurm_ssh": "NOT RUN", "user_data_uploaded": false, "pr_merged": false, "source_modified": false}
+}

@@ -1,0 +1,163 @@
+{
+  "da_focused": {
+    "failed_nodes": [
+      "FAILED tests/test_managed_handoff.py::test_valid_handoff_import_is_external_and_does_not_copy_source",
+      "FAILED tests/test_managed_handoff.py::test_duplicate_handoff_import_is_idempotent",
+      "FAILED tests/test_managed_handoff.py::test_same_hash_with_different_managed_file_ids_keeps_distinct_identity",
+      "FAILED tests/test_managed_handoff.py::test_missing_managed_file_is_rejected",
+      "FAILED tests/test_managed_handoff.py::test_sha256_mismatch_is_rejected_during_import",
+      "FAILED tests/test_managed_handoff.py::test_modified_external_file_fails_hash_check_on_reader_access",
+      "FAILED tests/test_managed_handoff.py::test_open_artifact_returns_verified_read_only_stream",
+      "FAILED tests/test_managed_handoff.py::test_symlinked_managed_file_is_rejected",
+      "FAILED tests/test_managed_handoff.py::test_upstream_revision_or_hash_change_creates_a_distinct_artifact",
+      "FAILED tests/test_managed_handoff.py::test_artifact_record_lookup_rejects_symlinked_registry_directory",
+      "FAILED tests/test_evidence.py::test_evidence_exchange_contract_and_uniform_report_provenance",
+      "FAILED tests/test_evidence.py::test_production_schema_accepts_dataset_only_package",
+      "FAILED tests/test_evidence.py::test_production_schema_accepts_battery_only_package_with_empty_datasets",
+      "FAILED tests/test_evidence.py::test_production_schema_accepts_xrd_only_package_with_empty_datasets",
+      "FAILED tests/test_evidence.py::test_production_schema_accepts_statistics_and_xanes_combination",
+      "FAILED tests/test_evidence.py::test_production_schema_accepts_all_seven_evidence_categories",
+      "FAILED tests/test_evidence.py::test_all_seven_count_fields_equal_actual_array_lengths",
+      "FAILED tests/test_evidence.py::test_report_provenance_schema_models_actual_nullable_fields",
+      "FAILED tests/test_evidence.py::test_generated_dataset_id_is_nonempty_and_not_synthesized",
+      "FAILED tests/test_evidence.py::test_battery_only_example_has_a_real_schema_validated_generated_shape",
+      "FAILED tests/test_evidence.py::test_checked_in_battery_only_example_matches_real_builder_output",
+      "FAILED tests/test_evidence.py::test_checked_in_dataset_only_example_matches_real_builder_output",
+      "FAILED tests/test_scientific_analysis.py::test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence",
+      "FAILED tests/test_excel.py::test_register_parse_analyze_and_evidence_package_form_a_traceable_analysis_loop",
+      "FAILED tests/test_figure_engine.py::test_missing_axis_units_are_a_hard_preflight_failure",
+      "FAILED tests/test_neware.py::test_auxiliary_only_is_not_dataset - NotADirecto...",
+      "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+      "FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts",
+      "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance",
+      "FAILED tests/test_md_pipeline_contract.py::test_legacy_dispatcher_signature_remains_compatible",
+      "FAILED tests/test_md_pipeline_contract.py::test_capabilities_distinguish_trajectory_energy_and_unknown_formats",
+      "FAILED tests/test_md_pipeline_contract.py::test_operation_descriptors_keep_implemented_separate_from_availability",
+      "FAILED tests/test_md_pipeline_contract.py::test_b1_source_verification_reasons_flow_into_energy_capability[missing_vcs_info-no verifiable Git vcs_info.commit_id]"
+    ],
+    "error_nodes": [],
+    "summary_lines": [
+      "for error in self.iter_errors(*args, **kwargs):",
+      "for error in self.iter_errors(*args, **kwargs):",
+      "33 failed, 166 passed in 7.43s"
+    ]
+  },
+  "da_full": {
+    "failed_nodes": [],
+    "error_nodes": [
+      "ERROR tests/test_eis.py - re.error: missing ), unterminated subpattern at pos..."
+    ],
+    "summary_lines": [
+      "1 error in 2.25s"
+    ]
+  },
+  "cp_contract": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "1 skipped in 0.20s"
+    ]
+  },
+  "cp_planning_e2e": {
+    "failed_nodes": [
+      "FAILED tests/test_scientific_planning_e2e.py::ScientificPlanningE2ETests::test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha",
+      "FAILED tests/test_scientific_planning_e2e.py::TestScientificReasoningVerticalSliceE2E::test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter"
+    ],
+    "error_nodes": [],
+    "summary_lines": [
+      "2 failed, 4 passed in 2.67s"
+    ]
+  },
+  "cp_source_preprocessor": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "4 passed in 1.62s"
+    ]
+  },
+  "cp_pipeline_e2e": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "3 passed in 1.26s"
+    ]
+  },
+  "cp_task4b": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "6 passed, 11 subtests passed in 2.75s"
+    ]
+  },
+  "cp_modelrecipe": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "39 passed, 1 warning, 14 subtests passed in 1.95s"
+    ]
+  },
+  "cp_full": {
+    "failed_nodes": [
+      "FAILED tests/model_plugins/structure/test_structure_plugins.py::RealPackmolEndToEndTests::test_real_packmol_generates_hash_pinned_explicit_solvent_box",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_create_run_joins_existing_transaction_without_nested_begin",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_explicit_new_job_authorization_preserves_history_and_prepared_input",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_frozen_manifest_is_immutable_and_digest_changes_with_membership",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_legacy_run_context_is_backfilled_without_fabricated_lineage",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_legacy_sqlite_schema_migration_preserves_run_task_attempt_event",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_legacy_submission_recovery_is_never_marked_manifest_ready",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_missing_manifest_identity_is_allowed_with_content_addressed_lineage",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_mock_execution_cannot_persist_or_bind_real_job_record",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_new_job_authorization_rejects_unresolved_or_successful_jobs",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_new_submission_is_blocked_while_previous_job_is_unresolved",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_project_lifecycle_blocks_conflicting_original_docx_hashes",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_project_lifecycle_maps_only_persisted_source_lineage",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_same_task_can_keep_distinct_scheduler_jobs_without_overwrite",
+      "FAILED tests/test_job_records.py::JobArtifactManifestTests::test_stable_record_and_complete_manifest_survive_sqlite_reopen",
+      "FAILED tests/test_literature_acquisition.py::test_source_package_registration_e2e_marks_mock_artifacts_and_links_evidence",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_json_serialization_failure_keeps_in_memory_result_without_fake_output",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_reader_unavailable_is_returned_as_failed_analysis_run",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_registration_failure_keeps_written_file_but_no_fake_artifact",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_resolver_registration_analysis_run_and_evidence_form_complete_chain",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_unsupported_format_is_preserved_as_failed_reader_status",
+      "FAILED tests/test_real_adapters.py::DataAnalysisRealAdapterTests::test_validated_only_reader_result_is_registered_as_partial_parse",
+      "FAILED tests/test_real_workflow.py::RealWorkflowArtifactLifecycleTests::test_blocked_job_analysis_preserves_response_blockers_in_receipt",
+      "FAILED tests/test_real_workflow.py::RealWorkflowArtifactLifecycleTests::test_fake_real_adapter_completes_geo_opt_energy_with_real_artifact_references",
+      "FAILED tests/test_real_workflow.py::RealWorkflowArtifactLifecycleTests::test_md_operation_uses_explicit_job_artifact_selection",
+      "FAILED tests/test_real_workflow.py::RealWorkflowArtifactLifecycleTests::test_real_workflow_resumes_known_job_id_without_second_submission",
+      "FAILED tests/test_real_workflow.py::RealWorkflowArtifactLifecycleTests::test_retrieved_cp2k_output_registered_and_resolved_before_analysis",
+      "FAILED tests/test_scientific_planning_e2e.py::ScientificPlanningE2ETests::test_e2e_3_real_packmol_and_ase_idpp_preserve_states_and_artifact_sha",
+      "FAILED tests/test_scientific_planning_e2e.py::TestScientificReasoningVerticalSliceE2E::test_project_run_research_dossier_approval_child_t1_handoff_fails_closed_without_sibling_adapter",
+      "FAILED tests/test_scientific_reasoning_engine.py::LiteratureEngineMockEndToEndTests::test_end_to_end_research_dossier_keeps_support_and_challenge_pending",
+      "FAILED tests/test_scientific_reasoning_engine.py::UpstreamIntegrationSafetyTests::test_selected_skill_assets_are_hash_verified",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_failed_permanent_task_is_not_retried_by_ordinary_resume",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_infrastructure_failure_is_distinct_and_not_retried_by_resume",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_missing_real_adapter_is_not_silently_mocked",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_real_completed_job_without_ready_manifest_blocks_downstream_analysis",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_real_job_with_complete_manifest_but_missing_source_lineage_is_blocked",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_retry_wait_is_not_retried_by_ordinary_resume",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_scheduler_completed_with_nonzero_application_exit_is_failure",
+      "FAILED tests/test_workflow.py::WorkflowTests::test_submission_intent_and_job_id_are_durable_before_polling"
+    ],
+    "error_nodes": [],
+    "summary_lines": [
+      "39 failed, 418 passed, 3 skipped, 6 warnings, 140 subtests passed in 20.81s"
+    ]
+  },
+  "cp_compileall": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": []
+  },
+  "da_compileall": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": []
+  },
+  "cst_full": {
+    "failed_nodes": [],
+    "error_nodes": [],
+    "summary_lines": [
+      "46 passed, 1 warning in 1.80s"
+    ]
+  }
+}
