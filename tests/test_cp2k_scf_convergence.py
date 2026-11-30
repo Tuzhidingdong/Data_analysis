@@ -429,7 +429,6 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     assert Path(recovered["analysis_run_path"]).is_file()
 
 
-
 @pytest.mark.parametrize(
     "failure_mode",
     ["temporary_file_write", "atomic_replace"],
@@ -487,9 +486,11 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     )
     assert injected is True
     assert failed["status"] == "artifact_recovery_required"
-    assert failed["staging_directory_removed"] is True
+    assert failed["output_directory_created"] is False
     assert failed["retryable"] is True
-    assert failed["recovery_journal_path"] is None
+    journal_path = project / failed["recovery_journal_path"]
+    assert journal_path.parent.name == ".operations"
+    assert not journal_path.exists()
     assert not target.exists()
     assert sorted(path.name for path in artifact_dir.glob("*.json")) == artifacts_before
     assert events_path.read_bytes() == events_before
@@ -505,8 +506,6 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     )
     assert recovered["status"] == "completed"
     assert len(recovered["derived_artifacts"]) == 2
-    assert (target / "operation_journal.json").is_file()
-    assert json.loads(
-        (target / "operation_journal.json").read_text(encoding="utf-8")
-    )["status"] == "completed"
+    assert journal_path.is_file()
+    assert json.loads(journal_path.read_text(encoding="utf-8"))["status"] == "completed"
     assert len(list(artifact_dir.glob("*.json"))) == len(artifacts_before) + 2
