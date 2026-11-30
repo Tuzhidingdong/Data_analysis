@@ -644,7 +644,7 @@ def calculate_charge_density_difference(
     try:
         from ase import Atoms
         from ase.io.cube import write_cube
-    except ImportError as exc:
+    except ImportError:
         values_path.unlink(missing_ok=True)
         return {
             "status": "operation_unavailable",
