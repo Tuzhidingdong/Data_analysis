@@ -248,3 +248,174 @@ def test_no_plot_is_generated_when_units_or_iterations_are_insufficient(tmp_path
     assert result["status"] == "insufficient_data"
     assert result["skipped_segments"]
     assert not (project / "data" / "derived" / "cp2k_scf_convergence").exists()
+
+
+def test_ot_cg_and_line_search_rows_preserve_only_source_change_values(tmp_path: Path):
+    source = _write(
+        tmp_path / "ot_cg_ls.out",
+        _cp2k(body=(
+            "  Step     Update method      Time    Convergence         Total energy    Change\n"
+            "     1 OT CG       0.15E+00  1.0E-08  -453.3605987256 -4.53E+02\n"
+            "     2 OT LS       0.10E+00                 -467.1228126140\n"
+            "     3 OT CG       0.09E+00  1.0E-06  -467.1200000000  2.81E-03\n"
+            "*** SCF run converged in 3 steps ***\n"
+        )),
+    )
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    rows = result["data"]["scf_segments"][0]["iterations"]
+    assert [row["update_method"] for row in rows] == ["OT CG", "OT LS", "OT CG"]
+    assert rows[0]["energy_change"] == pytest.approx(-453.0)
+    assert rows[0]["energy_change_source"] == "cp2k_change_column"
+    assert rows[1]["total_energy"] == pytest.approx(-467.1228126140)
+    assert rows[1]["convergence"] is None
+    assert rows[1]["energy_change"] is None
+    assert rows[1]["energy_change_source"] is None
+    assert rows[2]["energy_change"] == pytest.approx(2.81e-3)
+    assert all(
+        row["energy_change_source"] != "difference_of_consecutive_scf_table_energies"
+        for row in rows
+    )
+
+
+def test_parenthesized_force_eval_unit_from_cp2k_2025_2_output_is_preserved(tmp_path: Path):
+    line = "ENERGY| Total FORCE_EVAL ( MIXED ) energy (a.u.): -120.612670921735003"
+    source = _write(tmp_path / "parenthesized-unit.out", _cp2k(energy_line=line))
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    record = result["data"]["force_eval_energies"][0]
+    assert record["value"] == pytest.approx(-120.612670921735003)
+    assert record["unit"] == "a.u."
+    assert record["force_eval_label"] == "( MIXED ) energy"
+
+
+def test_unknown_parenthesized_text_is_not_misclassified_as_energy_unit(tmp_path: Path):
+    line = "ENERGY| Total FORCE_EVAL ( QS ) energy (custom annotation): -1.0"
+    source = _write(tmp_path / "unknown-parenthetical.out", _cp2k(energy_line=line))
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    record = result["data"]["force_eval_energies"][0]
+    assert record["unit"] is None
+    assert "(custom annotation)" in record["force_eval_label"]
+
+
+def test_two_singleton_reset_series_are_insufficient_and_create_no_outputs(tmp_path: Path):
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = _write(incoming / "singletons.out", _cp2k(body=(
+        "  Step     Update method      Time    Convergence         Total energy    Change\n"
+        "     1 OT DIIS    0.10E+00  1.0E-04  -10.0000000000 -1.00E+01\n"
+        "     1 OT DIIS    0.10E+00  1.0E-05  -10.1000000000 -1.00E-01\n"
+        "*** SCF run converged in 2 steps ***\n"
+    )))
+    manifest = register_inputs(project, source, source_class="computational_output")
+    source_id = manifest["artifact_ids"][0]
+
+    result = run_dft_operation(
+        "dft.scf.convergence.plot", project_root=project, source_artifact_id=source_id
+    )
+    assert result["status"] == "insufficient_data"
+    assert result["skipped_segments"]
+    assert not (project / "data" / "derived" / "cp2k_scf_convergence").exists()
+    assert not (project / "registry" / "analysis_runs").exists()
+    artifact_records = list((project / "registry" / "artifacts").glob("*.json"))
+    assert [json.loads(path.read_text(encoding="utf-8"))["artifact_id"] for path in artifact_records] == [source_id]
+
+
+@pytest.mark.parametrize(
+    ("fault_point", "expected_registered"),
+    [
+        ("after_first_artifact_registration", 1),
+        ("after_subsequent_artifact_registration", 2),
+        ("after_analysis_run_persistence", 2),
+    ],
+)
+def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    fault_point: str, expected_registered: int,
+):
+    pytest.importorskip("matplotlib")
+    from data_analysis import artifact_store, dft_provenance
+
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = _write(incoming / "retry.out", _cp2k())
+    manifest = register_inputs(project, source, source_class="computational_output")
+    source_id = manifest["artifact_ids"][0]
+
+    real_register = artifact_store.register_derived_artifact
+    real_persist = dft_provenance.persist_dft_analysis_run
+    registration_count = 0
+    injected = False
+
+    def register_with_fault(*args, **kwargs):
+        nonlocal registration_count, injected
+        result = real_register(*args, **kwargs)
+        registration_count += 1
+        target_count = {
+            "after_first_artifact_registration": 1,
+            "after_subsequent_artifact_registration": 2,
+        }.get(fault_point)
+        if not injected and target_count == registration_count:
+            injected = True
+            raise RuntimeError(f"injected fault: {fault_point}")
+        return result
+
+    def persist_with_fault(*args, **kwargs):
+        nonlocal injected
+        result = real_persist(*args, **kwargs)
+        if fault_point == "after_analysis_run_persistence" and not injected:
+            injected = True
+            raise RuntimeError(f"injected fault: {fault_point}")
+        return result
+
+    if fault_point == "after_analysis_run_persistence":
+        monkeypatch.setattr(dft_provenance, "persist_dft_analysis_run", persist_with_fault)
+    else:
+        monkeypatch.setattr(artifact_store, "register_derived_artifact", register_with_fault)
+
+    failed = run_dft_operation(
+        "dft.scf.convergence.plot", project_root=project, source_artifact_id=source_id
+    )
+    assert failed["status"] == "artifact_recovery_required"
+    journal_path = project / failed["recovery_journal_path"]
+    journal = json.loads(journal_path.read_text(encoding="utf-8"))
+    assert journal["status"] == "recovery_required"
+
+    artifact_dir = project / "registry" / "artifacts"
+    records_before_retry = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in artifact_dir.glob("*.json")
+    ]
+    derived_before_retry = [
+        item for item in records_before_retry if item["artifact_id"] != source_id
+    ]
+    assert len(derived_before_retry) == expected_registered
+    for record in derived_before_retry:
+        stored = project / record["stored_relative_path"]
+        assert stored.is_file()
+        assert hashlib.sha256(stored.read_bytes()).hexdigest() == record["sha256"]
+
+    events_path = project / "registry" / "events" / "events.jsonl"
+    event_rows = [
+        json.loads(line)
+        for line in events_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    event_ids = {
+        item["artifact_id"] for item in event_rows
+        if item.get("event_type") == "artifact_registered"
+    }
+    assert {item["artifact_id"] for item in derived_before_retry}.issubset(event_ids)
+
+    monkeypatch.setattr(artifact_store, "register_derived_artifact", real_register)
+    monkeypatch.setattr(dft_provenance, "persist_dft_analysis_run", real_persist)
+    recovered = run_dft_operation(
+        "dft.scf.convergence.plot", project_root=project, source_artifact_id=source_id
+    )
+    assert recovered["status"] == "completed"
+    assert len(recovered["derived_artifacts"]) == 2
+    assert len(list(artifact_dir.glob("*.json"))) == expected_registered + 1
+    assert Path(recovered["analysis_run_path"]).is_file()
