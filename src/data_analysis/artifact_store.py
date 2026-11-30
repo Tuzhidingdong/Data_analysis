@@ -12,7 +12,7 @@ import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, BinaryIO, Iterator, Mapping, Sequence
 
 from .inventory import detect_format
@@ -181,6 +181,7 @@ def _verified_artifact(root: Path, artifact_id: str) -> tuple[dict[str, Any], Pa
 
     _verify_file(stored, record)
     return record, stored
+
 
 def resolve_artifact_path(project_root: str | Path, artifact_id: str) -> Path:
     """Return a registered Artifact's local path after containment and SHA-256 checks.
