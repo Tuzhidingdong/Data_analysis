@@ -12,6 +12,7 @@ pytest.importorskip("ase")
 from ase.io.cube import read_cube
 
 from data_analysis.cp2k_cube import read_cube_artifact
+from data_analysis import artifact_store as artifact_store_module
 from data_analysis import dft_cube_3d as cube3d
 from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
 from data_analysis.register import register_inputs
@@ -555,3 +556,45 @@ def test_cube_staged_file_write_failures_are_rebuilt_safely(
     assert Path(recovered["analysis_run_path"]).is_file()
     for artifact in recovered["output_artifacts"].values():
         assert (project / artifact["relative_path"]).is_file()
+
+
+@pytest.mark.parametrize("operation", ["isosurface", "difference"])
+def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(
+    tmp_path, monkeypatch, operation,
+):
+    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    original_write = artifact_store_module._write_json_new
+    failed = {"value": False}
+
+    def persist_record_then_interrupt(path, payload):
+        original_write(path, payload)
+        if (
+            not failed["value"]
+            and path.parent.name == "artifacts"
+            and path.name.startswith("ART-D3-")
+        ):
+            failed["value"] = True
+            raise RuntimeError("injected failure after Artifact record publication but before event append")
+
+    monkeypatch.setattr(artifact_store_module, "_write_json_new", persist_record_then_interrupt)
+    function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+    with pytest.raises(RuntimeError, match="before event append"):
+        function(**kwargs)
+    assert failed["value"] is True
+
+    monkeypatch.setattr(artifact_store_module, "_write_json_new", original_write)
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    recovery_path = next(output_directory.glob("*.recovery.json"))
+    recovery = json.loads(recovery_path.read_text(encoding="utf-8"))
+    events_path = project / "registry" / "events" / "events.jsonl"
+    events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+    for spec in recovery["outputs"].values():
+        artifact_id = spec["artifact_id"]
+        assert sum(
+            event.get("event_type") == "artifact_registered"
+            and event.get("artifact_id") == artifact_id
+            for event in events
+        ) == 1
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+
