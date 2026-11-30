@@ -373,7 +373,7 @@ def plot_cube_isosurface(
         format_id="html_document", parser_id=ISOSURFACE_OPERATION,
         parser_version=OPERATION_VERSION,
         provenance={"operation_id": ISOSURFACE_OPERATION, "iso_value": threshold, "display_point_count": int(sampled.size)},
-        parse_status="generated", parse_assurance="structurally_validated",
+        parse_status="parsed", parse_assurance="structurally_validated",
         quality_status="not_assessed", warnings=render_metadata["warnings"],
         limitations=render_metadata["limitations"],
     )
@@ -382,7 +382,7 @@ def plot_cube_isosurface(
         format_id="dft_cube_isosurface_metadata", parser_id=ISOSURFACE_OPERATION,
         parser_version=OPERATION_VERSION,
         provenance={"operation_id": ISOSURFACE_OPERATION, "html_artifact_id": html_artifact["artifact_id"]},
-        parse_status="generated", parse_assurance="structurally_validated",
+        parse_status="parsed", parse_assurance="structurally_validated",
         quality_status="not_assessed", warnings=render_metadata["warnings"],
         limitations=render_metadata["limitations"],
     )
@@ -550,8 +550,8 @@ def calculate_charge_density_difference(
         unit = _normalize_unit(str((metadata.get("field") or {}).get("unit") or ""))
         if not reference_unit or unit != reference_unit:
             raise ValueError(f"{name} density unit does not exactly match AB")
-    if not reference_axes or len(reference_axes) != 3:
-        raise ValueError("AB Cube metadata does not declare a valid normalized data_axis_order")
+    if not isinstance(reference_axes, list) or len(reference_axes) != 3 or set(reference_axes) != {"X", "Y", "Z"}:
+        raise ValueError("AB Cube metadata does not declare a valid normalized XYZ data_axis_order")
     if reference_origin.shape != (3,) or reference_vectors.shape != (3, 3):
         raise ValueError("AB Cube metadata is missing origin or voxel vectors")
 
@@ -674,7 +674,7 @@ def calculate_charge_density_difference(
         format_id="dft_cube_volume_npy", parser_id=DIFFERENCE_OPERATION,
         parser_version=OPERATION_VERSION,
         provenance={"operation_id": DIFFERENCE_OPERATION, "input_artifact_hashes": input_sha},
-        parse_status="generated", parse_assurance="structurally_validated",
+        parse_status="parsed", parse_assurance="structurally_validated",
         quality_status="not_assessed",
         warnings=["Calculation settings and frozen-fragment equivalence are caller-attested, not independently verified."],
         limitations=["The result is only valid when the three input densities were generated with compatible electronic-structure settings."],
@@ -684,7 +684,7 @@ def calculate_charge_density_difference(
         format_id="gaussian_cube", parser_id=DIFFERENCE_OPERATION,
         parser_version=OPERATION_VERSION,
         provenance={"operation_id": DIFFERENCE_OPERATION, "difference_values_artifact_id": values_artifact["artifact_id"]},
-        parse_status="generated", parse_assurance="structurally_validated",
+        parse_status="parsed", parse_assurance="structurally_validated",
         quality_status="not_assessed",
         warnings=["The Cube comment contains a unit hint; use the metadata Artifact for authoritative field identity and units."],
         limitations=["Cube format does not encode the full calculation-context attestation or Artifact lineage."],
@@ -768,7 +768,7 @@ def calculate_charge_density_difference(
             "volume_artifact_id": values_artifact["artifact_id"],
             "cube_artifact_id": cube_artifact["artifact_id"],
         },
-        parse_status="generated", parse_assurance="structurally_validated",
+        parse_status="parsed", parse_assurance="structurally_validated",
         quality_status="not_assessed", warnings=output_metadata["warnings"],
         limitations=output_metadata["limitations"],
     )
