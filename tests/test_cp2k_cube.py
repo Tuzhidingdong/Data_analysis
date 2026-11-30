@@ -80,6 +80,7 @@ def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_pa
     np.testing.assert_array_equal(parsed.values, values)
     assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
     assert parsed.metadata["parser"]["software_version"] != "unknown"
+    assert parsed.metadata["parser"]["bohr_angstrom"] == float(Bohr)
     assert parsed.metadata["voxel_count"] == 24
     assert parsed.metadata["finite_value_count"] == 24
     assert parsed.metadata["source_sha256"] == before
