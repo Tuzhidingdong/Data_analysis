@@ -62,6 +62,20 @@ def test_state_resolved_cp2k_layout_preserves_mo_weights_spin_scope_and_source()
     assert result["fermi_energy"]["value_ev"] == pytest.approx(2.721139)
 
 
+def test_state_resolved_cp2k_eigenvalue_header_alias_preserves_units_and_values():
+    content = STATE_RESOLVED.replace("MO Energy[a.u.]", "MO Eigenvalue [a.u.]")
+    result = parse_cp2k_pdos_from_text("ALPHA_k1-1_0.pdos", content)
+
+    assert result["format_variant"] == "state_resolved"
+    assert result["energy_unit"] == "eV"
+    assert result["energy_values_ev"] == pytest.approx(
+        [-0.5 * HARTREE_TO_EV, 0.2 * HARTREE_TO_EV]
+    )
+    assert result["state_records"][0]["mo_index"] == 1
+    assert result["state_records"][0]["occupation"] == pytest.approx(2.0)
+    assert [item["column_label"] for item in result["projections"]] == ["Total", "s"]
+
+
 def test_cp2k_2026_curve_layout_preserves_list_scope_and_fermi_zero():
     result = parse_cp2k_pdos_from_text("project-BETA_list1-1_0.pdos", BROADENED_CURVE)
 
@@ -146,6 +160,21 @@ def test_reader_routes_cp2k_pdos_to_builtin_native_parser(tmp_path: Path):
     assert result["data"]["energy_values_ev"] is None
     assert result["data"]["energy_values_candidate_ev"] is not None
     assert result["source_sha256"] == result["data"]["source_sha256"]
+
+
+def test_reader_routes_cp2k_mo_eigenvalue_header_to_builtin_native_parser(tmp_path: Path):
+    content = STATE_RESOLVED.replace("MO Energy[a.u.]", "MO Eigenvalue [a.u.]")
+    source = _write(tmp_path / "ALPHA_k1-1_0.pdos", content)
+    result = read_dft_file(source)
+
+    assert result["status"] == "parsed"
+    assert result["reader_id"] == "cp2k-pdos-native"
+    assert result["data"]["format_variant"] == "state_resolved"
+    assert result["data"]["energy_unit"] == "eV"
+    assert result["data"]["energy_values_ev"] is None
+    assert result["data"]["energy_values_candidate_ev"] == pytest.approx(
+        [-0.5 * HARTREE_TO_EV, 0.2 * HARTREE_TO_EV]
+    )
 
 
 @pytest.mark.parametrize(
