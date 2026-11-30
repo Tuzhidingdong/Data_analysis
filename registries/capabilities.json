@@ -1,0 +1,313 @@
+{
+  "schema_version": "1.0.0",
+  "registry_version": "1.0.0",
+  "status_legend": {
+    "implemented": "Implementation exists in this repository; this status alone does not assert that tests ran or that scientific outputs are validated.",
+    "synthetic_validated": "A deterministic synthetic fixture or reference case was executed successfully for the exact recorded code revision.",
+    "sample_validated": "At least one representative real sample was executed and compared with an identified trusted reference.",
+    "vendor_verified": "A representative vendor-origin sample was compared with an authoritative vendor export/reference and the exact variant is recorded.",
+    "blocked": "The capability is intentionally unavailable until a named prerequisite or acceptance condition is satisfied.",
+    "unsupported": "The repository explicitly does not implement this capability; callers must not attempt an automatic fallback."
+  },
+  "status_precedence": [
+    "unsupported",
+    "blocked",
+    "implemented",
+    "synthetic_validated",
+    "sample_validated",
+    "vendor_verified"
+  ],
+  "capability_semantics": {
+    "registry_presence": "An entry documents a capability; it does not prove that the runtime dependencies are installed.",
+    "operation_registry": "An operation entry does not imply capability availability.",
+    "scientific_quality": "Capability availability is separate from parse_status, quality_status, analysis_eligibility, and use_status.",
+    "evidence": "Validation claims require exact commit, test or sample identifiers, and source/reference hashes. No validation claim may be inferred from a successful process exit alone."
+  },
+  "capabilities": [
+    {
+      "capability_id": "artifact.local.resolve",
+      "status": "implemented",
+      "description": "Resolve a registered local Artifact only after safe-path, containment, byte-size and SHA-256 verification.",
+      "code_refs": [
+        "src/data_analysis/artifact_store.py"
+      ],
+      "test_refs": [
+        "tests/test_register.py"
+      ],
+      "runtime_requirements": [],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_applicable",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "A returned path is not a scientific QC or analysis-eligibility decision."
+      ]
+    },
+    {
+      "capability_id": "artifact.external_managed_reference.read_only",
+      "status": "implemented",
+      "description": "Resolve an explicitly configured Data_manager external reference in read-only mode after safe-path, byte-size and SHA-256 verification.",
+      "code_refs": [
+        "src/data_analysis/artifact_store.py",
+        "src/data_analysis/managed_handoff.py"
+      ],
+      "test_refs": [
+        "tests/test_managed_handoff.py"
+      ],
+      "runtime_requirements": [
+        "User-supplied Handoff JSON",
+        "Explicit managed storage root",
+        "Readable source file"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No path is inferred from an upstream record; no source bytes are copied or modified."
+      ]
+    },
+    {
+      "capability_id": "artifact.derived.register",
+      "status": "implemented",
+      "description": "Register an already-persisted derived file with verified parent Artifact IDs, SHA-256, and parent-child provenance.",
+      "code_refs": [
+        "src/data_analysis/artifact_store.py"
+      ],
+      "test_refs": [
+        "tests/test_dft_artifact_api.py"
+      ],
+      "runtime_requirements": [
+        "Derived file already exists below project data/derived"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_applicable",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Registration does not create, copy, or move output bytes."
+      ]
+    },
+    {
+      "capability_id": "evidence.package.general",
+      "status": "implemented",
+      "description": "Build a bounded source-linked Evidence Package for datasets and supported experimental analysis summaries.",
+      "code_refs": [
+        "src/data_analysis/evidence.py",
+        "schemas/evidence_package.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_evidence.py"
+      ],
+      "runtime_requirements": [
+        "At least one supported summary or report JSON"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No raw arrays or complete trajectories are embedded; Evidence is not scientific interpretation."
+      ]
+    },
+    {
+      "capability_id": "evidence.package.dft_md",
+      "status": "implemented",
+      "description": "Add compact DFT and MD Analysis Run provenance summaries, input/output Artifact IDs, hashes, parameters, software and QC state to an Evidence Package.",
+      "code_refs": [
+        "src/data_analysis/evidence.py",
+        "schemas/evidence_package.schema.json",
+        "schemas/analysis_run.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_dft_evidence.py",
+        "tests/test_md_pipeline_contract.py"
+      ],
+      "runtime_requirements": [
+        "Persisted DFT or MD Analysis Run JSON with the required provenance fields"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Provenance packaging does not rerun DFT/MD calculations or validate scientific correctness."
+      ]
+    },
+    {
+      "capability_id": "reader.neware.ndax",
+      "status": "implemented",
+      "description": "Read supported Neware NDAX/NDC bundles through the pinned OpenReadout Python reader with companion-file and version checks.",
+      "code_refs": [
+        "src/data_analysis/neware.py",
+        "registries/readers.json",
+        "registries/formats.json"
+      ],
+      "test_refs": [
+        "tests/test_neware.py"
+      ],
+      "runtime_requirements": [
+        "neware optional dependency",
+        "Complete supported NDC member family"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "BTSDA comparison not provided"
+      },
+      "limitations": [
+        "Do not reconstruct logged-only capacity or energy; no real Neware sample/BTSDA comparison is claimed."
+      ]
+    },
+    {
+      "capability_id": "reader.openreadout.xrd.python",
+      "status": "implemented",
+      "description": "Use the optional OpenReadout Python binding for supported one-dimensional Bruker/Rigaku XRD variants.",
+      "code_refs": [
+        "src/data_analysis/xrd.py",
+        "registries/readers.json",
+        "docs/openreadout.md"
+      ],
+      "test_refs": [
+        "tests/test_xrd.py"
+      ],
+      "runtime_requirements": [
+        "xrd-vendor optional dependency",
+        "Supported one-dimensional vendor file variant"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Do not infer compatibility from extension; two-dimensional area-detector frames and unsupported RAW versions are outside the adapter."
+      ]
+    },
+    {
+      "capability_id": "figure.academic.manifest_preflight",
+      "status": "implemented",
+      "description": "Generate academic-style figure assets with manifest, asset hashes and preflight report.",
+      "code_refs": [
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_manifest.py",
+        "src/data_analysis/figure_preflight.py",
+        "configs/figure_styles/default_v1.json"
+      ],
+      "test_refs": [
+        "tests/test_figure_engine.py"
+      ],
+      "runtime_requirements": [
+        "plotting optional dependency",
+        "Supported font profile"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Preflight is an output/format integrity gate, not scientific validation of the underlying data."
+      ]
+    },
+    {
+      "capability_id": "dft.cp2k.analysis_run_provenance",
+      "status": "implemented",
+      "description": "Parse supported CP2K inputs/outputs and preserve DFT Analysis Run provenance and normalized evidence.",
+      "code_refs": [
+        "src/data_analysis/dft_readers.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/dft_provenance.py"
+      ],
+      "test_refs": [
+        "tests/test_dft.py",
+        "tests/test_dft_readers.py",
+        "tests/test_dft_provenance_storage.py"
+      ],
+      "runtime_requirements": [
+        "dft optional dependency",
+        "Supported CP2K output artifacts"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "This capability does not submit HPC jobs or assert scientific model adequacy."
+      ]
+    },
+    {
+      "capability_id": "md.rdf_msd.postprocess",
+      "status": "implemented",
+      "description": "Run supported RDF/MSD post-processing using maintained MDAnalysis/ASE paths and explicit trajectory metadata.",
+      "code_refs": [
+        "src/data_analysis/md_readers.py",
+        "src/data_analysis/md_operations.py"
+      ],
+      "test_refs": [
+        "tests/test_md_postprocessing.py",
+        "tests/test_md_real_numerics.py",
+        "tests/test_md_energy_semantics.py"
+      ],
+      "runtime_requirements": [
+        "md optional dependency",
+        "Compatible topology/trajectory and required time/cell metadata"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No topology, periodicity, time step, atom mapping or unit is inferred when absent."
+      ]
+    },
+    {
+      "capability_id": "reader.vendor_xrd.sample_acceptance",
+      "status": "blocked",
+      "description": "Claim sample-level/vendor-level acceptance for a specific vendor XRD variant.",
+      "code_refs": [
+        "docs/openreadout.md",
+        "src/data_analysis/xrd.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd.py"
+      ],
+      "runtime_requirements": [
+        "Representative real instrument file",
+        "Trusted vendor-neutral export or official vendor reference",
+        "Exact variant and comparison report"
+      ],
+      "validation": {
+        "automated_tests": "not_sufficient",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "A mocked API test cannot satisfy real-sample or vendor verification."
+      ]
+    },
+    {
+      "capability_id": "execution.hpc.scheduler_submission",
+      "status": "unsupported",
+      "description": "Submit CP2K/MD calculations to HPC schedulers from this repository integration.",
+      "code_refs": [],
+      "test_refs": [],
+      "runtime_requirements": [],
+      "validation": {
+        "automated_tests": "not_applicable",
+        "real_sample": "not_applicable",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "HPC execution/submission is outside this integration scope; execution remains with the dedicated local or remote execution agent."
+      ]
+    }
+  ]
+}
