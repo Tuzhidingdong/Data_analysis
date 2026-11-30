@@ -349,6 +349,7 @@ def load_artifact_record(project_root: str | Path, artifact_id: str) -> dict:
         raise ValueError(f"invalid Artifact registry record: {artifact_id}")
     return payload
 
+
 @contextmanager
 def open_artifact(project_root: str | Path, artifact_id: str) -> Iterator[BinaryIO]:
     """Open an Artifact read-only and verify the opened bytes before exposing them."""
