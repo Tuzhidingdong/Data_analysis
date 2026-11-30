@@ -153,25 +153,58 @@ def test_positive_nval_greater_than_one_is_rejected(tmp_path: Path):
     assert caught.value.status == "unsupported_format"
     assert "multiple scalar values" in caught.value.message
 
-def test_explicit_ase_loop_order_is_applied_to_array_and_voxel_vectors(tmp_path: Path):
-    # ASE transposes the data by the XYZ indices written in the loop-order comment.
-    counts = (2, 3, 4)
-    values = np.arange(24, dtype=float).reshape(counts)
-    second = "OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X"
-    source = _write(
-        tmp_path / "loop-order.cube",
-        _cube_text(counts=counts, values=values, second_comment=second),
+def test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz(tmp_path: Path):
+    xyz_counts = (2, 3, 4)
+    xyz_vectors = (
+        (1.0, 0.0, 0.0),
+        (0.2, 1.0, 0.0),
+        (0.0, 0.3, 1.0),
+    )
+    xyz_values = np.arange(24, dtype=float).reshape(xyz_counts)
+    zyx_values = xyz_values.transpose((2, 1, 0))
+    zyx_vectors = tuple(reversed(xyz_vectors))
+
+    xyz_source = _write(
+        tmp_path / "loop-xyz.cube",
+        _cube_text(
+            counts=xyz_counts,
+            vectors=xyz_vectors,
+            values=xyz_values,
+            second_comment="OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+        ),
+    )
+    zyx_source = _write(
+        tmp_path / "loop-zyx.cube",
+        _cube_text(
+            counts=tuple(reversed(xyz_counts)),
+            vectors=zyx_vectors,
+            values=zyx_values,
+            second_comment="OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X",
+        ),
     )
 
-    parsed = parse_cube_file(source)
+    xyz = parse_cube_file(xyz_source)
+    zyx = parse_cube_file(zyx_source)
 
-    assert parsed.values.shape == (4, 3, 2)
-    np.testing.assert_array_equal(parsed.values, values.transpose((2, 1, 0)))
-    assert parsed.metadata["data_axis_order"] == ["Z", "Y", "X"]
-    expected_vectors = np.asarray([
-        (0.0, 0.3, 1.0), (0.2, 1.0, 0.0), (1.0, 0.0, 0.0)
-    ]) * 0.529177210903
-    np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], expected_vectors)
+    assert xyz.values.shape == zyx.values.shape == xyz_counts
+    np.testing.assert_array_equal(xyz.values, xyz_values)
+    np.testing.assert_array_equal(zyx.values, xyz_values)
+    assert xyz.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert xyz.metadata["source_loop_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["source_loop_order"] == ["Z", "Y", "X"]
+    np.testing.assert_allclose(
+        xyz.metadata["voxel_vectors_angstrom"],
+        zyx.metadata["voxel_vectors_angstrom"],
+        rtol=0,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        xyz.metadata["voxel_vectors_angstrom"],
+        np.asarray(xyz_vectors) * 0.529177210903,
+        rtol=0,
+        atol=1e-12,
+    )
 
 
 def test_multi_dataset_cube_is_rejected_instead_of_selecting_one(tmp_path: Path):
