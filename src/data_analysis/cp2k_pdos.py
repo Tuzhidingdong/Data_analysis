@@ -131,8 +131,8 @@ def _header(lines: list[str]) -> dict[str, Any]:
         )
         if mo:
             labels = line[mo.end():].split()
-            if not labels or labels[0].casefold() != "total":
-                raise Cp2kPdosParseError("state-resolved PDOS header must begin projection columns with Total")
+            if not labels:
+                raise Cp2kPdosParseError("state-resolved PDOS header must declare at least one projection column")
             if len(labels) != len(set(label.casefold() for label in labels)):
                 raise Cp2kPdosParseError("state-resolved PDOS header contains duplicate projection labels")
             return {
