@@ -473,10 +473,26 @@ def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) ->
     if operation_subdir not in {"cube_isosurface", "cube_density_difference"}:
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "unsupported Job Cube output scope")
     project_root = root.expanduser().resolve()
-    derived_root = (project_root / "data" / "derived").resolve()
-    jobs_root = (derived_root / "pipeline_job_analysis").resolve()
-    job_root = (jobs_root / fingerprint).resolve()
-    target = (job_root / operation_subdir).resolve()
+    lexical_paths = [
+        project_root / "data",
+        project_root / "data" / "derived",
+        project_root / "data" / "derived" / "pipeline_job_analysis",
+        project_root / "data" / "derived" / "pipeline_job_analysis" / fingerprint,
+        project_root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / operation_subdir,
+    ]
+    # Inspect lexical components before resolving: resolve() would hide a symlinked parent.
+    cursor = project_root
+    for part in ("data", "derived", "pipeline_job_analysis", fingerprint, operation_subdir):
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                f"Cube Job output path contains a symlink: {cursor}",
+            )
+    derived_root = lexical_paths[1].resolve()
+    jobs_root = lexical_paths[2].resolve()
+    job_root = lexical_paths[3].resolve()
+    target = lexical_paths[4].resolve()
     try:
         jobs_root.relative_to(derived_root)
         job_root.relative_to(jobs_root)
@@ -486,13 +502,6 @@ def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) ->
             "CROSS_JOB_ARTIFACT",
             "Cube output path escapes the current Job fingerprint directory",
         ) from exc
-    # Reject symlinks in every existing component so a reparse point cannot redirect output.
-    for candidate in (derived_root, jobs_root, job_root, target):
-        if candidate.is_symlink():
-            raise PipelineJobAnalysisError(
-                "CROSS_JOB_ARTIFACT",
-                f"Cube Job output path contains a symlink: {candidate}",
-            )
     return str(target)
 
 
