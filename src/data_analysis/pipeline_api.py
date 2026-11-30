@@ -638,6 +638,7 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                         "ROLE_MISMATCH",
                         "calculation_input_artifact_ids must be selected Job cp2k_input members",
                     )
+                plot_params.pop("calculation_input_artifact_ids", None)
                 plotted = run_dft_operation(
                     operation_id, project_root=str(root), artifact_ids=pdos_ids, **plot_params,
                 )

@@ -219,3 +219,77 @@ def test_registered_dft_operations_are_discoverable_and_callable(tmp_path: Path)
     assert result["operation_version"] == "1.0.0"
     unsupported = run_dft_operation("dft.not_registered")
     assert unsupported["status"] == "unsupported_operation"
+def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path: Path):
+    source = _write(
+        tmp_path / "demo.out",
+        "CP2K| version string: CP2K version 2025.2\n"
+        "GLOBAL| Run type ENERGY\n"
+        "PROGRAM STARTED AT fixture\n"
+        "SCF WAVEFUNCTION OPTIMIZATION\n"
+        "Step Update method Time Convergence Total energy Change\n"
+        "1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\n"
+        "*** SCF run converged in 1 steps ***\n"
+        "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.0\n"
+        "PROGRAM ENDED AT fixture\n",
+    )
+
+    def match_program_info(text, *, end=None):
+        return None
+
+    fake_package = SimpleNamespace(__version__="0.5.0")
+    fake_parser = SimpleNamespace(
+        parse_iter_blocks=lambda content, *, matchers, key_mangling: [
+            SimpleNamespace(data={"run_type": "ENERGY"}, spans=[(0, len(content))])
+        ]
+    )
+    fake_blocks = SimpleNamespace(
+        match_program_info=match_program_info,
+        builtin_matchers=[match_program_info],
+    )
+
+    def fake_import(name):
+        return {
+            "cp2k_output_tools": fake_package,
+            "cp2k_output_tools.parser": fake_parser,
+            "cp2k_output_tools.blocks": fake_blocks,
+        }[name]
+
+    monkeypatch.setattr(dft_readers, "_module_available", lambda name: name == "cp2k_output_tools")
+    monkeypatch.setattr(dft_readers.importlib, "import_module", fake_import)
+
+    default_result = read_dft_file(source)
+    assert default_result["status"] == "parsed"
+    assert default_result["reader_id"] == "stdlib-cp2k-out"
+
+    alternate_result = read_dft_file(source, reader_id="cp2k-output-tools")
+    assert alternate_result["status"] == "parsed"
+    assert alternate_result["reader_id"] == "cp2k-output-tools"
+    assert alternate_result["reader_version"] == "0.5.0"
+    assert alternate_result["data"]["blocks"][0]["data"] == {"run_type": "ENERGY"}
+
+
+def test_dft_cli_exposes_independent_visualization_subcommands(monkeypatch, capsys):
+    import sys
+    from data_analysis import dft_cli
+
+    commands = {
+        "pdos-plot": "--projection",
+        "plot-scf": "--dpi",
+        "cube-read": "--field-role",
+        "cube-slice": "--coordinate-angstrom",
+    }
+    for command, expected_option in commands.items():
+        monkeypatch.setattr(sys, "argv", ["data-analysis-dft", command, "--help"])
+        with pytest.raises(SystemExit) as exited:
+            dft_cli.main()
+        assert exited.value.code == 0
+        output = capsys.readouterr().out
+        assert expected_option in output
+
+    operation_ids = {item["operation_id"] for item in list_dft_operations()}
+    assert {
+        "dft.pdos.plot",
+        "dft.scf.convergence.plot",
+        "dft.cube.read",
+        "dft.cube.slice.plot",
+    } <= operation_ids

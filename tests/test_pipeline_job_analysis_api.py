@@ -677,3 +677,102 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     assert replay["status"] == "completed"
     assert replay.get("idempotent_reuse") is True
     assert replay["analysis_run_id"] == slice_response["analysis_run_id"]
+def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp_path: Path):
+    pytest.importorskip("matplotlib")
+    pytest.importorskip("PIL")
+    from data_analysis.register import register_inputs
+
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    (incoming / "demo.inp").write_text(
+        "&GLOBAL\n PROJECT demo\n RUN_TYPE ENERGY\n&END GLOBAL\n"
+        "&FORCE_EVAL\n METHOD QS\n &DFT\n &END DFT\n&END FORCE_EVAL\n",
+        encoding="utf-8",
+    )
+    (incoming / "demo-BETA_list1_curve-1_0.pdos").write_text(
+        "# Projected DOS for atom list 1 at iteration step i = 1\n"
+        "# E(Fermi) = 0.200000 a.u. = 5.442277 eV\n"
+        "# E(HOCO)  = 0.100000 a.u. = 2.721139 eV\n"
+        "# Energy zero: AUTO -> FERMI\n"
+        "# Broadening: Gaussian, width 0.100000 eV\n"
+        "# Energy[eV]  total  s  p\n"
+        "-5.00000000  0.10000000  0.04000000  0.06000000\n"
+        " 0.00000000  1.00000000  0.40000000  0.60000000\n"
+        " 5.00000000  0.20000000  0.10000000  0.10000000\n",
+        encoding="utf-8",
+    )
+    intake = register_inputs(project, incoming, source_class="computational_output")
+    members = []
+    selected_ids = []
+    pdos_id = None
+    cp2k_input_id = None
+    for artifact_id in intake["artifact_ids"]:
+        record_path = project / "registry" / "artifacts" / f"{artifact_id}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        role = "pdos" if record["format_id"] == "cp2k_pdos" else "cp2k_input"
+        record["semantic_role"] = role
+        record["direction"] = "input"
+        record.pop("job_reference", None)
+        record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        members.append({
+            "artifact_id": artifact_id,
+            "sha256": record["sha256"],
+            "format_id": record["format_id"],
+            "role": role,
+            "size_bytes": record["size_bytes"],
+            "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+            "direction": "input",
+        })
+        selected_ids.append(artifact_id)
+        if role == "pdos":
+            pdos_id = artifact_id
+        else:
+            cp2k_input_id = artifact_id
+    assert pdos_id and cp2k_input_id
+
+    request = _job_request_from_members(
+        members,
+        selected_ids,
+        "dft.pdos.plot",
+        {
+            "projection_selectors": ["p"],
+            "energy_reference": "auto",
+            "export_mode": "draft",
+            "calculation_family": "ground_state_dft",
+            "calculation_input_artifact_ids": [cp2k_input_id],
+        },
+        job_suffix="PDOS-PLOT",
+    )
+    response = api.run_job_analysis(request, project_root=project)
+    assert response["status"] == "completed", response["blocking_reasons"]
+    assert response["qc"]["status"] == "not_assessed"
+    assert response["evidence_package"]["artifact_id"]
+    assert {item["artifact_id"] for item in response["consumed_input_artifacts"]} == {pdos_id, cp2k_input_id}
+    formats = {item["format_id"] for item in response["derived_artifacts"]}
+    assert {"png_image", "svg_document", "json_records"} <= formats
+
+    analysis_path = project / response["analysis_run_locator"]
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    assert set(analysis["input_artifact_ids"]) == {pdos_id, cp2k_input_id}
+    job_scope = analysis["job_scoped_provenance"]
+    assert job_scope["job_record_id"] == request["job_reference"]["job_record_id"]
+    for artifact_id in analysis["output_artifact_ids"]:
+        record_path = project / "registry" / "artifacts" / f"{artifact_id}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        assert record["provenance"]["pipeline_job_analysis"]["job_record_id"] == job_scope["job_record_id"]
+
+    replay = api.run_job_analysis(request, project_root=project)
+    assert replay["status"] == "completed"
+    assert replay["idempotent_reuse"] is True
+    assert replay["analysis_run_id"] == response["analysis_run_id"]
+    assert replay["evidence_package"]["artifact_id"] == response["evidence_package"]["artifact_id"]
+
+    import copy
+    invalid_request = copy.deepcopy(request)
+    invalid_request["request_id"] = "REQ-PDOS-INVALID-INPUT"
+    invalid_request["idempotency_key"] = "idem-pdos-invalid-input"
+    invalid_request["parameters"]["calculation_input_artifact_ids"] = ["NOT-SELECTED"]
+    blocked = api.run_job_analysis(invalid_request, project_root=project)
+    assert blocked["status"] == "blocked"
+    assert blocked["blocking_reasons"][0]["code"] == "ROLE_MISMATCH"

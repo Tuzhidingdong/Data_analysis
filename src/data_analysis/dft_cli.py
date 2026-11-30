@@ -58,6 +58,11 @@ def main() -> int:
     read.add_argument("--pdos-step-hartree", type=float, default=0.001)
     read.add_argument("--output", type=Path)
 
+    plot_scf = sub.add_parser("plot-scf", help="plot SCF convergence from a registered CP2K output Artifact")
+    plot_scf.add_argument("--project-root", required=True, type=Path)
+    plot_scf.add_argument("--artifact-id", required=True)
+    plot_scf.add_argument("--dpi", type=int, default=180)
+
     cube_read = sub.add_parser("cube-read", help="read a registered CP2K Gaussian Cube into file-backed volume Artifacts")
     cube_read.add_argument("--project-root", required=True, type=Path)
     cube_read.add_argument("--artifact-id", required=True)
@@ -82,6 +87,15 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
+        if args.command == "plot-scf":
+            result = run_dft_operation(
+                "dft.scf.convergence.plot",
+                project_root=args.project_root,
+                source_artifact_id=args.artifact_id,
+                dpi=args.dpi,
+            )
+            _emit(result)
+            return 0 if result.get("status") == "completed" else 2
         if args.command == "cube-read":
             result = run_dft_operation(
                 "dft.cube.read",
