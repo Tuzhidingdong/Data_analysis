@@ -170,10 +170,10 @@
       ],
       "detection": "CP2K output markers and run context; generic log suffix is not proof.",
       "reader_candidates": [
+        "stdlib-cp2k-out",
         "cp2k-output-tools",
         "cp2k-parser",
-        "ase",
-        "stdlib-cp2k-out"
+        "ase"
       ],
       "adapter_status": "implemented",
       "validation": "synthetic_fixture_tests_added; real CP2K output sample and Windows Python 3.12 acceptance pending",

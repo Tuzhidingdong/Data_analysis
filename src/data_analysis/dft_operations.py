@@ -36,6 +36,9 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
     if descriptor.get("status") != "implemented":
         return {"status": "operation_unavailable", "operation_id": operation_id,
                 "error": f"operation is registered with status {descriptor.get('status')!r}"}
+    if operation_id == "dft.scf.convergence.plot":
+        from .cp2k_scf import plot_scf_convergence
+        return plot_scf_convergence(**parameters)
     if operation_id == "dft.cube.read":
         from .cp2k_cube import read_cube_artifact
         return read_cube_artifact(**parameters)
