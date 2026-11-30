@@ -144,6 +144,7 @@ def parse_cp2k_output(path: str | Path) -> dict[str, Any]:
                 close_segment(line_number - 1)
                 if run_started:
                     run_index += 1
+                    run_type = None
                     runs.append({
                         "run_index": run_index, "start_line_number": line_number,
                         "run_type": run_type, "termination_state": "incomplete_or_unknown",
@@ -289,7 +290,7 @@ def parse_cp2k_output(path: str | Path) -> dict[str, Any]:
         "limitations": [
             "SCF iteration energies are sourced only from the labelled SCF table.",
             "ENERGY| Total FORCE_EVAL is a separate summary record, never an SCF iteration.",
-            "Energy units are assigned only from an explicit unit printed on the Total FORCE_EVAL line.",
+            "SCF table energies use CP2K atomic units; ENERGY_UNIT on the separate Total FORCE_EVAL summary is preserved independently.",
             "SCF blocks and appended restart runs remain separate; iteration resets create separate series.",
             "No scientific QC or convergence-threshold judgment is performed.",
         ],
@@ -324,8 +325,8 @@ def plot_scf_convergence(
     for segment in parsed["data"]["scf_segments"]:
         unit = segment.get("energy_unit")
         count = sum(
-            item.get("total_energy") is not None and item.get("energy_unit")
-            for item in segment["iterations"]
+            1 for item in segment["iterations"]
+            if item.get("total_energy") is not None and item.get("energy_unit")
         )
         if isinstance(unit, str) and unit and count >= 2:
             groups.setdefault(unit, []).append(segment)
@@ -385,7 +386,7 @@ def plot_scf_convergence(
                         "segment_id": segment["segment_id"], "series_index": series_id,
                         "source_line_numbers": [int(item["source_line_number"]) for item in rows],
                     })
-            energy_ax.set(title="CP2K SCF total energy", xlabel="SCF iteration", ylabel=f"Total FORCE_EVAL energy [{unit}]")
+            energy_ax.set(title="CP2K SCF total energy", xlabel="SCF iteration", ylabel=f"SCF table total energy [{unit}]")
             energy_ax.grid(True, alpha=0.3)
             energy_ax.legend(loc="best", fontsize="small")
             change_ax.set(title="SCF energy change", xlabel="SCF iteration", ylabel=f"Energy change [{unit}]")
