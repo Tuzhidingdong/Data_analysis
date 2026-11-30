@@ -1,0 +1,1679 @@
+{
+  "phase": 1,
+  "scope": "Issue #30 Phase 1 / Issue #26 gap closure",
+  "integration_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+  "attribute_error_reproduction": {
+    "str_path_call": "AttributeError: 'str' object has no attribute 'open'",
+    "correct_path_call": "cp2k_pdos",
+    "bare_open_artifact_call": "AttributeError: '_GeneratorContextManager' object has no attribute 'open'",
+    "context_manager_open": {
+      "readable": true,
+      "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420435520617420697465726174696f6e20"
+    }
+  },
+  "per_artifact": [
+    {
+      "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+      "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "size_bytes": 40914,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-1226B6A8DF0ADCACCF6D",
+      "relative_path": "aimd-S_SPIN_1-1_0.csr",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+        "size_bytes": 4603904,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "202020202020203120202020202020312020302e313030303032333532363339",
+        "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+      "relative_path": "aimd-v_hartree-1_0.cube",
+      "format_id": "gaussian_cube",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+        "size_bytes": 4898816,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2d517569636b737465702d0a4841525452454520504f54454e5449414c0a2020",
+        "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": "ase",
+        "format_id": "gaussian_cube",
+        "warnings": 1,
+        "error": "Gaussian Cube volumetric ingestion requires the Artifact-ID operation dft.cube.read; generic file reading does not persist or return an in-memory 3D array.",
+        "source_sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+      "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742031206f66203120",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+      "relative_path": "slurm-11561824.out",
+      "format_id": "cp2k_output",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "size_bytes": 33526,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "53495249555320372e362e312c2067697420686173683a2068747470733a2f2f",
+        "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parsed",
+        "status": "PASS",
+        "reader_id": "stdlib-cp2k-out",
+        "format_id": "cp2k_output",
+        "warnings": 0,
+        "error": null,
+        "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": [
+            "errors",
+            "force_eval_energies",
+            "limitations",
+            "missing_fields",
+            "parser_id",
+            "parser_version",
+            "program_version",
+            "run_contexts",
+            "scf_segments",
+            "termination_state",
+            "warnings"
+          ]
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+      "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742034206f66203120",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+      "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742032206f66203120",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+      "relative_path": "pdos_2.xlsx",
+      "format_id": "excel_workbook",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "size_bytes": 228266,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+        "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "excel_workbook",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-658064740A68489F0D0B",
+      "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742033206f66203120",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-6AF474B28C87506DF0C2",
+      "relative_path": "motion.inp",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+        "size_bytes": 959,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+        "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-8441E01334B4F4613307",
+      "relative_path": "batch.sh",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+        "size_bytes": 143,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "23212f62696e2f626173680a232354686973207363726970742063616e207375",
+        "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+      "relative_path": "pdos_1.xlsx",
+      "format_id": "excel_workbook",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "size_bytes": 228321,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+        "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "excel_workbook",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-8A17AF2FC36FFCB87E74",
+      "relative_path": "sub.sh",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+        "size_bytes": 202,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "23212f62696e2f626173680a23534241544348202d7020616d645f323536200a",
+        "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-972083B8EAAB4C5924D6",
+      "relative_path": "aimd.pdb",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+        "size_bytes": 3951,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "52454d41524b2020205772697474656e2062792077636c2c20546f74616c6c79",
+        "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-9C3227C8E5E887787748",
+      "relative_path": "aimd.cif",
+      "format_id": "cif",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+        "size_bytes": 2825,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2347656e657261746564206279204d756c746977666e0d0a646174615f737973",
+        "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": "ase",
+        "format_id": "cif",
+        "warnings": 0,
+        "error": "reader 'ase' is registered but has no adapter for 'cif'",
+        "source_sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-A1948BCAC6FD77FB84A8",
+      "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "size_bytes": 40914,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+      "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+      "format_id": "gaussian_cube",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "size_bytes": 7059684,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2d517569636b737465702d0a53554d204f4620414c50484120414e4420424554",
+        "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": "ase",
+        "format_id": "gaussian_cube",
+        "warnings": 1,
+        "error": "Gaussian Cube volumetric ingestion requires the Artifact-ID operation dft.cube.read; generic file reading does not persist or return an in-memory 3D array.",
+        "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+      "relative_path": "pdos_3.xlsx",
+      "format_id": "excel_workbook",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "size_bytes": 228106,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+        "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "excel_workbook",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-A91573729F41367740C4",
+      "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742031206f66203120",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-AFD5BA05F73D13972FE8",
+      "relative_path": "dft.inp",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+        "size_bytes": 3296,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+        "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-CE17C93985AEF582610B",
+      "relative_path": "aimd-RESTART.wfn.bak-1",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+        "size_bytes": 4505600,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "140000003000000002000000b0040000010000000700000014000000c0000000",
+        "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-D551D88E3FC887E9D87A",
+      "relative_path": "pdos_3.tiff",
+      "format_id": "tiff_image",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+        "size_bytes": 22937462,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+        "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "tiff_image",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-D8D8F2FE3EFC88CEB044",
+      "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742032206f66203120",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-ECC3F19B95D9C0EE25D3",
+      "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742033206f66203120",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-ED7EEAE5FE09BA980AD2",
+      "relative_path": "pdos_2.tiff",
+      "format_id": "tiff_image",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+        "size_bytes": 22937462,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+        "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "tiff_image",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-EE22E208ECCBC30555A1",
+      "relative_path": "aimd-RESTART.wfn",
+      "format_id": "unknown",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+        "size_bytes": 4554752,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "140000003000000002000000b0040000010000000700000014000000c0000000",
+        "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "reader_id": null,
+        "format_id": "unknown",
+        "warnings": 0,
+        "error": "file content does not identify a supported DFT format",
+        "source_sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-F325A21C5FF2D56D7A73",
+      "relative_path": "aimd.inp",
+      "format_id": "cp2k_input",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+        "size_bytes": 1167,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+        "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "cp2k_input",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-F72F96187B89434C25D3",
+      "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+      "format_id": "cp2k_pdos",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "size_bytes": 40918,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "232050726f6a656374656420444f5320666f72206c6973742034206f66203120",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "parse_failed",
+        "status": "PARSE_FAILED",
+        "reader_id": "cp2k-pdos-native",
+        "format_id": "cp2k_pdos",
+        "warnings": 0,
+        "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+        "source_sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-FA1B0CE0C7A9CC15770A",
+      "relative_path": "pdos_1.tiff",
+      "format_id": "tiff_image",
+      "resolver": {
+        "status": "PASS",
+        "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+        "size_bytes": 22937462,
+        "matches_registry": true
+      },
+      "api_open_read": {
+        "status": "PASS",
+        "bytes_read": 64,
+        "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+        "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+        "matches_registry": true
+      },
+      "reader_parse": {
+        "native_status": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "reader_id": null,
+        "format_id": "tiff_image",
+        "warnings": 0,
+        "error": "no registered reader is currently available",
+        "source_sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+        "parsed_summary": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        }
+      }
+    }
+  ],
+  "status_statistics": {
+    "basis": "reader_summary.status (native reader result), not hardcoded PASS",
+    "counts": {
+      "PARSE_FAILED": 10,
+      "UNSUPPORTED_FORMAT": 11,
+      "PASS": 1,
+      "TOOL_UNAVAILABLE": 7
+    },
+    "api_open_read_pass": 29,
+    "resolver_pass": 29
+  },
+  "tiff_xlsx": [
+    {
+      "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+      "relative_path": "pdos_2.xlsx",
+      "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+      "status": "PASS",
+      "library": "openpyxl read_only",
+      "sheets": [
+        {
+          "title": "Sheet1",
+          "max_row": 2001,
+          "max_column": 13,
+          "headers": [
+            "Energy",
+            "Tdos1",
+            "Tdos2",
+            "S1",
+            "S2",
+            "P1",
+            "P2",
+            "D1",
+            "D2",
+            "F1",
+            "F2",
+            "Efermi"
+          ],
+          "numeric_count_in_first_400_rows": 5187,
+          "numeric_min": -16.0,
+          "numeric_max": 5.216522072051909e-21
+        }
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+      "relative_path": "pdos_1.xlsx",
+      "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+      "status": "PASS",
+      "library": "openpyxl read_only",
+      "sheets": [
+        {
+          "title": "Sheet1",
+          "max_row": 2001,
+          "max_column": 13,
+          "headers": [
+            "Energy",
+            "Tdos1",
+            "Tdos2",
+            "S1",
+            "S2",
+            "P1",
+            "P2",
+            "D1",
+            "D2",
+            "F1",
+            "F2",
+            "Efermi"
+          ],
+          "numeric_count_in_first_400_rows": 5187,
+          "numeric_min": -16.0,
+          "numeric_max": 5.058197709188119e-21
+        }
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+      "relative_path": "pdos_3.xlsx",
+      "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+      "status": "PASS",
+      "library": "openpyxl read_only",
+      "sheets": [
+        {
+          "title": "Sheet1",
+          "max_row": 2001,
+          "max_column": 13,
+          "headers": [
+            "Energy",
+            "Tdos1",
+            "Tdos2",
+            "S1",
+            "S2",
+            "P1",
+            "P2",
+            "D1",
+            "D2",
+            "F1",
+            "F2",
+            "Efermi"
+          ],
+          "numeric_count_in_first_400_rows": 5187,
+          "numeric_min": -16.0,
+          "numeric_max": 5.407107262349601e-21
+        }
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-D551D88E3FC887E9D87A",
+      "relative_path": "pdos_3.tiff",
+      "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+      "status": "PASS",
+      "library": "Pillow 13.0.0",
+      "size": [
+        2187,
+        2622
+      ],
+      "mode": "RGBA",
+      "format": "TIFF",
+      "n_frames": 1,
+      "dpi": [
+        "1200.0",
+        "1200.0"
+      ],
+      "description": "",
+      "software": "",
+      "thumbnail": {
+        "name": "ART-MNG-D551D88E3FC887E9D87A.png",
+        "sha256": "9fafe78e803b4dd49f664d075f9d87c78b29117ee2939041fbb56007289711bc",
+        "size_bytes": 20543
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-ED7EEAE5FE09BA980AD2",
+      "relative_path": "pdos_2.tiff",
+      "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+      "status": "PASS",
+      "library": "Pillow 13.0.0",
+      "size": [
+        2187,
+        2622
+      ],
+      "mode": "RGBA",
+      "format": "TIFF",
+      "n_frames": 1,
+      "dpi": [
+        "1200.0",
+        "1200.0"
+      ],
+      "description": "",
+      "software": "",
+      "thumbnail": {
+        "name": "ART-MNG-ED7EEAE5FE09BA980AD2.png",
+        "sha256": "001b01ddf523e91663b80f50289baa69be34216736975c24a1b73bc84cea6893",
+        "size_bytes": 20186
+      }
+    },
+    {
+      "artifact_id": "ART-MNG-FA1B0CE0C7A9CC15770A",
+      "relative_path": "pdos_1.tiff",
+      "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+      "status": "PASS",
+      "library": "Pillow 13.0.0",
+      "size": [
+        2187,
+        2622
+      ],
+      "mode": "RGBA",
+      "format": "TIFF",
+      "n_frames": 1,
+      "dpi": [
+        "1200.0",
+        "1200.0"
+      ],
+      "description": "",
+      "software": "",
+      "thumbnail": {
+        "name": "ART-MNG-FA1B0CE0C7A9CC15770A.png",
+        "sha256": "047878fc3f3c3cef512b63f89be5963203dae156670f7ac7aef9cefc96c9a27b",
+        "size_bytes": 20624
+      }
+    }
+  ],
+  "pdos_text": [
+    {
+      "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+      "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+      "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for atomic kind CU at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.85812241        0.11311456        0.02457558        0.00418745",
+        "       2         -0.303060        1.000000        0.37361427        0.33601648        0.25297383        0.03739542",
+        "       3         -0.301389        1.000000        0.26115644        0.44821773        0.25546192        0.03516391",
+        "       4         -0.300956        1.000000        0.25688383        0.45524365        0.25266610        0.03520643"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.85812241",
+        "0.11311456",
+        "0.02457558"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.05775141",
+        "0.38754553",
+        "0.53903162"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+      "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+      "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 1 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01315124        0.00372103        0.00021921        0.00013825",
+        "       2         -0.303060        1.000000        0.01341693        0.00070489        0.00676093        0.00024398",
+        "       3         -0.301389        1.000000        0.00000877        0.01271950        0.00667572        0.00050514",
+        "       4         -0.300956        1.000000        0.00137157        0.00434945        0.00571857        0.00100687"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01315124",
+        "0.00372103",
+        "0.00021921"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00012125",
+        "0.01578510",
+        "0.01112043"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+      "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+      "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 4 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01449099        0.00348929        0.00032898        0.00013142",
+        "       2         -0.303060        1.000000        0.01780581        0.00034621        0.00691031        0.00010587",
+        "       3         -0.301389        1.000000        0.00861716        0.00605620        0.00527751        0.00073364",
+        "       4         -0.300956        1.000000        0.00226093        0.01480594        0.00690999        0.00039562"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01449099",
+        "0.00348929",
+        "0.00032898"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00207497",
+        "0.01096168",
+        "0.01018990"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+      "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+      "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 2 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01376278        0.00359623        0.00027523        0.00013479",
+        "       2         -0.303060        1.000000        0.01175093        0.00065043        0.00720880        0.00024267",
+        "       3         -0.301389        1.000000        0.00123251        0.01077715        0.00504733        0.00071637",
+        "       4         -0.300956        1.000000        0.00034300        0.00198591        0.00444896        0.00125785"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01376278",
+        "0.00359623",
+        "0.00027523"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00039961",
+        "0.01431829",
+        "0.00850432"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-658064740A68489F0D0B",
+      "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+      "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 3 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01445686        0.00350326        0.00032498        0.00013312",
+        "       2         -0.303060        1.000000        0.01503682        0.00056412        0.00729971        0.00014244",
+        "       3         -0.301389        1.000000        0.00738025        0.00564616        0.00550094        0.00077622",
+        "       4         -0.300956        1.000000        0.00866797        0.01135655        0.00561053        0.00046988"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01445686",
+        "0.00350326",
+        "0.00032498"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00177171",
+        "0.00995173",
+        "0.01389131"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-A1948BCAC6FD77FB84A8",
+      "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+      "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for atomic kind CU at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.85812241        0.11311456        0.02457558        0.00418745",
+        "       2         -0.303060        1.000000        0.37361427        0.33601648        0.25297383        0.03739542",
+        "       3         -0.301389        1.000000        0.26115644        0.44821773        0.25546192        0.03516391",
+        "       4         -0.300956        1.000000        0.25688383        0.45524365        0.25266610        0.03520643"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.85812241",
+        "0.11311456",
+        "0.02457558"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.05775141",
+        "0.38754553",
+        "0.53903162"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-A91573729F41367740C4",
+      "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+      "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 1 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01315124        0.00372103        0.00021921        0.00013825",
+        "       2         -0.303060        1.000000        0.01341693        0.00070489        0.00676093        0.00024398",
+        "       3         -0.301389        1.000000        0.00000877        0.01271950        0.00667572        0.00050514",
+        "       4         -0.300956        1.000000        0.00137157        0.00434945        0.00571857        0.00100687"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01315124",
+        "0.00372103",
+        "0.00021921"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00012125",
+        "0.01578510",
+        "0.01112043"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-D8D8F2FE3EFC88CEB044",
+      "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+      "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 2 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01376278        0.00359623        0.00027523        0.00013479",
+        "       2         -0.303060        1.000000        0.01175093        0.00065043        0.00720880        0.00024267",
+        "       3         -0.301389        1.000000        0.00123251        0.01077715        0.00504733        0.00071637",
+        "       4         -0.300956        1.000000        0.00034300        0.00198591        0.00444896        0.00125785"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01376278",
+        "0.00359623",
+        "0.00027523"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00039961",
+        "0.01431829",
+        "0.00850432"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-ECC3F19B95D9C0EE25D3",
+      "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+      "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 3 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01445686        0.00350326        0.00032498        0.00013312",
+        "       2         -0.303060        1.000000        0.01503682        0.00056412        0.00729971        0.00014244",
+        "       3         -0.301389        1.000000        0.00738025        0.00564616        0.00550094        0.00077622",
+        "       4         -0.300956        1.000000        0.00866797        0.01135655        0.00561053        0.00046988"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01445686",
+        "0.00350326",
+        "0.00032498"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00177171",
+        "0.00995173",
+        "0.01389131"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    },
+    {
+      "artifact_id": "ART-MNG-F72F96187B89434C25D3",
+      "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+      "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+      "line_count": 356,
+      "data_row_count": 354,
+      "max_columns": 7,
+      "header_excerpt": [
+        "# Projected DOS for list 4 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+        "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+        "       1         -0.369641        1.000000        0.01449099        0.00348929        0.00032898        0.00013142",
+        "       2         -0.303060        1.000000        0.01780581        0.00034621        0.00691031        0.00010587",
+        "       3         -0.301389        1.000000        0.00861716        0.00605620        0.00527751        0.00073364",
+        "       4         -0.300956        1.000000        0.00226093        0.01480594        0.00690999        0.00039562"
+      ],
+      "first_data_values": [
+        "1",
+        "-0.369641",
+        "1.000000",
+        "0.01449099",
+        "0.00348929",
+        "0.00032898"
+      ],
+      "last_data_values": [
+        "354",
+        "0.323320",
+        "0.000000",
+        "0.00207497",
+        "0.01096168",
+        "0.01018990"
+      ],
+      "energy_span": [
+        "1",
+        "354"
+      ]
+    }
+  ],
+  "out_text": {
+    "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+    "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+    "line_count": 543,
+    "scf_line_count": 1,
+    "energy_line_count": 2,
+    "scf_excerpt": [
+      [
+        183,
+        "*** SCF run converged in    25 steps ***"
+      ]
+    ],
+    "energy_excerpt": [
+      [
+        291,
+        "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558"
+      ],
+      [
+        434,
+        "The ELPA library: scalable parallel eigenvalue solutions for electronic"
+      ]
+    ],
+    "stop_excerpt": [
+      [
+        183,
+        "*** SCF run converged in    25 steps ***"
+      ],
+      [
+        542,
+        "**** **  *******  **  PROGRAM STOPPED IN /public1/home/<REMOTE_USER>/wcl/cp2k/zwf/Cu"
+      ]
+    ],
+    "first_lines": [
+      "SIRIUS 7.6.1, git hash: https://api.github.com/repos/electronic-structure/SIRIUS/git/ref/tags/v7.6.1",
+      " DBCSR| CPU Multiplication driver                                           BLAS (U)",
+      " DBCSR| Multrec recursion limit                                              512 (U)",
+      " DBCSR| Multiplication stack size                                           1000 (D)",
+      " DBCSR| Maximum elements for images                                    UNLIMITED (U)",
+      " DBCSR| Multiplicative factor virtual images                                   1 (U)"
+    ]
+  },
+  "ase_and_cube": {
+    "ase_version": "3.30.0",
+    "numpy_version": "2.5.5",
+    "cube_files": [
+      {
+        "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+        "relative_path": "aimd-v_hartree-1_0.cube",
+        "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+        "parsed_composition": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        },
+        "reader_status": "UNSUPPORTED_FORMAT",
+        "reader_id": "ase",
+        "external_sample_metadata": {
+          "sample_id_raw": "UO2 slab 111",
+          "test_type_raw": "CP2K slab calculation (external)"
+        },
+        "separation_note": "parsed composition is a reader observation; sample label is external Handoff metadata and is not evidence of chemical identity"
+      },
+      {
+        "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+        "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "parsed_composition": {
+          "count": null,
+          "shape": null,
+          "keys": []
+        },
+        "reader_status": "UNSUPPORTED_FORMAT",
+        "reader_id": "ase",
+        "external_sample_metadata": {
+          "sample_id_raw": "UO2 slab 111",
+          "test_type_raw": "CP2K slab calculation (external)"
+        },
+        "separation_note": "parsed composition is a reader observation; sample label is external Handoff metadata and is not evidence of chemical identity"
+      }
+    ],
+    "identity_claim": "NO_CLAIM_CU48_IS_UO2"
+  },
+  "tiff_xlsx_interpretation": {
+    "tiff_is_pdos_plot": "metadata-consistent with a plotted figure; visual thumbnail required",
+    "xlsx_valid_energy_dos_data": [
+      {
+        "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+        "relative_path": "pdos_2.xlsx",
+        "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.216522072051909e-21
+          }
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+        "relative_path": "pdos_1.xlsx",
+        "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.058197709188119e-21
+          }
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+        "relative_path": "pdos_3.xlsx",
+        "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.407107262349601e-21
+          }
+        ]
+      }
+    ]
+  }
+}

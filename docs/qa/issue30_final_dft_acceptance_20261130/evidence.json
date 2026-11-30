@@ -1,0 +1,4024 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#30",
+  "decision": "BLOCKED_P1_PASS_P2_PASS_WITH_WARNINGS_P0_BLOCKED",
+  "repo": "Tuzhidingdong/Data_analysis",
+  "integration_pr": 49,
+  "branch": "integration/dft-visualization-p0-p1-p2-20261130",
+  "head": "5964f68f1b365b55467366646556ea6525b0f60b",
+  "archive": "GitHub API tarball; 158/158 blobs verified against commit tree",
+  "source_root_token": "<SOURCE_ROOT>",
+  "environment": {
+    "os": "Windows-10-10.0.19044-SP0",
+    "python": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2",
+    "ase": "3.30.0",
+    "pillow": "13.0.0",
+    "openpyxl": "3.1.5",
+    "pandas": "3.1.1",
+    "pytest": "9.2.0",
+    "jsonschema": "4.26.0",
+    "ruff": "0.17.6",
+    "cp2k-output-tools": "NOT_INSTALLED",
+    "cp2k-input-tools": "NOT_INSTALLED"
+  },
+  "custody": {
+    "source_file_count": 29,
+    "source_files_changed": [],
+    "source_custody": "PASS",
+    "commit_tree_blobs": 158,
+    "archive_missing": [],
+    "archive_mismatched": [],
+    "archive_integrity": "PASS",
+    "ui_candidate_paths": [],
+    "ui_present": false
+  },
+  "phase1": {
+    "phase": 1,
+    "scope": "Issue #30 Phase 1 / Issue #26 gap closure",
+    "integration_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+    "attribute_error_reproduction": {
+      "str_path_call": "AttributeError: 'str' object has no attribute 'open'",
+      "correct_path_call": "cp2k_pdos",
+      "bare_open_artifact_call": "AttributeError: '_GeneratorContextManager' object has no attribute 'open'",
+      "context_manager_open": {
+        "readable": true,
+        "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420435520617420697465726174696f6e20"
+      }
+    },
+    "per_artifact": [
+      {
+        "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+        "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "size_bytes": 40914,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420",
+          "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-1226B6A8DF0ADCACCF6D",
+        "relative_path": "aimd-S_SPIN_1-1_0.csr",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+          "size_bytes": 4603904,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "202020202020203120202020202020312020302e313030303032333532363339",
+          "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+        "relative_path": "aimd-v_hartree-1_0.cube",
+        "format_id": "gaussian_cube",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+          "size_bytes": 4898816,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2d517569636b737465702d0a4841525452454520504f54454e5449414c0a2020",
+          "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": "ase",
+          "format_id": "gaussian_cube",
+          "warnings": 1,
+          "error": "Gaussian Cube volumetric ingestion requires the Artifact-ID operation dft.cube.read; generic file reading does not persist or return an in-memory 3D array.",
+          "source_sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+        "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742031206f66203120",
+          "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+        "relative_path": "slurm-11561824.out",
+        "format_id": "cp2k_output",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+          "size_bytes": 33526,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "53495249555320372e362e312c2067697420686173683a2068747470733a2f2f",
+          "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parsed",
+          "status": "PASS",
+          "reader_id": "stdlib-cp2k-out",
+          "format_id": "cp2k_output",
+          "warnings": 0,
+          "error": null,
+          "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": [
+              "errors",
+              "force_eval_energies",
+              "limitations",
+              "missing_fields",
+              "parser_id",
+              "parser_version",
+              "program_version",
+              "run_contexts",
+              "scf_segments",
+              "termination_state",
+              "warnings"
+            ]
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+        "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742034206f66203120",
+          "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+        "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742032206f66203120",
+          "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+        "relative_path": "pdos_2.xlsx",
+        "format_id": "excel_workbook",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+          "size_bytes": 228266,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+          "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "excel_workbook",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-658064740A68489F0D0B",
+        "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742033206f66203120",
+          "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-6AF474B28C87506DF0C2",
+        "relative_path": "motion.inp",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+          "size_bytes": 959,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+          "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-8441E01334B4F4613307",
+        "relative_path": "batch.sh",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+          "size_bytes": 143,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "23212f62696e2f626173680a232354686973207363726970742063616e207375",
+          "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+        "relative_path": "pdos_1.xlsx",
+        "format_id": "excel_workbook",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+          "size_bytes": 228321,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+          "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "excel_workbook",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-8A17AF2FC36FFCB87E74",
+        "relative_path": "sub.sh",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+          "size_bytes": 202,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "23212f62696e2f626173680a23534241544348202d7020616d645f323536200a",
+          "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-972083B8EAAB4C5924D6",
+        "relative_path": "aimd.pdb",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+          "size_bytes": 3951,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "52454d41524b2020205772697474656e2062792077636c2c20546f74616c6c79",
+          "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-9C3227C8E5E887787748",
+        "relative_path": "aimd.cif",
+        "format_id": "cif",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+          "size_bytes": 2825,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2347656e657261746564206279204d756c746977666e0d0a646174615f737973",
+          "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": "ase",
+          "format_id": "cif",
+          "warnings": 0,
+          "error": "reader 'ase' is registered but has no adapter for 'cif'",
+          "source_sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-A1948BCAC6FD77FB84A8",
+        "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "size_bytes": 40914,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f722061746f6d6963206b696e6420",
+          "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+        "format_id": "gaussian_cube",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+          "size_bytes": 7059684,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2d517569636b737465702d0a53554d204f4620414c50484120414e4420424554",
+          "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": "ase",
+          "format_id": "gaussian_cube",
+          "warnings": 1,
+          "error": "Gaussian Cube volumetric ingestion requires the Artifact-ID operation dft.cube.read; generic file reading does not persist or return an in-memory 3D array.",
+          "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+        "relative_path": "pdos_3.xlsx",
+        "format_id": "excel_workbook",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+          "size_bytes": 228106,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "504b030414000000080000003f00f84aa7215101000090040000130000005b43",
+          "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "excel_workbook",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-A91573729F41367740C4",
+        "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742031206f66203120",
+          "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-AFD5BA05F73D13972FE8",
+        "relative_path": "dft.inp",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+          "size_bytes": 3296,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+          "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-CE17C93985AEF582610B",
+        "relative_path": "aimd-RESTART.wfn.bak-1",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+          "size_bytes": 4505600,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "140000003000000002000000b0040000010000000700000014000000c0000000",
+          "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-D551D88E3FC887E9D87A",
+        "relative_path": "pdos_3.tiff",
+        "format_id": "tiff_image",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+          "size_bytes": 22937462,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+          "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "tiff_image",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-D8D8F2FE3EFC88CEB044",
+        "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742032206f66203120",
+          "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-ECC3F19B95D9C0EE25D3",
+        "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742033206f66203120",
+          "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-ED7EEAE5FE09BA980AD2",
+        "relative_path": "pdos_2.tiff",
+        "format_id": "tiff_image",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+          "size_bytes": 22937462,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+          "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "tiff_image",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-EE22E208ECCBC30555A1",
+        "relative_path": "aimd-RESTART.wfn",
+        "format_id": "unknown",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+          "size_bytes": 4554752,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "140000003000000002000000b0040000010000000700000014000000c0000000",
+          "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "unsupported_format",
+          "status": "UNSUPPORTED_FORMAT",
+          "reader_id": null,
+          "format_id": "unknown",
+          "warnings": 0,
+          "error": "file content does not identify a supported DFT format",
+          "source_sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-F325A21C5FF2D56D7A73",
+        "relative_path": "aimd.inp",
+        "format_id": "cp2k_input",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+          "size_bytes": 1167,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "2121212020205772697474656e2062792057636c202020202121210d0a200d0a",
+          "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "cp2k_input",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-F72F96187B89434C25D3",
+        "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+        "format_id": "cp2k_pdos",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "size_bytes": 40918,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "232050726f6a656374656420444f5320666f72206c6973742034206f66203120",
+          "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "parse_failed",
+          "status": "PARSE_FAILED",
+          "reader_id": "cp2k-pdos-native",
+          "format_id": "cp2k_pdos",
+          "warnings": 0,
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "source_sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-FA1B0CE0C7A9CC15770A",
+        "relative_path": "pdos_1.tiff",
+        "format_id": "tiff_image",
+        "resolver": {
+          "status": "PASS",
+          "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+          "size_bytes": 22937462,
+          "matches_registry": true
+        },
+        "api_open_read": {
+          "status": "PASS",
+          "bytes_read": 64,
+          "head_hex": "49492a00080000000e0000010400010000008b08000001010400010000003e0a",
+          "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+          "matches_registry": true
+        },
+        "reader_parse": {
+          "native_status": "reader_unavailable",
+          "status": "TOOL_UNAVAILABLE",
+          "reader_id": null,
+          "format_id": "tiff_image",
+          "warnings": 0,
+          "error": "no registered reader is currently available",
+          "source_sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+          "parsed_summary": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          }
+        }
+      }
+    ],
+    "status_statistics": {
+      "basis": "reader_summary.status (native reader result), not hardcoded PASS",
+      "counts": {
+        "PARSE_FAILED": 10,
+        "UNSUPPORTED_FORMAT": 11,
+        "PASS": 1,
+        "TOOL_UNAVAILABLE": 7
+      },
+      "api_open_read_pass": 29,
+      "resolver_pass": 29
+    },
+    "tiff_xlsx": [
+      {
+        "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+        "relative_path": "pdos_2.xlsx",
+        "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.216522072051909e-21
+          }
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+        "relative_path": "pdos_1.xlsx",
+        "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.058197709188119e-21
+          }
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+        "relative_path": "pdos_3.xlsx",
+        "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "status": "PASS",
+        "library": "openpyxl read_only",
+        "sheets": [
+          {
+            "title": "Sheet1",
+            "max_row": 2001,
+            "max_column": 13,
+            "headers": [
+              "Energy",
+              "Tdos1",
+              "Tdos2",
+              "S1",
+              "S2",
+              "P1",
+              "P2",
+              "D1",
+              "D2",
+              "F1",
+              "F2",
+              "Efermi"
+            ],
+            "numeric_count_in_first_400_rows": 5187,
+            "numeric_min": -16.0,
+            "numeric_max": 5.407107262349601e-21
+          }
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-D551D88E3FC887E9D87A",
+        "relative_path": "pdos_3.tiff",
+        "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+        "status": "PASS",
+        "library": "Pillow 13.0.0",
+        "size": [
+          2187,
+          2622
+        ],
+        "mode": "RGBA",
+        "format": "TIFF",
+        "n_frames": 1,
+        "dpi": [
+          "1200.0",
+          "1200.0"
+        ],
+        "description": "",
+        "software": "",
+        "thumbnail": {
+          "name": "ART-MNG-D551D88E3FC887E9D87A.png",
+          "sha256": "9fafe78e803b4dd49f664d075f9d87c78b29117ee2939041fbb56007289711bc",
+          "size_bytes": 20543
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-ED7EEAE5FE09BA980AD2",
+        "relative_path": "pdos_2.tiff",
+        "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+        "status": "PASS",
+        "library": "Pillow 13.0.0",
+        "size": [
+          2187,
+          2622
+        ],
+        "mode": "RGBA",
+        "format": "TIFF",
+        "n_frames": 1,
+        "dpi": [
+          "1200.0",
+          "1200.0"
+        ],
+        "description": "",
+        "software": "",
+        "thumbnail": {
+          "name": "ART-MNG-ED7EEAE5FE09BA980AD2.png",
+          "sha256": "001b01ddf523e91663b80f50289baa69be34216736975c24a1b73bc84cea6893",
+          "size_bytes": 20186
+        }
+      },
+      {
+        "artifact_id": "ART-MNG-FA1B0CE0C7A9CC15770A",
+        "relative_path": "pdos_1.tiff",
+        "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+        "status": "PASS",
+        "library": "Pillow 13.0.0",
+        "size": [
+          2187,
+          2622
+        ],
+        "mode": "RGBA",
+        "format": "TIFF",
+        "n_frames": 1,
+        "dpi": [
+          "1200.0",
+          "1200.0"
+        ],
+        "description": "",
+        "software": "",
+        "thumbnail": {
+          "name": "ART-MNG-FA1B0CE0C7A9CC15770A.png",
+          "sha256": "047878fc3f3c3cef512b63f89be5963203dae156670f7ac7aef9cefc96c9a27b",
+          "size_bytes": 20624
+        }
+      }
+    ],
+    "pdos_text": [
+      {
+        "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+        "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for atomic kind CU at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.85812241        0.11311456        0.02457558        0.00418745",
+          "       2         -0.303060        1.000000        0.37361427        0.33601648        0.25297383        0.03739542",
+          "       3         -0.301389        1.000000        0.26115644        0.44821773        0.25546192        0.03516391",
+          "       4         -0.300956        1.000000        0.25688383        0.45524365        0.25266610        0.03520643"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.85812241",
+          "0.11311456",
+          "0.02457558"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.05775141",
+          "0.38754553",
+          "0.53903162"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+        "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 1 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01315124        0.00372103        0.00021921        0.00013825",
+          "       2         -0.303060        1.000000        0.01341693        0.00070489        0.00676093        0.00024398",
+          "       3         -0.301389        1.000000        0.00000877        0.01271950        0.00667572        0.00050514",
+          "       4         -0.300956        1.000000        0.00137157        0.00434945        0.00571857        0.00100687"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01315124",
+          "0.00372103",
+          "0.00021921"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00012125",
+          "0.01578510",
+          "0.01112043"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+        "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 4 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01449099        0.00348929        0.00032898        0.00013142",
+          "       2         -0.303060        1.000000        0.01780581        0.00034621        0.00691031        0.00010587",
+          "       3         -0.301389        1.000000        0.00861716        0.00605620        0.00527751        0.00073364",
+          "       4         -0.300956        1.000000        0.00226093        0.01480594        0.00690999        0.00039562"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01449099",
+          "0.00348929",
+          "0.00032898"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00207497",
+          "0.01096168",
+          "0.01018990"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+        "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 2 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01376278        0.00359623        0.00027523        0.00013479",
+          "       2         -0.303060        1.000000        0.01175093        0.00065043        0.00720880        0.00024267",
+          "       3         -0.301389        1.000000        0.00123251        0.01077715        0.00504733        0.00071637",
+          "       4         -0.300956        1.000000        0.00034300        0.00198591        0.00444896        0.00125785"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01376278",
+          "0.00359623",
+          "0.00027523"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00039961",
+          "0.01431829",
+          "0.00850432"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-658064740A68489F0D0B",
+        "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 3 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01445686        0.00350326        0.00032498        0.00013312",
+          "       2         -0.303060        1.000000        0.01503682        0.00056412        0.00729971        0.00014244",
+          "       3         -0.301389        1.000000        0.00738025        0.00564616        0.00550094        0.00077622",
+          "       4         -0.300956        1.000000        0.00866797        0.01135655        0.00561053        0.00046988"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01445686",
+          "0.00350326",
+          "0.00032498"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00177171",
+          "0.00995173",
+          "0.01389131"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-A1948BCAC6FD77FB84A8",
+        "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for atomic kind CU at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.85812241        0.11311456        0.02457558        0.00418745",
+          "       2         -0.303060        1.000000        0.37361427        0.33601648        0.25297383        0.03739542",
+          "       3         -0.301389        1.000000        0.26115644        0.44821773        0.25546192        0.03516391",
+          "       4         -0.300956        1.000000        0.25688383        0.45524365        0.25266610        0.03520643"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.85812241",
+          "0.11311456",
+          "0.02457558"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.05775141",
+          "0.38754553",
+          "0.53903162"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-A91573729F41367740C4",
+        "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 1 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01315124        0.00372103        0.00021921        0.00013825",
+          "       2         -0.303060        1.000000        0.01341693        0.00070489        0.00676093        0.00024398",
+          "       3         -0.301389        1.000000        0.00000877        0.01271950        0.00667572        0.00050514",
+          "       4         -0.300956        1.000000        0.00137157        0.00434945        0.00571857        0.00100687"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01315124",
+          "0.00372103",
+          "0.00021921"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00012125",
+          "0.01578510",
+          "0.01112043"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-D8D8F2FE3EFC88CEB044",
+        "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 2 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01376278        0.00359623        0.00027523        0.00013479",
+          "       2         -0.303060        1.000000        0.01175093        0.00065043        0.00720880        0.00024267",
+          "       3         -0.301389        1.000000        0.00123251        0.01077715        0.00504733        0.00071637",
+          "       4         -0.300956        1.000000        0.00034300        0.00198591        0.00444896        0.00125785"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01376278",
+          "0.00359623",
+          "0.00027523"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00039961",
+          "0.01431829",
+          "0.00850432"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-ECC3F19B95D9C0EE25D3",
+        "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 3 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01445686        0.00350326        0.00032498        0.00013312",
+          "       2         -0.303060        1.000000        0.01503682        0.00056412        0.00729971        0.00014244",
+          "       3         -0.301389        1.000000        0.00738025        0.00564616        0.00550094        0.00077622",
+          "       4         -0.300956        1.000000        0.00866797        0.01135655        0.00561053        0.00046988"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01445686",
+          "0.00350326",
+          "0.00032498"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00177171",
+          "0.00995173",
+          "0.01389131"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      },
+      {
+        "artifact_id": "ART-MNG-F72F96187B89434C25D3",
+        "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "line_count": 356,
+        "data_row_count": 354,
+        "max_columns": 7,
+        "header_excerpt": [
+          "# Projected DOS for list 4 of 1 atoms, at iteration step i = 0, E(Fermi) =    -0.050049 a.u.",
+          "#     MO Eigenvalue [a.u.]      Occupation                 s                 p                 d                 f",
+          "       1         -0.369641        1.000000        0.01449099        0.00348929        0.00032898        0.00013142",
+          "       2         -0.303060        1.000000        0.01780581        0.00034621        0.00691031        0.00010587",
+          "       3         -0.301389        1.000000        0.00861716        0.00605620        0.00527751        0.00073364",
+          "       4         -0.300956        1.000000        0.00226093        0.01480594        0.00690999        0.00039562"
+        ],
+        "first_data_values": [
+          "1",
+          "-0.369641",
+          "1.000000",
+          "0.01449099",
+          "0.00348929",
+          "0.00032898"
+        ],
+        "last_data_values": [
+          "354",
+          "0.323320",
+          "0.000000",
+          "0.00207497",
+          "0.01096168",
+          "0.01018990"
+        ],
+        "energy_span": [
+          "1",
+          "354"
+        ]
+      }
+    ],
+    "out_text": {
+      "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+      "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+      "line_count": 543,
+      "scf_line_count": 1,
+      "energy_line_count": 2,
+      "scf_excerpt": [
+        [
+          183,
+          "*** SCF run converged in    25 steps ***"
+        ]
+      ],
+      "energy_excerpt": [
+        [
+          291,
+          "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558"
+        ],
+        [
+          434,
+          "The ELPA library: scalable parallel eigenvalue solutions for electronic"
+        ]
+      ],
+      "stop_excerpt": [
+        [
+          183,
+          "*** SCF run converged in    25 steps ***"
+        ],
+        [
+          542,
+          "**** **  *******  **  PROGRAM STOPPED IN /public1/home/<REMOTE_USER>/wcl/cp2k/zwf/Cu"
+        ]
+      ],
+      "first_lines": [
+        "SIRIUS 7.6.1, git hash: https://api.github.com/repos/electronic-structure/SIRIUS/git/ref/tags/v7.6.1",
+        " DBCSR| CPU Multiplication driver                                           BLAS (U)",
+        " DBCSR| Multrec recursion limit                                              512 (U)",
+        " DBCSR| Multiplication stack size                                           1000 (D)",
+        " DBCSR| Maximum elements for images                                    UNLIMITED (U)",
+        " DBCSR| Multiplicative factor virtual images                                   1 (U)"
+      ]
+    },
+    "ase_and_cube": {
+      "ase_version": "3.30.0",
+      "numpy_version": "2.5.5",
+      "cube_files": [
+        {
+          "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+          "relative_path": "aimd-v_hartree-1_0.cube",
+          "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+          "parsed_composition": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          },
+          "reader_status": "UNSUPPORTED_FORMAT",
+          "reader_id": "ase",
+          "external_sample_metadata": {
+            "sample_id_raw": "UO2 slab 111",
+            "test_type_raw": "CP2K slab calculation (external)"
+          },
+          "separation_note": "parsed composition is a reader observation; sample label is external Handoff metadata and is not evidence of chemical identity"
+        },
+        {
+          "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+          "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+          "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+          "parsed_composition": {
+            "count": null,
+            "shape": null,
+            "keys": []
+          },
+          "reader_status": "UNSUPPORTED_FORMAT",
+          "reader_id": "ase",
+          "external_sample_metadata": {
+            "sample_id_raw": "UO2 slab 111",
+            "test_type_raw": "CP2K slab calculation (external)"
+          },
+          "separation_note": "parsed composition is a reader observation; sample label is external Handoff metadata and is not evidence of chemical identity"
+        }
+      ],
+      "identity_claim": "NO_CLAIM_CU48_IS_UO2"
+    },
+    "tiff_xlsx_interpretation": {
+      "tiff_is_pdos_plot": "metadata-consistent with a plotted figure; visual thumbnail required",
+      "xlsx_valid_energy_dos_data": [
+        {
+          "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+          "relative_path": "pdos_2.xlsx",
+          "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+          "status": "PASS",
+          "library": "openpyxl read_only",
+          "sheets": [
+            {
+              "title": "Sheet1",
+              "max_row": 2001,
+              "max_column": 13,
+              "headers": [
+                "Energy",
+                "Tdos1",
+                "Tdos2",
+                "S1",
+                "S2",
+                "P1",
+                "P2",
+                "D1",
+                "D2",
+                "F1",
+                "F2",
+                "Efermi"
+              ],
+              "numeric_count_in_first_400_rows": 5187,
+              "numeric_min": -16.0,
+              "numeric_max": 5.216522072051909e-21
+            }
+          ]
+        },
+        {
+          "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+          "relative_path": "pdos_1.xlsx",
+          "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+          "status": "PASS",
+          "library": "openpyxl read_only",
+          "sheets": [
+            {
+              "title": "Sheet1",
+              "max_row": 2001,
+              "max_column": 13,
+              "headers": [
+                "Energy",
+                "Tdos1",
+                "Tdos2",
+                "S1",
+                "S2",
+                "P1",
+                "P2",
+                "D1",
+                "D2",
+                "F1",
+                "F2",
+                "Efermi"
+              ],
+              "numeric_count_in_first_400_rows": 5187,
+              "numeric_min": -16.0,
+              "numeric_max": 5.058197709188119e-21
+            }
+          ]
+        },
+        {
+          "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+          "relative_path": "pdos_3.xlsx",
+          "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+          "status": "PASS",
+          "library": "openpyxl read_only",
+          "sheets": [
+            {
+              "title": "Sheet1",
+              "max_row": 2001,
+              "max_column": 13,
+              "headers": [
+                "Energy",
+                "Tdos1",
+                "Tdos2",
+                "S1",
+                "S2",
+                "P1",
+                "P2",
+                "D1",
+                "D2",
+                "F1",
+                "F2",
+                "Efermi"
+              ],
+              "numeric_count_in_first_400_rows": 5187,
+              "numeric_min": -16.0,
+              "numeric_max": 5.407107262349601e-21
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "phase2": {
+    "phase": 2,
+    "integration_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+    "p0": {
+      "attempts": [
+        {
+          "source_files": [
+            "aimd_pdos-ALPHA_k1-1.pdos",
+            "aimd_pdos-BETA_k1-1.pdos"
+          ],
+          "artifact_ids": [
+            "ART-MNG-A1948BCAC6FD77FB84A8",
+            "ART-MNG-05C02E3B63FEB9D8E7C5"
+          ],
+          "parameters": {
+            "energy_reference": "auto",
+            "export_mode": "draft",
+            "calculation_family": "ground_state_dft (tester assertion from PDOS header; no linked CP2K input Artifact)"
+          },
+          "direct_reader": {
+            "status": "parse_failed",
+            "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit"
+          },
+          "operation": {
+            "status": "EXCEPTION",
+            "error_type": "ValueError",
+            "error": "CP2K PDOS parse failed for Artifact ART-MNG-A1948BCAC6FD77FB84A8: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+            "traceback": "Traceback (most recent call last):\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\acceptance\\phase2.py\", line 50, in <module>\n    out = run_dft_operation(\"dft.pdos.plot\", project_root=PROJECT, artifact_ids=ids,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_operations.py\", line 49, in run_dft_operation\n    return run_cp2k_pdos_plot(**parameters)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 1172, in run_cp2k_pdos_plot\n    result = _run_cp2k_pdos_plot_impl(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 503, in _run_cp2k_pdos_plot_impl\n    raise ValueError(\nValueError: CP2K PDOS parse failed for Artifact ART-MNG-A1948BCAC6FD77FB84A8: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit\n"
+          }
+        },
+        {
+          "source_files": [
+            "aimd_pdos-ALPHA_list1-1.pdos"
+          ],
+          "artifact_ids": [
+            "ART-MNG-24109ABE48FCE2C79710"
+          ],
+          "parameters": {
+            "energy_reference": "auto",
+            "export_mode": "draft",
+            "calculation_family": "ground_state_dft (tester assertion from PDOS header; no linked CP2K input Artifact)"
+          },
+          "direct_reader": {
+            "status": "parse_failed",
+            "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit"
+          },
+          "operation": {
+            "status": "EXCEPTION",
+            "error_type": "ValueError",
+            "error": "CP2K PDOS parse failed for Artifact ART-MNG-24109ABE48FCE2C79710: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+            "traceback": "Traceback (most recent call last):\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\acceptance\\phase2.py\", line 50, in <module>\n    out = run_dft_operation(\"dft.pdos.plot\", project_root=PROJECT, artifact_ids=ids,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_operations.py\", line 49, in run_dft_operation\n    return run_cp2k_pdos_plot(**parameters)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 1172, in run_cp2k_pdos_plot\n    result = _run_cp2k_pdos_plot_impl(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 503, in _run_cp2k_pdos_plot_impl\n    raise ValueError(\nValueError: CP2K PDOS parse failed for Artifact ART-MNG-24109ABE48FCE2C79710: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit\n"
+          }
+        }
+      ]
+    },
+    "p1": {
+      "reader": {
+        "status": "parsed",
+        "reader_id": "stdlib-cp2k-out",
+        "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "summary_keys": [
+          "errors",
+          "force_eval_energies",
+          "limitations",
+          "missing_fields",
+          "parser_id",
+          "parser_version",
+          "program_version",
+          "run_contexts",
+          "scf_segments",
+          "termination_state",
+          "warnings"
+        ],
+        "scf_iteration_count": 0,
+        "energy_record_count": 0,
+        "segment_count": 0,
+        "warnings": []
+      },
+      "operation": {
+        "status": "completed",
+        "operation_id": "dft.scf.convergence.plot",
+        "operation_version": "1.0.0",
+        "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+        "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "scf_segment_count": 1,
+        "skipped_segments": [],
+        "derived_artifacts": [
+          {
+            "artifact_id": "ART-5B7948508C954F7D",
+            "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+            "role": "derived_output",
+            "format_id": "json_records",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+              "original_name": "scf_records.json"
+            },
+            "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-5B7948508C954F7D.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-5B7948508C954F7D",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "scf_records.json",
+              "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+              "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+              "size_bytes": 17899,
+              "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+              "format": {
+                "format_id": "json_records",
+                "confidence": "extension_candidate",
+                "method": "extension_or_container",
+                "adapter_status": "unregistered",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "json_records",
+              "receipt_time": "2026-11-30T12:30:30.188466+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-4A44F491CE9543F97345"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-4A44F491CE9543F97345"
+              ],
+              "parser_id": "stdlib-cp2k-out",
+              "parser_version": "1.0.1",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [],
+              "limitations": [
+                "SCF iteration energies are sourced only from the labelled SCF table.",
+                "ENERGY| Total FORCE_EVAL is a separate summary record, never an SCF iteration.",
+                "SCF table energies use CP2K atomic units; ENERGY_UNIT on the separate Total FORCE_EVAL summary is preserved independently.",
+                "SCF blocks and appended restart runs remain separate; iteration resets create separate series.",
+                "No scientific QC or convergence-threshold judgment is performed."
+              ],
+              "provenance": {
+                "operation_id": "dft.scf.convergence.plot",
+                "operation_version": "1.0.0",
+                "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+                "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+                "parser_id": "stdlib-cp2k-out",
+                "parser_version": "1.0.1",
+                "source_locators": [
+                  {
+                    "segment_id": "run-001-scf-001",
+                    "iteration_line_numbers": [
+                      157,
+                      158,
+                      159,
+                      160,
+                      161,
+                      162,
+                      163,
+                      164,
+                      165,
+                      166,
+                      167,
+                      168,
+                      169,
+                      170,
+                      171,
+                      172,
+                      173,
+                      174,
+                      175,
+                      176,
+                      177,
+                      178,
+                      179,
+                      180,
+                      181
+                    ],
+                    "energy_line_numbers": [
+                      291
+                    ]
+                  }
+                ],
+                "parameters": {
+                  "dpi": 180
+                }
+              }
+            }
+          },
+          {
+            "artifact_id": "ART-4FC629C12A9A4391",
+            "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+            "role": "derived_output",
+            "format_id": "png_image",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+              "original_name": "scf_convergence_a_u.png"
+            },
+            "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-4FC629C12A9A4391.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-4FC629C12A9A4391",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "scf_convergence_a_u.png",
+              "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+              "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+              "size_bytes": 101536,
+              "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+              "format": {
+                "format_id": "png_image",
+                "confidence": "content_signature",
+                "method": "magic_bytes",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "png_image",
+              "receipt_time": "2026-11-30T12:30:30.194471+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-4A44F491CE9543F97345"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-4A44F491CE9543F97345"
+              ],
+              "parser_id": "data_analysis.cp2k_scf_convergence",
+              "parser_version": "1.0.0",
+              "parse_status": "not_attempted",
+              "parse_assurance": "not_applicable",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [],
+              "limitations": [
+                "Diagnostic plot; scientific QC is not assessed."
+              ],
+              "provenance": {
+                "operation_id": "dft.scf.convergence.plot",
+                "operation_version": "1.0.0",
+                "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+                "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+                "parser_id": "stdlib-cp2k-out",
+                "parser_version": "1.0.1",
+                "source_locators": [
+                  {
+                    "segment_id": "run-001-scf-001",
+                    "iteration_line_numbers": [
+                      157,
+                      158,
+                      159,
+                      160,
+                      161,
+                      162,
+                      163,
+                      164,
+                      165,
+                      166,
+                      167,
+                      168,
+                      169,
+                      170,
+                      171,
+                      172,
+                      173,
+                      174,
+                      175,
+                      176,
+                      177,
+                      178,
+                      179,
+                      180,
+                      181
+                    ],
+                    "energy_line_numbers": [
+                      291
+                    ]
+                  }
+                ],
+                "parameters": {
+                  "dpi": 180
+                },
+                "energy_unit": "a.u."
+              }
+            }
+          }
+        ],
+        "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-3B2A249282F469E1.json",
+        "warnings": [],
+        "quality_status": "not_assessed",
+        "limitations": [
+          "SCF iteration energies are sourced only from the labelled SCF table.",
+          "ENERGY| Total FORCE_EVAL is a separate summary record, never an SCF iteration.",
+          "SCF table energies use CP2K atomic units; ENERGY_UNIT on the separate Total FORCE_EVAL summary is preserved independently.",
+          "SCF blocks and appended restart runs remain separate; iteration resets create separate series.",
+          "No scientific QC or convergence-threshold judgment is performed."
+        ]
+      }
+    },
+    "p2": {
+      "electron_density": {
+        "source_file": "electron_density",
+        "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "read": {
+          "status": "parsed",
+          "reader_id": "ase.io.cube.read_cube",
+          "reader_version": "3.30.0",
+          "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+          "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+          "data": {
+            "shape": [
+              63,
+              63,
+              135
+            ],
+            "voxel_count": 535815,
+            "origin_angstrom": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "voxel_vectors_angstrom": [
+              [
+                0.16310405819440824,
+                0.0,
+                0.0
+              ],
+              [
+                -0.08155202909720412,
+                0.141252214461385,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.16416294179274651
+              ]
+            ],
+            "parsed_composition": {
+              "Cu": 48
+            },
+            "field": {
+              "role": "unknown",
+              "name": "unknown",
+              "unit": "unknown",
+              "identity_basis": "unknown"
+            },
+            "storage": {
+              "format": "NumPy NPY",
+              "path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.values.npy",
+              "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+              "size_bytes": 4286648,
+              "dtype": "float64",
+              "shape": [
+                63,
+                63,
+                135
+              ],
+              "memory_mappable": true
+            },
+            "volume_artifact_id": "ART-CE5E28A04D0047B7",
+            "metadata_artifact_id": "ART-465BAB7B644B470B"
+          },
+          "warnings": [
+            "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+          ],
+          "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-CAD010F1B5ADF03E.json"
+        },
+        "slice": {
+          "status": "completed",
+          "operation_id": "dft.cube.slice.plot",
+          "operation_version": "1.0.0",
+          "volume_artifact_id": "ART-CE5E28A04D0047B7",
+          "slice": {
+            "axis": "Z",
+            "index": 67,
+            "requested_coordinate_angstrom": null,
+            "selected_coordinate_angstrom": 10.998917100114017,
+            "plane_normal": [
+              0.0,
+              -0.0,
+              1.0
+            ],
+            "plane_origin_angstrom": [
+              0.0,
+              0.0,
+              10.998917100114017
+            ],
+            "in_plane_axes": [
+              "X",
+              "Y"
+            ],
+            "shape": [
+              63,
+              63
+            ]
+          },
+          "preflight": {
+            "schema_version": "1.0.0",
+            "status": "PASS",
+            "checks": [
+              {
+                "id": "fixed_canvas",
+                "status": "PASS",
+                "message": "Figure canvas has a finite, positive physical size.",
+                "width_in": 6.929133858267717,
+                "height_in": 2.7559055118110236
+              },
+              {
+                "id": "layout_engine",
+                "status": "PASS",
+                "message": "Constrained layout is active on the fixed canvas."
+              },
+              {
+                "id": "layout_within_canvas",
+                "status": "PASS",
+                "message": "Text and axis decorations fit inside the fixed canvas.",
+                "overflow_inches": 0.0
+              },
+              {
+                "id": "axes_area_0",
+                "status": "PASS",
+                "message": "Plotting area is usable.",
+                "width_fraction": 0.495925528406419,
+                "height_fraction": 0.7198969469618055
+              },
+              {
+                "id": "axis_units",
+                "status": "PASS",
+                "message": "All axes declare quantity labels and units.",
+                "missing": []
+              },
+              {
+                "id": "dimensionless_axis_label",
+                "status": "PASS",
+                "message": "Dimensionless axes do not display fake unit suffixes.",
+                "issues": []
+              },
+              {
+                "id": "font_resolution",
+                "status": "PASS",
+                "message": "Resolved figure font: Arial.",
+                "requested_font": "Arial",
+                "resolved_font": "Arial",
+                "font_path": "C:\\Windows\\Fonts\\arial.ttf"
+              },
+              {
+                "id": "output_formats",
+                "status": "PASS",
+                "message": "Figure exports contain SVG, TIFF.",
+                "expected_formats": [
+                  "svg",
+                  "tiff"
+                ],
+                "actual_formats": [
+                  "svg",
+                  "tiff"
+                ]
+              },
+              {
+                "id": "asset_exists_tiff",
+                "status": "PASS",
+                "message": "Exported TIFF asset exists."
+              },
+              {
+                "id": "tiff_lzw_tiff",
+                "status": "PASS",
+                "message": "TIFF uses LZW compression."
+              },
+              {
+                "id": "icc_profile_tiff",
+                "status": "PASS",
+                "message": "TIFF embeds an ICC colour profile."
+              },
+              {
+                "id": "raster_rgb_tiff",
+                "status": "PASS",
+                "message": "TIFF output is RGB."
+              },
+              {
+                "id": "raster_dpi_tiff",
+                "status": "PASS",
+                "message": "Raster DPI metadata matches the export profile."
+              },
+              {
+                "id": "physical_size_tiff",
+                "status": "PASS",
+                "message": "Raster dimensions match the fixed physical canvas.",
+                "pixel_width": 2078,
+                "pixel_height": 826,
+                "dpi": 300.0,
+                "actual_width_cm": 17.593733333333333,
+                "actual_height_cm": 6.993466666666667,
+                "width_error_cm": 0.006266666666668641,
+                "height_error_cm": 0.006533333333332614
+              },
+              {
+                "id": "effective_ppi_tiff",
+                "status": "PASS",
+                "message": "Raster matches Matplotlib's integer 300-DPI pixel grid; sub-pixel canvas quantization is accepted.",
+                "effective_ppi": 299.72,
+                "minimum_ppi": 300,
+                "target_dpi": 300.0,
+                "embedded_dpi": [
+                  300.0,
+                  300.0
+                ],
+                "expected_pixel_width": 2078,
+                "expected_pixel_height": 826,
+                "pixel_width": 2078,
+                "pixel_height": 826,
+                "dpi_metadata_valid": true,
+                "pixel_grid_valid": true,
+                "target_meets_minimum": true
+              },
+              {
+                "id": "asset_exists_svg",
+                "status": "PASS",
+                "message": "Exported SVG asset exists."
+              },
+              {
+                "id": "svg_document",
+                "status": "PASS",
+                "message": "SVG document root is present."
+              },
+              {
+                "id": "svg_editable_text",
+                "status": "PASS",
+                "message": "SVG retains editable text elements."
+              },
+              {
+                "id": "svg_vector_content",
+                "status": "PASS",
+                "message": "SVG contains vector path elements."
+              },
+              {
+                "id": "curve_collision",
+                "status": "PASS",
+                "message": "No legend/annotation overlap above the configured threshold."
+              }
+            ],
+            "issues": [],
+            "summary": {
+              "pass_count": 20,
+              "warning_count": 0,
+              "failure_count": 0
+            }
+          },
+          "output_artifacts": {
+            "png": {
+              "artifact_id": "ART-7A4F133DFE74472B",
+              "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+              "role": "derived_output",
+              "format_id": "png_image",
+              "source_locator": {
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png"
+              },
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-7A4F133DFE74472B.json",
+              "artifact": {
+                "schema_version": "1.0.0",
+                "artifact_id": "ART-7A4F133DFE74472B",
+                "custody_class": "generated",
+                "storage_mode": "local_copy",
+                "source_class": "computational_output",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+                "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+                "size_bytes": 135332,
+                "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+                "format": {
+                  "format_id": "png_image",
+                  "confidence": "content_signature",
+                  "method": "magic_bytes",
+                  "notes": [],
+                  "declared_by": "register_derived_artifact"
+                },
+                "format_id": "png_image",
+                "receipt_time": "2026-11-30T12:30:31.594164+00:00",
+                "received_from": "Data_analysis derived output registration",
+                "parent_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "derived_from_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "parser_id": "dft.cube.slice.plot",
+                "parser_version": "1.0.0",
+                "parse_status": "parsed",
+                "parse_assurance": "structurally_validated",
+                "quality_status": "not_assessed",
+                "analysis_eligibility": "not_assessed",
+                "use_status": "undecided",
+                "warnings": [
+                  "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                  "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+                ],
+                "limitations": [
+                  "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                  "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                  "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                  "Successful parsing is structural only and does not imply scientific quality or validity."
+                ],
+                "provenance": {
+                  "operation_id": "dft.cube.slice.plot",
+                  "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                  "metadata_artifact_id": "ART-465BAB7B644B470B",
+                  "slice": {
+                    "axis": "Z",
+                    "index": 67,
+                    "requested_coordinate_angstrom": null,
+                    "selected_coordinate_angstrom": 10.998917100114017,
+                    "plane_normal": [
+                      0.0,
+                      -0.0,
+                      1.0
+                    ],
+                    "plane_origin_angstrom": [
+                      0.0,
+                      0.0,
+                      10.998917100114017
+                    ],
+                    "in_plane_axes": [
+                      "X",
+                      "Y"
+                    ],
+                    "shape": [
+                      63,
+                      63
+                    ]
+                  }
+                }
+              }
+            },
+            "tiff": {
+              "artifact_id": "ART-A0E2D51370E143E7",
+              "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+              "role": "derived_output",
+              "format_id": "tiff_image",
+              "source_locator": {
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff"
+              },
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-A0E2D51370E143E7.json",
+              "artifact": {
+                "schema_version": "1.0.0",
+                "artifact_id": "ART-A0E2D51370E143E7",
+                "custody_class": "generated",
+                "storage_mode": "local_copy",
+                "source_class": "computational_output",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+                "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+                "size_bytes": 329194,
+                "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+                "format": {
+                  "format_id": "tiff_image",
+                  "confidence": "content_signature",
+                  "method": "magic_bytes",
+                  "notes": [],
+                  "declared_by": "register_derived_artifact"
+                },
+                "format_id": "tiff_image",
+                "receipt_time": "2026-11-30T12:30:31.611160+00:00",
+                "received_from": "Data_analysis derived output registration",
+                "parent_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "derived_from_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "parser_id": "dft.cube.slice.plot",
+                "parser_version": "1.0.0",
+                "parse_status": "parsed",
+                "parse_assurance": "structurally_validated",
+                "quality_status": "not_assessed",
+                "analysis_eligibility": "not_assessed",
+                "use_status": "undecided",
+                "warnings": [
+                  "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                  "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+                ],
+                "limitations": [
+                  "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                  "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                  "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                  "Successful parsing is structural only and does not imply scientific quality or validity."
+                ],
+                "provenance": {
+                  "operation_id": "dft.cube.slice.plot",
+                  "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                  "metadata_artifact_id": "ART-465BAB7B644B470B",
+                  "slice": {
+                    "axis": "Z",
+                    "index": 67,
+                    "requested_coordinate_angstrom": null,
+                    "selected_coordinate_angstrom": 10.998917100114017,
+                    "plane_normal": [
+                      0.0,
+                      -0.0,
+                      1.0
+                    ],
+                    "plane_origin_angstrom": [
+                      0.0,
+                      0.0,
+                      10.998917100114017
+                    ],
+                    "in_plane_axes": [
+                      "X",
+                      "Y"
+                    ],
+                    "shape": [
+                      63,
+                      63
+                    ]
+                  }
+                }
+              }
+            },
+            "svg": {
+              "artifact_id": "ART-FFECFB768FC5464C",
+              "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+              "role": "derived_output",
+              "format_id": "svg_document",
+              "source_locator": {
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg"
+              },
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-FFECFB768FC5464C.json",
+              "artifact": {
+                "schema_version": "1.0.0",
+                "artifact_id": "ART-FFECFB768FC5464C",
+                "custody_class": "generated",
+                "storage_mode": "local_copy",
+                "source_class": "computational_output",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+                "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+                "size_bytes": 53821,
+                "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+                "format": {
+                  "format_id": "svg_document",
+                  "confidence": "unknown",
+                  "method": "none",
+                  "notes": [
+                    "No registered signature or safe extension candidate"
+                  ],
+                  "declared_by": "register_derived_artifact"
+                },
+                "format_id": "svg_document",
+                "receipt_time": "2026-11-30T12:30:31.628159+00:00",
+                "received_from": "Data_analysis derived output registration",
+                "parent_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "derived_from_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "parser_id": "dft.cube.slice.plot",
+                "parser_version": "1.0.0",
+                "parse_status": "parsed",
+                "parse_assurance": "structurally_validated",
+                "quality_status": "not_assessed",
+                "analysis_eligibility": "not_assessed",
+                "use_status": "undecided",
+                "warnings": [
+                  "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                  "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+                ],
+                "limitations": [
+                  "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                  "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                  "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                  "Successful parsing is structural only and does not imply scientific quality or validity."
+                ],
+                "provenance": {
+                  "operation_id": "dft.cube.slice.plot",
+                  "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                  "metadata_artifact_id": "ART-465BAB7B644B470B",
+                  "slice": {
+                    "axis": "Z",
+                    "index": 67,
+                    "requested_coordinate_angstrom": null,
+                    "selected_coordinate_angstrom": 10.998917100114017,
+                    "plane_normal": [
+                      0.0,
+                      -0.0,
+                      1.0
+                    ],
+                    "plane_origin_angstrom": [
+                      0.0,
+                      0.0,
+                      10.998917100114017
+                    ],
+                    "in_plane_axes": [
+                      "X",
+                      "Y"
+                    ],
+                    "shape": [
+                      63,
+                      63
+                    ]
+                  }
+                }
+              }
+            },
+            "slice_metadata": {
+              "artifact_id": "ART-98C2C4B3DC484E2E",
+              "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+              "role": "derived_output",
+              "format_id": "dft_cube_slice_metadata",
+              "source_locator": {
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json"
+              },
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-98C2C4B3DC484E2E.json",
+              "artifact": {
+                "schema_version": "1.0.0",
+                "artifact_id": "ART-98C2C4B3DC484E2E",
+                "custody_class": "generated",
+                "storage_mode": "local_copy",
+                "source_class": "computational_output",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+                "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+                "size_bytes": 2523,
+                "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+                "format": {
+                  "format_id": "dft_cube_slice_metadata",
+                  "confidence": "extension_candidate",
+                  "method": "extension_or_container",
+                  "adapter_status": "unregistered",
+                  "notes": [],
+                  "declared_by": "register_derived_artifact"
+                },
+                "format_id": "dft_cube_slice_metadata",
+                "receipt_time": "2026-11-30T12:30:31.647186+00:00",
+                "received_from": "Data_analysis derived output registration",
+                "parent_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "derived_from_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "parser_id": "dft.cube.slice.plot",
+                "parser_version": "1.0.0",
+                "parse_status": "parsed",
+                "parse_assurance": "structurally_validated",
+                "quality_status": "not_assessed",
+                "analysis_eligibility": "not_assessed",
+                "use_status": "undecided",
+                "warnings": [
+                  "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                  "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+                ],
+                "limitations": [
+                  "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                  "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                  "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                  "Successful parsing is structural only and does not imply scientific quality or validity."
+                ],
+                "provenance": {
+                  "operation_id": "dft.cube.slice.plot",
+                  "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                  "metadata_artifact_id": "ART-465BAB7B644B470B",
+                  "slice": {
+                    "axis": "Z",
+                    "index": 67,
+                    "requested_coordinate_angstrom": null,
+                    "selected_coordinate_angstrom": 10.998917100114017,
+                    "plane_normal": [
+                      0.0,
+                      -0.0,
+                      1.0
+                    ],
+                    "plane_origin_angstrom": [
+                      0.0,
+                      0.0,
+                      10.998917100114017
+                    ],
+                    "in_plane_axes": [
+                      "X",
+                      "Y"
+                    ],
+                    "shape": [
+                      63,
+                      63
+                    ]
+                  }
+                }
+              }
+            },
+            "preflight": {
+              "artifact_id": "ART-BC248596344A4E75",
+              "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+              "role": "derived_output",
+              "format_id": "figure_preflight_report",
+              "source_locator": {
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json"
+              },
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-BC248596344A4E75.json",
+              "artifact": {
+                "schema_version": "1.0.0",
+                "artifact_id": "ART-BC248596344A4E75",
+                "custody_class": "generated",
+                "storage_mode": "local_copy",
+                "source_class": "computational_output",
+                "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+                "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+                "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+                "size_bytes": 3879,
+                "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+                "format": {
+                  "format_id": "figure_preflight_report",
+                  "confidence": "extension_candidate",
+                  "method": "extension_or_container",
+                  "adapter_status": "unregistered",
+                  "notes": [],
+                  "declared_by": "register_derived_artifact"
+                },
+                "format_id": "figure_preflight_report",
+                "receipt_time": "2026-11-30T12:30:31.665900+00:00",
+                "received_from": "Data_analysis derived output registration",
+                "parent_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "derived_from_artifact_ids": [
+                  "ART-MNG-A2A788BE0EBE9A93AB91",
+                  "ART-CE5E28A04D0047B7",
+                  "ART-465BAB7B644B470B"
+                ],
+                "parser_id": "dft.cube.slice.plot",
+                "parser_version": "1.0.0",
+                "parse_status": "parsed",
+                "parse_assurance": "structurally_validated",
+                "quality_status": "not_assessed",
+                "analysis_eligibility": "not_assessed",
+                "use_status": "undecided",
+                "warnings": [
+                  "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                  "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+                ],
+                "limitations": [
+                  "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                  "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                  "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                  "Successful parsing is structural only and does not imply scientific quality or validity."
+                ],
+                "provenance": {
+                  "operation_id": "dft.cube.slice.plot",
+                  "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                  "metadata_artifact_id": "ART-465BAB7B644B470B",
+                  "slice": {
+                    "axis": "Z",
+                    "index": 67,
+                    "requested_coordinate_angstrom": null,
+                    "selected_coordinate_angstrom": 10.998917100114017,
+                    "plane_normal": [
+                      0.0,
+                      -0.0,
+                      1.0
+                    ],
+                    "plane_origin_angstrom": [
+                      0.0,
+                      0.0,
+                      10.998917100114017
+                    ],
+                    "in_plane_axes": [
+                      "X",
+                      "Y"
+                    ],
+                    "shape": [
+                      63,
+                      63
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-48B0BE429598936D.json",
+          "scientific_qc_status": "not_assessed"
+        }
+      },
+      "corrupt_candidate": {
+        "source_file": "corrupt_candidate",
+        "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+        "read": {
+          "status": "corrupt_input",
+          "source_artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+          "failure_stage": "nul_byte_preflight",
+          "error": "Cube source contains NUL bytes; ASE parsing was not attempted and source bytes were not modified",
+          "diagnostics": {
+            "nul_byte_count": 1294336,
+            "first_nul_byte_offsets": [
+              638976,
+              638977,
+              638978,
+              638979,
+              638980,
+              638981,
+              638982,
+              638983,
+              638984,
+              638985,
+              638986,
+              638987,
+              638988,
+              638989,
+              638990,
+              638991,
+              638992,
+              638993,
+              638994,
+              638995,
+              638996,
+              638997,
+              638998,
+              638999,
+              639000,
+              639001,
+              639002,
+              639003,
+              639004,
+              639005,
+              639006,
+              639007
+            ],
+            "source_size_bytes": 4898816,
+            "source_sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895"
+          },
+          "data": null,
+          "warnings": []
+        }
+      }
+    },
+    "derived_artifacts": [
+      {
+        "artifact_id": "ART-465BAB7B644B470B",
+        "format_id": "dft_cube_volume_metadata",
+        "relative_path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.metadata.json",
+        "sha256": "63dbd9d73c2a7d5ce2f01a6fb637aaec2103829f42c72610f1064724d2830f3c",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7"
+        ],
+        "parser_id": "ase.io.cube.read_cube",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.read"
+      },
+      {
+        "artifact_id": "ART-4FC629C12A9A4391",
+        "format_id": "png_image",
+        "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+        "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+        "parent_artifact_ids": [
+          "ART-MNG-4A44F491CE9543F97345"
+        ],
+        "parser_id": "data_analysis.cp2k_scf_convergence",
+        "parse_status": "not_attempted",
+        "provenance_operation": "dft.scf.convergence.plot"
+      },
+      {
+        "artifact_id": "ART-5B7948508C954F7D",
+        "format_id": "json_records",
+        "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+        "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+        "parent_artifact_ids": [
+          "ART-MNG-4A44F491CE9543F97345"
+        ],
+        "parser_id": "stdlib-cp2k-out",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.scf.convergence.plot"
+      },
+      {
+        "artifact_id": "ART-7A4F133DFE74472B",
+        "format_id": "png_image",
+        "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+        "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7",
+          "ART-465BAB7B644B470B"
+        ],
+        "parser_id": "dft.cube.slice.plot",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.slice.plot"
+      },
+      {
+        "artifact_id": "ART-98C2C4B3DC484E2E",
+        "format_id": "dft_cube_slice_metadata",
+        "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+        "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7",
+          "ART-465BAB7B644B470B"
+        ],
+        "parser_id": "dft.cube.slice.plot",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.slice.plot"
+      },
+      {
+        "artifact_id": "ART-A0E2D51370E143E7",
+        "format_id": "tiff_image",
+        "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+        "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7",
+          "ART-465BAB7B644B470B"
+        ],
+        "parser_id": "dft.cube.slice.plot",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.slice.plot"
+      },
+      {
+        "artifact_id": "ART-BC248596344A4E75",
+        "format_id": "figure_preflight_report",
+        "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+        "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7",
+          "ART-465BAB7B644B470B"
+        ],
+        "parser_id": "dft.cube.slice.plot",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.slice.plot"
+      },
+      {
+        "artifact_id": "ART-CE5E28A04D0047B7",
+        "format_id": "dft_cube_volume_npy",
+        "relative_path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.values.npy",
+        "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91"
+        ],
+        "parser_id": "ase.io.cube.read_cube",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.read"
+      },
+      {
+        "artifact_id": "ART-FFECFB768FC5464C",
+        "format_id": "svg_document",
+        "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+        "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+        "parent_artifact_ids": [
+          "ART-MNG-A2A788BE0EBE9A93AB91",
+          "ART-CE5E28A04D0047B7",
+          "ART-465BAB7B644B470B"
+        ],
+        "parser_id": "dft.cube.slice.plot",
+        "parse_status": "parsed",
+        "provenance_operation": "dft.cube.slice.plot"
+      }
+    ]
+  },
+  "derived_verification": {
+    "scf": {
+      "top_level_keys": [
+        "force_eval_energies",
+        "limitations",
+        "missing_fields",
+        "operation_id",
+        "operation_version",
+        "parameters",
+        "parser",
+        "plots",
+        "scf_segments",
+        "schema_version",
+        "source_artifact_id",
+        "source_locator",
+        "source_sha256",
+        "warnings"
+      ],
+      "numeric_series_sample": [
+        [
+          "force_eval_energies[0].locator.line_number",
+          291.0
+        ],
+        [
+          "force_eval_energies[0].run_index",
+          1.0
+        ],
+        [
+          "force_eval_energies[0].source_line_number",
+          291.0
+        ],
+        [
+          "force_eval_energies[0].value",
+          -2309.7802616518466
+        ],
+        [
+          "parameters.dpi",
+          180.0
+        ],
+        [
+          "plots[0].segments[0].series_index",
+          1.0
+        ],
+        [
+          "plots[0].segments[0].source_line_numbers[0]",
+          157.0
+        ],
+        [
+          "plots[0].segments[0].source_line_numbers[1]",
+          158.0
+        ]
+      ],
+      "numeric_count": 241,
+      "scf_segments": {
+        "count": 1,
+        "first": {
+          "calculation_stage": "ENERGY",
+          "convergence_state": "converged",
+          "end_line_number": null,
+          "energy_unit": "a.u.",
+          "energy_unit_status": "cp2k_scf_table_atomic_units",
+          "force_eval_energies": [
+            {
+              "energy_definition": "Total FORCE_EVAL energy",
+              "force_eval_label": "( QS ) energy",
+              "locator": {
+                "line_number": 291
+              },
+              "run_index": 1,
+              "scf_segment_id": "run-001-scf-001",
+              "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+              "source_line_number": 291,
+              "unit": "hartree",
+              "value": -2309.7802616518466
+            }
+          ],
+          "implicit_start": false,
+          "iteration_count": 25,
+          "iterations": [
+            {
+              "convergence": 0.18931166,
+              "energy_change": -2310.0,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 1,
+              "locator": {
+                "line_number": 157
+              },
+              "record_index": 1,
+              "series_index": 1,
+              "source_line": "1 NoMix/Diag. 0.10E+00    3.6     0.18931166     -2310.2689271845 -2.31E+03",
+              "source_line_number": 157,
+              "total_energy": -2310.2689271845,
+              "update_method": "NoMix/Diag."
+            },
+            {
+              "convergence": 0.05905382,
+              "energy_change": -68.5,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 2,
+              "locator": {
+                "line_number": 158
+              },
+              "record_index": 2,
+              "series_index": 1,
+              "source_line": "2 Broy./Diag. 0.10E+00    6.3     0.05905382     -2378.8018590916 -6.85E+01",
+              "source_line_number": 158,
+              "total_energy": -2378.8018590916,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.0500741,
+              "energy_change": 34.4,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 3,
+              "locator": {
+                "line_number": 159
+              },
+              "record_index": 3,
+              "series_index": 1,
+              "source_line": "3 Broy./Diag. 0.10E+00    6.7     0.05007410     -2344.3526153927  3.44E+01",
+              "source_line_number": 159,
+              "total_energy": -2344.3526153927,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.01229343,
+              "energy_change": 26.7,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 4,
+              "locator": {
+                "line_number": 160
+              },
+              "record_index": 4,
+              "series_index": 1,
+              "source_line": "4 Broy./Diag. 0.10E+00    6.5     0.01229343     -2317.6093498385  2.67E+01",
+              "source_line_number": 160,
+              "total_energy": -2317.6093498385,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00643966,
+              "energy_change": 8.07,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 5,
+              "locator": {
+                "line_number": 161
+              },
+              "record_index": 5,
+              "series_index": 1,
+              "source_line": "5 Broy./Diag. 0.10E+00    6.6     0.00643966     -2309.5378704311  8.07E+00",
+              "source_line_number": 161,
+              "total_energy": -2309.5378704311,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00782078,
+              "energy_change": 0.0995,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 6,
+              "locator": {
+                "line_number": 162
+              },
+              "record_index": 6,
+              "series_index": 1,
+              "source_line": "6 Broy./Diag. 0.10E+00    6.8     0.00782078     -2309.4383473578  9.95E-02",
+              "source_line_number": 162,
+              "total_energy": -2309.4383473578,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00285389,
+              "energy_change": -0.532,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 7,
+              "locator": {
+                "line_number": 163
+              },
+              "record_index": 7,
+              "series_index": 1,
+              "source_line": "7 Broy./Diag. 0.10E+00    6.6     0.00285389     -2309.9703511934 -5.32E-01",
+              "source_line_number": 163,
+              "total_energy": -2309.9703511934,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00172458,
+              "energy_change": -0.0468,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 8,
+              "locator": {
+                "line_number": 164
+              },
+              "record_index": 8,
+              "series_index": 1,
+              "source_line": "8 Broy./Diag. 0.10E+00    6.6     0.00172458     -2310.0171570589 -4.68E-02",
+              "source_line_number": 164,
+              "total_energy": -2310.0171570589,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00046098,
+              "energy_change": 0.353,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 9,
+              "locator": {
+                "line_number": 165
+              },
+              "record_index": 9,
+              "series_index": 1,
+              "source_line": "9 Broy./Diag. 0.10E+00    6.5     0.00046098     -2309.6643942729  3.53E-01",
+              "source_line_number": 165,
+              "total_energy": -2309.6643942729,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00029085,
+              "energy_change": -0.0624,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 10,
+              "locator": {
+                "line_number": 166
+              },
+              "record_index": 10,
+              "series_index": 1,
+              "source_line": "10 Broy./Diag. 0.10E+00    6.6     0.00029085     -2309.7267956350 -6.24E-02",
+              "source_line_number": 166,
+              "total_energy": -2309.726795635,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00058273,
+              "energy_change": 0.00692,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 11,
+              "locator": {
+                "line_number": 167
+              },
+              "record_index": 11,
+              "series_index": 1,
+              "source_line": "11 Broy./Diag. 0.10E+00    6.8     0.00058273     -2309.7198798631  6.92E-03",
+              "source_line_number": 167,
+              "total_energy": -2309.7198798631,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00017515,
+              "energy_change": -0.017,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 12,
+              "locator": {
+                "line_number": 168
+              },
+              "record_index": 12,
+              "series_index": 1,
+              "source_line": "12 Broy./Diag. 0.10E+00    6.6     0.00017515     -2309.7369086059 -1.70E-02",
+              "source_line_number": 168,
+              "total_energy": -2309.7369086059,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00023503,
+              "energy_change": 0.0103,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 13,
+              "locator": {
+                "line_number": 169
+              },
+              "record_index": 13,
+              "series_index": 1,
+              "source_line": "13 Broy./Diag. 0.10E+00    6.6     0.00023503     -2309.7265992223  1.03E-02",
+              "source_line_number": 169,
+              "total_energy": -2309.7265992223,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00038488,
+              "energy_change": -0.00223,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 14,
+              "locator": {
+                "line_number": 170
+              },
+              "record_index": 14,
+              "series_index": 1,
+              "source_line": "14 Broy./Diag. 0.10E+00    6.9     0.00038488     -2309.7288330946 -2.23E-03",
+              "source_line_number": 170,
+              "total_energy": -2309.7288330946,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00029058,
+              "energy_change": -0.0188,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 15,
+              "locator": {
+                "line_number": 171
+              },
+              "record_index": 15,
+              "series_index": 1,
+              "source_line": "15 Broy./Diag. 0.10E+00    6.8     0.00029058     -2309.7476176523 -1.88E-02",
+              "source_line_number": 171,
+              "total_energy": -2309.7476176523,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00038552,
+              "energy_change": -0.0111,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 16,
+              "locator": {
+                "line_number": 172
+              },
+              "record_index": 16,
+              "series_index": 1,
+              "source_line": "16 Broy./Diag. 0.10E+00    6.8     0.00038552     -2309.7586980125 -1.11E-02",
+              "source_line_number": 172,
+              "total_energy": -2309.7586980125,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00018053,
+              "energy_change": -0.00876,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 17,
+              "locator": {
+                "line_number": 173
+              },
+              "record_index": 17,
+              "series_index": 1,
+              "source_line": "17 Broy./Diag. 0.10E+00    6.6     0.00018053     -2309.7674622859 -8.76E-03",
+              "source_line_number": 173,
+              "total_energy": -2309.7674622859,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00010225,
+              "energy_change": -0.00419,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 18,
+              "locator": {
+                "line_number": 174
+              },
+              "record_index": 18,
+              "series_index": 1,
+              "source_line": "18 Broy./Diag. 0.10E+00    6.6     0.00010225     -2309.7716524926 -4.19E-03",
+              "source_line_number": 174,
+              "total_energy": -2309.7716524926,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 8.945e-05,
+              "energy_change": -0.00646,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 19,
+              "locator": {
+                "line_number": 175
+              },
+              "record_index": 19,
+              "series_index": 1,
+              "source_line": "19 Broy./Diag. 0.10E+00    6.6     0.00008945     -2309.7781098635 -6.46E-03",
+              "source_line_number": 175,
+              "total_energy": -2309.7781098635,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 3.333e-05,
+              "energy_change": -0.000314,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 20,
+              "locator": {
+                "line_number": 176
+              },
+              "record_index": 20,
+              "series_index": 1,
+              "source_line": "20 Broy./Diag. 0.10E+00    6.8     0.00003333     -2309.7784240591 -3.14E-04",
+              "source_line_number": 176,
+              "total_energy": -2309.7784240591,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 4.049e-05,
+              "energy_change": 0.00241,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 21,
+              "locator": {
+                "line_number": 177
+              },
+              "record_index": 21,
+              "series_index": 1,
+              "source_line": "21 Broy./Diag. 0.10E+00    6.6     0.00004049     -2309.7760143930  2.41E-03",
+              "source_line_number": 177,
+              "total_energy": -2309.776014393,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 2.546e-05,
+              "energy_change": 0.000867,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 22,
+              "locator": {
+                "line_number": 178
+              },
+              "record_index": 22,
+              "series_index": 1,
+              "source_line": "22 Broy./Diag. 0.10E+00    6.8     0.00002546     -2309.7751478212  8.67E-04",
+              "source_line_number": 178,
+              "total_energy": -2309.7751478212,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 1.995e-05,
+              "energy_change": -0.00382,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 23,
+              "locator": {
+                "line_number": 179
+              },
+              "record_index": 23,
+              "series_index": 1,
+              "source_line": "23 Broy./Diag. 0.10E+00    6.4     0.00001995     -2309.7789632935 -3.82E-03",
+              "source_line_number": 179,
+              "total_energy": -2309.7789632935,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 3.382e-05,
+              "energy_change": -0.00187,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 24,
+              "locator": {
+                "line_number": 180
+              },
+              "record_index": 24,
+              "series_index": 1,
+              "source_line": "24 Broy./Diag. 0.10E+00    6.8     0.00003382     -2309.7808327656 -1.87E-03",
+              "source_line_number": 180,
+              "total_energy": -2309.7808327656,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 7.41e-06,
+              "energy_change": 0.000571,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 25,
+              "locator": {
+                "line_number": 181
+              },
+              "record_index": 25,
+              "series_index": 1,
+              "source_line": "25 Broy./Diag. 0.10E+00    6.6     0.00000741     -2309.7802616518  5.71E-04",
+              "source_line_number": 181,
+              "total_energy": -2309.7802616518,
+              "update_method": "Broy./Diag."
+            }
+          ],
+          "missing_fields": [],
+          "reported_converged_steps": 25,
+          "run_index": 1,
+          "scf_block_index": 1,
+          "segment_id": "run-001-scf-001",
+          "start_line_number": 153,
+          "table_header_line_number": 155,
+          "termination_state": "normal_termination"
+        },
+        "last": {
+          "calculation_stage": "ENERGY",
+          "convergence_state": "converged",
+          "end_line_number": null,
+          "energy_unit": "a.u.",
+          "energy_unit_status": "cp2k_scf_table_atomic_units",
+          "force_eval_energies": [
+            {
+              "energy_definition": "Total FORCE_EVAL energy",
+              "force_eval_label": "( QS ) energy",
+              "locator": {
+                "line_number": 291
+              },
+              "run_index": 1,
+              "scf_segment_id": "run-001-scf-001",
+              "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+              "source_line_number": 291,
+              "unit": "hartree",
+              "value": -2309.7802616518466
+            }
+          ],
+          "implicit_start": false,
+          "iteration_count": 25,
+          "iterations": [
+            {
+              "convergence": 0.18931166,
+              "energy_change": -2310.0,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 1,
+              "locator": {
+                "line_number": 157
+              },
+              "record_index": 1,
+              "series_index": 1,
+              "source_line": "1 NoMix/Diag. 0.10E+00    3.6     0.18931166     -2310.2689271845 -2.31E+03",
+              "source_line_number": 157,
+              "total_energy": -2310.2689271845,
+              "update_method": "NoMix/Diag."
+            },
+            {
+              "convergence": 0.05905382,
+              "energy_change": -68.5,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 2,
+              "locator": {
+                "line_number": 158
+              },
+              "record_index": 2,
+              "series_index": 1,
+              "source_line": "2 Broy./Diag. 0.10E+00    6.3     0.05905382     -2378.8018590916 -6.85E+01",
+              "source_line_number": 158,
+              "total_energy": -2378.8018590916,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.0500741,
+              "energy_change": 34.4,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 3,
+              "locator": {
+                "line_number": 159
+              },
+              "record_index": 3,
+              "series_index": 1,
+              "source_line": "3 Broy./Diag. 0.10E+00    6.7     0.05007410     -2344.3526153927  3.44E+01",
+              "source_line_number": 159,
+              "total_energy": -2344.3526153927,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.01229343,
+              "energy_change": 26.7,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 4,
+              "locator": {
+                "line_number": 160
+              },
+              "record_index": 4,
+              "series_index": 1,
+              "source_line": "4 Broy./Diag. 0.10E+00    6.5     0.01229343     -2317.6093498385  2.67E+01",
+              "source_line_number": 160,
+              "total_energy": -2317.6093498385,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00643966,
+              "energy_change": 8.07,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 5,
+              "locator": {
+                "line_number": 161
+              },
+              "record_index": 5,
+              "series_index": 1,
+              "source_line": "5 Broy./Diag. 0.10E+00    6.6     0.00643966     -2309.5378704311  8.07E+00",
+              "source_line_number": 161,
+              "total_energy": -2309.5378704311,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00782078,
+              "energy_change": 0.0995,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 6,
+              "locator": {
+                "line_number": 162
+              },
+              "record_index": 6,
+              "series_index": 1,
+              "source_line": "6 Broy./Diag. 0.10E+00    6.8     0.00782078     -2309.4383473578  9.95E-02",
+              "source_line_number": 162,
+              "total_energy": -2309.4383473578,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00285389,
+              "energy_change": -0.532,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 7,
+              "locator": {
+                "line_number": 163
+              },
+              "record_index": 7,
+              "series_index": 1,
+              "source_line": "7 Broy./Diag. 0.10E+00    6.6     0.00285389     -2309.9703511934 -5.32E-01",
+              "source_line_number": 163,
+              "total_energy": -2309.9703511934,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00172458,
+              "energy_change": -0.0468,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 8,
+              "locator": {
+                "line_number": 164
+              },
+              "record_index": 8,
+              "series_index": 1,
+              "source_line": "8 Broy./Diag. 0.10E+00    6.6     0.00172458     -2310.0171570589 -4.68E-02",
+              "source_line_number": 164,
+              "total_energy": -2310.0171570589,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00046098,
+              "energy_change": 0.353,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 9,
+              "locator": {
+                "line_number": 165
+              },
+              "record_index": 9,
+              "series_index": 1,
+              "source_line": "9 Broy./Diag. 0.10E+00    6.5     0.00046098     -2309.6643942729  3.53E-01",
+              "source_line_number": 165,
+              "total_energy": -2309.6643942729,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00029085,
+              "energy_change": -0.0624,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 10,
+              "locator": {
+                "line_number": 166
+              },
+              "record_index": 10,
+              "series_index": 1,
+              "source_line": "10 Broy./Diag. 0.10E+00    6.6     0.00029085     -2309.7267956350 -6.24E-02",
+              "source_line_number": 166,
+              "total_energy": -2309.726795635,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00058273,
+              "energy_change": 0.00692,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 11,
+              "locator": {
+                "line_number": 167
+              },
+              "record_index": 11,
+              "series_index": 1,
+              "source_line": "11 Broy./Diag. 0.10E+00    6.8     0.00058273     -2309.7198798631  6.92E-03",
+              "source_line_number": 167,
+              "total_energy": -2309.7198798631,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00017515,
+              "energy_change": -0.017,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 12,
+              "locator": {
+                "line_number": 168
+              },
+              "record_index": 12,
+              "series_index": 1,
+              "source_line": "12 Broy./Diag. 0.10E+00    6.6     0.00017515     -2309.7369086059 -1.70E-02",
+              "source_line_number": 168,
+              "total_energy": -2309.7369086059,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00023503,
+              "energy_change": 0.0103,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 13,
+              "locator": {
+                "line_number": 169
+              },
+              "record_index": 13,
+              "series_index": 1,
+              "source_line": "13 Broy./Diag. 0.10E+00    6.6     0.00023503     -2309.7265992223  1.03E-02",
+              "source_line_number": 169,
+              "total_energy": -2309.7265992223,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00038488,
+              "energy_change": -0.00223,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 14,
+              "locator": {
+                "line_number": 170
+              },
+              "record_index": 14,
+              "series_index": 1,
+              "source_line": "14 Broy./Diag. 0.10E+00    6.9     0.00038488     -2309.7288330946 -2.23E-03",
+              "source_line_number": 170,
+              "total_energy": -2309.7288330946,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00029058,
+              "energy_change": -0.0188,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 15,
+              "locator": {
+                "line_number": 171
+              },
+              "record_index": 15,
+              "series_index": 1,
+              "source_line": "15 Broy./Diag. 0.10E+00    6.8     0.00029058     -2309.7476176523 -1.88E-02",
+              "source_line_number": 171,
+              "total_energy": -2309.7476176523,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00038552,
+              "energy_change": -0.0111,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 16,
+              "locator": {
+                "line_number": 172
+              },
+              "record_index": 16,
+              "series_index": 1,
+              "source_line": "16 Broy./Diag. 0.10E+00    6.8     0.00038552     -2309.7586980125 -1.11E-02",
+              "source_line_number": 172,
+              "total_energy": -2309.7586980125,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00018053,
+              "energy_change": -0.00876,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 17,
+              "locator": {
+                "line_number": 173
+              },
+              "record_index": 17,
+              "series_index": 1,
+              "source_line": "17 Broy./Diag. 0.10E+00    6.6     0.00018053     -2309.7674622859 -8.76E-03",
+              "source_line_number": 173,
+              "total_energy": -2309.7674622859,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 0.00010225,
+              "energy_change": -0.00419,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 18,
+              "locator": {
+                "line_number": 174
+              },
+              "record_index": 18,
+              "series_index": 1,
+              "source_line": "18 Broy./Diag. 0.10E+00    6.6     0.00010225     -2309.7716524926 -4.19E-03",
+              "source_line_number": 174,
+              "total_energy": -2309.7716524926,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 8.945e-05,
+              "energy_change": -0.00646,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 19,
+              "locator": {
+                "line_number": 175
+              },
+              "record_index": 19,
+              "series_index": 1,
+              "source_line": "19 Broy./Diag. 0.10E+00    6.6     0.00008945     -2309.7781098635 -6.46E-03",
+              "source_line_number": 175,
+              "total_energy": -2309.7781098635,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 3.333e-05,
+              "energy_change": -0.000314,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 20,
+              "locator": {
+                "line_number": 176
+              },
+              "record_index": 20,
+              "series_index": 1,
+              "source_line": "20 Broy./Diag. 0.10E+00    6.8     0.00003333     -2309.7784240591 -3.14E-04",
+              "source_line_number": 176,
+              "total_energy": -2309.7784240591,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 4.049e-05,
+              "energy_change": 0.00241,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 21,
+              "locator": {
+                "line_number": 177
+              },
+              "record_index": 21,
+              "series_index": 1,
+              "source_line": "21 Broy./Diag. 0.10E+00    6.6     0.00004049     -2309.7760143930  2.41E-03",
+              "source_line_number": 177,
+              "total_energy": -2309.776014393,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 2.546e-05,
+              "energy_change": 0.000867,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 22,
+              "locator": {
+                "line_number": 178
+              },
+              "record_index": 22,
+              "series_index": 1,
+              "source_line": "22 Broy./Diag. 0.10E+00    6.8     0.00002546     -2309.7751478212  8.67E-04",
+              "source_line_number": 178,
+              "total_energy": -2309.7751478212,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 1.995e-05,
+              "energy_change": -0.00382,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 23,
+              "locator": {
+                "line_number": 179
+              },
+              "record_index": 23,
+              "series_index": 1,
+              "source_line": "23 Broy./Diag. 0.10E+00    6.4     0.00001995     -2309.7789632935 -3.82E-03",
+              "source_line_number": 179,
+              "total_energy": -2309.7789632935,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 3.382e-05,
+              "energy_change": -0.00187,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 24,
+              "locator": {
+                "line_number": 180
+              },
+              "record_index": 24,
+              "series_index": 1,
+              "source_line": "24 Broy./Diag. 0.10E+00    6.8     0.00003382     -2309.7808327656 -1.87E-03",
+              "source_line_number": 180,
+              "total_energy": -2309.7808327656,
+              "update_method": "Broy./Diag."
+            },
+            {
+              "convergence": 7.41e-06,
+              "energy_change": 0.000571,
+              "energy_change_source": "cp2k_change_column",
+              "energy_unit": "a.u.",
+              "iteration": 25,
+              "locator": {
+                "line_number": 181
+              },
+              "record_index": 25,
+              "series_index": 1,
+              "source_line": "25 Broy./Diag. 0.10E+00    6.6     0.00000741     -2309.7802616518  5.71E-04",
+              "source_line_number": 181,
+              "total_energy": -2309.7802616518,
+              "update_method": "Broy./Diag."
+            }
+          ],
+          "missing_fields": [],
+          "reported_converged_steps": 25,
+          "run_index": 1,
+          "scf_block_index": 1,
+          "segment_id": "run-001-scf-001",
+          "start_line_number": 153,
+          "table_header_line_number": 155,
+          "termination_state": "normal_termination"
+        },
+        "first_keys": [
+          "calculation_stage",
+          "convergence_state",
+          "end_line_number",
+          "energy_unit",
+          "energy_unit_status",
+          "force_eval_energies",
+          "implicit_start",
+          "iteration_count",
+          "iterations",
+          "missing_fields",
+          "reported_converged_steps",
+          "run_index",
+          "scf_block_index",
+          "segment_id",
+          "start_line_number",
+          "table_header_line_number",
+          "termination_state"
+        ]
+      },
+      "force_eval_energies": {
+        "count": 1,
+        "first": {
+          "energy_definition": "Total FORCE_EVAL energy",
+          "force_eval_label": "( QS ) energy",
+          "locator": {
+            "line_number": 291
+          },
+          "run_index": 1,
+          "scf_segment_id": "run-001-scf-001",
+          "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+          "source_line_number": 291,
+          "unit": "hartree",
+          "value": -2309.7802616518466
+        },
+        "last": {
+          "energy_definition": "Total FORCE_EVAL energy",
+          "force_eval_label": "( QS ) energy",
+          "locator": {
+            "line_number": 291
+          },
+          "run_index": 1,
+          "scf_segment_id": "run-001-scf-001",
+          "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+          "source_line_number": 291,
+          "unit": "hartree",
+          "value": -2309.7802616518466
+        },
+        "first_keys": [
+          "energy_definition",
+          "force_eval_label",
+          "locator",
+          "run_index",
+          "scf_segment_id",
+          "source_line",
+          "source_line_number",
+          "unit",
+          "value"
+        ]
+      }
+    },
+    "cube": {
+      "metadata_keys": [
+        "ase_spacing_angstrom_in_header_axis_order",
+        "atom_atomic_numbers",
+        "atom_cell_angstrom_in_header_axis_order",
+        "atom_chemical_symbols",
+        "atom_count",
+        "atom_positions_angstrom",
+        "atom_records",
+        "castep_boundary_trim",
+        "coordinate_unit_basis",
+        "data_axis_order",
+        "dataset_labels",
+        "dataset_type",
+        "dataset_value_count",
+        "dtype",
+        "external_composition_mismatch",
+        "external_sample_metadata",
+        "field",
+        "finite_value_count",
+        "grid_counts_absolute",
+        "grid_counts_in_header",
+        "limitations",
+        "normalized_coordinate_unit",
+        "origin_angstrom",
+        "parsed_composition",
+        "parser",
+        "raw_grid_vectors_in_source_units",
+        "raw_origin_in_source_units",
+        "schema_version",
+        "shape",
+        "source_coordinate_unit",
+        "source_path",
+        "source_sha256",
+        "source_size_bytes",
+        "storage",
+        "volume_artifact_id",
+        "volume_artifact_sha256",
+        "voxel_count",
+        "voxel_vectors_angstrom",
+        "warnings"
+      ],
+      "shape": [
+        63,
+        63,
+        135
+      ],
+      "origin_angstrom": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "voxel_vectors_angstrom": [
+        [
+          0.16310405819440824,
+          0.0,
+          0.0
+        ],
+        [
+          -0.08155202909720412,
+          0.141252214461385,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.16416294179274651
+        ]
+      ],
+      "field": {
+        "identity_basis": "unknown",
+        "name": "unknown",
+        "role": "unknown",
+        "unit": "unknown"
+      },
+      "parsed_composition": {
+        "Cu": 48
+      },
+      "external_sample_metadata": {
+        "sample_id_raw": "UO2 slab 111",
+        "test_type_raw": "CP2K slab calculation (external)"
+      },
+      "warnings": [
+        "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+      ],
+      "array_shape": [
+        63,
+        63,
+        135
+      ],
+      "array_dtype": "float64",
+      "finite_count": 535815,
+      "voxel_count": 535815,
+      "min": -2.3632e-08,
+      "max": 2.6568,
+      "mean": 0.0392542499196147,
+      "std": 0.1916803929815959,
+      "nonzero_count": 535815
+    },
+    "p1_scf": {
+      "artifact_id": "ART-4FC629C12A9A4391",
+      "source_sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+      "size": [
+        1512,
+        1296
+      ],
+      "thumbnail": {
+        "name": "derived_p1_scf.png",
+        "sha256": "c20c7314bb135b0c48a553d8b53b44973dbd58eb7f835cfc60594c576f0ffcc2",
+        "size_bytes": 53143
+      }
+    },
+    "p2_cube_slice": {
+      "artifact_id": "ART-7A4F133DFE74472B",
+      "source_sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+      "size": [
+        2078,
+        826
+      ],
+      "thumbnail": {
+        "name": "derived_p2_cube_slice.png",
+        "sha256": "921f67a2f5fd46f4faf00cd86397836a3bc3860bdd6cd6656e3b5e34ad8c4b29",
+        "size_bytes": 68888
+      }
+    }
+  },
+  "supplementary_unit_tests": "15 failed / 91 passed (pytest 9.2.0); not used as acceptance basis",
+  "boundaries": [
+    "no CP2K/HPC/SSH/Slurm",
+    "no raw source upload",
+    "no production-code edits",
+    "source files read-only and unchanged",
+    "no mock counted as real"
+  ]
+}
