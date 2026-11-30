@@ -563,6 +563,13 @@ def parse_cube_file(
 
     try:
         header = _read_header(source, max_voxels=max_voxels)
+    except UnicodeDecodeError as exc:
+        raise CubeReadError(
+            "corrupt_input", "header_encoding",
+            f"Cube header is not valid UTF-8/ASCII text: {exc}",
+            {"source_sha256": source_sha},
+        ) from exc
+
     signs = {1 if count > 0 else -1 for count in header["grid_counts_in_header"]}
     if coordinate_unit_override is not None:
         selected_coordinate_unit = str(coordinate_unit_override).strip().lower()
@@ -578,12 +585,6 @@ def parse_cube_file(
             "negative grid counts are not a reliable unit declaration across Cube writer variants; pass coordinate_unit_override=bohr or angstrom",
             {"grid_counts_in_header": header["grid_counts_in_header"], "coordinate_unit_override_required": True},
         )
-    except UnicodeDecodeError as exc:
-        raise CubeReadError(
-            "corrupt_input", "header_encoding",
-            f"Cube header is not valid UTF-8/ASCII text: {exc}",
-            {"source_sha256": source_sha},
-        ) from exc
     read_cube, bohr, ase_version = _ase_reader()
     try:
         normalize_counts = any(count < 0 for count in header["grid_counts_in_header"])

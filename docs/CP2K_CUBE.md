@@ -97,6 +97,59 @@ Exactly one of \`index\` or \`coordinate_angstrom\` is required. An axis can be 
 
 For a skewed voxel basis, an index along one axis does not in general identify a constant Cartesian-X/Y/Z plane. The implementation defines the selected plane using the normal to the other two voxel vectors; the physical coordinate is the signed projection \(r\cdot n\) in Å. The plotted in-plane coordinate grid is computed from the real voxel vectors, not from an orthogonal \`imshow(extent=...)\` approximation. The field plane is rendered with \`pcolormesh\`.
 
+
+### Reproducible synthetic read → file-backed volume → slice
+
+The following self-contained example uses a generated 2×2×2 Cube fixture. It does not need a project database or user data. It prints the actual ASE version, full-volume geometry/storage identity and the selected slice values/coordinates.
+
+```python
+from pathlib import Path
+import hashlib
+import tempfile
+
+import numpy as np
+
+from data_analysis.cp2k_cube import parse_cube_file, persist_cube_volume
+from data_analysis.dft_cube_slice import extract_cube_slice
+
+with tempfile.TemporaryDirectory() as temporary:
+    root = Path(temporary)
+    cube_path = root / "synthetic.cube"
+    cube_path.write_text(
+        "synthetic 2x2x2 scalar field\n"
+        "field identity intentionally unspecified\n"
+        "1 0 0 0 0\n"
+        "2 1 0 0\n"
+        "2 0 1 0\n"
+        "2 0 0 1\n"
+        "1 0 0 0 0\n"
+        "0 1 2 3 4 5 6 7\n",
+        encoding="ascii",
+    )
+    volume = parse_cube_file(cube_path)
+    persisted = persist_cube_volume(volume, root / "derived")
+    values_path = Path(persisted["values_path"])
+    values = np.load(values_path, mmap_mode="r", allow_pickle=False)
+    selected = extract_cube_slice(values, persisted["metadata"], axis="z", index=1)
+    print({
+        "ase_version": persisted["metadata"]["parser"]["software_version"],
+        "shape": list(values.shape),
+        "dtype": str(values.dtype),
+        "finite_value_count": int(np.isfinite(values).sum()),
+        "npy_size_bytes": values_path.stat().st_size,
+        "npy_sha256": hashlib.sha256(values_path.read_bytes()).hexdigest(),
+        "origin_angstrom": persisted["metadata"]["origin_angstrom"],
+        "voxel_vectors_angstrom": persisted["metadata"]["voxel_vectors_angstrom"],
+        "slice_axis": selected["axis"],
+        "slice_index": selected["index"],
+        "slice_coordinate_angstrom": selected["selected_coordinate_angstrom"],
+        "slice_values": selected["values"].tolist(),
+        "slice_x_angstrom": selected["x_coordinates_angstrom"].tolist(),
+        "slice_y_angstrom": selected["y_coordinates_angstrom"].tolist(),
+    })
+```
+
+For this fixture the grid origin is `(0, 0, 0) Å`, each voxel vector is one Bohr (`0.529177210903 Å`) along its axis, the stored field has shape `(2, 2, 2)` and eight finite values, and the `Z=1` slice contains `[[1, 5], [3, 7]]` at `0.529177210903 Å`. The script reports the installed ASE version rather than assuming one.
 ### Artifact-to-figure operation core
 
 \`\`\`python
@@ -181,5 +234,6 @@ The following are integration tasks, not changes in this isolated delivery:
 5. \`src/data_analysis/dft_operations.py\`: dispatch those operation IDs to the two module entry points.
 6. \`src/data_analysis/dft_cli.py\`: add explicit volume-read and slice-plot subcommands, if the product CLI requires them.
 7. Job-scoped Pipeline API / capabilities: publish the operation schemas and route through the existing project/job authorization and provenance layer.
+8. CI: keep ASE available through the test extra and run `python -m py_compile src/data_analysis/cp2k_cube.py src/data_analysis/dft_cube_slice.py`, `python -m compileall -q src`, and the complete `tests/test_cp2k_cube.py` module on the integration candidate.
 
 The integration must keep the same Artifact resolver, derived Artifact registry, Analysis Run provenance and Figure Engine. It must not copy the full ndarray into Pipeline JSON, and it must preserve the source/derived parent IDs and the parser's unknown-field semantics.

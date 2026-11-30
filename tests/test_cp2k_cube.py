@@ -76,7 +76,10 @@ def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_pa
     parsed = parse_cube_file(source)
 
     assert parsed.values.shape == counts
+    assert parsed.values.dtype == values.dtype
     np.testing.assert_array_equal(parsed.values, values)
+    assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
+    assert parsed.metadata["parser"]["software_version"] != "unknown"
     assert parsed.metadata["voxel_count"] == 24
     assert parsed.metadata["finite_value_count"] == 24
     assert parsed.metadata["source_sha256"] == before
@@ -253,7 +256,10 @@ def test_file_backed_npy_round_trip_and_separate_external_composition(tmp_path: 
     np.testing.assert_array_equal(round_trip, volume.values)
     saved_metadata = json.loads(Path(persisted["metadata_path"]).read_text(encoding="utf-8"))
     assert saved_metadata["storage"]["shape"] == [2, 2, 2]
-    assert saved_metadata["storage"]["sha256"] == hashlib.sha256(Path(persisted["values_path"]).read_bytes()).hexdigest()
+    assert "values" not in saved_metadata
+    values_path = Path(persisted["values_path"])
+    assert saved_metadata["storage"]["size_bytes"] == values_path.stat().st_size
+    assert saved_metadata["storage"]["sha256"] == hashlib.sha256(values_path.read_bytes()).hexdigest()
     assert hashlib.sha256(source.read_bytes()).hexdigest() == source_before
 
 
@@ -272,6 +278,11 @@ def test_cube_artifact_read_then_slice_plot_creates_traceable_artifacts(tmp_path
 
     read_result = read_cube_artifact(project, source_id)
     assert read_result["status"] == "parsed"
+    assert "values" not in read_result["data"]
+    storage = read_result["data"]["storage"]
+    stored_values_path = project / storage["path"]
+    assert storage["size_bytes"] == stored_values_path.stat().st_size
+    assert storage["sha256"] == hashlib.sha256(stored_values_path.read_bytes()).hexdigest()
     volume_id = read_result["data"]["volume_artifact_id"]
     metadata_id = read_result["data"]["metadata_artifact_id"]
 
@@ -314,3 +325,31 @@ def test_slice_selection_uses_physical_plane_normal_for_skewed_grid():
     assert selected["plane_origin_angstrom"] == pytest.approx([1.2, 2.3, 4.0])
     assert selected["x_coordinates_angstrom"].shape == (3, 2)
     assert selected["y_coordinates_angstrom"].shape == (3, 2)
+
+
+def test_invalid_utf8_header_reports_header_encoding_stage_and_source_sha(tmp_path: Path):
+    source = tmp_path / "invalid-header.cube"
+    source.write_bytes(b"first comment\ninvalid-\xff\n")
+    expected_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    with pytest.raises(CubeReadError) as caught:
+        parse_cube_file(source)
+
+    assert caught.value.status == "corrupt_input"
+    assert caught.value.stage == "header_encoding"
+    assert caught.value.diagnostics["source_sha256"] == expected_sha
+
+
+def test_file_size_limit_fails_before_header_or_ase_parse(tmp_path: Path):
+    source = _write(
+        tmp_path / "oversized.cube",
+        _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)),
+    )
+    actual_size = source.stat().st_size
+
+    with pytest.raises(CubeReadError) as caught:
+        parse_cube_file(source, max_file_bytes=actual_size - 1)
+
+    assert caught.value.status == "corrupt_input"
+    assert caught.value.stage == "resource_limit"
+    assert caught.value.diagnostics["size_bytes"] == actual_size

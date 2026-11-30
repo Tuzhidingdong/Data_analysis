@@ -216,18 +216,27 @@ def plot_cube_slice(
     metadata_path = resolve_artifact_path(root, metadata_artifact_id)
     volume_record = load_artifact_record(root, volume_artifact_id)
     metadata_record = load_artifact_record(root, metadata_artifact_id)
+    if metadata_record.get("size_bytes") != metadata_path.stat().st_size:
+        raise ValueError("metadata JSON size does not match its Artifact record")
+    if metadata_record.get("sha256") != _sha256(metadata_path):
+        raise ValueError("metadata Artifact SHA-256 verification failed")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     if metadata.get("volume_artifact_id") != volume_artifact_id:
         raise ValueError("metadata Artifact does not identify the requested volume Artifact")
     if metadata.get("volume_artifact_sha256") != volume_record.get("sha256"):
         raise ValueError("volume Artifact SHA-256 does not match its metadata record")
-    if metadata_record.get("sha256") != _sha256(metadata_path):
-        raise ValueError("metadata Artifact SHA-256 verification failed")
+    storage = metadata.get("storage")
+    if not isinstance(storage, Mapping):
+        raise ValueError("volume metadata is missing its file-backed storage record")
+    actual_volume_size = values_path.stat().st_size
+    if storage.get("size_bytes") != actual_volume_size or volume_record.get("size_bytes") != actual_volume_size:
+        raise ValueError("volume NPY size does not match its metadata and Artifact records")
+    actual_volume_sha = _sha256(values_path)
+    if storage.get("sha256") != actual_volume_sha or volume_record.get("sha256") != actual_volume_sha:
+        raise ValueError("volume NPY SHA-256 does not match its metadata and Artifact records")
     volume_values = np.load(values_path, mmap_mode="r", allow_pickle=False)
-    if list(volume_values.shape) != metadata.get("shape"):
+    if list(volume_values.shape) != metadata.get("shape") or list(volume_values.shape) != storage.get("shape"):
         raise ValueError("stored NPY shape does not match the volume metadata")
-    if volume_record.get("sha256") != _sha256(values_path):
-        raise ValueError("volume NPY Artifact SHA-256 verification failed")
     extracted = extract_cube_slice(
         volume_values, metadata, axis=axis, index=index,
         coordinate_angstrom=coordinate_angstrom,
