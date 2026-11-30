@@ -24,3 +24,14 @@ def test_neware_format_references_openreadout_python():
     formats_doc = _load_json("registries/formats.json")
     neware = next(f for f in formats_doc["formats"] if f["format_id"] == "neware_ndax_archive")
     assert neware.get("reader_candidates") == ["openreadout-python"]
+
+
+def test_reader_format_references_resolve_to_registered_format_ids():
+    readers_doc = _load_json("registries/readers.json")
+    formats_doc = _load_json("registries/formats.json")
+    format_ids = {item["format_id"] for item in formats_doc["formats"]}
+    for reader in readers_doc["readers"]:
+        for format_id in reader.get("formats", []):
+            assert format_id in format_ids, (
+                f"{reader.get('reader_id')} references unknown format_id {format_id!r}"
+            )
