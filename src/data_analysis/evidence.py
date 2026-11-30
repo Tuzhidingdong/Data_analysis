@@ -695,7 +695,7 @@ def build_evidence_package(
         "dft_analysis_ids": sorted(item["analysis_run_id"] for item in compact_dft_reports),
         "md_analysis_ids": sorted(item["analysis_run_id"] for item in compact_md_reports),
     }
-    identity["source_hashes"] = sorted(identity["source_hashes"] + [digest for item in compact_dft_reports for digest in item["input_hashes"].values()] + [digest for item in compact_md_reports for digest in list(item["input_hashes"].values()) + list(item["output_hashes"].values())])
+    identity["source_hashes"] = sorted(identity["source_hashes"] + [digest for item in compact_dft_reports for digest in list(item["input_hashes"].values()) + list(item["output_hashes"].values())] + [digest for item in compact_md_reports for digest in list(item["input_hashes"].values()) + list(item["output_hashes"].values())])
     identity["summary_hashes"] = sorted(identity["summary_hashes"] + [item["summary_sha256"] for item in compact_dft_reports + compact_md_reports])
     package_id = "EV-" + hashlib.sha256(_canonical(identity).encode("utf-8")).hexdigest()[:16]
     return {
