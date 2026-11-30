@@ -161,6 +161,23 @@ def test_damage_to_recognized_energy_record_is_parse_failed(tmp_path: Path):
     assert "malformed Total FORCE_EVAL energy line" in result["error"]
 
 
+def test_warning_and_abort_markers_are_preserved(tmp_path: Path):
+    source = _write(
+        tmp_path / "aborted.out",
+        "CP2K| version string: CP2K version 2025.2\n"
+        "PROGRAM STARTED AT fixture\n"
+        "*** WARNING in qs_scf.F: synthetic warning\n"
+        "*** ERROR in qs_scf.F: synthetic abort\n"
+        "PROGRAM STOPPED IN qs_scf.F\n",
+    )
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    assert result["data"]["termination_state"] == "aborted"
+    assert result["data"]["warnings"][0]["line_number"] == 3
+    assert result["data"]["errors"][0]["line_number"] == 4
+    assert "program_termination_state" not in result["data"]["missing_fields"]
+
+
 def test_generic_energy_prose_is_not_treated_as_force_eval_energy(tmp_path: Path):
     source = _write(
         tmp_path / "prose.out",
