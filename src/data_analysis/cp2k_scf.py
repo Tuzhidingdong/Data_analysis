@@ -525,6 +525,8 @@ def plot_scf_convergence(
         "dpi": dpi,
     }
     journal: dict[str, Any] | None = None
+    legacy_diagnostic_needs_persist = False
+    legacy_journal_needs_migration = False
 
     if journal_path.is_symlink():
         return {
@@ -544,12 +546,13 @@ def plot_scf_convergence(
         }
     elif target.exists():
         # Migrate a journal created by the previous in-target layout. An
-        # unjournaled legacy directory is cleaned only when its complete
-        # contents match the narrowly defined unpublished staging state.
+        # unjournaled legacy directory is removed only when it is provably
+        # unpublished and contains no unknown entries.
         legacy_journal_path = target / "operation_journal.json"
         if legacy_journal_path.is_file() and not legacy_journal_path.is_symlink():
             try:
                 journal = json.loads(legacy_journal_path.read_text(encoding="utf-8"))
+                legacy_journal_needs_migration = True
             except (OSError, json.JSONDecodeError) as exc:
                 journal = new_initial_journal()
                 journal.update({
@@ -560,6 +563,7 @@ def plot_scf_convergence(
                         "message": f"legacy in-target journal is unreadable: {exc}",
                     },
                 })
+                legacy_diagnostic_needs_persist = True
         elif not _discard_unjournaled_staging_directory(target):
             try:
                 entries = sorted(item.name for item in target.iterdir())
@@ -575,8 +579,37 @@ def plot_scf_convergence(
                     "entries": entries,
                 },
             })
-        # If a safe empty/temporary-only legacy staging directory was removed,
+            legacy_diagnostic_needs_persist = True
+        # A safe empty/temporary-only legacy staging directory was removed;
         # a fresh parent-level journal is initialized below.
+
+    if legacy_diagnostic_needs_persist:
+        try:
+            _write_operation_journal(journal_path, journal)
+        except Exception as exc:
+            return {
+                "status": "artifact_recovery_required",
+                "error": f"could not persist legacy SCF recovery diagnostic: {type(exc).__name__}: {exc}",
+                "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+                "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
+            }
+        return {
+            "status": "artifact_recovery_required",
+            "error": "legacy SCF output directory is preserved because it is not a safe empty staging directory; inspect the parent-level recovery journal before retrying",
+            "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+            "retryable": False,
+        }
+
+    if legacy_journal_needs_migration:
+        try:
+            _write_operation_journal(journal_path, journal)
+        except Exception as exc:
+            return {
+                "status": "artifact_recovery_required",
+                "error": f"could not migrate the legacy SCF recovery journal: {type(exc).__name__}: {exc}",
+                "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+                "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
+            }
 
     if journal is not None:
         if not isinstance(journal, dict):
@@ -602,16 +635,6 @@ def plot_scf_convergence(
                     "recovery_journal_path": journal_path.relative_to(root).as_posix(),
                     "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
                 }
-
-        if journal.get("status") == "completed":
-            return {"status": "output_conflict", "error": f"SCF operation already completed at {target}"}
-        if journal.get("status") not in {"in_progress", "recovery_required"}:
-            return {"status": "output_conflict", "error": f"SCF recovery journal has unsupported state {journal.get('status')!r}"}
-
-        # Complete the previous initialization if the journal was committed
-        # but the output directory creation did not finish.
-        if not target.exists():
-            target.mkdir(parents=True, exist_ok=False)
     else:
         journal = new_initial_journal()
         # Commit the operation identity outside the output directory first.
@@ -628,8 +651,16 @@ def plot_scf_convergence(
                 "output_directory_created": False,
                 "retryable": not journal_temporary.is_symlink(),
             }
-        if not target.exists():
-            target.mkdir(parents=True, exist_ok=False)
+
+    if journal.get("status") == "completed":
+        return {"status": "output_conflict", "error": f"SCF operation already completed at {target}"}
+    if journal.get("status") not in {"in_progress", "recovery_required"}:
+        return {"status": "output_conflict", "error": f"SCF recovery journal has unsupported state {journal.get('status')!r}"}
+
+    # The parent-level journal is durable before the output directory is made.
+    # If the directory creation itself fails, the next call resumes from it.
+    if not target.exists():
+        target.mkdir(parents=True, exist_ok=False)
 
 
     plots: list[dict[str, Any]] = []

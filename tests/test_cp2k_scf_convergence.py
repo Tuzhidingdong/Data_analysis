@@ -463,8 +463,9 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     if failure_mode == "temporary_file_write":
         def fail_temporary_write(self, data, *args, **kwargs):
             nonlocal injected
-            if self.name == "operation_journal.json.tmp" and not injected:
+            if self.name.endswith(".json.tmp") and self.parent.name == ".operations" and not injected:
                 injected = True
+                real_write_text(self, data[:16], *args, **kwargs)
                 raise OSError("injected initial journal temporary-file write failure")
             return real_write_text(self, data, *args, **kwargs)
 
@@ -472,7 +473,7 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     else:
         def fail_initial_replace(self, destination):
             nonlocal injected
-            if self.name == "operation_journal.json.tmp" and not injected:
+            if self.name.endswith(".json.tmp") and self.parent.name == ".operations" and not injected:
                 injected = True
                 raise OSError("injected initial journal atomic-replace failure")
             return real_replace(self, destination)
@@ -491,6 +492,7 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     journal_path = project / failed["recovery_journal_path"]
     assert journal_path.parent.name == ".operations"
     assert not journal_path.exists()
+    assert journal_path.with_name(journal_path.name + ".tmp").is_file()
     assert not target.exists()
     assert sorted(path.name for path in artifact_dir.glob("*.json")) == artifacts_before
     assert events_path.read_bytes() == events_before
