@@ -162,7 +162,8 @@ def _projected_scope(lines: list[str]) -> dict[str, Any]:
         re.IGNORECASE,
     )
     list_pattern = re.compile(
-        r"Projected\s+DOS\s+for\s+list\s+(\d+)\s+of\s+(\d+)\s+atoms",
+        r"Projected\s+DOS\s+for\s+(?:atom\s+)?list\s+(\d+)"
+        r"(?:\s+of\s+(\d+)\s+atoms)?",
         re.IGNORECASE,
     )
     for line in lines:
@@ -173,7 +174,7 @@ def _projected_scope(lines: list[str]) -> dict[str, Any]:
         match = list_pattern.search(line)
         if match:
             list_index = int(match.group(1))
-            list_atom_count = int(match.group(2))
+            list_atom_count = int(match.group(2)) if match.group(2) else None
             break
     return {
         "kind_name": kind,

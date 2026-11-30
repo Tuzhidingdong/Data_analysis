@@ -11,7 +11,7 @@ A file is accepted by its PDOS content header, not just by the `.pdos` extension
 
 ## Scope, spin and energy references
 
-The Reader preserves the original column names and one-based source column numbers. It records source SHA-256, source line spans, file name, spin token (`ALPHA`/`BETA` where declared), CP2K atomic-kind label/index (for `k1`, `k2`, …) or atom-list index/count (for `list1`, …), Fermi/HOCO values and the declared curve energy-zero label. Unknown spin or scope is not inferred from the atomic-kind name.
+The Reader preserves the original column names and one-based source column numbers. It records source SHA-256, source line spans, file name, spin token (`ALPHA`/`BETA` where declared), CP2K atomic-kind label/index (for `k1`, `k2`, …) or atom-list index/count (for `list1`, …), Fermi/HOCO values and the declared curve energy-zero label. It recognizes both CP2K list-title variants: the traditional `Projected DOS for list N of M atoms` and the broadened-curve `Projected DOS for atom list N`; where the latter omits the atom count, that count remains unknown. Filename and header list indices must agree. Unknown spin or scope is not inferred from the atomic-kind name.
 
 Energy-axis handling is deliberately conservative:
 

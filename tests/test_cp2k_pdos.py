@@ -21,7 +21,7 @@ STATE_RESOLVED = """# Projected DOS for atomic kind H at iteration step i = 1
        2   0.200000        0.000000  0.50000000  0.50000000
 """
 
-BROADENED_CURVE = """# Projected DOS for list 1 of 2 atoms, at iteration step i = 1
+BROADENED_CURVE = """# Projected DOS for atom list 1 at iteration step i = 1
 # E(Fermi) = 0.200000 a.u. = 5.442277 eV
 # E(HOCO)  = 0.100000 a.u. = 2.721139 eV
 # Energy zero: AUTO -> FERMI
@@ -68,7 +68,7 @@ def test_cp2k_2026_curve_layout_preserves_list_scope_and_fermi_zero():
     assert result["spin_channel"] == "BETA"
     assert result["scope"]["type"] == "atom_list"
     assert result["scope"]["list_index"] == 1
-    assert result["scope"]["list_atom_count"] == 2
+    assert result["scope"]["list_atom_count"] is None
     assert result["energy_reference"] == "E_minus_Efermi"
     assert result["energy_values_ev"] == pytest.approx([-5.0, 0.0, 5.0])
     assert result["projections"][0]["column_label"] == "total"
@@ -76,6 +76,23 @@ def test_cp2k_2026_curve_layout_preserves_list_scope_and_fermi_zero():
     assert result["projections"][1]["projection_unit"] == "states/eV"
     assert result["projections"][2]["source_locator"]["column_index_1based"] == 4
 
+
+
+
+def test_curve_atom_list_header_must_match_filename_scope():
+    mismatched_name = "project-BETA_list2-1_0.pdos"
+    with pytest.raises(Cp2kPdosParseError, match="filename list index"):
+        parse_cp2k_pdos_from_text(mismatched_name, BROADENED_CURVE)
+
+
+def test_traditional_list_header_retains_atom_count_and_checks_filename():
+    content = BROADENED_CURVE.replace(
+        "Projected DOS for atom list 1 at iteration step i = 1",
+        "Projected DOS for list 1 of 2 atoms, at iteration step i = 1",
+    )
+    result = parse_cp2k_pdos_from_text("project-BETA_list1-1_0.pdos", content)
+    assert result["scope"]["list_index"] == 1
+    assert result["scope"]["list_atom_count"] == 2
 
 
 def test_cp2k_curve_auto_absolute_label_is_recognized_as_absolute():
