@@ -511,3 +511,52 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     assert journal_path.is_file()
     assert json.loads(journal_path.read_text(encoding="utf-8"))["status"] == "completed"
     assert len(list(artifact_dir.glob("*.json"))) == len(artifacts_before) + 2
+
+
+
+def test_scf_legacy_unjournaled_output_is_preserved_with_diagnostic_recovery_path(
+    tmp_path: Path,
+):
+    pytest.importorskip("matplotlib")
+
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = _write(incoming / "legacy-orphan.out", _cp2k())
+    manifest = register_inputs(project, source, source_class="computational_output")
+    source_id = manifest["artifact_ids"][0]
+    source_record = json.loads(
+        (project / "registry" / "artifacts" / f"{source_id}.json").read_text(encoding="utf-8")
+    )
+    source_sha = source_record["sha256"]
+    target = (
+        project / "data" / "derived" / "cp2k_scf_convergence"
+        / f"{source_id}_{source_sha[:12]}"
+    )
+    target.mkdir(parents=True)
+    preserved = target / "unrecognized-existing-output.bin"
+    preserved.write_bytes(b"must not be deleted")
+
+    first = run_dft_operation(
+        "dft.scf.convergence.plot",
+        project_root=project,
+        source_artifact_id=source_id,
+    )
+    assert first["status"] == "artifact_recovery_required"
+    recovery_path = first["recovery_journal_path"]
+    diagnostic_path = project / recovery_path
+    assert diagnostic_path.is_file()
+    diagnostic = json.loads(diagnostic_path.read_text(encoding="utf-8"))
+    assert diagnostic["stage"] == "legacy_unjournaled_staging"
+    assert diagnostic["status"] == "recovery_required"
+    assert diagnostic["last_error"]["entries"] == [preserved.name]
+    assert preserved.read_bytes() == b"must not be deleted"
+
+    second = run_dft_operation(
+        "dft.scf.convergence.plot",
+        project_root=project,
+        source_artifact_id=source_id,
+    )
+    assert second["status"] == "artifact_recovery_required"
+    assert second["recovery_journal_path"] == recovery_path
+    assert preserved.read_bytes() == b"must not be deleted"
