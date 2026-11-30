@@ -661,7 +661,6 @@ def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(
     pytest.importorskip("ase")
     pytest.importorskip("plotly")
     import numpy as np
-    from data_analysis.register import register_inputs
 
     project = tmp_path / "project"
     project.mkdir()
