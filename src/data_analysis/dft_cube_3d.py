@@ -74,6 +74,8 @@ def _load_volume_pair(
         raise ValueError("Cube volume metadata SHA-256 verification failed")
 
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if volume_artifact_id not in metadata_record.get("parent_artifact_ids", []):
+        raise ValueError("volume metadata Artifact does not declare the requested volume as a parent")
     if metadata.get("volume_artifact_id") != volume_artifact_id:
         raise ValueError("metadata does not identify the requested volume Artifact")
     if metadata.get("volume_artifact_sha256") != volume_record.get("sha256"):
@@ -470,17 +472,28 @@ def _atom_subset_indices(
 def _validate_calculation_context(context: Mapping[str, Any]) -> dict[str, Any]:
     required = (
         "engine", "functional", "basis_set", "pseudopotential",
-        "charge_spin", "density_type", "geometry_policy", "grid_policy", "attestation",
+        "charge_spin", "density_type", "density_definition",
+        "geometry_policy", "fragment_basis_policy", "grid_policy", "attestation",
     )
     missing = [key for key in required if not str(context.get(key) or "").strip()]
     if missing:
         raise ValueError(f"calculation_context is missing required caller attestations: {missing}")
     if str(context["density_type"]).strip().lower() != "electron_density":
         raise ValueError("calculation_context.density_type must explicitly be electron_density")
+    for key in required:
+        if str(context.get(key) or "").strip().lower() in {"unknown", "not known", "not supplied", "n/a"}:
+            raise ValueError(f"calculation_context.{key} must contain a concrete declaration, not an unknown placeholder")
     if str(context["geometry_policy"]).strip().lower() not in {
         "frozen_ab_geometry", "frozen-ab-geometry", "same_ab_geometry",
     }:
         raise ValueError("geometry_policy must attest that fragment calculations use the frozen AB geometry")
+    if str(context["fragment_basis_policy"]).strip().lower() not in {
+        "ghost_basis_on_absent_fragment", "same_full_ab_basis",
+    }:
+        raise ValueError(
+            "fragment_basis_policy must attest that both fragment calculations retain the same AB basis, "
+            "including ghost basis centers on the absent fragment"
+        )
     if str(context["grid_policy"]).strip().lower() not in {
         "same_grid", "identical_grid", "shared_grid",
     }:
