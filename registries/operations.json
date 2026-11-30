@@ -84,6 +84,47 @@
       "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
     },
     {
+      "operation_id": "dft.cube.read",
+      "family": "computational_chemistry_io",
+      "status": "implemented",
+      "inputs": [
+        "registered_gaussian_cube_artifact_id",
+        "project_root",
+        "optional_explicit_coordinate_unit_and_field_metadata"
+      ],
+      "outputs": [
+        "file_backed_volume_npy_artifact",
+        "compact_volume_metadata_json_artifact",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Read one registered Gaussian Cube scalar field through ASE, validate geometry and finite values, then persist the 3D field as a SHA-256-verified NPY Artifact and its compact metadata separately."
+    },
+    {
+      "operation_id": "dft.cube.slice.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "file_backed_volume_npy_artifact_id",
+        "volume_metadata_artifact_id",
+        "axis_and_exactly_one_of_index_or_coordinate_angstrom"
+      ],
+      "outputs": [
+        "cube_slice_png",
+        "cube_slice_tiff",
+        "cube_slice_svg",
+        "slice_metadata",
+        "figure_preflight_report",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Validate file-backed volume and metadata identity, memory-map the 3D field and extract a physical slice using the voxel-plane normal. Unknown field role/unit remain unknown; scientific QC is not assessed."
+    },
+    {
       "operation_id": "dft.normalized_result.package",
       "family": "computational_chemistry",
       "status": "implemented",
@@ -98,6 +139,29 @@
       "model_required": false,
       "validation_status": "synthetic_tests_added",
       "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
+    },
+    {
+      "operation_id": "dft.pdos.plot",
+      "family": "electronic_structure_visualization",
+      "status": "implemented",
+      "inputs": [
+        "one_to_twelve_registered_cp2k_pdos_artifact_ids",
+        "optional_exact_projection_column_selectors",
+        "energy_reference_auto_absolute_or_fermi_relative",
+        "project_root"
+      ],
+      "outputs": [
+        "normalized_cp2k_pdos_dataset_artifact",
+        "PNG_and_editable_SVG_figure_artifacts",
+        "figure_manifest_artifact",
+        "figure_preflight_report_artifact",
+        "DFT_Analysis_Run_with_input_output_artifact_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
+      "description": "Read hash-verified registered CP2K PDOS Artifacts, preserve projection/spin/scope provenance, normalize compatible energy axes to eV, and export through the existing academic Figure Engine. Incompatible layouts, projection units or energy references fail closed; parse/preflight success does not imply scientific QC."
     },
     {
       "operation_id": "dft.provenance.package",
@@ -115,6 +179,27 @@
       "model_required": false,
       "validation_status": "synthetic_tests_added",
       "description": "Create a source-linked DFT Analysis Run record using existing Artifact and Analysis Run identifiers/hashes; does not parse CP2K files or create an Artifact Store."
+    },
+    {
+      "operation_id": "dft.scf.convergence.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_output_artifact_id",
+        "project_root",
+        "optional_dpi"
+      ],
+      "outputs": [
+        "scf_normalized_records_json",
+        "scf_energy_convergence_plot_png",
+        "analysis_run_record",
+        "derived_artifacts"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_fixture_tests_added; real_artifact_acceptance_pending",
+      "description": "Parse a registered CP2K .out Artifact into source-line-linked SCF segments and separately labelled Total FORCE_EVAL energies; plot iteration energy and available energy change only for segments with sufficient records and explicit SCF table unit semantics. Registers derived records, figures and an Analysis Run without changing source bytes."
     },
     {
       "operation_id": "eis.equivalent_circuit_fit",
@@ -825,29 +910,6 @@
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
       ]
-    },
-    {
-      "operation_id": "dft.pdos.plot",
-      "family": "electronic_structure_visualization",
-      "status": "implemented",
-      "inputs": [
-        "one_to_twelve_registered_cp2k_pdos_artifact_ids",
-        "optional_exact_projection_column_selectors",
-        "energy_reference_auto_absolute_or_fermi_relative",
-        "project_root"
-      ],
-      "outputs": [
-        "normalized_cp2k_pdos_dataset_artifact",
-        "PNG_and_editable_SVG_figure_artifacts",
-        "figure_manifest_artifact",
-        "figure_preflight_report_artifact",
-        "DFT_Analysis_Run_with_input_output_artifact_hashes"
-      ],
-      "deterministic": false,
-      "model_required": false,
-      "operation_version": "1.0.0",
-      "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
-      "description": "Read hash-verified registered CP2K PDOS Artifacts, preserve projection/spin/scope provenance, normalize compatible energy axes to eV, and export through the existing academic Figure Engine. Incompatible layouts, projection units or energy references fail closed; parse/preflight success does not imply scientific QC."
     }
   ]
 }

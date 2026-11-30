@@ -172,11 +172,12 @@
       "reader_candidates": [
         "cp2k-output-tools",
         "cp2k-parser",
-        "ase"
+        "ase",
+        "stdlib-cp2k-out"
       ],
-      "adapter_status": "candidate",
-      "validation": "external_parser_adapter_added; runtime fixture validation pending",
-      "notes": "Parsing delegates to cp2k-output-tools 0.5.0; validate representative CP2K 2025.2 outputs before relying on complete field coverage."
+      "adapter_status": "implemented",
+      "validation": "synthetic_fixture_tests_added; real CP2K output sample and Windows Python 3.12 acceptance pending",
+      "notes": "Default reader is the built-in, deterministic standard-library SCF/energy parser with line locators and separate run/SCF segments. cp2k-output-tools remains an optional generic block parser fallback; it is not the only runtime path."
     },
     {
       "format_id": "cp2k_pdos",
@@ -190,8 +191,8 @@
         "cp2k-output-tools"
       ],
       "adapter_status": "candidate",
-      "validation": "native parser and two-layout regression tests authored; execution on the current branch is pending",
-      "notes": "Supports traditional MO-resolved state weights and CP2K 2026.2+ broadened curve files. Energy zero, spin, kind/list scope and source columns remain explicit; parser availability does not certify scientific quality."
+      "validation": "external CLI adapter added; runtime PDOS fixture validation pending",
+      "notes": "Parser output, projections, spin and energy-grid compatibility require separate validation."
     },
     {
       "format_id": "czi",
@@ -242,6 +243,42 @@
       "adapter_status": "implemented",
       "validation": "generic-table tests only",
       "notes": "Do not assume headers, units or first row semantics."
+    },
+    {
+      "format_id": "dft_cube_slice_metadata",
+      "family": "volumetric_electronic_structure",
+      "extensions": [
+        ".json"
+      ],
+      "detection": "Internal derived Artifact; registered only by the corresponding Cube operation.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "integration implementation present; acceptance pending",
+      "notes": "Cube slice, physical coordinate and figure provenance metadata."
+    },
+    {
+      "format_id": "dft_cube_volume_metadata",
+      "family": "volumetric_electronic_structure",
+      "extensions": [
+        ".json"
+      ],
+      "detection": "Internal derived Artifact; registered only by the corresponding Cube operation.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "integration implementation present; acceptance pending",
+      "notes": "Compact Cube volume geometry, scalar-field and source provenance."
+    },
+    {
+      "format_id": "dft_cube_volume_npy",
+      "family": "volumetric_electronic_structure",
+      "extensions": [
+        ".npy"
+      ],
+      "detection": "Internal derived Artifact; registered only by the corresponding Cube operation.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "integration implementation present; acceptance pending",
+      "notes": "Internal file-backed NumPy volume derived Artifact; not a user input format."
     },
     {
       "format_id": "dm3_dm4",
@@ -346,9 +383,9 @@
       "reader_candidates": [
         "ase"
       ],
-      "adapter_status": "candidate",
-      "validation": "ASE adapter added; runtime cube fixture validation pending",
-      "notes": "File syntax does not distinguish electron density from electrostatic potential; record role from explicit source metadata."
+      "adapter_status": "implemented",
+      "validation": "ASE volumetric-field adapter is wired to file-backed Artifact storage; integration tests authored, execution pending",
+      "notes": "ASE reads the complete scalar field; volume values are persisted in a SHA-256-verified NPY Artifact, geometry and field provenance in a separate JSON Artifact. Field role/unit remain unknown unless explicit metadata is supplied; multi-dataset fields fail closed."
     },
     {
       "format_id": "gaussian_output",
@@ -850,6 +887,17 @@
       "validation": "not_sample_validated"
     },
     {
+      "format_id": "svg_document",
+      "family": "scientific_figure",
+      "extensions": [
+        ".svg"
+      ],
+      "detection": "Generated SVG vector figure with an SVG XML root; editable text is retained by the project figure engine.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "registered as a derived figure output by the academic Figure Engine; this is not a source-data parser"
+    },
+    {
       "format_id": "thermal_table",
       "family": "thermal_analysis",
       "extensions": [
@@ -1032,17 +1080,6 @@
       "adapter_status": "candidate",
       "validation": "synthetic_fixture_only; real CP2K position/force output validation pending",
       "notes": "Position versus force role and units are caller-supplied; standard XYZ does not supply periodic cell metadata."
-    },
-    {
-      "format_id": "svg_document",
-      "family": "scientific_figure",
-      "extensions": [
-        ".svg"
-      ],
-      "detection": "Generated SVG vector figure with an SVG XML root; editable text is retained by the project figure engine.",
-      "reader_candidates": [],
-      "adapter_status": "implemented",
-      "validation": "registered as a derived figure output by the academic Figure Engine; this is not a source-data parser"
     }
   ]
 }

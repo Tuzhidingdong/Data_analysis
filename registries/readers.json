@@ -39,10 +39,12 @@
         "vasp_output",
         "qe_output",
         "lammps_output",
-        "xyz_trajectory"
+        "xyz_trajectory",
+        "gaussian_cube"
       ],
       "capabilities": [
-        "atomic structures and calculation I/O"
+        "atomic structures and calculation I/O",
+        "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
       ],
       "license": "LGPL-2.1-or-later"
     },
@@ -141,26 +143,6 @@
       ]
     },
     {
-      "reader_id": "cp2k-pdos-native",
-      "kind": "builtin_python",
-      "status": "candidate",
-      "formats": [
-        "cp2k_pdos"
-      ],
-      "capabilities": [
-        "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
-        "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
-        "Explicit filename ALPHA/BETA and kN/listN scope extraction",
-        "Hartree-to-eV energy and reciprocal-density unit normalization"
-      ],
-      "limits": [
-        "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
-        "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
-        "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
-      ],
-      "validation": "synthetic CP2K-layout tests authored; execution on the current branch is pending"
-    },
-    {
       "reader_id": "cp2k-output-tools",
       "kind": "optional_python",
       "status": "candidate",
@@ -191,6 +173,26 @@
         "CP2K output parsing"
       ],
       "notes": "Identify by content markers; validate termination/convergence."
+    },
+    {
+      "reader_id": "cp2k-pdos-native",
+      "kind": "builtin_python",
+      "status": "candidate",
+      "formats": [
+        "cp2k_pdos"
+      ],
+      "capabilities": [
+        "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
+        "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
+        "Explicit filename ALPHA/BETA and kN/listN scope extraction",
+        "Hartree-to-eV energy and reciprocal-density unit normalization"
+      ],
+      "limits": [
+        "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
+        "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
+        "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
+      ],
+      "validation": "synthetic CP2K-layout tests authored; execution on the current branch is pending"
     },
     {
       "reader_id": "deepmd-kit",
@@ -786,6 +788,32 @@
         "interpolation"
       ],
       "notes": "Pin method/parameters and version."
+    },
+    {
+      "reader_id": "stdlib-cp2k-out",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "cp2k_output"
+      ],
+      "capabilities": [
+        "CP2K program version, run type and termination state extraction",
+        "SCF optimization table rows with iteration, convergence residual, total energy and energy change",
+        "Total FORCE_EVAL energy values with explicit printed units",
+        "restart/run and multiple SCF block segmentation",
+        "warnings, errors, missing-field states and source line locators"
+      ],
+      "package": "Data_analysis",
+      "package_version": "0.3.0",
+      "license": "MIT",
+      "wrapper_status": "implemented",
+      "wrapper_path": "src/data_analysis/cp2k_scf.py",
+      "validation": "synthetic fixtures; real CP2K output and Windows Python 3.12 validation pending",
+      "limits": [
+        "The SCF table is parsed only when CP2K prints the labelled SCF optimization table; variants that omit it yield no iteration curve.",
+        "SCF iteration energies use CP2K's documented atomic-unit output convention; ENERGY_UNIT on the separate Total FORCE_EVAL summary is retained independently.",
+        "No convergence threshold assessment or scientific QC approval is performed."
+      ]
     },
     {
       "reader_id": "stdlib-eis-table",

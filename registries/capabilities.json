@@ -25,23 +25,25 @@
   },
   "capabilities": [
     {
-      "capability_id": "artifact.local.resolve",
+      "capability_id": "artifact.derived.register",
       "status": "implemented",
-      "description": "Resolve a registered local Artifact only after safe-path, containment, byte-size and SHA-256 verification.",
+      "description": "Register an already-persisted derived file with verified parent Artifact IDs, SHA-256, and parent-child provenance.",
       "code_refs": [
         "src/data_analysis/artifact_store.py"
       ],
       "test_refs": [
-        "tests/test_register.py"
+        "tests/test_dft_artifact_api.py"
       ],
-      "runtime_requirements": [],
+      "runtime_requirements": [
+        "Derived file already exists below project data/derived"
+      ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
         "real_sample": "not_applicable",
         "vendor_reference": "not_applicable"
       },
       "limitations": [
-        "A returned path is not a scientific QC or analysis-eligibility decision."
+        "Registration does not create, copy, or move output bytes."
       ]
     },
     {
@@ -70,25 +72,168 @@
       ]
     },
     {
-      "capability_id": "artifact.derived.register",
+      "capability_id": "artifact.local.resolve",
       "status": "implemented",
-      "description": "Register an already-persisted derived file with verified parent Artifact IDs, SHA-256, and parent-child provenance.",
+      "description": "Resolve a registered local Artifact only after safe-path, containment, byte-size and SHA-256 verification.",
       "code_refs": [
         "src/data_analysis/artifact_store.py"
       ],
       "test_refs": [
-        "tests/test_dft_artifact_api.py"
+        "tests/test_register.py"
       ],
-      "runtime_requirements": [
-        "Derived file already exists below project data/derived"
-      ],
+      "runtime_requirements": [],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
         "real_sample": "not_applicable",
         "vendor_reference": "not_applicable"
       },
       "limitations": [
-        "Registration does not create, copy, or move output bytes."
+        "A returned path is not a scientific QC or analysis-eligibility decision."
+      ]
+    },
+    {
+      "capability_id": "dft.cp2k.analysis_run_provenance",
+      "status": "implemented",
+      "description": "Parse supported CP2K inputs/outputs and preserve DFT Analysis Run provenance and normalized evidence.",
+      "code_refs": [
+        "src/data_analysis/dft_readers.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/dft_provenance.py"
+      ],
+      "test_refs": [
+        "tests/test_dft.py",
+        "tests/test_dft_readers.py",
+        "tests/test_dft_provenance_storage.py"
+      ],
+      "runtime_requirements": [
+        "dft optional dependency",
+        "Supported CP2K output artifacts"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "This capability does not submit HPC jobs or assert scientific model adequacy."
+      ]
+    },
+    {
+      "capability_id": "dft.cp2k.scf_convergence_diagnostic",
+      "status": "implemented",
+      "description": "Parse registered CP2K output Artifacts with standard-library SCF and total energy extraction, preserving source-line locators and optional diagnostic plots.",
+      "code_refs": [
+        "src/data_analysis/cp2k_scf.py",
+        "src/data_analysis/dft_readers.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/pipeline_api.py"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_scf_convergence.py",
+        "tests/test_pipeline_job_analysis_api.py"
+      ],
+      "runtime_requirements": [
+        "Registered CP2K output Artifact",
+        "Matplotlib for plotting"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_candidate",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Does not submit or execute CP2K calculations.",
+        "Diagnostic plots do not establish scientific QC; quality remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "dft.gaussian_cube.volumetric_field",
+      "status": "implemented",
+      "description": "Read a registered Gaussian Cube scalar field through ASE and persist its numeric volume as a file-backed Artifact with separate compact geometry/field metadata; create physical slices through the Figure Engine.",
+      "code_refs": [
+        "src/data_analysis/cp2k_cube.py",
+        "src/data_analysis/dft_cube_slice.py",
+        "src/data_analysis/dft_readers.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/pipeline_api.py"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_cube.py",
+        "tests/test_dft_readers.py",
+        "tests/test_pipeline_job_analysis_api.py"
+      ],
+      "runtime_requirements": [
+        "Registered Gaussian Cube Artifact",
+        "ASE and NumPy",
+        "Matplotlib and Pillow for slice figures"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_candidate",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Multi-dataset Cube files are rejected rather than silently selecting a field.",
+        "Field role and unit remain unknown unless explicitly supplied.",
+        "Scientific QC remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "dft.pdos.plot.artifact_workflow",
+      "status": "implemented",
+      "description": "Normalize one or more registered CP2K PDOS Artifacts and export an academic PNG/SVG figure plus normalized dataset, manifest, preflight report and hash-linked DFT Analysis Run.",
+      "code_refs": [
+        "src/data_analysis/dft_pdos_plot.py",
+        "src/data_analysis/dft_operations.py",
+        "src/data_analysis/dft_cli.py",
+        "src/data_analysis/artifact_store.py",
+        "src/data_analysis/dft_provenance.py",
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_preflight.py"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_pdos.py",
+        "tests/test_dft_artifact_api.py"
+      ],
+      "runtime_requirements": [
+        "Registered input Artifact IDs and a project root",
+        "Data_analysis plotting extra (Matplotlib and Pillow)",
+        "An authorized figure font from the existing style profile"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "The general Figure Engine still defaults to TIFF and SVG; this PDOS operation explicitly selects its PNG+SVG export pair without changing other operations.",
+        "Energy alignment requires compatible source declarations; absolute Kohn-Sham axes do not imply vacuum/electrostatic-potential alignment.",
+        "Figure preflight checks output integrity/layout, not scientific validity; Analysis Run QC remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "evidence.package.dft_md",
+      "status": "implemented",
+      "description": "Add compact DFT and MD Analysis Run provenance summaries, input/output Artifact IDs, hashes, parameters, software and QC state to an Evidence Package.",
+      "code_refs": [
+        "src/data_analysis/evidence.py",
+        "schemas/evidence_package.schema.json",
+        "schemas/analysis_run.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_dft_evidence.py",
+        "tests/test_md_pipeline_contract.py"
+      ],
+      "runtime_requirements": [
+        "Persisted DFT or MD Analysis Run JSON with the required provenance fields"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Provenance packaging does not rerun DFT/MD calculations or validate scientific correctness."
       ]
     },
     {
@@ -115,20 +260,37 @@
       ]
     },
     {
-      "capability_id": "evidence.package.dft_md",
+      "capability_id": "execution.hpc.scheduler_submission",
+      "status": "unsupported",
+      "description": "Submit CP2K/MD calculations to HPC schedulers from this repository integration.",
+      "code_refs": [],
+      "test_refs": [],
+      "runtime_requirements": [],
+      "validation": {
+        "automated_tests": "not_applicable",
+        "real_sample": "not_applicable",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "HPC execution/submission is outside this integration scope; execution remains with the dedicated local or remote execution agent."
+      ]
+    },
+    {
+      "capability_id": "figure.academic.manifest_preflight",
       "status": "implemented",
-      "description": "Add compact DFT and MD Analysis Run provenance summaries, input/output Artifact IDs, hashes, parameters, software and QC state to an Evidence Package.",
+      "description": "Generate academic-style figure assets with manifest, asset hashes and preflight report.",
       "code_refs": [
-        "src/data_analysis/evidence.py",
-        "schemas/evidence_package.schema.json",
-        "schemas/analysis_run.schema.json"
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_manifest.py",
+        "src/data_analysis/figure_preflight.py",
+        "configs/figure_styles/default_v1.json"
       ],
       "test_refs": [
-        "tests/test_dft_evidence.py",
-        "tests/test_md_pipeline_contract.py"
+        "tests/test_figure_engine.py"
       ],
       "runtime_requirements": [
-        "Persisted DFT or MD Analysis Run JSON with the required provenance fields"
+        "plotting optional dependency",
+        "Supported font profile"
       ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
@@ -136,7 +298,91 @@
         "vendor_reference": "not_applicable"
       },
       "limitations": [
-        "Provenance packaging does not rerun DFT/MD calculations or validate scientific correctness."
+        "Preflight is an output/format integrity gate, not scientific validation of the underlying data."
+      ]
+    },
+    {
+      "capability_id": "md.rdf_msd.postprocess",
+      "status": "implemented",
+      "description": "Run supported RDF/MSD post-processing using maintained MDAnalysis/ASE paths and explicit trajectory metadata.",
+      "code_refs": [
+        "src/data_analysis/md_readers.py",
+        "src/data_analysis/md_operations.py"
+      ],
+      "test_refs": [
+        "tests/test_md_postprocessing.py",
+        "tests/test_md_real_numerics.py",
+        "tests/test_md_energy_semantics.py"
+      ],
+      "runtime_requirements": [
+        "md optional dependency",
+        "Compatible topology/trajectory and required time/cell metadata"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No topology, periodicity, time step, atom mapping or unit is inferred when absent."
+      ]
+    },
+    {
+      "capability_id": "pipeline.job_scoped_analysis.api",
+      "status": "implemented",
+      "description": "Execute versioned Job-scoped DFT and MD analysis against the complete registered Artifact Manifest; PDOS, CP2K SCF diagnostics, Cube volume reads and Cube slice plots preserve Job-scoped AnalysisRun, derived Artifact and Evidence provenance.",
+      "code_refs": [
+        "src/data_analysis/pipeline_api.py",
+        "schemas/pipeline_job_analysis_request.schema.json",
+        "schemas/pipeline_job_analysis_response.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_pipeline_job_analysis_api.py",
+        "tests/test_cp2k_trajectory_format_contract.py",
+        "tests/test_chem_scitoolkit_unified_pin.py"
+      ],
+      "runtime_requirements": [
+        "Canonical Pipeline 001 Job Artifact Manifest v1.0.0",
+        "Existing Data_analysis Artifact Registry with registered records resolvable by Artifact ID",
+        "Supported DFT/MD reader and operation dependencies"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No WorkflowStore duplication, orchestration, HPC submission or CP2K execution.",
+        "Scientific QC remains independent; parse success does not mark scientific QC passed.",
+        "Dispatch is restricted to explicitly supported DFT/MD operations and their declared Job roles."
+      ]
+    },
+    {
+      "capability_id": "reader.cp2k_pdos.native",
+      "status": "implemented",
+      "description": "Parse the two documented CP2K native PDOS .pdos layouts: traditional MO-resolved Löwdin weights and CP2K 2026.2+ broadened curves. Preserve spin, atomic-kind or atom-list scope, original columns, explicit energy zero, Fermi/HOCO metadata and source SHA.",
+      "code_refs": [
+        "src/data_analysis/cp2k_pdos.py",
+        "src/data_analysis/dft_readers.py",
+        "registries/formats.json",
+        "registries/readers.json"
+      ],
+      "test_refs": [
+        "tests/test_cp2k_pdos.py",
+        "tests/test_dft_readers.py"
+      ],
+      "runtime_requirements": [
+        "Built-in Python standard library parser; no pymatgen or cp2k-output-tools runtime required for native .pdos reads."
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "The parser accepts only the documented native layouts and fails closed on truncated or inconsistent columns.",
+        "No element/atom mapping, spin channel, missing units, or energy zero is inferred where the source does not declare it.",
+        "Traditional state weights and broadened curve densities are separate variants and cannot be mixed on one plot."
       ]
     },
     {
@@ -190,85 +436,6 @@
       ]
     },
     {
-      "capability_id": "figure.academic.manifest_preflight",
-      "status": "implemented",
-      "description": "Generate academic-style figure assets with manifest, asset hashes and preflight report.",
-      "code_refs": [
-        "src/data_analysis/figure_plotting.py",
-        "src/data_analysis/figure_manifest.py",
-        "src/data_analysis/figure_preflight.py",
-        "configs/figure_styles/default_v1.json"
-      ],
-      "test_refs": [
-        "tests/test_figure_engine.py"
-      ],
-      "runtime_requirements": [
-        "plotting optional dependency",
-        "Supported font profile"
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "Preflight is an output/format integrity gate, not scientific validation of the underlying data."
-      ]
-    },
-    {
-      "capability_id": "dft.cp2k.analysis_run_provenance",
-      "status": "implemented",
-      "description": "Parse supported CP2K inputs/outputs and preserve DFT Analysis Run provenance and normalized evidence.",
-      "code_refs": [
-        "src/data_analysis/dft_readers.py",
-        "src/data_analysis/dft_operations.py",
-        "src/data_analysis/dft_provenance.py"
-      ],
-      "test_refs": [
-        "tests/test_dft.py",
-        "tests/test_dft_readers.py",
-        "tests/test_dft_provenance_storage.py"
-      ],
-      "runtime_requirements": [
-        "dft optional dependency",
-        "Supported CP2K output artifacts"
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "This capability does not submit HPC jobs or assert scientific model adequacy."
-      ]
-    },
-    {
-      "capability_id": "md.rdf_msd.postprocess",
-      "status": "implemented",
-      "description": "Run supported RDF/MSD post-processing using maintained MDAnalysis/ASE paths and explicit trajectory metadata.",
-      "code_refs": [
-        "src/data_analysis/md_readers.py",
-        "src/data_analysis/md_operations.py"
-      ],
-      "test_refs": [
-        "tests/test_md_postprocessing.py",
-        "tests/test_md_real_numerics.py",
-        "tests/test_md_energy_semantics.py"
-      ],
-      "runtime_requirements": [
-        "md optional dependency",
-        "Compatible topology/trajectory and required time/cell metadata"
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "No topology, periodicity, time step, atom mapping or unit is inferred when absent."
-      ]
-    },
-    {
       "capability_id": "reader.vendor_xrd.sample_acceptance",
       "status": "blocked",
       "description": "Claim sample-level/vendor-level acceptance for a specific vendor XRD variant.",
@@ -291,113 +458,6 @@
       },
       "limitations": [
         "A mocked API test cannot satisfy real-sample or vendor verification."
-      ]
-    },
-    {
-      "capability_id": "execution.hpc.scheduler_submission",
-      "status": "unsupported",
-      "description": "Submit CP2K/MD calculations to HPC schedulers from this repository integration.",
-      "code_refs": [],
-      "test_refs": [],
-      "runtime_requirements": [],
-      "validation": {
-        "automated_tests": "not_applicable",
-        "real_sample": "not_applicable",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "HPC execution/submission is outside this integration scope; execution remains with the dedicated local or remote execution agent."
-      ]
-    },
-    {
-      "capability_id": "pipeline.job_scoped_analysis.api",
-      "status": "implemented",
-      "description": "Execute a versioned Pipeline Job-scoped request against the complete registered Artifact Manifest; persist AnalysisRun, derived Artifact and request-matched Evidence provenance.",
-      "code_refs": [
-        "src/data_analysis/pipeline_api.py",
-        "schemas/pipeline_job_analysis_request.schema.json",
-        "schemas/pipeline_job_analysis_response.schema.json"
-      ],
-      "test_refs": [
-        "tests/test_pipeline_job_analysis_api.py",
-        "tests/test_cp2k_trajectory_format_contract.py",
-        "tests/test_chem_scitoolkit_unified_pin.py"
-      ],
-      "runtime_requirements": [
-        "Canonical Pipeline 001 Job Artifact Manifest v1.0.0",
-        "Existing Data_analysis Artifact Registry with registered records resolvable by Artifact ID",
-        "Supported DFT/MD reader and operation dependencies"
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "No WorkflowStore duplication, orchestration, HPC submission or CP2K execution.",
-        "Scientific QC remains independent; parse success does not mark scientific QC passed.",
-        "Only registered DFT operations with explicit Job-scoped mappings and md.rdf/md.msd are dispatchable."
-      ]
-    },
-    {
-      "capability_id": "reader.cp2k_pdos.native",
-      "status": "implemented",
-      "description": "Parse the two documented CP2K native PDOS .pdos layouts: traditional MO-resolved Löwdin weights and CP2K 2026.2+ broadened curves. Preserve spin, atomic-kind or atom-list scope, original columns, explicit energy zero, Fermi/HOCO metadata and source SHA.",
-      "code_refs": [
-        "src/data_analysis/cp2k_pdos.py",
-        "src/data_analysis/dft_readers.py",
-        "registries/formats.json",
-        "registries/readers.json"
-      ],
-      "test_refs": [
-        "tests/test_cp2k_pdos.py",
-        "tests/test_dft_readers.py"
-      ],
-      "runtime_requirements": [
-        "Built-in Python standard library parser; no pymatgen or cp2k-output-tools runtime required for native .pdos reads."
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "The parser accepts only the documented native layouts and fails closed on truncated or inconsistent columns.",
-        "No element/atom mapping, spin channel, missing units, or energy zero is inferred where the source does not declare it.",
-        "Traditional state weights and broadened curve densities are separate variants and cannot be mixed on one plot."
-      ]
-    },
-    {
-      "capability_id": "dft.pdos.plot.artifact_workflow",
-      "status": "implemented",
-      "description": "Normalize one or more registered CP2K PDOS Artifacts and export an academic PNG/SVG figure plus normalized dataset, manifest, preflight report and hash-linked DFT Analysis Run.",
-      "code_refs": [
-        "src/data_analysis/dft_pdos_plot.py",
-        "src/data_analysis/dft_operations.py",
-        "src/data_analysis/dft_cli.py",
-        "src/data_analysis/artifact_store.py",
-        "src/data_analysis/dft_provenance.py",
-        "src/data_analysis/figure_plotting.py",
-        "src/data_analysis/figure_preflight.py"
-      ],
-      "test_refs": [
-        "tests/test_cp2k_pdos.py",
-        "tests/test_dft_artifact_api.py"
-      ],
-      "runtime_requirements": [
-        "Registered input Artifact IDs and a project root",
-        "Data_analysis plotting extra (Matplotlib and Pillow)",
-        "An authorized figure font from the existing style profile"
-      ],
-      "validation": {
-        "automated_tests": "authored_not_verified_on_current_head",
-        "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
-      },
-      "limitations": [
-        "The general Figure Engine still defaults to TIFF and SVG; this PDOS operation explicitly selects its PNG+SVG export pair without changing other operations.",
-        "Energy alignment requires compatible source declarations; absolute Kohn-Sham axes do not imply vacuum/electrostatic-potential alignment.",
-        "Figure preflight checks output integrity/layout, not scientific validity; Analysis Run QC remains not_assessed."
       ]
     }
   ]
