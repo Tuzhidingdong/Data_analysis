@@ -556,15 +556,11 @@ def test_different_calculation_absolute_axes_require_alignment_provenance_or_opt
 
 def test_caller_calculation_reference_id_does_not_authorize_absolute_axis_overlay(tmp_path: Path):
     project = tmp_path / "project"
-    calc1 = GROUND_STATE_INPUT.replace("test_project", "calc_one")
-    calc2 = GROUND_STATE_INPUT.replace("test_project", "calc_two")
     manifest, pdos_ids = _register_file_set(
         project,
         tmp_path / "incoming",
         {
-            "calc_one.inp": calc1,
             "calc_one-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
-            "calc_two.inp": calc2,
             "calc_two-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
         },
     )
@@ -573,6 +569,7 @@ def test_caller_calculation_reference_id_does_not_authorize_absolute_axis_overla
         "artifact_ids": pdos_ids,
         "projection_selectors": ["s"],
         "energy_reference": "absolute",
+        "calculation_family": "ground_state_dft",
         "calculation_reference_id": "caller-claims-same-calculation",
     }
     with pytest.raises(ValueError, match="different or unidentified calculations"):
