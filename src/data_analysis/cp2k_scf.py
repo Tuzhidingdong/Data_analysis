@@ -305,6 +305,35 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _discard_unjournaled_staging_directory(target: Path) -> bool:
+    """Remove only a provably unpublished initial staging directory.
+
+    Before the first journal is committed no Artifact can reference this
+    directory. Cleanup is deliberately limited to an empty directory or the
+    single regular temporary file used by _write_operation_journal; unknown
+    files, symlinks, and an already-published journal are never removed.
+    """
+    if target.is_symlink() or not target.is_dir():
+        return False
+
+    temporary = target / "operation_journal.json.tmp"
+    try:
+        entries = list(target.iterdir())
+        if entries:
+            if (
+                len(entries) != 1
+                or entries[0] != temporary
+                or temporary.is_symlink()
+                or not temporary.is_file()
+            ):
+                return False
+            temporary.unlink()
+        target.rmdir()
+    except OSError:
+        return False
+    return True
+
+
 def _write_operation_journal(path: Path, journal: dict[str, Any]) -> None:
     """Atomically checkpoint an SCF plot operation without rewriting registry history."""
     temporary = path.with_name(path.name + ".tmp")
@@ -458,31 +487,38 @@ def plot_scf_convergence(
     if target.is_symlink():
         return {"status": "output_conflict", "error": f"refusing symlink output directory {target}"}
 
+    journal: dict[str, Any] | None = None
     if target.exists():
         if not journal_path.is_file() or journal_path.is_symlink():
-            return {
-                "status": "output_conflict",
-                "error": f"existing SCF output directory has no valid recovery journal: {target}",
+            # Recover only the narrowly defined pre-journal state. In
+            # particular, never remove unknown files or a symlink that could
+            # conceal a registered Artifact or another writer's output.
+            if not _discard_unjournaled_staging_directory(target):
+                return {
+                    "status": "output_conflict",
+                    "error": f"existing SCF output directory has no valid recovery journal and is not a safe empty staging directory: {target}",
+                }
+        else:
+            try:
+                journal = json.loads(journal_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                return {"status": "output_conflict", "error": f"invalid SCF recovery journal: {exc}"}
+            expected_identity = {
+                "schema_version": "1.0.0",
+                "operation_id": "dft.scf.convergence.plot",
+                "operation_version": "1.0.0",
+                "source_artifact_id": source_artifact_id,
+                "source_sha256": source_sha,
+                "dpi": dpi,
             }
-        try:
-            journal = json.loads(journal_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            return {"status": "output_conflict", "error": f"invalid SCF recovery journal: {exc}"}
-        expected_identity = {
-            "schema_version": "1.0.0",
-            "operation_id": "dft.scf.convergence.plot",
-            "operation_version": "1.0.0",
-            "source_artifact_id": source_artifact_id,
-            "source_sha256": source_sha,
-            "dpi": dpi,
-        }
-        if any(journal.get(key) != value for key, value in expected_identity.items()):
-            return {"status": "output_conflict", "error": "existing SCF recovery journal belongs to a different operation identity"}
-        if journal.get("status") == "completed":
-            return {"status": "output_conflict", "error": f"SCF operation already completed at {target}"}
-        if journal.get("status") not in {"in_progress", "recovery_required"}:
-            return {"status": "output_conflict", "error": f"SCF recovery journal has unsupported state {journal.get('status')!r}"}
-    else:
+            if any(journal.get(key) != value for key, value in expected_identity.items()):
+                return {"status": "output_conflict", "error": "existing SCF recovery journal belongs to a different operation identity"}
+            if journal.get("status") == "completed":
+                return {"status": "output_conflict", "error": f"SCF operation already completed at {target}"}
+            if journal.get("status") not in {"in_progress", "recovery_required"}:
+                return {"status": "output_conflict", "error": f"SCF recovery journal has unsupported state {journal.get('status')!r}"}
+
+    if not target.exists():
         target.mkdir(parents=True, exist_ok=False)
         journal = {
             "schema_version": "1.0.0",
@@ -502,11 +538,22 @@ def plot_scf_convergence(
         try:
             _write_operation_journal(journal_path, journal)
         except Exception as exc:
+            cleaned = _discard_unjournaled_staging_directory(target)
             return {
                 "status": "artifact_recovery_required",
                 "error": f"could not initialize SCF operation journal: {type(exc).__name__}: {exc}",
-                "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+                "recovery_journal_path": (
+                    None if cleaned else journal_path.relative_to(root).as_posix()
+                ),
+                "staging_directory_removed": cleaned,
+                "retryable": cleaned,
             }
+
+    if journal is None:
+        return {
+            "status": "output_conflict",
+            "error": f"SCF output directory could not be initialized safely: {target}",
+        }
 
     plots: list[dict[str, Any]] = []
     output_files: list[dict[str, str]] = []

@@ -427,3 +427,86 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     assert len(recovered["derived_artifacts"]) == 2
     assert len(list(artifact_dir.glob("*.json"))) == expected_registered + 1
     assert Path(recovered["analysis_run_path"]).is_file()
+
+
+
+@pytest.mark.parametrize(
+    "failure_mode",
+    ["temporary_file_write", "atomic_replace"],
+)
+def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_mode: str,
+):
+    pytest.importorskip("matplotlib")
+
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = _write(incoming / "journal-init-retry.out", _cp2k())
+    source_bytes = source.read_bytes()
+    manifest = register_inputs(project, source, source_class="computational_output")
+    source_id = manifest["artifact_ids"][0]
+    source_sha = hashlib.sha256(source_bytes).hexdigest()
+
+    target = (
+        project / "data" / "derived" / "cp2k_scf_convergence"
+        / f"{source_id}_{source_sha[:12]}"
+    )
+    artifact_dir = project / "registry" / "artifacts"
+    events_path = project / "registry" / "events" / "events.jsonl"
+    artifacts_before = sorted(path.name for path in artifact_dir.glob("*.json"))
+    events_before = events_path.read_bytes()
+
+    real_write_text = Path.write_text
+    real_replace = Path.replace
+    injected = False
+
+    if failure_mode == "temporary_file_write":
+        def fail_temporary_write(self, data, *args, **kwargs):
+            nonlocal injected
+            if self.name == "operation_journal.json.tmp" and not injected:
+                injected = True
+                raise OSError("injected initial journal temporary-file write failure")
+            return real_write_text(self, data, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "write_text", fail_temporary_write)
+    else:
+        def fail_initial_replace(self, destination):
+            nonlocal injected
+            if self.name == "operation_journal.json.tmp" and not injected:
+                injected = True
+                raise OSError("injected initial journal atomic-replace failure")
+            return real_replace(self, destination)
+
+        monkeypatch.setattr(Path, "replace", fail_initial_replace)
+
+    failed = run_dft_operation(
+        "dft.scf.convergence.plot",
+        project_root=project,
+        source_artifact_id=source_id,
+    )
+    assert injected is True
+    assert failed["status"] == "artifact_recovery_required"
+    assert failed["staging_directory_removed"] is True
+    assert failed["retryable"] is True
+    assert failed["recovery_journal_path"] is None
+    assert not target.exists()
+    assert sorted(path.name for path in artifact_dir.glob("*.json")) == artifacts_before
+    assert events_path.read_bytes() == events_before
+
+    # Restore the real filesystem methods before retrying the same operation.
+    monkeypatch.setattr(Path, "write_text", real_write_text)
+    monkeypatch.setattr(Path, "replace", real_replace)
+
+    recovered = run_dft_operation(
+        "dft.scf.convergence.plot",
+        project_root=project,
+        source_artifact_id=source_id,
+    )
+    assert recovered["status"] == "completed"
+    assert len(recovered["derived_artifacts"]) == 2
+    assert (target / "operation_journal.json").is_file()
+    assert json.loads(
+        (target / "operation_journal.json").read_text(encoding="utf-8")
+    )["status"] == "completed"
+    assert len(list(artifact_dir.glob("*.json"))) == len(artifacts_before) + 2
