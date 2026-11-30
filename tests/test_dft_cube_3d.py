@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -217,7 +216,7 @@ def test_charge_density_difference_rejects_unknown_field_identity(tmp_path):
 
 
 def test_charge_density_difference_rejects_unit_mismatch(tmp_path):
-    project, ab, a, b, _ = _inputs(tmp_path)
+    project, ab, a, _b, _ = _inputs(tmp_path)
     different_b = _read_density(
         project, tmp_path / "incoming-b-unit", "b-unit",
         np.full((3, 3, 3), 1.0), [(8, (1.5, 1.5, 1.5))], unit="e/angstrom^3",
