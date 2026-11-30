@@ -237,3 +237,104 @@ The following are integration tasks, not changes in this isolated delivery:
 8. CI: keep ASE available through the test extra and run `python -m py_compile src/data_analysis/cp2k_cube.py src/data_analysis/dft_cube_slice.py`, `python -m compileall -q src`, and the complete `tests/test_cp2k_cube.py` module on the integration candidate.
 
 The integration must keep the same Artifact resolver, derived Artifact registry, Analysis Run provenance and Figure Engine. It must not copy the full ndarray into Pipeline JSON, and it must preserve the source/derived parent IDs and the parser's unknown-field semantics.
+
+
+## Interactive 3D isosurfaces
+
+The Cube reader already stores the complete volume as a memory-mappable NPY Artifact. The optional 3D operation reuses that NPY and its metadata rather than parsing the original Cube a second time.
+
+Install the optional renderer only in environments that need interactive HTML:
+
+~~~bash
+pip install "scientific-data-analysis[dft-visualization]"
+~~~
+
+Generate the volume first. Supply field identity and units only when they are supported by the calculation record or explicitly confirmed by the operator:
+
+~~~bash
+da-dft cube-read --project-root ./analysis-project --artifact-id ART-CUBE \
+  --field-role electron_density --field-name electron_density --field-unit e/bohr^3
+~~~
+
+Render an isosurface from the resulting volume and metadata Artifacts:
+
+~~~bash
+da-dft cube-3d --project-root ./analysis-project \
+  --volume-artifact-id ART-VOLUME-NPY \
+  --metadata-artifact-id ART-VOLUME-METADATA \
+  --iso-value 0.001
+~~~
+
+The output is a self-contained HTML file with Plotly.js embedded, so it can be opened locally without a web connection. A 3D renderer can contain many vertices; the default display cap is 150,000 sampled points. The operation preserves the full NPY volume and records the exact display indices/shape in a separate metadata Artifact. It uses the actual origin and all three voxel vectors to transform voxel indices into Cartesian Å coordinates, including skewed grids. Atom positions are added when the volume metadata contains them.
+
+The iso-value is a scalar-field threshold in the field's declared units. It is not assigned an assumed default because Cube files do not reliably identify the scalar-field meaning or units. For an explicitly identified electron_density_difference field, the renderer shows positive and negative isosurfaces on separate traces (positive = electron accumulation; negative = electron depletion under the declared Δρ convention). This color/label convention is not a scientific-quality assessment.
+
+## Electron-density difference
+
+For frozen fragments A and B, the supported difference is:
+
+\[
+\Delta\rho(\mathbf r)=\rho_{AB}(\mathbf r)-\rho_A(\mathbf r)-\rho_B(\mathbf r)
+\]
+
+Here positive values mean electron accumulation relative to the isolated fragment densities, and negative values mean electron depletion. This is a difference of volumetric electron-density fields; it is not a Bader charge, atomic charge population, or charge-transfer number assigned to a particular atom.
+
+### Input calculations
+
+Generate three electron-density Cube files from single-point calculations:
+
+- AB: the combined system at the geometry used for the interaction calculation;
+- A: fragment A at its coordinates in AB;
+- B: fragment B at its coordinates in AB.
+
+For a meaningful comparison, the three densities must use the same functional, basis, pseudopotentials, charge/spin convention, density definition, grid origin, shape, axis ordering and voxel vectors. In particular, do not relax A and B independently for this subtraction. Use the same grid setup (including CP2K grid/cutoff and Cube print settings) for all three calculations. CP2K's E_DENSITY_CUBE print section writes the electronic density; consult the CP2K manual for the exact DENSITY_INCLUDE/density convention for the CP2K version and method in use.
+
+Register and read all three Cube files with explicit density identity and unit metadata. For example:
+
+~~~bash
+da-dft cube-read --project-root ./analysis-project --artifact-id ART-AB \
+  --field-role electron_density --field-name electron_density --field-unit e/bohr^3
+da-dft cube-read --project-root ./analysis-project --artifact-id ART-A \
+  --field-role electron_density --field-name electron_density --field-unit e/bohr^3
+da-dft cube-read --project-root ./analysis-project --artifact-id ART-B \
+  --field-role electron_density --field-name electron_density --field-unit e/bohr^3
+~~~
+
+The CLI accepts a JSON calculation-context attestation. This is an explicit caller statement, not proof extracted from the Cube file:
+
+~~~json
+{
+  "engine": "CP2K",
+  "functional": "PBE",
+  "basis_set": "DZVP-MOLOPT-SR",
+  "pseudopotential": "GTH-PBE",
+  "charge_spin": "charge=0; multiplicity=1",
+  "density_type": "electron_density",
+  "geometry_policy": "frozen_AB_geometry",
+  "grid_policy": "same_grid",
+  "attestation": "I confirm AB, A and B were calculated with the same settings and grid, with A/B geometries fixed to their positions in AB."
+}
+~~~
+
+Then calculate:
+
+~~~bash
+da-dft cube-diff --project-root ./analysis-project \
+  --ab-volume-artifact-id ART-AB-VOLUME --ab-metadata-artifact-id ART-AB-METADATA \
+  --a-volume-artifact-id ART-A-VOLUME --a-metadata-artifact-id ART-A-METADATA \
+  --b-volume-artifact-id ART-B-VOLUME --b-metadata-artifact-id ART-B-METADATA \
+  --calculation-context ./calculation-context.json
+~~~
+
+The operation fails closed on any grid shape, normalized axis order, origin, voxel-vector, density-role, unit or fragment-geometry mismatch. It never interpolates or resamples a volume. A and B real atoms must match distinct atoms in AB within the configured Cartesian tolerance and together partition the AB real-atom set. Ghost centers (atomic number zero) are not counted as real atoms; their basis-set treatment must be covered by the caller's calculation-context attestation.
+
+Outputs are a file-backed NPY difference volume, compact metadata, and an ASE-written Cube Artifact. The Cube file can be opened in VESTA or another Cube-capable viewer; the metadata JSON is authoritative for the declared density unit, caller attestation, input Artifact IDs/SHA values and numerical statistics. The integrated difference electron count is reported only for recognized explicit units (e/bohr^3, electron/bohr^3, e/angstrom^3 or electron/angstrom^3). It is not computed for an unrecognized unit.
+
+### Reused tools and limitations
+
+- ASE remains the Cube reader/writer; no second Cube parser is introduced.
+- Plotly is an optional Python dependency used for interactive browser-based isosurfaces. HTML output embeds Plotly.js and can therefore be comparatively large.
+- CP2K's Cubecruncher is a standalone utility with a subtract option and can be used for an independent manual cross-check. It must be compiled from the CP2K tools tree; the Data_analysis operation instead subtracts the already registered, SHA-verified NPY arrays so it can enforce grid/field checks and retain Artifact lineage in one process.
+- VESTA is an external desktop viewer, not bundled or redistributed by Data_analysis. Consult its official license and download page before use in a non-academic or redistributed environment.
+
+Every result records scientific_qc_status=not_assessed. A successful subtraction only establishes that the supplied arrays passed the declared structural checks and arithmetic; it does not independently prove the caller's electronic-structure settings or establish a scientific interpretation.
