@@ -1,0 +1,64 @@
+{
+  "contract_id": "pipeline-job-analysis",
+  "contract_version": "1.0.0",
+  "request_id": "REQ-TASK-P2-CUBE-READ",
+  "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+  "workflow_run_id": "WF-LOCAL-P2-CUBE-READ",
+  "task_id": "TASK-P2-CUBE-READ",
+  "stage_id": "STAGE-P2-CUBE-READ",
+  "job_reference": {
+    "job_record_id": "JOBREC-LOCAL-P2-CUBE-READ",
+    "scheduler_job_id": "local-tester-p2-cube-read",
+    "workflow_run_id": "WF-LOCAL-P2-CUBE-READ",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+    "task_id": "TASK-P2-CUBE-READ",
+    "stage_id": "STAGE-P2-CUBE-READ",
+    "backend_id": "local-tester"
+  },
+  "job_artifacts": [
+    {
+      "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+      "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+      "format_id": "gaussian_cube",
+      "role": "volumetric_field",
+      "size_bytes": 7059684,
+      "parent_artifact_ids": [],
+      "direction": "input",
+      "job_reference": {
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-READ",
+        "scheduler_job_id": "local-tester-p2-cube-read",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-READ",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "task_id": "TASK-P2-CUBE-READ",
+        "stage_id": "STAGE-P2-CUBE-READ",
+        "backend_id": "local-tester"
+      }
+    }
+  ],
+  "job_artifact_manifest_sha256": "5cb7b97fd318543e1c77f1348c942b29501633ee06a41bd2788654c8854bffad",
+  "selected_input_artifact_ids": [
+    "ART-MNG-A2A788BE0EBE9A93AB91"
+  ],
+  "producer_provenance": {
+    "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+    "pipeline_branch": "tester-local/issue54-task-p2-cube-read",
+    "pipeline_commit": "1df782e4a0c3590429c8636849a35a895fc2323b",
+    "job_record_schema_version": "1.0.0",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+    "manifest_sha256": "f8dd9e2aab82c18411c99e7f035cba8ab9db21bbad3884c3834b3d44c4d4721a",
+    "source_document_sha256": "0f31241503b04a3ef04fe4e604b8856ea21e89857f6edaf2120b098545423377",
+    "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-READ",
+    "calculation_plan_sha256": "c35d3f935f57dee174e131c30f6f9c0d5a6e5848176a47342a5c7d5786246d0e",
+    "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-READ",
+    "model_artifact_sha256": "86a12a7fca4371da9c6620f4a52263bbcb5bcfc0c7ebcf466592b63f29d18f8f"
+  },
+  "operation_id": "dft.cube.read",
+  "operation_version": "1.0.0",
+  "parameters": {},
+  "confirmed_metadata": {},
+  "idempotency_key": "idem-local-task-p2-cube-read",
+  "output_policy": {
+    "persist_derived_artifacts": true,
+    "create_evidence_package": true
+  }
+}

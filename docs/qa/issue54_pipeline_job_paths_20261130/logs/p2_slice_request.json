@@ -1,0 +1,92 @@
+{
+  "contract_id": "pipeline-job-analysis",
+  "contract_version": "1.0.0",
+  "request_id": "REQ-TASK-P2-CUBE-SLICE",
+  "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+  "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE",
+  "task_id": "TASK-P2-CUBE-SLICE",
+  "stage_id": "STAGE-P2-CUBE-SLICE",
+  "job_reference": {
+    "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+    "scheduler_job_id": "local-tester-p2-cube-slice",
+    "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+    "task_id": "TASK-P2-CUBE-SLICE",
+    "stage_id": "STAGE-P2-CUBE-SLICE",
+    "backend_id": "local-tester"
+  },
+  "job_artifacts": [
+    {
+      "artifact_id": "ART-2BEB129C48C74E84",
+      "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+      "format_id": "dft_cube_volume_npy",
+      "role": "volumetric_field",
+      "size_bytes": 4286648,
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91"
+      ],
+      "direction": "input",
+      "job_reference": {
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "backend_id": "local-tester"
+      }
+    },
+    {
+      "artifact_id": "ART-C9FD71F531DD41A1",
+      "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+      "format_id": "dft_cube_volume_metadata",
+      "role": "volumetric_metadata",
+      "size_bytes": 17193,
+      "parent_artifact_ids": [
+        "ART-2BEB129C48C74E84",
+        "ART-MNG-A2A788BE0EBE9A93AB91"
+      ],
+      "direction": "input",
+      "job_reference": {
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "backend_id": "local-tester"
+      }
+    }
+  ],
+  "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+  "selected_input_artifact_ids": [
+    "ART-2BEB129C48C74E84",
+    "ART-C9FD71F531DD41A1"
+  ],
+  "producer_provenance": {
+    "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+    "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+    "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+    "job_record_schema_version": "1.0.0",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+    "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+    "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1",
+    "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+    "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+    "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+    "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42"
+  },
+  "operation_id": "dft.cube.slice.plot",
+  "operation_version": "1.0.0",
+  "parameters": {
+    "axis": "z",
+    "index": 67,
+    "export_mode": "draft"
+  },
+  "confirmed_metadata": {},
+  "idempotency_key": "idem-local-task-p2-cube-slice",
+  "output_policy": {
+    "persist_derived_artifacts": true,
+    "create_evidence_package": true
+  }
+}

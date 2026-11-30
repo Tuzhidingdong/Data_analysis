@@ -1,0 +1,28 @@
+{
+  "first_status": "completed",
+  "replay_status": "completed",
+  "first_run_id": "RUN-DFT-7139FEB06F99F817",
+  "replay_run_id": "RUN-DFT-7139FEB06F99F817",
+  "idempotent_reuse": true,
+  "same_run": true,
+  "same_derived_ids": true,
+  "no_duplicate_side_effects": true,
+  "state_counts": {
+    "before": {
+      "artifacts": 29,
+      "events": 0,
+      "runs": 0
+    },
+    "after_first": {
+      "artifacts": 32,
+      "events": 4,
+      "runs": 1
+    },
+    "after_replay": {
+      "artifacts": 32,
+      "events": 4,
+      "runs": 1
+    }
+  }
+}
+DERIVED [('ART-BE69FD356F0A46B3', 'json_records', 'c887f82b0a80'), ('ART-F9EACC5E24944357', 'png_image', '914043079132'), ('ART-7869AF037F8C4D05', 'json_records', '8f552c0e6588')]
