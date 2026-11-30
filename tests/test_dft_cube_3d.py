@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -551,4 +552,6 @@ def test_cube_staged_file_write_failures_are_rebuilt_safely(
     recovered = function(**kwargs)
     assert recovered["status"] == "completed"
     assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
-    assert all(path.is_file() for path in recovered["output_artifacts"].values() if isinstance(path, Path))
+    assert Path(recovered["analysis_run_path"]).is_file()
+    for artifact in recovered["output_artifacts"].values():
+        assert (project / artifact["relative_path"]).is_file()
