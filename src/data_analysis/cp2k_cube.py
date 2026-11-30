@@ -755,6 +755,7 @@ def parse_cube_file(
             "software": "ASE",
             "software_version": ase_version,
             "numpy_version": str(np.__version__),
+            "bohr_angstrom": bohr,
         },
         "field": {
             "role": field_role_value,
