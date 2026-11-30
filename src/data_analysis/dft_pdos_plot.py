@@ -455,7 +455,11 @@ def run_cp2k_pdos_plot(
                 apply_axis_metadata([ax], axis_metadata)
                 style_axes([ax], profile)
                 configure_legend([ax], "inside", profile)
-                outputs = export_figure(fig, output_dir / "cp2k_pdos", profile, mode=export_mode)
+                required_output_formats = ("png", "svg")
+                outputs = export_figure(
+                    fig, output_dir / "cp2k_pdos", profile, mode=export_mode,
+                    formats_override=required_output_formats,
+                )
                 preflight = preflight_figure(
                     fig,
                     [ax],
@@ -464,6 +468,7 @@ def run_cp2k_pdos_plot(
                     axis_metadata=axis_metadata,
                     font_info=font_info,
                     export_mode=export_mode,
+                    required_formats=required_output_formats,
                 )
             finally:
                 plt.close(fig)
@@ -504,7 +509,7 @@ def run_cp2k_pdos_plot(
             root,
             file_path,
             source_artifact_ids=source_ids,
-            format_id="tiff_image" if extension == "tiff" else "svg_document",
+            format_id="png_image" if extension == "png" else "svg_document",
             source_class="manuscript_asset",
             provenance={
                 "operation_id": "dft.pdos.plot",
@@ -530,7 +535,11 @@ def run_cp2k_pdos_plot(
         "figure_id": figure_id,
         "operation_id": "dft.pdos.plot",
         "operation_version": "1.0.0",
-        "source_artifacts": source_locators,
+        "source_artifacts": [
+            {**item, "path": dataset["source_path"]}
+            for item, dataset in zip(source_locators, datasets)
+        ],
+        "required_output_formats": list(required_output_formats),
         "normalized_dataset_artifact": {
             "artifact_id": normalized_descriptor["artifact_id"],
             "sha256": normalized_descriptor["sha256"],
@@ -553,6 +562,8 @@ def run_cp2k_pdos_plot(
         "axes": axis_metadata,
         "plot_plan": {
             "projection_selectors": requested,
+            "width_class": width_decision["width_class"],
+            "width_selection_reason": width_decision["selection_reason"],
             "spin_channels": sorted(requested_spins) if requested_spins else None,
             "excluded_artifact_ids": excluded_artifact_ids,
             "energy_reference": energy_axis_reference,
@@ -560,7 +571,12 @@ def run_cp2k_pdos_plot(
             "width_decision": width_decision,
             "legend_mode": "inside",
         },
-        "physical_canvas": {"width_cm": width_cm, "height_cm": height_cm},
+        "physical_canvas": {
+            "width_cm": width_cm,
+            "height_cm": height_cm,
+            "bbox_inches": None,
+            "layout_engine": profile["rendering"]["layout_engine"],
+        },
         "style_profile": {
             "profile_id": profile["profile_id"],
             "profile_version": profile["profile_version"],
@@ -699,7 +715,7 @@ def run_cp2k_pdos_plot(
             "path": preflight_descriptor["relative_path"],
         },
         "preview_path": next(
-            (item["relative_path"] for item in figure_descriptors if item["artifact"]["original_name"].endswith(".tiff")),
+            (item["relative_path"] for item in figure_descriptors if item["artifact"]["original_name"].endswith(".png")),
             None,
         ),
         "preflight_summary": preflight["summary"],

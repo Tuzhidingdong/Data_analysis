@@ -838,7 +838,7 @@
       ],
       "outputs": [
         "normalized_cp2k_pdos_dataset_artifact",
-        "TIFF_and_editable_SVG_figure_artifacts",
+        "PNG_and_editable_SVG_figure_artifacts",
         "figure_manifest_artifact",
         "figure_preflight_report_artifact",
         "DFT_Analysis_Run_with_input_output_artifact_hashes"

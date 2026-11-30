@@ -52,7 +52,7 @@ Repeat `--artifact-id` to compare several source files. Repeat `--projection` to
 The operation writes under `data/derived/dft/cp2k_pdos/<run-stamp>/` and registers all persisted outputs in the existing Artifact Store:
 
 - `normalized_pdos.json`: numeric arrays, units, energy reference, projection columns, spin/kind/list scope and source locators.
-- `cp2k_pdos.tiff` and `cp2k_pdos.svg`: the project's required paired raster/vector figure outputs (LZW/ICC/RGB TIFF and editable-text SVG). The current project Figure Engine contract is TIFF+SVG, not PNG+SVG.
+- `cp2k_pdos.png` and `cp2k_pdos.svg`: the project's required paired raster/vector outputs (sRGB/DPI/physical-size-validated PNG and editable-text SVG). The general Figure Engine default remains TIFF+SVG; this PDOS operation explicitly selects the PNG+SVG pair required by Issue #27.
 - `figure_manifest.json`: source Artifact IDs/hashes, selected columns, alignment decision, style hash, canvas, output hashes and Preflight summary.
 - `preflight_report.json`: the complete Figure Engine integrity/layout report.
 - A persisted DFT Analysis Run and append-only registry event containing input/output Artifact IDs and hashes, operation/parser versions, parameters, software, units, warnings and source locators.

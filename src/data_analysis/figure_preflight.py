@@ -136,6 +136,7 @@ def preflight_figure(
     axis_metadata: Sequence[dict[str, Any]] | None = None,
     font_info: dict[str, str] | None = None,
     export_mode: str = "draft",
+    required_formats: Sequence[str] = ("tiff", "svg"),
 ) -> dict[str, Any]:
     """Inspect the rendered figure and saved files. Returns a compact check report."""
     fig.canvas.draw()
@@ -246,13 +247,15 @@ def preflight_figure(
     minimum_ppi = int(profile["preflight"]["publication_effective_ppi"]
                       if export_mode == "publication"
                       else profile["preflight"]["minimum_effective_ppi"])
-    required_formats = {"tiff", "svg"}
+    expected_formats = set(required_formats)
+    if expected_formats not in ({"tiff", "svg"}, {"png", "svg"}):
+        raise ValueError("figure preflight supports TIFF+SVG or PNG+SVG output pairs")
     actual_formats = set(outputs)
-    format_ok = actual_formats == required_formats
+    format_ok = actual_formats == expected_formats
     add("output_formats", "PASS" if format_ok else "FAIL",
-        "Figure exports contain TIFF and SVG only." if format_ok
-        else f"Expected exactly TIFF and SVG outputs; found {sorted(actual_formats)}.",
-        expected_formats=sorted(required_formats), actual_formats=sorted(actual_formats))
+        f"Figure exports contain {', '.join(sorted(expected_formats)).upper()}."
+        if format_ok else f"Expected exactly {sorted(expected_formats)} outputs; found {sorted(actual_formats)}.",
+        expected_formats=sorted(expected_formats), actual_formats=sorted(actual_formats))
 
     for extension, record in outputs.items():
         path = Path(record["path"])
@@ -458,12 +461,15 @@ def preflight_manifest(manifest_path: str | Path, *, strict: bool = False) -> di
         add("fixed_canvas_export", "FAIL", "Manifest records a cropped or variable export bounding box.")
     else:
         add("fixed_canvas_export", "PASS", "Manifest confirms an uncropped fixed canvas.")
-    expected_formats = {"tiff", "svg"}
+    expected_formats = set(manifest.get("required_output_formats", ["tiff", "svg"]))
+    if expected_formats not in ({"tiff", "svg"}, {"png", "svg"}):
+        add("output_formats", "FAIL", f"Manifest declares an unsupported output pair: {sorted(expected_formats)}.")
+        expected_formats = {"tiff", "svg"}
     actual_formats = set(manifest.get("outputs", {}))
     formats_ok = actual_formats == expected_formats
     add("output_formats", "PASS" if formats_ok else "FAIL",
-        "Manifest records TIFF and SVG only." if formats_ok
-        else f"Manifest must record TIFF and SVG only; found {sorted(actual_formats)}.",
+        f"Manifest records {', '.join(sorted(expected_formats)).upper()}."
+        if formats_ok else f"Manifest must record {sorted(expected_formats)}; found {sorted(actual_formats)}.",
         expected_formats=sorted(expected_formats), actual_formats=sorted(actual_formats))
 
     for extension, record in manifest.get("outputs", {}).items():

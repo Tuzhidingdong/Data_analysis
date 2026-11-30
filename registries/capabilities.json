@@ -370,7 +370,7 @@
     {
       "capability_id": "dft.pdos.plot.artifact_workflow",
       "status": "implemented",
-      "description": "Normalize one or more registered CP2K PDOS Artifacts and export an academic TIFF/SVG figure plus normalized dataset, manifest, preflight report and hash-linked DFT Analysis Run.",
+      "description": "Normalize one or more registered CP2K PDOS Artifacts and export an academic PNG/SVG figure plus normalized dataset, manifest, preflight report and hash-linked DFT Analysis Run.",
       "code_refs": [
         "src/data_analysis/dft_pdos_plot.py",
         "src/data_analysis/dft_operations.py",
@@ -395,7 +395,7 @@
         "vendor_reference": "not_applicable"
       },
       "limitations": [
-        "Project figure profile emits TIFF and SVG; it does not add a PNG export that conflicts with the repository's TIFF/SVG-only figure contract.",
+        "The general Figure Engine still defaults to TIFF and SVG; this PDOS operation explicitly selects its PNG+SVG export pair without changing other operations.",
         "Energy alignment requires compatible source declarations; absolute Kohn-Sham axes do not imply vacuum/electrostatic-potential alignment.",
         "Figure preflight checks output integrity/layout, not scientific validity; Analysis Run QC remains not_assessed."
       ]

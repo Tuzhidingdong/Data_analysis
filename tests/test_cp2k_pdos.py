@@ -8,6 +8,7 @@ import pytest
 from data_analysis.cp2k_pdos import HARTREE_TO_EV, Cp2kPdosParseError, parse_cp2k_pdos
 from data_analysis.dft_operations import run_dft_operation
 from data_analysis.dft_pdos_plot import _resolve_energy_reference
+from data_analysis.figure_preflight import preflight_manifest
 from data_analysis.dft_readers import read_dft_file
 from data_analysis.register import register_inputs
 
@@ -228,7 +229,7 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
     summary = result["result"]
     assert summary["status"] in {"PASS", "WARN"}
     assert summary["analysis_run_id"]
-    assert summary["preview_path"].endswith(".tiff")
+    assert summary["preview_path"].endswith(".png")
     assert len(summary["figure_artifacts"]) == 2
 
     manifest_path = project / summary["manifest_artifact"]["path"]
@@ -238,7 +239,10 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
     assert manifest["plot_plan"]["spin_channels"] == ["ALPHA"]
     assert manifest["plot_plan"]["excluded_artifact_ids"] == [beta_id]
     assert manifest["source_artifacts"][0]["sha256"]
-    assert {Path(item["path"]).suffix for item in manifest["outputs"].values()} == {".tiff", ".svg"}
+    assert manifest["required_output_formats"] == ["png", "svg"]
+    assert manifest["physical_canvas"]["layout_engine"] == "constrained"
+    assert manifest["plot_plan"]["width_selection_reason"]
+    assert {Path(item["path"]).suffix for item in manifest["outputs"].values()} == {".png", ".svg"}
 
     analysis_path = Path(summary["analysis_run_path"])
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
@@ -250,6 +254,9 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
     preflight = json.loads(preflight_path.read_text(encoding="utf-8"))
     assert preflight["status"] in {"PASS", "WARN"}
     assert preflight["summary"]["failure_count"] == 0
+    durable_preflight = preflight_manifest(manifest_path)
+    assert durable_preflight["status"] in {"PASS", "WARN"}
+    assert durable_preflight["summary"]["failure_count"] == 0
 
     combined = run_dft_operation(
         "dft.pdos.plot",

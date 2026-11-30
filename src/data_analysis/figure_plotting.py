@@ -364,6 +364,7 @@ def export_figure(
     profile: dict[str, Any],
     *,
     mode: str = "draft",
+    formats_override: Sequence[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Export a fixed-size figure. Cropping with bbox_inches='tight' is intentionally unavailable."""
     if mode not in {"draft", "publication"}:
@@ -372,9 +373,10 @@ def export_figure(
     output_stem.parent.mkdir(parents=True, exist_ok=True)
     export_profile = profile["export"][mode]
     dpi = int(export_profile["dpi"])
-    formats = list(export_profile["formats"])
-    if len(formats) != 2 or set(formats) != {"tiff", "svg"}:
-        raise ValueError("figure exports must contain TIFF and SVG only")
+    formats = list(formats_override) if formats_override is not None else list(export_profile["formats"])
+    allowed_pairs = ({"tiff", "svg"}, {"png", "svg"})
+    if len(formats) != 2 or set(formats) not in allowed_pairs:
+        raise ValueError("figure exports must contain either TIFF+SVG (default) or explicit PNG+SVG")
     outputs: dict[str, dict[str, Any]] = {}
     fig.canvas.draw()
 
