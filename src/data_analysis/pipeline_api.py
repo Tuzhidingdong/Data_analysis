@@ -805,6 +805,10 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 iso_params = dict(params)
                 for reserved in ("project_root", "volume_artifact_id", "metadata_artifact_id"):
                     iso_params.pop(reserved, None)
+                iso_params.setdefault(
+                    "output_dir",
+                    str(root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / "cube_isosurface"),
+                )
                 plotted = run_dft_operation(
                     operation_id, project_root=str(root),
                     volume_artifact_id=volume_inputs[0]["artifact_id"],
@@ -882,6 +886,10 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 diff_params.pop("project_root", None)
                 diff_params.pop("idempotency_key", None)
                 diff_params.pop("operation_id", None)
+                diff_params.setdefault(
+                    "output_dir",
+                    str(root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / "cube_density_difference"),
+                )
                 plotted = run_dft_operation(
                     operation_id, project_root=str(root), **diff_params,
                 )
