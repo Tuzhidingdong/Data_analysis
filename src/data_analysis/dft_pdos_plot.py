@@ -146,6 +146,7 @@ def _resolve_calculation_family(
     if requested_family is not None and requested_family not in {"ground_state_dft", "xas_tdp"}:
         raise ValueError("calculation_family must be ground_state_dft or xas_tdp")
     matched: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    blocked_inputs: list[dict[str, Any]] = []
     batch_id = pdos_record.get("batch_id")
     registry = root / "registry" / "artifacts"
     if batch_id and registry.is_dir():
@@ -158,7 +159,14 @@ def _resolve_calculation_family(
                 continue
             evidence = (candidate.get("format") or {}).get("calculation_family_evidence") or {}
             project_name = str(evidence.get("project_name") or "").strip()
+            candidate_id = str(candidate.get("artifact_id") or "")
+            # An input Artifact with no usable project identity cannot safely be
+            # dismissed as unrelated to this PDOS source.
             if not project_name:
+                blocked_inputs.append({
+                    "input_artifact_id": candidate_id or record_path.stem,
+                    "reason": evidence.get("reason") or "cp2k_input_project_name_evidence_missing",
+                })
                 continue
             filename = pdos_path.name
             if not (
@@ -167,19 +175,48 @@ def _resolve_calculation_family(
                 or filename.startswith(project_name + "_")
             ):
                 continue
-            candidate_id = str(candidate.get("artifact_id") or "")
             if not candidate_id:
+                blocked_inputs.append({
+                    "input_artifact_id": record_path.stem,
+                    "reason": "cp2k_input_artifact_id_missing",
+                })
+                continue
+            if evidence.get("reason") == "cp2k_input_contains_unresolved_include":
+                blocked_inputs.append({
+                    "input_artifact_id": candidate_id,
+                    "reason": "cp2k_input_contains_unresolved_include",
+                })
                 continue
             try:
                 input_path = resolve_artifact_path(root, candidate_id)
                 verified_sha = _sha256(input_path)
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError) as exc:
+                blocked_inputs.append({
+                    "input_artifact_id": candidate_id,
+                    "reason": f"linked_cp2k_input_unreadable:{type(exc).__name__}",
+                })
                 continue
-            if verified_sha.lower() != str(candidate.get("sha256", "")).lower():
-                continue
-            if verified_sha.lower() != str(evidence.get("source_sha256", "")).lower():
+            expected_artifact_sha = str(candidate.get("sha256", "")).lower()
+            expected_evidence_sha = str(evidence.get("source_sha256", "")).lower()
+            if (
+                verified_sha.lower() != expected_artifact_sha
+                or verified_sha.lower() != expected_evidence_sha
+            ):
+                blocked_inputs.append({
+                    "input_artifact_id": candidate_id,
+                    "reason": "linked_cp2k_input_sha256_mismatch",
+                })
                 continue
             matched.append((candidate, evidence))
+
+    if blocked_inputs:
+        details = "; ".join(
+            f"{item['input_artifact_id']}:{item['reason']}" for item in blocked_inputs
+        )
+        raise ValueError(
+            "same-intake CP2K input evidence is unresolved or unverifiable "
+            f"({details}); caller calculation_family assertions cannot override it"
+        )
 
     if len(matched) > 1:
         linked = {
@@ -225,11 +262,13 @@ def _resolve_calculation_family(
                 f"explicit calculation_family={requested_family!r} conflicts with linked input family {detected_family!r}"
             )
         if requested_family is not None and detected_family == "unknown":
-            linked["caller_override"] = {
+            return requested_family, {
+                "evidence_type": "caller_assertion_over_inconclusive_input",
                 "calculation_family": requested_family,
                 "parameter": "calculation_family",
-            }
-            return requested_family, linked, artifact_id
+                "source_locator": {"kind": "caller_assertion"},
+                "underlying_input_evidence": linked,
+            }, artifact_id
         return detected_family, linked, artifact_id
 
     if requested_family is not None:
@@ -254,18 +293,27 @@ def _resolve_absolute_alignment_safety(
     allow_unaligned_absolute: bool,
     potential_alignment_provenance: dict[str, Any] | None,
 ) -> dict[str, Any]:
+    # Only linked, hash-verified CP2K input Artifact IDs can prove that sources
+    # share one calculation reference. Caller-provided labels are descriptive
+    # provenance and must never authorize automatic absolute-axis overlay.
     references = [item.get("calculation_reference_id") for item in datasets]
+    caller_references = [item.get("caller_calculation_reference_id") for item in datasets]
     unique_references = set(references)
+    evidence = {
+        "calculation_reference_ids": references,
+        "reference_basis": "hash_verified_cp2k_input_artifact_ids",
+        "caller_calculation_reference_ids": caller_references,
+    }
     if energy_reference != "absolute" or len(datasets) <= 1:
         return {
             "mode": "not_required",
             "reason": "single input or non-absolute axis",
-            "calculation_reference_ids": references,
+            **evidence,
         }
     if len(unique_references) == 1 and None not in unique_references:
         return {
             "mode": "same_verified_calculation_input",
-            "calculation_reference_ids": references,
+            **evidence,
         }
     if potential_alignment_provenance is not None:
         method = str(potential_alignment_provenance.get("method") or "").strip()
@@ -277,7 +325,7 @@ def _resolve_absolute_alignment_safety(
             )
         return {
             "mode": "caller_supplied_potential_alignment_provenance",
-            "calculation_reference_ids": references,
+            **evidence,
             "provenance": {
                 "method": method,
                 "description": description,
@@ -287,7 +335,7 @@ def _resolve_absolute_alignment_safety(
     if allow_unaligned_absolute:
         return {
             "mode": "explicit_unaligned_absolute_opt_in",
-            "calculation_reference_ids": references,
+            **evidence,
             "caller_parameter": "allow_unaligned_absolute",
             "scientific_alignment_claim": False,
         }
@@ -487,7 +535,8 @@ def _run_cp2k_pdos_plot_impl(
             candidate_energies = dataset.get("energy_values_candidate_ev") or []
             for index, state in enumerate(dataset.get("state_records", [])):
                 state["energy_ev"] = candidate_energies[index] if index < len(candidate_energies) else None
-        dataset["calculation_reference_id"] = linked_input_artifact_id or calculation_reference_id
+        dataset["calculation_reference_id"] = linked_input_artifact_id
+        dataset["caller_calculation_reference_id"] = calculation_reference_id
         dataset["artifact_id"] = artifact_id
         dataset["artifact_sha256"] = record["sha256"]
         datasets.append(dataset)
@@ -631,6 +680,7 @@ def _run_cp2k_pdos_plot_impl(
                 "calculation_family": item.get("calculation_family"),
                 "calculation_family_evidence": item.get("calculation_family_evidence"),
                 "calculation_reference_id": item.get("calculation_reference_id"),
+                "caller_calculation_reference_id": item.get("caller_calculation_reference_id"),
             }
             for item in datasets
         ],
@@ -657,6 +707,7 @@ def _run_cp2k_pdos_plot_impl(
                 "calculation_family": item.get("calculation_family"),
                 "calculation_family_evidence": item.get("calculation_family_evidence"),
                 "calculation_reference_id": item.get("calculation_reference_id"),
+                "caller_calculation_reference_id": item.get("caller_calculation_reference_id"),
             }
             for item in datasets
         ],
@@ -673,6 +724,7 @@ def _run_cp2k_pdos_plot_impl(
                 "calculation_family": item.get("calculation_family"),
                 "evidence": item.get("calculation_family_evidence"),
                 "calculation_reference_id": item.get("calculation_reference_id"),
+                "caller_calculation_reference_id": item.get("caller_calculation_reference_id"),
             }
             for item in datasets
         ],
@@ -1024,6 +1076,9 @@ def _run_cp2k_pdos_plot_impl(
             ],
             "calculation_reference_ids": [
                 item.get("calculation_reference_id") for item in datasets
+            ],
+            "caller_calculation_reference_ids": [
+                item.get("caller_calculation_reference_id") for item in datasets
             ],
             "width_class": width_decision["width_class"],
             "export_mode": export_mode,
