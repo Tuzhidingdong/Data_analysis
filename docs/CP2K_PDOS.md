@@ -4,7 +4,7 @@
 
 The built-in `cp2k-pdos-native` reader handles two documented CP2K `.pdos` layouts without invoking an external executable:
 
-1. **State-resolved output** uses a header such as `MO Energy[a.u.] Occupation Total s p d`. Each row is one molecular orbital. The MO energy and occupation are kept as state metadata; `Total` and the orbital columns are discrete Löwdin projection weights (dimensionless). This form is plotted as points, not interpolated into a continuous DOS.
+1. **State-resolved output** uses a header such as `MO Energy[a.u.] Occupation Total s p d` or `MO Eigenvalue [a.u.] Occupation Total s p d` (the latter spelling is emitted by some CP2K outputs). Each row is one molecular orbital. The MO energy and occupation are kept as state metadata; `Total` and the orbital columns are discrete Löwdin projection weights (dimensionless). This form is plotted as points, not interpolated into a continuous DOS.
 2. **Broadened curve output** (the CP2K 2026.2+ `&DFT%PRINT%DOS%CURVE` interface) uses a header such as `Energy[eV] total s p d`. Each row is an energy-grid sample; the curve is plotted on that original grid. CP2K's per-kind/list `total` is not the total DOS of the whole system.
 
 A file is accepted by its PDOS content header, not just by the `.pdos` extension. Unknown or missing energy units are retained as unknown in the Reader result; they are never assumed to be eV. Plotting requires an explicitly supported eV or Hartree energy unit. Hartree energies are converted to eV. For broadened curves the density axis is scaled reciprocally, so states/Hartree becomes states/eV; state-resolved projection weights remain dimensionless.
