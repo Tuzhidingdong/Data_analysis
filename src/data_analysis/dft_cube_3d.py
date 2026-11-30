@@ -586,7 +586,6 @@ def calculate_charge_density_difference(
     if not np.isfinite(rho_ab).all() or not np.isfinite(rho_a).all() or not np.isfinite(rho_b).all():
         raise ValueError("one or more electron-density grids contain non-finite values")
 
-    ab_indices = set(range(len(meta_ab.get("atom_atomic_numbers", []))))
     ab_real = {index for index, number in enumerate(meta_ab.get("atom_atomic_numbers", [])) if int(number) > 0}
     a_indices = _atom_subset_indices(meta_a, meta_ab, tolerance_angstrom=float(atom_tolerance_angstrom))
     b_indices = _atom_subset_indices(meta_b, meta_ab, tolerance_angstrom=float(atom_tolerance_angstrom))
