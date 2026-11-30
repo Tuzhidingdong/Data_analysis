@@ -1,0 +1,263 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis import pipeline_api as api
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _reference():
+    return {
+        "job_record_id": "JOBREC-1",
+        "scheduler_job_id": "slurm-42",
+        "workflow_run_id": "WF-1",
+        "project_run_id": "PRUN-1",
+        "task_id": "TASK-1",
+        "stage_id": "STAGE-1",
+        "backend_id": "slurm",
+    }
+
+
+def _members():
+    ref = _reference()
+    return [
+        {
+            "artifact_id": "ART-INP", "sha256": _sha("input"), "format_id": "cp2k_input",
+            "role": "cp2k_input", "size_bytes": 5, "parent_artifact_ids": [],
+            "direction": "input", "job_reference": ref,
+        },
+        {
+            "artifact_id": "ART-XYZ", "sha256": _sha("xyz"), "format_id": "xyz_trajectory",
+            "role": "position_trajectory", "size_bytes": 3, "parent_artifact_ids": [],
+            "direction": "output", "job_reference": ref,
+        },
+    ]
+
+
+def _request():
+    members = sorted(_members(), key=lambda item: (item["direction"], item["role"], item["artifact_id"]))
+    manifest = {"schema_version": "1.0.0", "job_reference": _reference(), "artifacts": members}
+    canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    manifest_sha = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return {
+        "contract_id": "pipeline-job-analysis", "contract_version": "1.0.0",
+        "request_id": "REQ-1", "project_run_id": "PRUN-1", "workflow_run_id": "WF-1",
+        "task_id": "TASK-1", "stage_id": "STAGE-1", "job_reference": _reference(),
+        "job_artifacts": _members(), "job_artifact_manifest_sha256": manifest_sha,
+        # Position trajectories are scheduler outputs but may be selected analysis inputs.
+        "selected_input_artifact_ids": ["ART-XYZ", "ART-INP"],
+        "producer_provenance": {
+            "pipeline_repository": "Tuzhidingdong/Computation--pipeline",
+            "pipeline_branch": "feat/job-record-artifact-manifest-20261130",
+            "pipeline_commit_sha": "a" * 40,
+            "job_record_schema_version": "1.0.0",
+            "project_run_id": "PRUN-1",
+            "workflow_run_id": "WF-1",
+            # Project Manifest SHA is deliberately distinct from the Job Artifact Manifest SHA.
+            "manifest_sha256": _sha("project-manifest"),
+            "source_document_sha256": _sha("source-docx"),
+            "calculation_plan_id": "PLAN-1", "calculation_plan_sha256": _sha("plan"),
+            "model_artifact_id": "MODEL-1", "model_artifact_sha256": _sha("model"),
+        },
+        "operation_id": "md.rdf", "operation_version": "1.0.0",
+        "parameters": {"selection_a": "all", "selection_b": "all", "range_angstrom": [0.1, 4.0]},
+        "confirmed_metadata": {}, "idempotency_key": "idem-1",
+        "output_policy": {"derived_artifacts": True, "evidence_package": True},
+    }
+
+
+def test_manifest_matches_pipeline_canonicalization_and_keeps_two_manifest_hashes_separate():
+    request = _request()
+    manifest, digest, identity = api._manifest(request)
+    producer = api._validate_producer(request, identity["job_reference"], digest)
+    assert digest == request["job_artifact_manifest_sha256"]
+    assert producer["manifest_sha256"] != digest
+    assert producer["project_run_id"] == "PRUN-1"
+    assert [item["artifact_id"] for item in manifest["artifacts"]] == ["ART-INP", "ART-XYZ"]
+
+
+def test_manifest_id_is_optional_but_source_sha_conflict_blocks():
+    request = _request()
+    _, digest, identity = api._manifest(request)
+    producer = api._validate_producer(request, identity["job_reference"], digest)
+    assert "manifest_id" not in producer
+    request["producer_provenance"]["project_manifest_source_document_sha256"] = _sha("different-docx")
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._validate_producer(request, identity["job_reference"], digest)
+    assert error.value.code == "METADATA_SOURCE_CONFLICT"
+
+
+def test_manifest_digest_tampering_is_rejected():
+    request = _request()
+    request["job_artifact_manifest_sha256"] = "0" * 64
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._manifest(request)
+    assert error.value.code == "ARTIFACT_SHA_MISMATCH"
+
+
+def test_selected_ids_must_be_unique_manifest_members():
+    request = _request()
+    request["selected_input_artifact_ids"] = ["ART-XYZ", "ART-XYZ"]
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._manifest(request)
+    assert error.value.code == "MISSING_ARTIFACT"
+
+
+def test_all_members_are_re_resolved_and_registry_job_identity_is_checked(tmp_path: Path, monkeypatch):
+    members = _members()
+    paths = {}
+    records = {}
+    for member, value in zip(members, ("input", "xyz")):
+        path = tmp_path / member["artifact_id"]
+        path.write_text(value, encoding="utf-8")
+        paths[member["artifact_id"]] = path
+        records[member["artifact_id"]] = {
+            "artifact_id": member["artifact_id"], "sha256": member["sha256"],
+            "size_bytes": member["size_bytes"], "format_id": member["format_id"],
+            "parent_artifact_ids": [], "job_reference": _reference(),
+        }
+    monkeypatch.setattr(api, "load_artifact_record", lambda root, aid: records[aid])
+    monkeypatch.setattr(api, "resolve_artifact_path", lambda root, aid: paths[aid])
+    verified = api._verify_registry_members(tmp_path, members, _reference())
+    assert {item["artifact_id"] for item in verified} == {"ART-INP", "ART-XYZ"}
+    records["ART-XYZ"]["job_reference"] = {**_reference(), "job_record_id": "OTHER-JOB"}
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._verify_registry_members(tmp_path, members, _reference())
+    assert error.value.code == "CROSS_JOB_ARTIFACT"
+
+
+def test_registered_size_and_sha_are_verified(tmp_path: Path, monkeypatch):
+    member = _members()[0]
+    path = tmp_path / "input"
+    path.write_text("input", encoding="utf-8")
+    monkeypatch.setattr(api, "load_artifact_record", lambda root, aid: {
+        "artifact_id": aid, "sha256": member["sha256"], "size_bytes": 99,
+        "format_id": "cp2k_input", "parent_artifact_ids": [], "job_reference": _reference(),
+    })
+    monkeypatch.setattr(api, "resolve_artifact_path", lambda root, aid: path)
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._verify_registry_members(tmp_path, [member], _reference())
+    assert error.value.code == "ARTIFACT_SIZE_MISMATCH"
+
+
+def test_idempotency_key_fingerprint_conflict_is_not_overwritten(tmp_path: Path):
+    folder = tmp_path / "registry" / "analysis_runs"
+    folder.mkdir(parents=True)
+    run = {"job_scoped_provenance": {
+        "job_record_id": "JOBREC-1", "idempotency_key": "same-key",
+        "request_fingerprint": "a" * 64,
+    }}
+    (folder / "run.json").write_text(json.dumps(run), encoding="utf-8")
+    assert api._existing_run(tmp_path, job_record_id="JOBREC-1", key="same-key", fingerprint="a" * 64).name == "run.json"
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._existing_run(tmp_path, job_record_id="JOBREC-1", key="same-key", fingerprint="b" * 64)
+    assert error.value.code == "IDEMPOTENCY_CONFLICT"
+
+
+def test_missing_project_manifest_id_is_not_a_readiness_gate():
+    request = _request()
+    request["producer_provenance"].pop("manifest_id", None)
+    _, digest, identity = api._manifest(request)
+    assert api._validate_producer(request, identity["job_reference"], digest)["manifest_sha256"] == _sha("project-manifest")
+
+
+def test_request_fingerprint_ignores_envelope_request_id_but_tracks_scope_and_parameters():
+    request = _request()
+    _, digest, identity = api._manifest(request)
+    producer = api._validate_producer(request, identity["job_reference"], digest)
+    scope = api._scope(request, {"job_reference": identity["job_reference"], "artifacts": identity["members"]}, digest, producer)
+    first = api._fingerprint(request, scope)
+    retry = dict(request)
+    retry["request_id"] = "REQ-RETRY-2"
+    retry_scope = dict(scope)
+    retry_scope["request_id"] = retry["request_id"]
+    assert api._fingerprint(retry, retry_scope) == first
+    retry["parameters"] = {**request["parameters"], "nbins": 101}
+    assert api._fingerprint(retry, retry_scope) != first
+
+
+def test_request_and_response_json_schemas_accept_valid_contract_and_reject_missing_lineage(tmp_path):
+    from jsonschema import ValidationError, validate
+
+    schema_dir = Path(__file__).parents[1] / "schemas"
+    request_schema = json.loads((schema_dir / "pipeline_job_analysis_request.schema.json").read_text(encoding="utf-8"))
+    response_schema = json.loads((schema_dir / "pipeline_job_analysis_response.schema.json").read_text(encoding="utf-8"))
+    request = _request()
+    validate(request, request_schema)
+
+    invalid = json.loads(json.dumps(request))
+    invalid["producer_provenance"].pop("model_artifact_sha256")
+    with pytest.raises(ValidationError):
+        validate(invalid, request_schema)
+
+    response = api._response_base({}, status="blocked", blockers=[
+        {"code": "METADATA_AMBIGUITY", "message": "invalid request"}
+    ])
+    validate(response, response_schema)
+
+
+def test_public_api_rejects_unregistered_operation_without_fallback(tmp_path):
+    response = api.run_job_analysis({"contract_id": "wrong", "contract_version": "1.0.0"}, project_root=tmp_path)
+    assert response["status"] == "blocked"
+    assert response["blocking_reasons"][0]["code"] == "METADATA_SOURCE_CONFLICT"
+
+
+def test_dft_provenance_operation_uses_one_existing_dispatcher(monkeypatch):
+    from data_analysis import dft_operations
+
+    captured = {}
+
+    def fake_create(**kwargs):
+        captured.update(kwargs)
+        return {"record_path": "registry/analysis_runs/dft.json", "analysis_run": {"analysis_run_id": "DFT-1"}}
+
+    monkeypatch.setattr(dft_operations, "create_dft_analysis_run_from_project", fake_create)
+    result = dft_operations.run_dft_operation(
+        "dft.provenance.package",
+        project_root="project",
+        input_artifact_ids=["IN-1"],
+        output_artifacts=[{"artifact_id": "OUT-1", "sha256": "a" * 64, "role": "cp2k_output"}],
+    )
+    assert result["status"] == "completed"
+    assert captured["operation_id"] == "dft.provenance.package"
+    assert captured["input_artifact_ids"] == ["IN-1"]
+
+
+def test_derived_json_writer_reuses_identical_output_but_never_overwrites(tmp_path: Path):
+    target = api._write_json_new(tmp_path, "data/derived/pipeline_job_analysis/test.json", {"value": 1})
+    assert target.read_text(encoding="utf-8").endswith("\n")
+    assert api._write_json_new(tmp_path, "data/derived/pipeline_job_analysis/test.json", {"value": 1}) == target
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._write_json_new(tmp_path, "data/derived/pipeline_job_analysis/test.json", {"value": 2})
+    assert error.value.code == "IDEMPOTENCY_CONFLICT"
+
+
+def test_derived_artifact_registration_reuses_verified_prior_record(tmp_path: Path, monkeypatch):
+    relative = "data/derived/pipeline_job_analysis/fingerprint/result.json"
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    path.write_text('{"value":1}\n', encoding="utf-8")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    registry = tmp_path / "registry" / "artifacts"
+    registry.mkdir(parents=True)
+    (registry / "DERIVED-1.json").write_text(json.dumps({
+        "artifact_id": "DERIVED-1", "sha256": digest, "size_bytes": path.stat().st_size,
+        "format_id": "json_records", "parent_artifact_ids": ["SOURCE-1"],
+        "stored_relative_path": relative,
+        "provenance": {"pipeline_job_analysis": {"request_fingerprint": "a" * 64}},
+    }), encoding="utf-8")
+    monkeypatch.setattr(api, "resolve_artifact_path", lambda root, artifact_id: path)
+    monkeypatch.setattr(api, "register_derived_artifact", lambda *args, **kwargs: pytest.fail("must reuse existing Artifact"))
+    result = api._register_derived_once(
+        tmp_path, path, source_artifact_ids=["SOURCE-1"], format_id="json_records",
+        provenance={"pipeline_job_analysis": {"request_fingerprint": "a" * 64}},
+    )
+    assert result["artifact_id"] == "DERIVED-1"
+    assert result["sha256"] == digest

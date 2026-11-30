@@ -473,6 +473,7 @@ def _load_dft_evidence(path: Path) -> dict[str, Any]:
         "source_locators": list(provenance.get("source_locators", [])),
         "units": dict(provenance.get("units", {})),
         "qc_status": provenance.get("qc_status", "not_assessed"),
+        "job_scoped_provenance": report.get("job_scoped_provenance") or (report.get("environment") or {}).get("pipeline_job_analysis"),
         "warnings": list(report.get("warnings", [])),
         "assumptions": list(report.get("assumptions", [])),
         "summary_sha256": _sha256_file(path),
@@ -538,6 +539,7 @@ def _load_md_analysis_evidence(path: Path) -> dict[str, Any]:
         if key in provenance
     }
     compact_provenance["source_artifacts"] = compact_sources
+    compact_provenance["job_scoped_provenance"] = report.get("job_scoped_provenance") or source_metadata.get("pipeline_job_analysis")
     if selection is not None:
         compact_provenance["selections_and_atom_mapping"] = selection
     return {

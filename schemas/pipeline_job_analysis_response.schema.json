@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/pipeline_job_analysis_response.schema.json",
+  "title": "Pipeline 001 Job-scoped Data_analysis response",
+  "type": "object",
+  "required": [
+    "contract_id",
+    "contract_version",
+    "status",
+    "job_record_id",
+    "job_artifact_manifest_sha256",
+    "analysis_run_id",
+    "analysis_run_locator",
+    "input_artifacts",
+    "derived_artifacts",
+    "operation_id",
+    "operation_version",
+    "effective_parameters",
+    "software",
+    "qc",
+    "evidence_package",
+    "warnings",
+    "blocking_reasons",
+    "provenance"
+  ],
+  "properties": {
+    "contract_id": {
+      "const": "pipeline-job-analysis"
+    },
+    "contract_version": {
+      "const": "1.0.0"
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "blocked",
+        "failed"
+      ]
+    },
+    "project_run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workflow_run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stage_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "job_record_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "job_artifact_manifest_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "analysis_run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "analysis_run_locator": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "input_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifactRef"
+      }
+    },
+    "derived_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifactRef"
+      }
+    },
+    "operation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "operation_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effective_parameters": {
+      "type": "object"
+    },
+    "software": {
+      "type": "object"
+    },
+    "qc": {
+      "type": "object",
+      "required": [
+        "status",
+        "checks"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_assessed",
+            "passed",
+            "passed_with_warnings",
+            "failed",
+            "blocked"
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence_package": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "evidence_package_id": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "contract_id": {
+          "type": "string"
+        },
+        "contract_version": {
+          "type": "string"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "artifact_id": {
+          "type": "string"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocking_reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "provenance": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "idempotent_reuse": {
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "artifactRef": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "sha256",
+        "format_id",
+        "role"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "format_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_locator": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "parent_artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

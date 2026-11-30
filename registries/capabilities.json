@@ -308,6 +308,36 @@
       "limitations": [
         "HPC execution/submission is outside this integration scope; execution remains with the dedicated local or remote execution agent."
       ]
+    },
+    {
+      "capability_id": "pipeline.job_scoped_analysis.api",
+      "status": "implemented",
+      "description": "Execute a versioned Pipeline Job-scoped request against the complete registered Artifact Manifest; persist AnalysisRun, derived Artifact and request-matched Evidence provenance.",
+      "code_refs": [
+        "src/data_analysis/pipeline_api.py",
+        "schemas/pipeline_job_analysis_request.schema.json",
+        "schemas/pipeline_job_analysis_response.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_pipeline_job_analysis_api.py",
+        "tests/test_cp2k_trajectory_format_contract.py",
+        "tests/test_chem_scitoolkit_unified_pin.py"
+      ],
+      "runtime_requirements": [
+        "Canonical Pipeline 001 Job Artifact Manifest v1.0.0",
+        "Existing Data_analysis Artifact Registry with registered records resolvable by Artifact ID",
+        "Supported DFT/MD reader and operation dependencies"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No WorkflowStore duplication, orchestration, HPC submission or CP2K execution.",
+        "Scientific QC remains independent; parse success does not mark scientific QC passed.",
+        "Only registered DFT operations with explicit Job-scoped mappings and md.rdf/md.msd are dispatchable."
+      ]
     }
   ]
 }

@@ -107,7 +107,7 @@
       "status": "candidate",
       "package": "chem-scitoolkit",
       "package_version": "0.1.0",
-      "source_sha": "9fdc9d8010b854fd0a79daf912738150d4044f05",
+      "source_sha": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
       "license": "MIT",
       "formats": [
         "cp2k_energy_trajectory"

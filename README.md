@@ -289,3 +289,15 @@ For one-dimensional XRD, the optional OpenReadout Python binding is used by the 
 
 The default academic figure profile and machine-readable standards are in `configs/figure_styles/default_v1.json`, `docs/universal_academic_figure_standard.md`, and `docs/data_analysis_figure_style.md`. Each delivered figure must retain its manifest and preflight report.
 
+
+
+## Pipeline 001 Job-scoped analysis API
+
+A versioned Job-scoped handoff is available as
+`data_analysis.pipeline_api.run_job_analysis(request, project_root=...)`
+under `pipeline-job-analysis` v1.0.0. It verifies the canonical complete Job Artifact Manifest against registered Artifact IDs, then passes only selected inputs to the existing MD/DFT reader and operation surface. It persists an AnalysisRun, derived Artifact records and a compact Evidence Package. A scheduler Job ID is never used in place of the Job Record ID; the Project Manifest SHA and Job Artifact Manifest SHA are recorded separately.
+
+Request/response contracts: `schemas/pipeline_job_analysis_request.schema.json` and
+`schemas/pipeline_job_analysis_response.schema.json`. MD RDF/MSD remain supported through the existing CP2K metadata path. The Job API blocks explicit non-XMOL CP2K trajectory formats presented as XYZ unless a verified same-Job conversion Artifact and parent SHA lineage are present. A missing CP2K trajectory FORMAT is explicitly recorded as XMOL/defaulted.
+
+This is an implementation candidate pending the exact-head GitHub Actions run and upstream Pipeline caller integration. It does not submit jobs or assert scientific QC: AnalysisRun QC remains `not_assessed`.

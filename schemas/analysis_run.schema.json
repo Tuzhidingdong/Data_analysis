@@ -159,6 +159,11 @@
         "null"
       ],
       "description": "Opaque reference to an existing upstream job."
+    },
+    "job_scoped_provenance": {
+      "type": "object",
+      "description": "Full Job Record and Job Artifact Manifest lineage, separate from the AnalysisRun's actual consumed input_artifact_ids.",
+      "additionalProperties": true
     }
   },
   "additionalProperties": true

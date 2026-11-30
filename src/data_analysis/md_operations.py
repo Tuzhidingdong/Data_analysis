@@ -79,10 +79,10 @@ def _registered_input_descriptors(
     supplied: Sequence[Mapping[str, Any]],
     *,
     require_path: bool,
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     if not isinstance(supplied, Sequence) or isinstance(supplied, (str, bytes)) or not supplied:
         raise MDBlocker("INVALID_INPUT_ARTIFACTS", "input_artifacts must be a non-empty sequence of descriptors")
-    result: list[dict[str, str]] = []
+    result: list[dict[str, Any]] = []
     seen: set[str] = set()
     for raw in supplied:
         if not isinstance(raw, Mapping):
@@ -119,9 +119,35 @@ def _registered_input_descriptors(
         role = raw.get("role")
         if not isinstance(role, str) or not role.strip():
             raise MDBlocker("ARTIFACT_ROLE_REQUIRED", f"input Artifact {artifact_id} requires an explicit semantic role")
+        registered_semantic_role = record.get("semantic_role")
         registered_role = record.get("role") or record.get("artifact_role")
-        if registered_role is not None and str(registered_role) != role:
-            raise MDBlocker("ARTIFACT_ROLE_MISMATCH", f"supplied role does not match registered role for {artifact_id}")
+        if registered_semantic_role is not None and str(registered_semantic_role) != role:
+            raise MDBlocker("ARTIFACT_ROLE_MISMATCH", f"supplied semantic role does not match registered role for {artifact_id}")
+        if registered_semantic_role is None and registered_role in {
+            "structure", "optimized_structure", "cp2k_input", "cp2k_output",
+            "restart", "energy", "energy_trajectory", "position_trajectory",
+            "force_trajectory", "stdout", "stderr",
+        } and str(registered_role) != role:
+            raise MDBlocker("ARTIFACT_ROLE_MISMATCH", f"supplied semantic role does not match registered role for {artifact_id}")
+        direction = raw.get("direction")
+        if direction is not None and direction not in {"input", "output"}:
+            raise MDBlocker("ARTIFACT_DIRECTION_MISMATCH", f"invalid direction for {artifact_id}")
+        if registered_role in {"input", "output"} and direction is not None and registered_role != direction:
+            raise MDBlocker("ARTIFACT_DIRECTION_MISMATCH", f"registered direction-like role conflicts with manifest for {artifact_id}")
+        registered_direction = record.get("direction")
+        if registered_direction is not None and direction is not None and registered_direction != direction:
+            raise MDBlocker("ARTIFACT_DIRECTION_MISMATCH", f"registered direction differs from manifest for {artifact_id}")
+        actual_size = authoritative_path.stat().st_size
+        supplied_size = raw.get("size_bytes")
+        registered_size = record.get("size_bytes")
+        if supplied_size is not None and (type(supplied_size) is not int or supplied_size != actual_size):
+            raise MDBlocker("ARTIFACT_SIZE_MISMATCH", f"manifest size differs from registered bytes for {artifact_id}")
+        if registered_size is not None and registered_size != actual_size:
+            raise MDBlocker("ARTIFACT_SIZE_MISMATCH", f"registry size differs from registered bytes for {artifact_id}")
+        supplied_parents = raw.get("parent_artifact_ids")
+        registered_parents = record.get("parent_artifact_ids")
+        if supplied_parents is not None and registered_parents is not None and sorted(supplied_parents) != sorted(registered_parents):
+            raise MDBlocker("ARTIFACT_LINEAGE_MISMATCH", f"registered parent Artifact IDs differ from manifest for {artifact_id}")
         if require_path and not isinstance(raw.get("path"), (str, Path)):
             raise MDBlocker("ARTIFACT_PATH_REQUIRED", f"input Artifact {artifact_id} requires the consumer-resolved path")
         supplied_path = raw.get("path")
@@ -138,12 +164,18 @@ def _registered_input_descriptors(
                     "ARTIFACT_PATH_MISMATCH",
                     f"supplied path for {artifact_id} differs from the path resolved by the registered Artifact ID",
                 )
+        record_provenance = record.get("provenance") if isinstance(record.get("provenance"), Mapping) else {}
         result.append({
             "artifact_id": artifact_id,
             "sha256": actual_digest,
             "format_id": format_id,
             "role": role,
             "path": str(authoritative_path),
+            "parent_artifact_ids": list(record.get("parent_artifact_ids", [])),
+            "job_reference": raw.get("job_reference"),
+            "record_provenance": dict(record_provenance),
+            "direction": raw.get("direction"),
+            "size_bytes": actual_size,
         })
     return result
 
@@ -1379,6 +1411,7 @@ def _run_operation(
                 "pipeline_task_id": pipeline_task_id,
                 "idempotency_key": idempotency_key,
                 "request_fingerprint": request_fingerprint,
+                "pipeline_job_analysis": source_metadata.get("pipeline_job_analysis"),
             },
             limitations=["Numerical output only; scientific QC and interpretation are not included."],
         )
@@ -1405,6 +1438,7 @@ def _run_operation(
                     "pipeline_task_id": pipeline_task_id,
                     "idempotency_key": idempotency_key,
                     "request_fingerprint": request_fingerprint,
+                    "pipeline_job_analysis": source_metadata.get("pipeline_job_analysis"),
                 },
             )
         )
@@ -1464,6 +1498,8 @@ def _run_operation(
         "pipeline_task_id": pipeline_task_id,
         "idempotency_key": idempotency_key,
         "upstream_job_reference": upstream_job_reference,
+        "job_reference": dict(source_metadata.get("pipeline_job_analysis", {}).get("job_reference", {}))
+            if isinstance(source_metadata.get("pipeline_job_analysis"), Mapping) else None,
         "request_fingerprint": request_fingerprint,
         "qc_status": "not_assessed",
         "warnings": warnings,
@@ -1543,6 +1579,8 @@ def run_md_operation(
     idempotency_key: str | None = None,
     upstream_job_reference: str | None = None,
     job_artifacts: Sequence[Mapping[str, Any]] | None = None,
+    job_reference: Mapping[str, Any] | None = None,
+    selected_input_artifact_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Run a registered MD operation using either the legacy or Pipeline public contract.
 
@@ -1634,6 +1672,15 @@ def run_md_operation(
                     "CP2K_JOB_ARTIFACTS_REQUIRED",
                     "job_artifacts must be the non-empty Artifact list from one Pipeline Job Record",
                 )
+            resolver_job_reference = upstream_job_reference
+            if job_reference is not None:
+                if not isinstance(job_reference, Mapping) or not job_reference:
+                    raise MDBlocker("CP2K_JOB_REFERENCE_REQUIRED", "job_reference must be the complete Pipeline Job reference object")
+                resolver_job_reference = job_reference.get("scheduler_job_id")
+                if not isinstance(resolver_job_reference, str) or not resolver_job_reference.strip():
+                    raise MDBlocker("CP2K_JOB_REFERENCE_REQUIRED", "job_reference.scheduler_job_id is required")
+                if upstream_job_reference not in (None, resolver_job_reference):
+                    raise MDBlocker("CP2K_JOB_ARTIFACT_CROSS_JOB", "upstream_job_reference differs from job_reference.scheduler_job_id")
             for index, raw in enumerate(job_artifacts):
                 if not isinstance(raw, Mapping):
                     raise MDBlocker(
@@ -1641,10 +1688,11 @@ def run_md_operation(
                         f"job_artifacts[{index}] must be a mapping",
                     )
                 declared_job = raw.get("job_reference", raw.get("upstream_job_reference"))
-                if declared_job != upstream_job_reference:
+                expected_job = dict(job_reference) if job_reference is not None else upstream_job_reference
+                if declared_job != expected_job:
                     raise MDBlocker(
                         "CP2K_JOB_ARTIFACT_CROSS_JOB",
-                        f"job_artifacts[{index}] is not explicitly associated with upstream_job_reference",
+                        f"job_artifacts[{index}] is not explicitly associated with the complete upstream Job reference",
                     )
             verified_job_descriptors = _registered_input_descriptors(
                 root, job_artifacts, require_path=True
@@ -1688,17 +1736,27 @@ def run_md_operation(
                     declared_wrapping = False
                 else:
                     declared_wrapping = None
+            resolver_descriptors = descriptors
+            if selected_input_artifact_ids is not None:
+                selected_ids = list(selected_input_artifact_ids)
+                if not selected_ids or len(set(selected_ids)) != len(selected_ids):
+                    raise MDBlocker("INVALID_INPUT_ARTIFACTS", "selected_input_artifact_ids must be unique and non-empty")
+                selected_by_id = {item["artifact_id"]: item for item in verified_job_descriptors}
+                if not set(selected_ids).issubset(selected_by_id):
+                    raise MDBlocker("CP2K_INPUT_NOT_IN_JOB", "selected inputs are not all members of the supplied Job manifest")
+                resolver_descriptors = [selected_by_id[item] for item in selected_ids]
             try:
                 cp2k_md_context = resolve_cp2k_md_metadata(
                     root,
-                    descriptors,
+                    resolver_descriptors,
                     trajectory_artifact_id=(
                         supplied_parameters.get("trajectory_artifact_id")
                         or source_metadata.get("trajectory_artifact_id")
                     ),
-                    upstream_job_reference=upstream_job_reference,
+                    upstream_job_reference=resolver_job_reference,
                     operation_id=operation_id,
                     coordinates_unwrapped=declared_wrapping if isinstance(declared_wrapping, bool) else None,
+                    conversion_artifacts=verified_job_descriptors,
                 )
             except CP2KMetadataError as exc:
                 raise MDBlocker(exc.code, exc.message, details=exc.details) from exc

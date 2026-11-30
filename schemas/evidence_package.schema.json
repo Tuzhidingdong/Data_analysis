@@ -1295,6 +1295,99 @@
         },
         "additionalProperties": true
       }
+    },
+    "pipeline_job_analysis": {
+      "type": "object",
+      "description": "Pipeline Job-scoped producer provenance. project_manifest_sha256 and job_artifact_manifest_sha256 are distinct content hashes.",
+      "required": [
+        "contract_id",
+        "contract_version",
+        "request_id",
+        "project_run_id",
+        "workflow_run_id",
+        "task_id",
+        "stage_id",
+        "job_record_id",
+        "job_reference",
+        "job_artifact_manifest_sha256",
+        "project_manifest_sha256",
+        "job_artifacts",
+        "selected_input_artifact_ids",
+        "producer_provenance",
+        "idempotency_key",
+        "request_fingerprint"
+      ],
+      "properties": {
+        "contract_id": {
+          "const": "pipeline-job-analysis"
+        },
+        "contract_version": {
+          "const": "1.0.0"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "project_run_id": {
+          "type": "string"
+        },
+        "workflow_run_id": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "job_record_id": {
+          "type": "string"
+        },
+        "job_reference": {
+          "type": "object"
+        },
+        "scheduler_job_id": {
+          "type": "string"
+        },
+        "backend_id": {
+          "type": "string"
+        },
+        "job_artifact_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "project_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "job_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "selected_input_artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "producer_provenance": {
+          "type": "object"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "request_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    },
+    "job_scoped_provenance": {
+      "type": "object",
+      "description": "Job-scoped AnalysisRun/Evidence provenance. See pipeline_job_analysis for the complete v1.0.0 shape.",
+      "additionalProperties": true
     }
   },
   "additionalProperties": true,
@@ -1354,5 +1447,95 @@
     }
   ],
   "$comment": "The seven report counts MUST equal the lengths of their corresponding arrays. JSON Schema Draft 2020-12 cannot compare sibling array lengths; producers and consumers must enforce this application-level invariant. The allOf/anyOf below enforces that at least one category count is greater than zero.",
-  "description": "Unified Evidence Package: instrument, generic, managed-handoff, DFT and MD evidence. Structural validation does not establish scientific validity."
+  "description": "Unified Evidence Package: instrument, generic, managed-handoff, DFT and MD evidence. Structural validation does not establish scientific validity.",
+  "$defs": {
+    "pipelineJobAnalysis": {
+      "type": "object",
+      "description": "Pipeline Job-scoped producer provenance. project_manifest_sha256 and job_artifact_manifest_sha256 are distinct content hashes.",
+      "required": [
+        "contract_id",
+        "contract_version",
+        "request_id",
+        "project_run_id",
+        "workflow_run_id",
+        "task_id",
+        "stage_id",
+        "job_record_id",
+        "job_reference",
+        "job_artifact_manifest_sha256",
+        "project_manifest_sha256",
+        "job_artifacts",
+        "selected_input_artifact_ids",
+        "producer_provenance",
+        "idempotency_key",
+        "request_fingerprint"
+      ],
+      "properties": {
+        "contract_id": {
+          "const": "pipeline-job-analysis"
+        },
+        "contract_version": {
+          "const": "1.0.0"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "project_run_id": {
+          "type": "string"
+        },
+        "workflow_run_id": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "job_record_id": {
+          "type": "string"
+        },
+        "job_reference": {
+          "type": "object"
+        },
+        "scheduler_job_id": {
+          "type": "string"
+        },
+        "backend_id": {
+          "type": "string"
+        },
+        "job_artifact_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "project_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "job_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "selected_input_artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "producer_provenance": {
+          "type": "object"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "request_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
 }

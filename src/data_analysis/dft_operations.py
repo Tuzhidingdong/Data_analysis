@@ -40,7 +40,9 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
         return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}
     if operation_id == "dft.provenance.package":
         if "project_root" in parameters and "input_artifact_ids" in parameters:
-            record = create_dft_analysis_run_from_project(**parameters)
+            package_parameters = dict(parameters)
+            package_parameters.setdefault("operation_id", operation_id)
+            record = create_dft_analysis_run_from_project(**package_parameters)
         else:
             record = {"analysis_run": create_dft_analysis_run(**parameters), "record_path": None}
         return {"status": "completed", "operation_id": operation_id,

@@ -12,7 +12,7 @@ from typing import Any, Iterator
 from .artifact_store import resolve_artifact_path
 from .inventory import detect_format, sha256_file
 
-CHEM_SCI_TOOLKIT_SOURCE_SHA = "9fdc9d8010b854fd0a79daf912738150d4044f05"
+CHEM_SCI_TOOLKIT_SOURCE_SHA = "2f5a65d62529ba1477a185dd6d13c9a233fbdf06"
 MAX_ENER_FILE_BYTES = 16 * 1024 * 1024
 
 

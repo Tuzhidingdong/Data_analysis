@@ -12,6 +12,8 @@ import shlex
 from collections import Counter
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+from .artifact_store import load_artifact_record, resolve_artifact_path
+from .inventory import sha256_file
 
 PARSER_ID = "data_analysis.cp2k_md_metadata"
 PARSER_VERSION = "1.0.0"
@@ -194,6 +196,8 @@ def _parse_cp2k_text(path: Path, *, source_kind: str) -> dict[str, Any]:
         "periodic": None,
         "periodic_status": "unavailable",
         "trajectory_section": False,
+        "trajectory_format": None,
+        "trajectory_format_status": "unavailable",
         "trajectory_unit": None,
         "trajectory_unit_status": "unavailable",
         "trajectory_stride": None,
@@ -296,6 +300,7 @@ def _parse_cp2k_text(path: Path, *, source_kind: str) -> dict[str, Any]:
                     result["trajectory_unit_status"] = "extracted"
                 elif key == "FORMAT" and values:
                     result["trajectory_format"] = values[0].upper()
+                    result["trajectory_format_status"] = "extracted"
                 elif key == "MD" and path_parts[-1:] == ["EACH"] and values:
                     try:
                         stride = int(values[0])
@@ -317,6 +322,9 @@ def _parse_cp2k_text(path: Path, *, source_kind: str) -> dict[str, Any]:
     if source_kind == "input":
         result["trajectory_section"] = trajectory_seen
         if trajectory_seen:
+            if result["trajectory_format"] is None:
+                result["trajectory_format"] = "XMOL"
+                result["trajectory_format_status"] = "defaulted"
             if result["trajectory_unit"] is None:
                 result["trajectory_unit"] = "ANGSTROM"
                 result["trajectory_unit_status"] = "defaulted"
@@ -681,6 +689,50 @@ def _periodic_equal(left: Any, right: Any) -> bool:
     return _pbc(str(left)) == _pbc(str(right))
 
 
+
+def _verified_converted_xyz(
+    project_root: Path,
+    trajectory: Mapping[str, Any],
+    job_artifacts: Sequence[Mapping[str, Any]],
+    *,
+    source_format: str,
+) -> bool:
+    """Accept non-XYZ source formats only with hash-verified same-Job conversion lineage."""
+    provenance = trajectory.get("record_provenance")
+    if not isinstance(provenance, Mapping):
+        return False
+    conversion = provenance.get("conversion_provenance") or provenance.get("conversion")
+    if not isinstance(conversion, Mapping) or conversion.get("status") != "verified":
+        return False
+    source_id = conversion.get("source_artifact_id")
+    source_sha = str(conversion.get("source_sha256") or "").lower()
+    if not isinstance(source_id, str) or not source_id or not re.fullmatch(r"[a-f0-9]{64}", source_sha):
+        return False
+    if str(conversion.get("source_format") or "").upper() != source_format.upper():
+        return False
+    if conversion.get("target_format") != "xyz_trajectory":
+        return False
+    if not isinstance(conversion.get("tool"), str) or not conversion["tool"].strip():
+        return False
+    if not isinstance(conversion.get("tool_version"), str) or not conversion["tool_version"].strip():
+        return False
+    if source_id not in set(trajectory.get("parent_artifact_ids") or []):
+        return False
+    source = next((item for item in job_artifacts if item.get("artifact_id") == source_id), None)
+    if source is None or source.get("sha256") != source_sha:
+        return False
+    try:
+        record = load_artifact_record(project_root, source_id)
+        path = resolve_artifact_path(project_root, source_id)
+    except (FileNotFoundError, ValueError, OSError):
+        return False
+    return (
+        str(record.get("sha256") or "").lower() == source_sha
+        and sha256_file(path).lower() == source_sha
+        and record.get("format_id") == source.get("format_id")
+    )
+
+
 def resolve_cp2k_md_metadata(
     project_root: str | Path,
     job_artifacts: Sequence[Mapping[str, Any]],
@@ -689,6 +741,7 @@ def resolve_cp2k_md_metadata(
     upstream_job_reference: str,
     operation_id: str,
     coordinates_unwrapped: bool | None = None,
+    conversion_artifacts: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Resolve a CP2K MD context using only the supplied same-Job registered Artifacts.
 
@@ -738,6 +791,16 @@ def resolve_cp2k_md_metadata(
 
     input_path = Path(input_artifact["path"])
     parsed_input = _parse_cp2k_text(input_path, source_kind="input")
+    declared_trajectory_format = str(parsed_input.get("trajectory_format") or "").upper()
+    if declared_trajectory_format not in {"XMOL", "XYZ"} and not _verified_converted_xyz(
+        root, trajectory_artifact, conversion_artifacts or descriptors, source_format=declared_trajectory_format
+    ):
+        raise CP2KMetadataError(
+            "CP2K_TRAJECTORY_FORMAT_MISMATCH",
+            f"CP2K input declares trajectory FORMAT={declared_trajectory_format or 'unknown'}, "
+            "but the registered position Artifact is XYZ without verified same-Job conversion provenance",
+            details={"declared_format": declared_trajectory_format or None, "target_artifact_id": trajectory_artifact["artifact_id"]},
+        )
     if parsed_input.get("run_type") != "MD":
         raise CP2KMetadataError(
             "CP2K_JOB_NOT_MD",

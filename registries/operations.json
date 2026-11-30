@@ -479,7 +479,7 @@
     {
       "operation_id": "md.msd",
       "family": "molecular_dynamics",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "trajectory",
         "topology",
@@ -490,12 +490,15 @@
         "diffusion_estimate"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "exact_head_ci_pending",
+      "description": "Registered Job-scoped RDF/MSD post-processing through the existing run_md_operation dispatcher; no new MD algorithm or scheduler execution."
     },
     {
       "operation_id": "md.rdf",
       "family": "molecular_dynamics",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "trajectory",
         "topology",
@@ -505,7 +508,10 @@
         "rdf_curve"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "exact_head_ci_pending",
+      "description": "Registered Job-scoped RDF/MSD post-processing through the existing run_md_operation dispatcher; no new MD algorithm or scheduler execution."
     },
     {
       "operation_id": "ml.metrics",
