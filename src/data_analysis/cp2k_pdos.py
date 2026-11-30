@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 PARSER_ID = "cp2k-pdos-native"
-PARSER_VERSION = "1.1.0"
+PARSER_VERSION = "1.1.1"
 HARTREE_TO_EV = 27.211386245988
 _FLOAT = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?"
 _SPIN_TOKEN = re.compile(r"(?:^|[-_])(ALPHA|BETA)(?=$|[-_])", re.IGNORECASE)
@@ -125,7 +125,7 @@ def _header(lines: list[str]) -> dict[str, Any]:
         line = raw_line.lstrip()[1:].strip()
 
         mo = re.search(
-            r"\bMO\s+Energy(?:\s*\[([^\]]+)\])?\s+Occupation\b",
+            r"\bMO\s+(?:Energy|Eigenvalue)(?:\s*\[([^\]]+)\])?\s+Occupation\b",
             line,
             re.IGNORECASE,
         )
@@ -269,7 +269,7 @@ def parse_cp2k_pdos(
                 raise Cp2kPdosParseError(f"PDOS source is not valid UTF-8 at line {line_number}") from exc
             raw_line = raw_line.rstrip("\r\n")
             is_header_line = raw_line.lstrip().startswith("#") and bool(
-                re.search(r"\bMO\s+Energy(?:\s*\[[^\]]+\])?\s+Occupation\b", raw_line, re.IGNORECASE)
+                re.search(r"\bMO\s+(?:Energy|Eigenvalue)(?:\s*\[[^\]]+\])?\s+Occupation\b", raw_line, re.IGNORECASE)
                 or re.search(r"\bEnergy\s*\[[^\]]+\]", raw_line, re.IGNORECASE)
             )
             if header is None:
