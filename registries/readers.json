@@ -245,12 +245,12 @@
       "kind": "optional_python",
       "status": "candidate",
       "formats": [
-        "dm3_dm4",
-        "microscopy maps"
+        "dm3_dm4"
       ],
       "capabilities": [
         "multidimensional microscopy and spectroscopy"
-      ]
+      ],
+      "notes": " Only registered input format IDs are listed; broader microscopy-map capability remains descriptive and is not a generic format registration."
     },
     {
       "reader_id": "jcamp-dx",
@@ -556,13 +556,11 @@
       "reader_id": "pyFAI",
       "kind": "optional_python",
       "status": "candidate",
-      "formats": [
-        "xrd image data"
-      ],
+      "formats": [],
       "capabilities": [
         "2D diffraction integration"
       ],
-      "notes": "Requires calibration and geometry metadata."
+      "notes": "Requires calibration and geometry metadata. Handles candidate 2D diffraction image arrays after a format-specific reader; no generic 'xrd image data' format ID is claimed. Calibration and geometry metadata are required."
     },
     {
       "reader_id": "pymatgen",
@@ -738,12 +736,12 @@
       "kind": "optional_python",
       "status": "candidate",
       "formats": [
-        "dm3_dm4",
-        "microscopy maps"
+        "dm3_dm4"
       ],
       "capabilities": [
         "microscopy instrument format readers"
-      ]
+      ],
+      "notes": " Only registered input format IDs are listed; broader microscopy-map capability remains descriptive and is not a generic format registration."
     },
     {
       "reader_id": "scikit-image",
