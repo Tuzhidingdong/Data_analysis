@@ -320,9 +320,6 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
         nbins=6, radial_range=[0.0, 6.0], exclude_self=True,
         include_details=True,
     )
-    # MDAnalysis capped_distance returns index pairs as tuples; the JSON trace
-    # representation below intentionally remains list-of-lists.
-    expected_excluded_pair_tuples = [(0, 0), (1, 1), (2, 2)]
     expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
     expected_pair_bin_indices = [
@@ -406,6 +403,9 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
     print("A3_NEAR_EDGE_TRACE=" + json.dumps(trace, sort_keys=True))
     print("A3_NEAR_EDGE_ASE_REFERENCE=" + json.dumps(reference, sort_keys=True))
 
+    # capped_distance returns tuples; the trace's JSON diagonal-pair records
+    # intentionally remain list-of-lists.
+    expected_excluded_pair_tuples = [(0, 0), (1, 1), (2, 2)]
     expected_excluded_pairs = [[0, 0], [1, 1], [2, 2]]
     expected_kept_pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)]
     for frame in trace["frames"]:
