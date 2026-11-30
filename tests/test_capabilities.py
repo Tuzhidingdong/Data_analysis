@@ -71,3 +71,67 @@ def test_unknown_capability_and_unknown_allowed_status_are_rejected():
             registry_path=REPO_ROOT / "registries" / "capabilities.json",
             allowed_statuses={"implemented", "ready"},
         )
+
+
+
+def test_pipeline_001_request_and_result_examples_validate_against_public_schemas():
+    request_schema = json.loads(
+        (REPO_ROOT / "schemas" / "data_analysis_request.schema.json").read_text(encoding="utf-8")
+    )
+    response_schema = json.loads(
+        (REPO_ROOT / "schemas" / "data_analysis_response.schema.json").read_text(encoding="utf-8")
+    )
+    Draft202012Validator.check_schema(request_schema)
+    Draft202012Validator.check_schema(response_schema)
+
+    request = {
+        "contract_id": "data-analysis.request",
+        "contract_version": "1.0.0",
+        "request_id": "REQ-SYNTH-001",
+        "project_root": "/tmp/scientific-project",
+        "input_artifact_ids": ["ART-SOURCE-001"],
+        "capability_ids": ["artifact.local.resolve"],
+        "operation_ids": ["eis.parse"],
+        "parameters": {"frequency_unit": "Hz"},
+        "author_decision_ids": [],
+        "output_policy": {
+            "derived_artifacts": True,
+            "evidence_package": True,
+            "evidence_package_path": "/tmp/scientific-project/results/evidence.json"
+        },
+        "pipeline_context": {
+            "pipeline_task_id": "TASK-SYNTH-001",
+            "idempotency_key": "IDEM-SYNTH-001",
+            "caller": "ProjectPipeline"
+        }
+    }
+    response = {
+        "contract_id": "data-analysis.result",
+        "contract_version": "1.0.0",
+        "request_id": "REQ-SYNTH-001",
+        "status": "completed",
+        "operation_ids": ["eis.parse"],
+        "capability_statuses": [{"capability_id": "artifact.local.resolve", "status": "implemented"}],
+        "analysis_run_ids": ["RUN-SYNTH-001"],
+        "output_artifact_ids": ["ART-DERIVED-001"],
+        "evidence_package": {
+            "path": "/tmp/scientific-project/results/evidence.json",
+            "sha256": "a" * 64,
+            "schema_version": "1.1.0"
+        },
+        "blocking_reasons": [],
+        "warnings": [],
+        "state_summaries": {
+            "parse_status": {"parsed": 1},
+            "quality_status": {"not_assessed": 1},
+            "analysis_eligibility": {"not_assessed": 1},
+            "use_status": {"undecided": 1}
+        },
+        "provenance": {
+            "input_sha256": {"ART-SOURCE-001": "b" * 64},
+            "pipeline_task_id": "TASK-SYNTH-001",
+            "idempotency_key": "IDEM-SYNTH-001"
+        }
+    }
+    Draft202012Validator(request_schema).validate(request)
+    Draft202012Validator(response_schema).validate(response)
