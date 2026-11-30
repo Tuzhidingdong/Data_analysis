@@ -212,3 +212,22 @@ def test_upstream_revision_or_hash_change_creates_a_distinct_artifact(tmp_path: 
         "MRV-1", "MRV-2"
     }
     assert len({item["sha256"] for item in records}) == 2
+
+
+
+def test_artifact_record_lookup_rejects_symlinked_registry_directory(tmp_path: Path):
+    storage = tmp_path / "managed"
+    storage.mkdir()
+    handoff = tmp_path / "handoff.json"
+    project = tmp_path / "analysis"
+    _make_handoff(storage, handoff)
+    receipt = import_managed_handoff(project, handoff, storage)
+    artifact_id = receipt["managed_file_to_artifact"][0]["artifact_id"]
+
+    artifact_dir = project / "registry" / "artifacts"
+    moved_dir = project / "registry" / "artifacts-real"
+    artifact_dir.rename(moved_dir)
+    artifact_dir.symlink_to(moved_dir, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="symlink"):
+        resolve_artifact_path(project, artifact_id)
