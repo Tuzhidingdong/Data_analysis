@@ -898,6 +898,8 @@ def persist_cube_volume(
         )
         metadata["volume_artifact_id"] = binary_artifact["artifact_id"]
         metadata["volume_artifact_sha256"] = binary_artifact["sha256"]
+        metadata["storage"]["volume_artifact_id"] = binary_artifact["artifact_id"]
+        metadata["storage"]["volume_artifact_sha256"] = binary_artifact["sha256"]
         _write_json_new(metadata_path, metadata)
         metadata_artifact = register_derived_artifact(
             root, metadata_path,
