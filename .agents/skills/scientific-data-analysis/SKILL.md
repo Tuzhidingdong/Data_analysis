@@ -38,7 +38,7 @@ A registry entry may be planned or candidate only. Do not claim an adapter is im
 
 1. Confirm the active project root and task scope. Do not scan unrelated directories.
 2. Inventory recursively and compute SHA-256 in bounded memory. Do not follow symlinks by default.
-3. Preserve all supplied files in original_received. Keep the original relative path, filename, size, receipt context, hash, file family and sidecar relationships.
+3. Preserve directly supplied files in original_received. Keep the original relative path, filename, size, receipt context, hash, file family and sidecar relationships. For an explicit Data_manager Handoff v1.0.0, register managed files as read-only external references rather than copying them; verify size and SHA-256 at import and again through the Artifact reader.
 4. Use source class separately from custody class. A previously processed author file is still original_as_received by this Skill.
 5. Record exact duplicates by hash, but retain every source location and record. Same filename or similar numeric values are not proof of duplication.
 6. Never modify source files. Write parser outputs and every later transformation into derived.
@@ -88,9 +88,50 @@ For spectra and trajectories, store arrays in files suitable for numerical acces
 - Detect header presence conservatively and report uncertainty. Do not invent column labels as if they came from the source.
 - Record all irregular row widths and do not silently shift columns or discard overflow cells.
 
+
+## 5.1 Excel workbook workflow (XLSX / XLSM)
+
+Treat Excel interpretation as four independent stages. Success at one stage must never be used to claim success at a later stage.
+
+1. **Workbook Reading.** Use `da-excel inspect` after registering the source with `da-register`. Review workbook and sheet structure, visibility, hidden rows/columns, merged ranges, Tables, defined names, formula/cache metadata and the complete `raw_cell_inventory.jsonl`. The inventory preserves non-empty cell values, formula expressions, available cached values, unit text, Sheet/Cell coordinates and source SHA, including cells outside candidate measurement regions.
+2. **Table/Region Detection.** Review every `data_region_candidate`, its bounded `data_preview` (at most 8 rows × 12 columns), alternative header-row candidate and `header_hierarchy_candidate`. The preview carries cell coordinates, raw value/type and separate formula/cache fields so an AI agent can propose candidate semantics from limited evidence. These are proposals only. Do not select the first visible Sheet, first region, first non-empty row or highest-scoring header. For unresolved or competing layouts report `AMBIGUOUS_STRUCTURE`; for one candidate awaiting researcher selection report `NEEDS_MAPPING`.
+3. **Scientific Semantic Mapping.** Create a persistent `mapping_config.json` from `mapping_template.json`. Specify exact Sheet and Range, header rows, data start row, mapped columns with an explicit `unit_original` value (use null when unknown/inapplicable), stable sample ID, optional sample display name, conditions, replicate column/kind/definition, X/Y/time/cycle/channel axes, formula policy and missing-value policy. Explicitly set absent roles to null, empty arrays or `unknown`; do not silently omit unresolved decisions. Record explicit user confirmation with `mapping_status: "confirmed"` plus `confirmation.confirmed_by`, ISO-8601 `confirmation.confirmed_at`, and `confirmation_method: "explicit_user_review"`. The parser blocks draft/proposed mappings and source-hash mismatches.
+4. **Scientific Analysis.** Only after confirmed mapping, run the numeric analysis and review the QC report. Independent replicate n requires an explicit independence declaration and definition. Use `da-excel workflow` to run parse, Dataset/Observation generation, QC, the existing general descriptive-statistics operation and Evidence Package creation in one traceable output tree.
+
+AI may inspect the workbook structure and bounded preview to propose region/semantic mappings; suggestions may be added to the separate `ai_suggestions` list. Each proposal must say `origin: "ai"`, `status: "unconfirmed"`, and retain source evidence. The Reader never copies suggestions into operational column mappings or Dataset metadata. The user must review and manually promote selected choices into the confirmed mapping fields.
+
+Machine-readable stage states and distinct coverage fields are mandatory:
+- Workbook structure reading: Sheets read / Sheets found.
+- Region identification: report candidate count; true recall remains `NOT_MEASURABLE_WITHOUT_ANNOTATED_REFERENCE_REGIONS` without labelled reference workbooks.
+- Semantic mapping completion: confirmed regions / regions supplied in the mapping config; this is not a claim that every true region in the workbook has been discovered.
+- Scientific analysis completion: analysed regions / confirmed mapped regions.
+
+Use `NEEDS_MAPPING`, `AMBIGUOUS_STRUCTURE` or `UNSUPPORTED_FORMAT` when the corresponding conditions apply. OOXML charts/drawings/media, pivots, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls are not interpreted; when detected, inspect marks `UNSUPPORTED_FORMAT`, preserves ordinary cell inventory where possible and blocks scientific parsing. Never drop unresolved content, invent scientific semantics, or silently degrade an unsupported workbook into a plain-text summary.
+
+### Excel semantic and formula safeguards
+
+- Never infer sample identity, conditions, units, replicate independence, variable meanings or causal relationships from filenames, worksheet names, labels or numeric ranges.
+- Map a stable sample identifier separately from an optional human-readable sample name. A display name is not an identity key unless the researcher explicitly confirms it as such.
+- Preserve source labels and user-confirmed normalized labels side by side.
+- Formula text and cached values are stored separately. No formula execution, recalculation, VBA execution or external-link following. A missing cache is not a measured numeric result; cached-only values remain unverified.
+- Blank merged metadata is forward-filled only when the mapping explicitly lists that Sample/Condition/Grouping column. Measurement columns are never silently filled.
+- Missing and invalid values remain visible in Observation/QC records. No outlier deletion, smoothing or interpolation.
+- Workbook parsing preserves original numeric values and unit strings. Do not apply implicit conversions during Excel parsing; dimensionally valid conversions may be performed later by an analysis operation when the quantity and source/target units are confirmed.
+- Parsing status, QC status and analysis eligibility remain separate. A successful file read is not proof of correct region recognition, semantic mapping or scientific validity.
+
 ## 6. Deterministic data analysis
 
 For grouped descriptive statistics, use da-describe (src/data_analysis/statistics.py) with explicit numeric value columns and grouping columns. Observation-level counts are never labelled as independent experimental n. Replicate means are computed as an independent sample only when the user explicitly declares the replicate mapping independent. See docs/statistics.md.
+
+For exploratory scientific hypotheses, read the optional researcher-confirmed/project-recorded `analysis_plan.scientific_context` (system description, objective, known principles and variable semantics) and distinguish it from model-proposed context. Run the generic Hypothesis Discovery operation after deterministic feature extraction, then **perform an actual LLM scientific synthesis**. The code-generated candidate file is only a signal index; it is not the finished hypothesis report and must never be delivered alone. See the mandatory reasoning protocol in docs/hypothesis_discovery.md. The synthesis must move beyond pairwise comparisons: understand the scientific system and variable semantics, connect multiple signals into coherent explanatory hypotheses, inspect condition interactions and direction reversals, consider thresholds/nonlinearity/optima/trade-offs/batch or measurement effects where the data permit, and actively search for counterevidence. Retain even one-versus-one signals as low-evidence leads, but do not turn every pairwise contrast into a separate hypothesis. Group redundant observations into hypothesis families and rank the distinct, testable hypotheses by explanatory reach, evidence coherence, ability to rule out alternatives, and experimental testability—not by p-value or candidate count. Every important hypothesis must include exact source-linked supporting evidence, contrary evidence, competing explanations, what it predicts in unobserved cases, and a small discriminating validation experiment. Separate empirical patterns from proposed mechanisms and measurement/design artifacts. If scientific context or variable meaning is missing, do not invent it; still generate empirical hypotheses and mark mechanistic interpretation as unresolved. Do not call a direction beneficial unless the Analysis Plan explicitly declares the response preference, or label a candidate statistically significant or causal. The data interface is normalized observations plus researcher-confirmed roles/design/plan, independent of the reader or file format. The reusable Skill must never contain task-specific sample names, IDs, measurements, domain labels or results. See docs/hypothesis_discovery.md.
+
+For repeated measurements, use the confirmed `sample_id` to link observations from the same sample and the optional `sample_name` only as a display label. Generate sample-level observation tables, per-sample summaries, adjacent-timepoint changes, descriptive trends and sample trajectories when the required identity and time fields are available. When multiple categorical conditions are confirmed to remain stable within a sample, compare both individual factors and their combined condition bundle. Never infer identity from a display name, row order or filename. See docs/condition_aware_analysis.md.
+
+For a declared time variable, preserve the original time string/value and parse explicit time-unit suffixes (for example, seconds, minutes, hours or days) into a common canonical scale for comparison and rate denominators. A researcher-confirmed variable-role `unit` is the default only for values without an explicit unit. If a non-zero value has no explicit or declared unit, retain its raw numeric ordering where possible but do not calculate standardized elapsed time or a rate from it. Unsupported units and mixed calendar timestamps/durations must be reported rather than guessed. Record the conversion factor, canonical unit and per-row parse status.
+
+Only calculate an endpoint change or rate when at least two distinct comparable time points exist within the same sample. A single observation is not evidence of zero change. Build condition trajectories only from samples with repeated time points; never stitch different single-observation samples into a pseudo-time-course.
+
+Sample-level endpoint changes, adjacent-interval changes and fitted trend slopes describe the measured response over the observed window. They are not automatically chemical reaction rates, kinetic constants, conversion yields or thermodynamic quantities. Kinetic/thermodynamic interpretation requires suitable measured progress variables, adequate time coverage, relevant conditions and a justified model or equilibrium framework.
 
 For normalized battery step/segment tables, use da-battery-metrics (src/data_analysis/battery.py) with an explicit cycle/mode/capacity mapping and explicit charge/discharge labels. The first implementation uses the last source-order capacity in each segment; summing multiple segments requires segments_additive=true. It does not integrate current-time traces. See docs/battery_analysis.md.
 
@@ -103,7 +144,7 @@ For EIS tables, use da-eis parse to standardize frequency, real impedance and si
 Use scripts and validated numerical libraries for:
 - Schema, dimensions, range and missingness checks.
 - Unit parsing and conversion, while preserving the supplied unit and conversion provenance.
-- Replicate grouping only when independence and sample identity are known.
+- Sample identity tracking and replicate grouping as separate concepts; inferential replicate grouping only when independence is declared.
 - Descriptive statistics, confidence intervals, tests, regression and uncertainty propagation.
 - Baseline correction, smoothing, denoising, peak detection/deconvolution and integration.
 - XRD peak/profile calculations, spectral comparisons, electrochemical calculations and battery metrics.
@@ -111,7 +152,7 @@ Use scripts and validated numerical libraries for:
 - Image calibration and measurement, only when scale and acquisition metadata are available.
 - Plotting and table export with exact input IDs and analysis parameters.
 
-Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering, peak fitting or unit conversion merely because a method is common. Record each operation as a named analysis step. Keep pre- and post-operation data separately.
+Do not automatically apply baseline correction, smoothing, normalization, outlier removal, filtering or peak fitting merely because a method is common. Convert units only when the physical quantity and source/target units are known to be dimensionally compatible; preserve the original value/unit, record the conversion factor and target unit, and retain pre- and post-conversion values separately. A unitless numeric value is never assigned a unit by guesswork.
 
 Every numerical method must disclose assumptions, selected ranges, units, missing-data treatment, replicate definition and software version where applicable. The generic tabular reader accepts --source-artifact-id to preserve registry linkage in its dataset summary.
 
@@ -146,7 +187,8 @@ Use a content-addressed cache key composed of source SHA-256, reader/adapter ID 
 A completed task should report:
 - Scope and files processed.
 - Parse coverage: complete, partial, unsupported and ambiguous.
-- Dataset/sample/condition/replicate mapping, including unresolved links.
+- Dataset/sample/sample-name/condition/replicate mapping, including unresolved links.
+- Time-unit normalization decisions, unconverted values, sample-level trajectories and within-window response descriptors when applicable.
 - QC observations and author decisions still required.
 - Analysis methods and key numeric results.
 - Derived files and provenance references.
@@ -158,3 +200,54 @@ Do not force a manuscript draft or full project report when the user asked for o
 ## 10. Optional deep inspection
 
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
+
+
+For Data_manager-managed sources, use \`da-import-managed\` only when the user supplies the Handoff and explicitly configured storage root. Do not modify upstream files. Resolve the Artifact with \`data_analysis.artifact_store.resolve_artifact_path\` before passing it to an existing Reader; missing or hash-mismatched sources must be blocked. Direct user-supplied files and folders continue through \`da-register\`.
+
+## Figure production (v1.1)
+
+Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
+
+1. Load `configs/figure_styles/default_v1.json` and prefer a registered domain preset.
+2. **Do not default every plot to full width.** Use `resolve_figure_width(profile, width_class="auto", series_count=..., panel_count=..., legend_mode=..., axis_labels=..., annotation_count=...)`. Record the returned width class, centimetres and selection reason in the Plot Plan and Manifest.
+   - One-third width (5.5 cm): compact, single-panel figures with at most two series, short labels, and no inside legend or annotations.
+   - Half width (8.5 cm): normal figures with at most four series and up to two panels.
+   - Full width (17.6 cm): only for dense figures that exceed the half-width limits, including five or more series, three or more panels, long labels, dense legends or multiple annotations.
+   - Intermediate width (12 cm) is an explicit option when useful.
+   - Number of raw data points is not a reason to enlarge a figure.
+   - Never hard-code 17.6 cm as a universal figure width. Explicitly choosing full width requires a reason in the Plot Plan.
+   - `series_count` means the number of distinct visible curves, not the number of rows or data points.
+   - Standard usage:
+     ```python
+     width = resolve_figure_width(
+         profile,
+         width_class="auto",
+         series_count=number_of_visible_series,
+         panel_count=number_of_panels,
+         legend_mode=legend_mode,
+         axis_labels=axis_label_texts,
+         annotation_count=annotation_count,
+     )
+     fig, axes = create_fixed_figure(
+         width["width_cm"], height_cm, profile,
+         width_decision=width,
+         ...
+     )
+     plot_plan.update({
+         "width_class": width["width_class"],
+         "width_cm": width["width_cm"],
+         "width_selection_reason": width["selection_reason"],
+     })
+     ```
+3. Set axis labels from semantic axis metadata using `apply_axis_metadata` or `format_axis_label`. Keep dimensionless-unit metadata for provenance if needed, but never display `(-)`, `(1)` or `(dimensionless)`. For example, display `Cycle`, not `Cycle (-)`. Display real units normally, e.g. `Voltage (V)`, `Capacity (mAh)`, and `Efficiency (%)`.
+4. Use a fixed physical canvas and constrained layout. Do not use `bbox_inches="tight"`; layout must fit inside the selected width.
+5. Default delivery is exactly **TIFF + SVG**. Draft TIFF uses 300 DPI; Publication TIFF uses 600 DPI, RGB, sRGB ICC and LZW. Do not generate PDF or PNG previews.
+6. Persist the full Manifest and Preflight JSON beside the assets. The compact response should point to the TIFF preview and report files.
+7. Use the Analysis Run palette registry keyed by stable `sample_id`; never assign colours by series position.
+8. Treat missing/ambiguous physical units as FAIL. A dimensionless quantity is valid when explicitly marked dimensionless; only its visible unit suffix is omitted. Missing error-bar semantics means raw observations without error bars plus WARN; never invent replicate structure.
+9. Inspect the TIFF/SVG output and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.
+
+## Neware NDAX/NDC reader safeguards
+
+Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC family. The adapter validates the `data.ndc` type/version, all required version-specific companion files, and consistent member versions before calling the pinned OpenReadout Python reader. Preserve each source member's name, size and SHA-256; write parsed tables only to a separate derived directory. Never silently combine multiple traces, reconstruct missing logged-only capacity/energy values, or infer scientific QC from parser success. Unsupported NDC versions and incomplete bundles must stop with an explicit error. Representative real NDC samples and comparison with the Neware BTSDA export remain necessary before claiming vendor/sample validation.
+
