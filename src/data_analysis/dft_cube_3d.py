@@ -598,9 +598,11 @@ def plot_cube_isosurface(
             ),
         ))
 
+    actual_levels: list[float] = []
     if is_difference:
         positive_level = abs(threshold)
         if data_max >= positive_level:
+            actual_levels.append(positive_level)
             add_surface(
                 level=positive_level,
                 name=f"Electron accumulation at +{positive_level:g} Δρ",
@@ -608,6 +610,7 @@ def plot_cube_isosurface(
                 showscale=False,
             )
         if data_min <= -positive_level:
+            actual_levels.append(-positive_level)
             add_surface(
                 level=positive_level,
                 name=f"Electron depletion at {-positive_level:g} Δρ",
@@ -620,6 +623,7 @@ def plot_cube_isosurface(
     elif threshold > 0:
         if data_max < threshold:
             raise ValueError(f"iso_value {threshold:g} exceeds the sampled maximum {data_max:g}")
+        actual_levels.append(threshold)
         add_surface(
             level=threshold,
             name=f"Isosurface at +{threshold:g}",
@@ -629,6 +633,7 @@ def plot_cube_isosurface(
     else:
         if data_min > threshold:
             raise ValueError(f"iso_value {threshold:g} is below the sampled minimum {data_min:g}")
+        actual_levels.append(threshold)
         add_surface(
             level=-threshold,
             name=f"Isosurface at {threshold:g}",
@@ -714,9 +719,7 @@ def plot_cube_isosurface(
         "isosurface": {
             "requested_iso_value": threshold,
             "surface_count": 1,
-            "actual_levels": (
-                [abs(threshold), -abs(threshold)] if is_difference else [threshold]
-            ),
+            "actual_levels": actual_levels,
             "data_min": data_min,
             "data_max": data_max,
             "positive_negative_split": is_difference,
