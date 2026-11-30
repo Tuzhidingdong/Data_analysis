@@ -69,7 +69,9 @@ def _context():
         "pseudopotential": "GTH-PBE",
         "charge_spin": "charge=0; multiplicity=1",
         "density_type": "electron_density",
+        "density_definition": "TOTAL_DENSITY",
         "geometry_policy": "frozen_AB_geometry",
+        "fragment_basis_policy": "ghost_basis_on_absent_fragment",
         "grid_policy": "same_grid",
         "attestation": "Synthetic fixture: the three densities use the same declared settings and shared grid.",
     }
