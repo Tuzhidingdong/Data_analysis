@@ -441,13 +441,13 @@ def test_real_mdanalysis_interrdf_near_edge_precision_is_characterized_against_a
         cartesian_distance = frame1_cartesian_pairs[pair]
         ase_distance = frame1_ase_pairs[pair]
         assert mda_distance == pytest.approx(
-            5.000000149011612, abs=1e-10
+            5.000000149011612, rel=0, abs=1e-10
         ), trace
         assert cartesian_distance == pytest.approx(
-            5.0, abs=1e-12
+            5.0, rel=0, abs=1e-12
         ), trace
         assert ase_distance == pytest.approx(
-            4.9999998807907104, abs=1e-10
+            4.9999998807907104, rel=0, abs=1e-10
         ), reference
         mda_bin = int(
             np.argmax(
