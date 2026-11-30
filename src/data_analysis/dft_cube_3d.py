@@ -84,6 +84,14 @@ def _load_volume_pair(
     storage = metadata.get("storage")
     if not isinstance(storage, Mapping):
         raise ValueError("Cube volume metadata is missing its storage descriptor")
+    stored_volume_id = storage.get("volume_artifact_id", metadata.get("volume_artifact_id"))
+    stored_volume_sha = storage.get(
+        "volume_artifact_sha256", metadata.get("volume_artifact_sha256"),
+    )
+    if stored_volume_id != volume_artifact_id:
+        raise ValueError("Cube storage descriptor does not identify the requested volume Artifact")
+    if stored_volume_sha != volume_record.get("sha256"):
+        raise ValueError("Cube storage descriptor volume SHA-256 does not match its Artifact record")
     actual_size = volume_path.stat().st_size
     actual_sha = _sha256(volume_path)
     if actual_size != storage.get("size_bytes") or actual_size != volume_record.get("size_bytes"):
