@@ -125,117 +125,15 @@ def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
     assert captured["command"][0] == "cp2klint"
 
 
-def test_cp2k_output_reader_returns_parse_failed_when_no_blocks_are_recognized(monkeypatch, tmp_path: Path):
-    source = _write(tmp_path / "cp2k.out", "CP2K version 2025.2\\nPROGRAM STARTED AT fixture\\nENERGY|\\n")
-    fake_package = SimpleNamespace(__version__="0.5.0")
-    fake_program_info_matcher = lambda content: None
-    fake_blocks = SimpleNamespace(
-        match_program_info=fake_program_info_matcher,
-        builtin_matchers=[fake_program_info_matcher],
-    )
-    fake_parser = SimpleNamespace(parse_iter_blocks=lambda *args, **kwargs: [])
-    modules = {
-        "cp2k_output_tools": fake_package,
-        "cp2k_output_tools.parser": fake_parser,
-        "cp2k_output_tools.blocks": fake_blocks,
-    }
-    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: True)
-    monkeypatch.setattr(
-        "data_analysis.dft_readers.importlib.import_module",
-        lambda name: modules[name],
-    )
-    result = read_dft_file(source)
-    assert result["status"] == "parse_failed"
-    assert result["reader_id"] == "cp2k-output-tools"
-    assert "no recognized output blocks" in result["error"]
 
-
-def test_cp2k_output_reader_returns_json_safe_parsed_blocks(monkeypatch, tmp_path: Path):
-    source = _write(tmp_path / "cp2k.out", "CP2K version 2025.2\\nPROGRAM STARTED AT fixture\\nENERGY|")
-    block = SimpleNamespace(data={"energies": {"total": [-1.0]}}, spans=[(0, 10), (20, 30)])
-    fake_program_info_matcher = lambda content: None
-    fake_blocks = SimpleNamespace(
-        match_program_info=fake_program_info_matcher,
-        builtin_matchers=[fake_program_info_matcher],
-    )
-    fake_parser = SimpleNamespace(parse_iter_blocks=lambda *args, **kwargs: [block])
-    fake_package = SimpleNamespace(__version__="0.5.0")
-    modules = {
-        "cp2k_output_tools": fake_package,
-        "cp2k_output_tools.parser": fake_parser,
-        "cp2k_output_tools.blocks": fake_blocks,
-    }
-    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: True)
-    monkeypatch.setattr(
-        "data_analysis.dft_readers.importlib.import_module",
-        lambda name: modules[name],
-    )
-    result = read_dft_file(source)
-    assert result["status"] == "parsed"
-    assert result["reader_version"] == "0.5.0"
-    assert result["data"]["blocks"][0]["data"]["energies"]["total"] == [-1.0]
-    assert result["data"]["blocks"][0]["spans"] == [[0, 10], [20, 30]]
-    json.dumps(result)
-
-
-def test_cp2k_output_reader_bounds_program_info_endpos_and_uses_block_api(monkeypatch, tmp_path: Path):
-    source = _write(
-        tmp_path / "cp2k.out",
-        " CP2K| version string: CP2K version 2025.2\\n PROGRAM STARTED AT fixture\\n ENERGY|",
-    )
-    content_length = len(source.read_text(encoding="utf-8"))
-    captured = {}
-
-    class FakeBlock:
-        data = {"program_info": {"started_by": "fixture"}}
-        spans = [(0, content_length)]
-
-    def program_info_matcher(content, start=0, end=None, as_tree_obj=False):
-        captured["end"] = end
-        assert end == len(content), "adapter must pass a string-bounded endpos"
-        return FakeBlock()
-
-    fake_blocks = SimpleNamespace(
-        match_program_info=program_info_matcher,
-        builtin_matchers=[program_info_matcher],
-    )
-
-    def parse_iter_blocks(content, *, matchers, key_mangling):
-        captured["key_mangling"] = key_mangling
-        return [match for matcher in matchers if (match := matcher(content)) is not None]
-
-    fake_parser = SimpleNamespace(parse_iter_blocks=parse_iter_blocks)
-    fake_package = SimpleNamespace(__version__="0.5.0")
-    modules = {
-        "cp2k_output_tools": fake_package,
-        "cp2k_output_tools.parser": fake_parser,
-        "cp2k_output_tools.blocks": fake_blocks,
-    }
-    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: True)
-    monkeypatch.setattr(
-        "data_analysis.dft_readers.importlib.import_module",
-        lambda name: modules[name],
-    )
-
-    result = read_dft_file(source)
-
-    assert result["status"] == "parsed"
-    assert captured["end"] == content_length
-    assert captured["key_mangling"] is True
-    assert result["data"]["block_count"] == 1
-    assert result["data"]["blocks"][0]["data"]["program_info"]["started_by"] == "fixture"
-    assert result["data"]["blocks"][0]["spans"] == [[0, content_length]]
-    json.dumps(result)
-
-
-def test_pdos_reader_uses_registered_builtin_reader_and_preserves_source_columns(tmp_path: Path):
+def test_pdos_reader_uses_registered_native_reader_and_preserves_source_columns(tmp_path: Path):
     source = _write(
         tmp_path / "ALPHA_k1-1_0.pdos",
-        "# Projected DOS for atomic kind H at iteration step i = 1\n"
-        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\n"
-        "#          MO Energy[a.u.]      Occupation      Total       s\n"
-        "1 -0.500000 2.000000 1.00000000 1.00000000\n"
-        "2 0.200000 0.000000 0.50000000 0.50000000\n",
+        "# Projected DOS for atomic kind H at iteration step i = 1\\n"
+        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\\n"
+        "#          MO Energy[a.u.]      Occupation      Total       s\\n"
+        "1 -0.500000 2.000000 1.00000000 1.00000000\\n"
+        "2 0.200000 0.000000 0.50000000 0.50000000\\n",
     )
     result = read_dft_file(source)
     assert result["status"] == "parsed"
@@ -244,6 +142,48 @@ def test_pdos_reader_uses_registered_builtin_reader_and_preserves_source_columns
     assert result["data"]["spin_channel"] == "ALPHA"
     assert result["data"]["projections"][1]["column_label"] == "s"
     assert result["data"]["projections"][1]["source_locator"]["column_index_1based"] == 5
+
+
+def test_cp2k_output_default_reader_is_stdlib_and_parses_scf_records(tmp_path: Path):
+    source = _write(
+        tmp_path / "cp2k.out",
+        "CP2K| version string: CP2K version 2025.2\n"
+        "PROGRAM STARTED AT fixture\n"
+        "SCF WAVEFUNCTION OPTIMIZATION\n"
+        "Step Update method Time Convergence Total energy Change\n"
+        "1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\n"
+        "2 Broy./Diag. 0.1 0.1 0.2 -10.1 -0.1\n"
+        "*** SCF run converged in 2 steps ***\n"
+        "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.1\n"
+        "PROGRAM ENDED AT fixture\n",
+    )
+    result = read_dft_file(source)
+    assert result["status"] == "parsed"
+    assert result["reader_id"] == "stdlib-cp2k-out"
+    assert result["data"]["scf_segments"][0]["iterations"][1]["total_energy"] == pytest.approx(-10.1)
+    json.dumps(result)
+
+
+def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):
+    source = _write(tmp_path / "H.pdos", "# Projected DOS for atomic kind H at iteration step i = 1\n")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return subprocess.CompletedProcess(
+            command, 0,
+            "Energy_[eV] s p\n-1.0 0.1 0.2\n0.0 0.3 0.4\n",
+            "sigma diagnostic\n",
+        )
+
+    monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2k_pdos" if name == "cp2k_pdos" else None)
+    monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
+    result = read_dft_file(source, pdos_sigma_hartree=0.03)
+    assert result["status"] == "parsed"
+    assert result["reader_id"] == "cp2k-output-tools"
+    assert result["data"]["energy_unit"] == "eV"
+    assert result["data"]["broadening"]["sigma_hartree"] == pytest.approx(0.03)
+    assert captured["command"][0] == "cp2k_pdos"
 
 
 class _FakeAtoms:

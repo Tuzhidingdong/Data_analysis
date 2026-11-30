@@ -595,14 +595,14 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     incoming.mkdir()
     source = incoming / "density.cube"
     source.write_text(
-        "synthetic cube fixture\\n"
-        "scalar field fixture\\n"
-        "1 0.0 0.0 0.0\\n"
-        "2 1.0 0.0 0.0\\n"
-        "2 0.0 1.0 0.0\\n"
-        "2 0.0 0.0 1.0\\n"
-        "1 1.0 0.0 0.0 0.0\\n"
-        "0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0\\n",
+        "synthetic cube fixture\n"
+        "scalar field fixture\n"
+        "1 0.0 0.0 0.0\n"
+        "2 1.0 0.0 0.0\n"
+        "2 0.0 1.0 0.0\n"
+        "2 0.0 0.0 1.0\n"
+        "1 1.0 0.0 0.0 0.0\n"
+        "0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0\n",
         encoding="utf-8",
     )
     registered = register_inputs(project, source, source_class="computational_output")
@@ -611,7 +611,7 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     source_record = json.loads(source_record_path.read_text(encoding="utf-8"))
     first_ref = _reference()
     source_record.update({"semantic_role": "volumetric_field", "direction": "input", "job_reference": first_ref})
-    source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     source_member = {
         "artifact_id": source_id,
         "sha256": source_record["sha256"],
@@ -644,7 +644,7 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
         # The consumer Job supplies its own complete manifest reference. The
         # producer Job lineage stays in pipeline_job_analysis provenance.
         record.pop("job_reference", None)
-        record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+        record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     second_members = []
     for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
         record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
