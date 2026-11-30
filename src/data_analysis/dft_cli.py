@@ -58,8 +58,59 @@ def main() -> int:
     read.add_argument("--pdos-step-hartree", type=float, default=0.001)
     read.add_argument("--output", type=Path)
 
+    cube_read = sub.add_parser("cube-read", help="read a registered CP2K Gaussian Cube into file-backed volume Artifacts")
+    cube_read.add_argument("--project-root", required=True, type=Path)
+    cube_read.add_argument("--artifact-id", required=True)
+    cube_read.add_argument("--coordinate-unit-override", choices=("bohr", "angstrom"))
+    cube_read.add_argument("--field-role")
+    cube_read.add_argument("--field-name")
+    cube_read.add_argument("--field-unit")
+    cube_read.add_argument("--max-file-bytes", type=int, default=256 * 1024 * 1024)
+    cube_read.add_argument("--max-voxels", type=int, default=5_000_000)
+
+    cube_slice = sub.add_parser("cube-slice", help="plot a physical plane from a file-backed Cube volume Artifact")
+    cube_slice.add_argument("--project-root", required=True, type=Path)
+    cube_slice.add_argument("--volume-artifact-id", required=True)
+    cube_slice.add_argument("--metadata-artifact-id", required=True)
+    cube_slice.add_argument("--axis", required=True, choices=("x", "y", "z"))
+    selection = cube_slice.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--index", type=int)
+    selection.add_argument("--coordinate-angstrom", type=float)
+    cube_slice.add_argument("--output-dir", type=Path)
+    cube_slice.add_argument("--export-mode", choices=("draft", "publication"), default="draft")
+    cube_slice.add_argument("--colormap", default="viridis")
+
     args = parser.parse_args()
     try:
+        if args.command == "cube-read":
+            result = run_dft_operation(
+                "dft.cube.read",
+                project_root=args.project_root,
+                source_artifact_id=args.artifact_id,
+                coordinate_unit_override=args.coordinate_unit_override,
+                field_role=args.field_role,
+                field_name=args.field_name,
+                field_unit=args.field_unit,
+                max_file_bytes=args.max_file_bytes,
+                max_voxels=args.max_voxels,
+            )
+            _emit(result)
+            return 0 if result.get("status") == "parsed" else 2
+        if args.command == "cube-slice":
+            result = run_dft_operation(
+                "dft.cube.slice.plot",
+                project_root=args.project_root,
+                volume_artifact_id=args.volume_artifact_id,
+                metadata_artifact_id=args.metadata_artifact_id,
+                axis=args.axis,
+                index=args.index,
+                coordinate_angstrom=args.coordinate_angstrom,
+                output_dir=args.output_dir,
+                export_mode=args.export_mode,
+                colormap=args.colormap,
+            )
+            _emit(result)
+            return 0 if result.get("status") in {"completed", "completed_with_warnings"} else 2
         if args.command == "pdos-plot":
             result = run_dft_operation(
                 "dft.pdos.plot",
