@@ -632,11 +632,11 @@ def plot_scf_convergence(
             output_files = list(journal.get("output_files") or [])
             expected_paths = {
                 records_path.relative_to(root).as_posix(): "json_records",
-                **{
-                    (target / f"scf_convergence_{re.sub(r'[^a-z0-9]+', '_', unit.casefold()).strip('_') or 'unit'}.png").relative_to(root).as_posix(): "png_image"
-                    for unit in groups
-                },
             }
+            for unit in groups:
+                slug = re.sub(r"[^a-z0-9]+", "_", unit.casefold()).strip("_") or "unit"
+                image_path = target / f"scf_convergence_{slug}.png"
+                expected_paths[image_path.relative_to(root).as_posix()] = "png_image"
             if (
                 len(output_files) != len(expected_paths)
                 or {item.get("relative_path"): item.get("format_id") for item in output_files} != expected_paths
