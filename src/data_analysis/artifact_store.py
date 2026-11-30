@@ -202,10 +202,12 @@ def _write_json_new(path: Path, payload: Mapping[str, Any]) -> None:
         encoding="utf-8",
     )
     try:
-        temporary.replace(path)
-    except Exception:
+        # Link publication is atomic and fails rather than replacing an existing record.
+        os.link(temporary, path)
+    except FileExistsError:
+        raise FileExistsError(f"refusing to overwrite an existing file: {path}") from None
+    finally:
         temporary.unlink(missing_ok=True)
-        raise
 
 
 def register_derived_artifact(
