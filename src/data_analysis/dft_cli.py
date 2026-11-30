@@ -85,6 +85,28 @@ def main() -> int:
     cube_slice.add_argument("--export-mode", choices=("draft", "publication"), default="draft")
     cube_slice.add_argument("--colormap", default="viridis")
 
+    cube_3d = sub.add_parser("cube-3d", help="render a registered Cube volume as an interactive offline 3D isosurface")
+    cube_3d.add_argument("--project-root", required=True, type=Path)
+    cube_3d.add_argument("--volume-artifact-id", required=True)
+    cube_3d.add_argument("--metadata-artifact-id", required=True)
+    cube_3d.add_argument("--iso-value", required=True, type=float)
+    cube_3d.add_argument("--max-render-points", type=int, default=150_000)
+    cube_3d.add_argument("--surface-count", type=int, default=1)
+    cube_3d.add_argument("--output-dir", type=Path)
+    cube_3d.add_argument("--title")
+
+    cube_diff = sub.add_parser("cube-diff", help="compute guarded electron-density difference rho_AB-rho_A-rho_B")
+    cube_diff.add_argument("--project-root", required=True, type=Path)
+    cube_diff.add_argument("--ab-volume-artifact-id", required=True)
+    cube_diff.add_argument("--ab-metadata-artifact-id", required=True)
+    cube_diff.add_argument("--a-volume-artifact-id", required=True)
+    cube_diff.add_argument("--a-metadata-artifact-id", required=True)
+    cube_diff.add_argument("--b-volume-artifact-id", required=True)
+    cube_diff.add_argument("--b-metadata-artifact-id", required=True)
+    cube_diff.add_argument("--calculation-context", required=True, type=Path, help="JSON file containing caller attestations for the three calculations")
+    cube_diff.add_argument("--atom-tolerance-angstrom", type=float, default=1.0e-4)
+    cube_diff.add_argument("--output-dir", type=Path)
+
     args = parser.parse_args()
     try:
         if args.command == "plot-scf":
@@ -125,6 +147,40 @@ def main() -> int:
             )
             _emit(result)
             return 0 if result.get("status") in {"completed", "completed_with_warnings"} else 2
+
+        if args.command == "cube-3d":
+            result = run_dft_operation(
+                "dft.cube.isosurface.plot",
+                project_root=args.project_root,
+                volume_artifact_id=args.volume_artifact_id,
+                metadata_artifact_id=args.metadata_artifact_id,
+                iso_value=args.iso_value,
+                max_render_points=args.max_render_points,
+                surface_count=args.surface_count,
+                output_dir=args.output_dir,
+                title=args.title,
+            )
+            _emit(result)
+            return 0 if result.get("status") == "completed" else 2
+        if args.command == "cube-diff":
+            context = json.loads(args.calculation_context.read_text(encoding="utf-8"))
+            if not isinstance(context, dict):
+                raise ValueError("calculation-context JSON must contain an object")
+            result = run_dft_operation(
+                "dft.cube.charge_density_difference",
+                project_root=args.project_root,
+                ab_volume_artifact_id=args.ab_volume_artifact_id,
+                ab_metadata_artifact_id=args.ab_metadata_artifact_id,
+                a_volume_artifact_id=args.a_volume_artifact_id,
+                a_metadata_artifact_id=args.a_metadata_artifact_id,
+                b_volume_artifact_id=args.b_volume_artifact_id,
+                b_metadata_artifact_id=args.b_metadata_artifact_id,
+                calculation_context=context,
+                atom_tolerance_angstrom=args.atom_tolerance_angstrom,
+                output_dir=args.output_dir,
+            )
+            _emit(result)
+            return 0 if result.get("status") == "completed" else 2
         if args.command == "pdos-plot":
             result = run_dft_operation(
                 "dft.pdos.plot",

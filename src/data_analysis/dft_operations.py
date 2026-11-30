@@ -45,6 +45,12 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
     if operation_id == "dft.cube.slice.plot":
         from .dft_cube_slice import plot_cube_slice
         return plot_cube_slice(**parameters)
+    if operation_id == "dft.cube.isosurface.plot":
+        from .dft_cube_3d import plot_cube_isosurface
+        return plot_cube_isosurface(**parameters)
+    if operation_id == "dft.cube.charge_density_difference":
+        from .dft_cube_3d import calculate_charge_density_difference
+        return calculate_charge_density_difference(**parameters)
     if operation_id == "dft.pdos.plot":
         return run_cp2k_pdos_plot(**parameters)
     if operation_id == "dft.artifact.read":
