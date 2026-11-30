@@ -514,6 +514,20 @@ def _run_cp2k_pdos_plot_impl(
             raise ValueError(f"no supplied PDOS Artifacts match spin channel(s) {sorted(requested_spins)}")
         source_ids = [item["artifact_id"] for item in datasets]
 
+    # Task-family input Artifacts are first-class provenance parents, not just
+    # opaque metadata embedded in the Manifest.
+    lineage_artifact_ids = list(source_ids)
+    calculation_input_artifact_ids: list[str] = []
+    for dataset in datasets:
+        evidence = dataset.get("calculation_family_evidence") or {}
+        input_artifact_id = evidence.get("input_artifact_id")
+        if input_artifact_id:
+            input_artifact_id = str(input_artifact_id)
+            if input_artifact_id not in calculation_input_artifact_ids:
+                calculation_input_artifact_ids.append(input_artifact_id)
+            if input_artifact_id not in lineage_artifact_ids:
+                lineage_artifact_ids.append(input_artifact_id)
+
     if any(item.get("energy_unit") != "eV" or not isinstance(item.get("energy_values_ev"), list) for item in datasets):
         raise ValueError("plotting requires an explicit supported eV or Hartree energy unit in every CP2K PDOS source; no unit is guessed")
 
@@ -604,6 +618,7 @@ def _run_cp2k_pdos_plot_impl(
         "schema_version": "1.0.0",
         "dataset_type": "normalized_cp2k_pdos",
         "operation_id": "dft.pdos.plot",
+        "lineage_artifact_ids": lineage_artifact_ids,
         "operation_version": "1.0.0",
         "source_artifacts": [
             {
@@ -807,7 +822,7 @@ def _run_cp2k_pdos_plot_impl(
     normalized_descriptor = register_derived_artifact(
         root,
         normalized_path,
-        source_artifact_ids=source_ids,
+        source_artifact_ids=lineage_artifact_ids,
         format_id="json_records",
         source_class="computational_output",
         parser_id="cp2k-pdos-native",
@@ -833,7 +848,7 @@ def _run_cp2k_pdos_plot_impl(
         figure_descriptors.append(register_derived_artifact(
             root,
             file_path,
-            source_artifact_ids=source_ids,
+            source_artifact_ids=lineage_artifact_ids,
             format_id="png_image" if extension == "png" else "svg_document",
             source_class="manuscript_asset",
             provenance={
@@ -953,7 +968,7 @@ def _run_cp2k_pdos_plot_impl(
     preflight_descriptor = register_derived_artifact(
         root,
         preflight_path,
-        source_artifact_ids=source_ids,
+        source_artifact_ids=lineage_artifact_ids,
         format_id="json_records",
         source_class="computational_output",
         provenance={"operation_id": "dft.pdos.plot", "figure_id": figure_id},
@@ -968,7 +983,7 @@ def _run_cp2k_pdos_plot_impl(
     manifest_descriptor = register_derived_artifact(
         root,
         manifest_path,
-        source_artifact_ids=source_ids,
+        source_artifact_ids=lineage_artifact_ids,
         format_id="json_records",
         source_class="computational_output",
         provenance={"operation_id": "dft.pdos.plot", "figure_id": figure_id},
@@ -989,12 +1004,13 @@ def _run_cp2k_pdos_plot_impl(
     ]
     analysis = create_dft_analysis_run_from_project(
         project_root=str(root),
-        input_artifact_ids=source_ids,
+        input_artifact_ids=lineage_artifact_ids,
         output_artifacts=outputs_for_run,
         operation_id="dft.pdos.plot",
         operation_version="1.0.0",
         parameters={
             "artifact_ids": source_ids,
+            "calculation_input_artifact_ids": calculation_input_artifact_ids,
             "projection_selectors": requested,
             "spin_channels": sorted(requested_spins) if requested_spins else None,
             "excluded_artifact_ids": excluded_artifact_ids,

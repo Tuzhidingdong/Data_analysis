@@ -498,6 +498,22 @@ def test_same_calculation_absolute_axis_alignment_is_allowed_from_one_linked_inp
     assert payload["plot_plan"]["energy_alignment_decision"]["mode"] == "same_verified_calculation_input"
     assert len(set(payload["plot_plan"]["energy_alignment_decision"]["calculation_reference_ids"])) == 1
 
+    input_ids = []
+    for artifact_id in manifest["artifact_ids"]:
+        record = json.loads((project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8"))
+        if record.get("format_id") == "cp2k_input":
+            input_ids.append(artifact_id)
+    assert len(input_ids) == 1
+
+    normalized_id = result["result"]["normalized_dataset_artifact"]["artifact_id"]
+    normalized_record = json.loads(
+        (project / "registry" / "artifacts" / f"{normalized_id}.json").read_text(encoding="utf-8")
+    )
+    assert input_ids[0] in normalized_record["parent_artifact_ids"]
+
+    analysis = json.loads(Path(result["result"]["analysis_run_path"]).read_text(encoding="utf-8"))
+    assert set(analysis["input_artifact_ids"]) == set(pdos_ids + input_ids)
+
 
 def test_different_calculation_absolute_axes_require_alignment_provenance_or_opt_in(tmp_path: Path):
     project = tmp_path / "project"
