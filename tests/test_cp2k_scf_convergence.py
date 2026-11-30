@@ -410,6 +410,13 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     }
     assert {item["artifact_id"] for item in derived_before_retry}.issubset(event_ids)
 
+    if fault_point == "after_analysis_run_persistence":
+        import matplotlib.pyplot as plt
+        monkeypatch.setattr(
+            plt, "subplots",
+            lambda *args, **kwargs: pytest.fail("recovery must reuse staged bytes, not redraw plots"),
+        )
+
     monkeypatch.setattr(artifact_store, "register_derived_artifact", real_register)
     monkeypatch.setattr(dft_provenance, "persist_dft_analysis_run", real_persist)
     recovered = run_dft_operation(

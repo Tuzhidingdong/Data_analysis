@@ -628,8 +628,17 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                     }
                     if plotted.get("error") is not None:
                         details["operation_error"] = str(plotted["error"])
-                    if isinstance(reader_result, Mapping) and reader_result.get("status") is not None:
-                        details["reader_status"] = str(reader_result["status"])
+                    for diagnostic_key in (
+                        "missing_fields", "skipped_segments", "warnings",
+                        "registered_artifact_ids", "recovery_journal_path",
+                    ):
+                        if diagnostic_key in plotted:
+                            details[diagnostic_key] = plotted[diagnostic_key]
+                    if isinstance(reader_result, Mapping):
+                        if reader_result.get("status") is not None:
+                            details["reader_status"] = str(reader_result["status"])
+                        if reader_result.get("error") is not None:
+                            details["reader_error"] = str(reader_result["error"])
                     raise PipelineJobAnalysisError(
                         blocker_codes.get(operation_status, "OPERATION_FAILURE"),
                         str(plotted.get("error") or f"SCF plot operation returned {operation_status}"),
