@@ -217,14 +217,22 @@ def plot_cube_isosurface(
     is_difference = field_role == "electron_density_difference"
     figure = go.Figure()
 
-    def add_surface(*, lower: float, upper: float, name: str, colorscale: str, showscale: bool) -> None:
+    def add_surface(
+        *,
+        lower: float,
+        upper: float,
+        name: str,
+        colorscale: str,
+        showscale: bool,
+        values_for_surface: Any = scalar_values,
+    ) -> None:
         if lower > upper:
             return
         figure.add_trace(go.Isosurface(
             x=x_values,
             y=y_values,
             z=z_values,
-            value=scalar_values,
+            value=values_for_surface,
             isomin=lower,
             isomax=upper,
             surface_count=surface_count,
@@ -248,8 +256,9 @@ def plot_cube_isosurface(
             )
         if data_min <= -positive_level:
             add_surface(
-                lower=data_min, upper=-positive_level,
+                lower=positive_level, upper=-data_min,
                 name="Electron depletion (negative Δρ)", colorscale="Blues", showscale=False,
+                values_for_surface=-scalar_values,
             )
         if not figure.data:
             raise ValueError("absolute iso_value is outside both positive and negative data ranges")
@@ -264,8 +273,9 @@ def plot_cube_isosurface(
         if data_min > threshold:
             raise ValueError(f"iso_value {threshold:g} is below the sampled minimum {data_min:g}")
         add_surface(
-            lower=data_min, upper=threshold,
+            lower=-threshold, upper=-data_min,
             name=f"Isosurface at or below {threshold:g}", colorscale="Viridis", showscale=True,
+            values_for_surface=-scalar_values,
         )
 
     atom_numbers = metadata.get("atom_atomic_numbers") or []
