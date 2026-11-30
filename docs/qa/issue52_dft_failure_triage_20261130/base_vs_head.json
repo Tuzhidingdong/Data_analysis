@@ -1,0 +1,13 @@
+{
+  "base_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+  "head_sha": "873aa220581bcef9f0cda92fa31c96e02f5e6b6f",
+  "base_summary": [],
+  "head_summary": [
+    "15 failed, 93 passed in 9.09s"
+  ],
+  "base_failed_count": 15,
+  "head_failed_count": 15,
+  "new_in_head": [],
+  "fixed_in_head": [],
+  "common": 15
+}

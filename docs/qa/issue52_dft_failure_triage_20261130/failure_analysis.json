@@ -1,0 +1,1133 @@
+{
+  "file_test_cp2k_pdos": {
+    "failed_node_ids": [
+      "tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev",
+      "tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]"
+    ],
+    "blocks": {
+      "test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev": {
+        "first_traceback_lines": [
+          "    def test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev():",
+          "        content = BROADENED_CURVE.replace(\"Energy[eV]\", \"Energy[a.u.]\")",
+          "        content = content.replace(\"-5.00000000\", \"-0.183746\")",
+          "        content = content.replace(\" 0.00000000\", \" 0.00000000\")",
+          "        content = content.replace(\" 5.00000000\", \" 0.183746\")",
+          "        content = content.replace(\"  0.10000000  0.04000000  0.06000000\", f\"  {HARTREE_TO_EV:.8f}  {HARTREE_TO_EV * 0.4:.8f}  {HARTREE_TO_EV * 0.6:.8f}\")",
+          "        content = content.replace(\"  1.00000000  0.40000000  0.60000000\", f\"  {HARTREE_TO_EV * 2:.8f}  {HARTREE_TO_EV * 0.8:.8f}  {HARTREE_TO_EV * 1.2:.8f}\")",
+          "        content = content.replace(\"  0.20000000  0.10000000  0.10000000\", f\"  {HARTREE_TO_EV * 0.5:.8f}  {HARTREE_TO_EV * 0.25:.8f}  {HARTREE_TO_EV * 0.25:.8f}\")",
+          ">       result = parse_cp2k_pdos_from_text(\"project-ALPHA_k1-1_0.pdos\", content)",
+          "                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "tests\\test_cp2k_pdos.py:137: ",
+          "tests\\test_cp2k_pdos.py:231: in parse_cp2k_pdos_from_text",
+          "    return parse_cp2k_pdos(",
+          "path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/tmpr7j8ive2/project-ALPHA_k1-1_0.pdos')",
+          "max_rows = 250000, max_source_bytes = 67108864, max_line_bytes = 65536",
+          "max_header_lines = 256, max_columns = 512"
+        ],
+        "error_lines": [
+          "E           data_analysis.cp2k_pdos.Cp2kPdosParseError: filename kind scope conflicts with the PDOS list header"
+        ],
+        "assertion_lines": [
+          "E           data_analysis.cp2k_pdos.Cp2kPdosParseError: filename kind scope conflicts with the PDOS list header"
+        ],
+        "full_block_chars": 9368
+      },
+      "test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-643/test_incremental_parser_enforc3')",
+          "content = '# Projected DOS for atomic kind H at iteration step i = 1\\n# E(Fermi) = 0.100000 a.u. = 2.721139 eV\\n# E(HOCO)  = 0.0...  2   0.200000        0.000000  0.50000000  0.50000000\\n       3   0.300000        0.000000  0.20000000  0.10000000\\\\n'",
+          "limits = {'max_rows': 2}, message = 'row safety limit'",
+          "    @pytest.mark.parametrize(",
+          "        (\"content\", \"limits\", \"message\"),",
+          "        [",
+          "            (STATE_RESOLVED, {\"max_line_bytes\": 16}, \"line 1 exceeds\"),",
+          "            (STATE_RESOLVED, {\"max_header_lines\": 2}, \"header exceeds\"),",
+          "            (STATE_RESOLVED, {\"max_columns\": 3}, \"columns\"),",
+          "            (",
+          "                STATE_RESOLVED + \"       3   0.300000        0.000000  0.20000000  0.10000000\\\\n\",",
+          "                {\"max_rows\": 2},",
+          "                \"row safety limit\",",
+          "            ),",
+          "        ],",
+          "    )"
+        ],
+        "error_lines": [
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'row safety limit'",
+          "E         Actual message: 'non-numeric content at line 7 after the PDOS header'"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'row safety limit'",
+          "E         Actual message: 'non-numeric content at line 7 after the PDOS header'"
+        ],
+        "full_block_chars": 1433
+      }
+    },
+    "summary_lines": [
+      "2 failed, 37 passed in 6.02s"
+    ],
+    "stdout_chars": 11651
+  },
+  "file_test_cp2k_scf_convergence": {
+    "failed_node_ids": [
+      "tests/test_cp2k_scf_convergence.py::test_cp2k_output_reader_is_built_in_and_registered",
+      "tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy",
+      "tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]"
+    ],
+    "blocks": {
+      "test_cp2k_output_reader_is_built_in_and_registered": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_cp2k_output_reader_is_bui0')",
+          "    def test_cp2k_output_reader_is_built_in_and_registered(tmp_path: Path):",
+          "        source = _write(tmp_path / \"calc.out\", _cp2k())",
+          "        readers = list_dft_readers(\"cp2k_output\")",
+          "        assert readers[0][\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "        assert readers[0][\"available\"] is True",
+          "        result = read_dft_file(source)",
+          "        assert result[\"status\"] == \"parsed\"",
+          "        assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "        assert result[\"reader_version\"] == \"1.0.1\"",
+          "        assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "        segment = result[\"data\"][\"scf_segments\"][0]",
+          "        assert segment[\"convergence_state\"] == \"converged\"",
+          "        assert segment[\"reported_converged_steps\"] == 2",
+          "        assert segment[\"energy_unit\"] == \"a.u.\"",
+          "        assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)"
+        ],
+        "error_lines": [
+          "assert result[\"status\"] == \"parsed\"",
+          "assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert result[\"reader_version\"] == \"1.0.1\"",
+          "assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "assert segment[\"convergence_state\"] == \"converged\"",
+          "assert segment[\"reported_converged_steps\"] == 2",
+          "assert segment[\"energy_unit\"] == \"a.u.\"",
+          "assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)",
+          "E       assert -0.0517 == -0.0517469533 ± 5.2e-08",
+          "E         comparison failed",
+          "E         Obtained: -0.0517",
+          "E         Expected: -0.0517469533 ± 5.2e-08"
+        ],
+        "assertion_lines": [
+          "assert readers[0][\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert readers[0][\"available\"] is True",
+          "assert result[\"status\"] == \"parsed\"",
+          "assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert result[\"reader_version\"] == \"1.0.1\"",
+          "assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "assert segment[\"convergence_state\"] == \"converged\"",
+          "assert segment[\"reported_converged_steps\"] == 2",
+          "assert segment[\"energy_unit\"] == \"a.u.\"",
+          "assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)",
+          "E       assert -0.0517 == -0.0517469533 ± 5.2e-08",
+          "E         comparison failed",
+          "E         Obtained: -0.0517",
+          "E         Expected: -0.0517469533 ± 5.2e-08"
+        ],
+        "full_block_chars": 1301
+      },
+      "test_generic_energy_prose_is_not_treated_as_force_eval_energy": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_generic_energy_prose_is_n0')",
+          "    def test_generic_energy_prose_is_not_treated_as_force_eval_energy(tmp_path: Path):",
+          "        source = _write(",
+          "            tmp_path / \"prose.out\",",
+          "            \"CP2K| version string: CP2K version 2025.2\\n\"",
+          "            \"The total energy of the previous step was -123.4 eV.\\n\"",
+          "            \"PROGRAM ENDED AT fixture\\n\",",
+          "        )",
+          "        result = read_dft_file(source)",
+          ">       assert result[\"status\"] == \"parsed\"",
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         ",
+          "E         - parsed",
+          "E         + unsupported_format",
+          "tests\\test_cp2k_scf_convergence.py:190: AssertionError"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         - parsed",
+          "E         + unsupported_format"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         - parsed",
+          "E         + unsupported_format"
+        ],
+        "full_block_chars": 724
+      },
+      "test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0')",
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000268C294D1C0>",
+          "fault_point = 'after_first_artifact_registration', expected_registered = 1",
+          "    @pytest.mark.parametrize(",
+          "        (\"fault_point\", \"expected_registered\"),",
+          "        [",
+          "            (\"after_first_artifact_registration\", 1),",
+          "            (\"after_subsequent_artifact_registration\", 2),",
+          "            (\"after_analysis_run_persistence\", 2),",
+          "        ],",
+          "    )",
+          "    def test_scf_output_commit_is_recoverable_without_dangling_artifacts(",
+          "        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,",
+          "        fault_point: str, expected_registered: int,",
+          "    ):",
+          "        pytest.importorskip(\"matplotlib\")"
+        ],
+        "error_lines": [
+          "assert journal[\"status\"] == \"recovery_required\"",
+          "assert len(derived_before_retry) == expected_registered",
+          "assert stored.is_file()",
+          "assert hashlib.sha256(stored.read_bytes()).hexdigest() == record[\"sha256\"]",
+          "assert {item[\"artifact_id\"] for item in derived_before_retry}.issubset(event_ids)",
+          "assert recovered[\"status\"] == \"completed\"",
+          "assert len(recovered[\"derived_artifacts\"]) == 2",
+          "E       AssertionError: assert 3 == (1 + 1)",
+          "E        +  where 3 = len([WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-99C1FAF0604C475A.json')])",
+          "E        +    where [WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-99C1FAF0604C475A.json')] = list(<generator object Path.glob at 0x00000268C28A9CF0>)",
+          "E        +      where <generator object Path.glob at 0x00000268C28A9CF0> = glob('*.json')",
+          "E        +        where glob = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts').glob"
+        ],
+        "assertion_lines": [
+          "pytest.importorskip(\"matplotlib\")",
+          "assert failed[\"status\"] == \"artifact_recovery_required\"",
+          "assert journal[\"status\"] == \"recovery_required\"",
+          "assert len(derived_before_retry) == expected_registered",
+          "assert stored.is_file()",
+          "assert hashlib.sha256(stored.read_bytes()).hexdigest() == record[\"sha256\"]",
+          "assert {item[\"artifact_id\"] for item in derived_before_retry}.issubset(event_ids)",
+          "assert recovered[\"status\"] == \"completed\"",
+          "assert len(recovered[\"derived_artifacts\"]) == 2",
+          "E       AssertionError: assert 3 == (1 + 1)",
+          "E        +  where 3 = len([WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-99C1FAF0604C475A.json')])",
+          "E        +    where [WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-99C1FAF0604C475A.json')] = list(<generator object Path.glob at 0x00000268C28A9CF0>)",
+          "E        +      where <generator object Path.glob at 0x00000268C28A9CF0> = glob('*.json')",
+          "E        +        where glob = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-644/test_scf_output_commit_is_reco0/project/registry/artifacts').glob"
+        ],
+        "full_block_chars": 5807
+      }
+    },
+    "summary_lines": [
+      "3 failed, 21 passed in 2.06s"
+    ],
+    "stdout_chars": 8714
+  },
+  "file_test_cp2k_cube": {
+    "failed_node_ids": [
+      "tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention",
+      "tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged"
+    ],
+    "blocks": {
+      "test_negative_grid_counts_preserve_angstrom_coordinate_convention": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-645/test_negative_grid_counts_pres0')",
+          "    def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):",
+          "        counts = (2, 3, 4)",
+          "        vectors = ((0.5, 0.0, 0.0), (0.1, 0.6, 0.0), (0.0, 0.2, 0.7))",
+          "        values = np.arange(24, dtype=float).reshape(counts)",
+          "        source = _write(",
+          "            tmp_path / \"negative-counts-angstrom.cube\",",
+          "            _cube_text(",
+          "                counts=counts, vectors=vectors, values=values,",
+          "                origin=(1.2, -0.5, 2.0), coordinate_unit=\"angstrom\",",
+          "                atom_coordinates=(0.4, 0.5, 0.6),",
+          "            ),",
+          "        )",
+          "        parsed = parse_cube_file(source, coordinate_unit_override=\"angstrom\")",
+          "        np.testing.assert_array_equal(parsed.values, values)",
+          "        assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\""
+        ],
+        "error_lines": [
+          "assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\"",
+          "assert parsed.metadata[\"coordinate_unit_basis\"] == \"explicit_caller_override\"",
+          "assert parsed.metadata[\"origin_angstrom\"] == pytest.approx([1.2, -0.5, 2.0])",
+          "E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0",
+          "E         full sequence: [[0.4, 0.5, 0.6]]"
+        ],
+        "assertion_lines": [
+          "assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\"",
+          "assert parsed.metadata[\"coordinate_unit_basis\"] == \"explicit_caller_override\"",
+          "assert parsed.metadata[\"origin_angstrom\"] == pytest.approx([1.2, -0.5, 2.0])",
+          "E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0",
+          "E         full sequence: [[0.4, 0.5, 0.6]]"
+        ],
+        "full_block_chars": 1545
+      },
+      "test_nul_bytes_are_reported_before_ase_and_source_is_unchanged": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-645/test_nul_bytes_are_reported_be0')",
+          "    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):",
+          "        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode(\"ascii\")",
+          "        source = _write(tmp_path / \"nul.cube\", original.replace(b\"0 1 2\", b\"0\\x001 2\", 1))",
+          "        before = hashlib.sha256(source.read_bytes()).hexdigest()",
+          "        with pytest.raises(CubeReadError) as caught:",
+          "            parse_cube_file(source)",
+          ">       assert caught.value.status == \"corrupt_input\"",
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         ",
+          "E         - corrupt_input",
+          "E         + source_unavailable",
+          "tests\\test_cp2k_cube.py:232: AssertionError"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         - corrupt_input",
+          "E         + source_unavailable"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         - corrupt_input",
+          "E         + source_unavailable"
+        ],
+        "full_block_chars": 812
+      }
+    },
+    "summary_lines": [
+      "2 failed, 13 passed in 1.85s"
+    ],
+    "stdout_chars": 2981
+  },
+  "file_test_dft": {
+    "failed_node_ids": [
+      "tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns"
+    ],
+    "blocks": {
+      "test_force_table_requires_all_explicit_mapping_and_vector_columns": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-646/test_force_table_requires_all_0')",
+          "    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):",
+          "        header = \"displacement_id,atom_index,force_x,force_y,force_z,unit\\n\"",
+          "        assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          ">       assert _detect(tmp_path, \"forces.txt\", \"atom,fx,fy,fz\\n\")[\"format_id\"] == \"unknown\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         ",
+          "E         - unknown",
+          "E         + delimited_text",
+          "tests\\test_dft.py:41: AssertionError"
+        ],
+        "error_lines": [
+          "assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         - unknown",
+          "E         + delimited_text"
+        ],
+        "assertion_lines": [
+          "assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         - unknown",
+          "E         + delimited_text"
+        ],
+        "full_block_chars": 655
+      }
+    },
+    "summary_lines": [
+      "1 failed, 5 passed in 0.10s"
+    ],
+    "stdout_chars": 1096
+  },
+  "file_test_dft_artifact_api": {
+    "failed_node_ids": [
+      "tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+      "tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts"
+    ],
+    "blocks": {
+      "test_resolver_rechecks_sha256_and_rejects_tampering": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-647/test_resolver_rechecks_sha256_0')",
+          "    def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):",
+          "        project, source_id = _project_with_input(tmp_path)",
+          "        output = project / \"data\" / \"derived\" / \"parsed.json\"",
+          "        output.parent.mkdir(parents=True)",
+          "        output.write_text('{\"parsed\": true}\\n', encoding=\"utf-8\")",
+          "        derived = register_derived_artifact(",
+          "            project, output, source_artifact_ids=[source_id], format_id=\"json_records\"",
+          "        )",
+          "        assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "        output.write_text('{\"parsed\": false}\\n', encoding=\"utf-8\")",
+          ">       with pytest.raises(ValueError, match=\"SHA-256 mismatch\"):",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'",
+          "tests\\test_dft_artifact_api.py:94: AssertionError"
+        ],
+        "error_lines": [
+          "assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'"
+        ],
+        "assertion_lines": [
+          "assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'"
+        ],
+        "full_block_chars": 1032
+      },
+      "test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-647/test_project_analysis_run_reje0')",
+          "    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):",
+          "        project, source_id = _project_with_input(tmp_path)",
+          "        output = project / \"data\" / \"derived\" / \"dft\" / \"partial-result.json\"",
+          "        output.parent.mkdir(parents=True)",
+          "        output.write_text('{\"status\": \"partial\"}\\\\n', encoding=\"utf-8\")",
+          "        derived = register_derived_artifact(",
+          "            project,",
+          "            output,",
+          "            source_artifact_ids=[source_id],",
+          "            format_id=\"json_records\",",
+          "            source_class=\"other\",",
+          "            parser_id=\"synthetic-parser\",",
+          "            parser_version=\"1.0\",",
+          "            parse_status=\"partial\",",
+          "            parse_assurance=\"structurally_validated\","
+        ],
+        "error_lines": [
+          "E       AttributeError: 'bytes' object has no attribute 'read_bytes'",
+          "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+          "FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts"
+        ],
+        "assertion_lines": [
+          "E       AttributeError: 'bytes' object has no attribute 'read_bytes'",
+          "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+          "FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts"
+        ],
+        "full_block_chars": 2686
+      }
+    },
+    "summary_lines": [
+      "2 failed, 3 passed in 0.14s"
+    ],
+    "stdout_chars": 4119
+  },
+  "file_test_dft_readers": {
+    "failed_node_ids": [
+      "tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units",
+      "tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader"
+    ],
+    "blocks": {
+      "test_pdos_reader_uses_registered_cli_and_returns_units": {
+        "first_traceback_lines": [
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002113A272A80>",
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-648/test_pdos_reader_uses_register1')",
+          "    def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):",
+          "        source = _write(tmp_path / \"H.pdos\", \"# Projected DOS for atomic kind H at iteration step i = 1\\n\")",
+          "        captured = {}",
+          "        def fake_run(command, **kwargs):",
+          "            captured[\"command\"] = command",
+          "            return subprocess.CompletedProcess(",
+          "                command, 0,",
+          "                \"Energy_[eV] s p\\n-1.0 0.1 0.2\\n0.0 0.3 0.4\\n\",",
+          "                \"sigma diagnostic\\n\",",
+          "            )",
+          "        monkeypatch.setattr(\"data_analysis.dft_readers.shutil.which\", lambda name: \"cp2k_pdos\" if name == \"cp2k_pdos\" else None)",
+          "        monkeypatch.setattr(\"data_analysis.dft_readers.subprocess.run\", fake_run)",
+          "        result = read_dft_file(source, pdos_sigma_hartree=0.03)",
+          ">       assert result[\"status\"] == \"parsed\""
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "full_block_chars": 1197
+      },
+      "test_cp2k_output_tools_is_an_explicit_alternate_reader": {
+        "first_traceback_lines": [
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002113A242D80>",
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-648/test_cp2k_output_tools_is_an_e0')",
+          "    def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path: Path):",
+          "        source = _write(",
+          "            tmp_path / \"demo.out\",",
+          "            \"CP2K| version string: CP2K version 2025.2\\n\"",
+          "            \"GLOBAL| Run type ENERGY\\n\"",
+          "            \"PROGRAM STARTED AT fixture\\n\"",
+          "            \"SCF WAVEFUNCTION OPTIMIZATION\\n\"",
+          "            \"Step Update method Time Convergence Total energy Change\\n\"",
+          "            \"1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\\n\"",
+          "            \"*** SCF run converged in 1 steps ***\\n\"",
+          "            \"ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.0\\n\"",
+          "            \"PROGRAM ENDED AT fixture\\n\",",
+          "        )",
+          "        def match_program_info(text, *, end=None):"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "full_block_chars": 2069
+      }
+    },
+    "summary_lines": [
+      "2 failed, 13 passed in 0.17s"
+    ],
+    "stdout_chars": 3875
+  },
+  "file_test_dft_provenance_storage": {
+    "failed_node_ids": [
+      "tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run",
+      "tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source"
+    ],
+    "blocks": {
+      "test_project_provenance_verifies_registered_artifact_hash_and_persists_run": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-649/test_project_provenance_verifi0')",
+          "    def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(tmp_path: Path):",
+          "        project = tmp_path / \"project\"",
+          "        incoming = tmp_path / \"incoming\"",
+          "        incoming.mkdir()",
+          "        source = incoming / \"cp2k.inp\"",
+          "        payload = b\"&GLOBAL\\n PROJECT synthetic\\n&END GLOBAL\\n&FORCE_EVAL\\n&END FORCE_EVAL\\n\"",
+          "        source.write_bytes(payload)",
+          "        manifest = register_inputs(project, source, source_class=\"computational_output\")",
+          "        artifact_id = manifest[\"artifact_ids\"][0]",
+          "        output = project / \"data\" / \"derived\" / \"dft\" / \"normalized-result.json\"",
+          "        output.parent.mkdir(parents=True, exist_ok=True)",
+          "        output.write_bytes(b\"synthetic output\")",
+          "        output_descriptor = register_derived_artifact(",
+          "            project,",
+          "            output,"
+        ],
+        "error_lines": [
+          "E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "assertion_lines": [
+          "E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "full_block_chars": 2111
+      },
+      "test_project_provenance_rejects_modified_registered_source": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-649/test_project_provenance_reject0')",
+          "    def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):",
+          "        project = tmp_path / \"project\"",
+          "        incoming = tmp_path / \"incoming\"",
+          "        incoming.mkdir()",
+          "        source = incoming / \"result.out\"",
+          "        source.write_text(\"CP2K VERSION 2025.2\\nPROGRAM STARTED\\nENERGY|\", encoding=\"utf-8\")",
+          "        manifest = register_inputs(project, source, source_class=\"computational_output\")",
+          "        artifact_id = manifest[\"artifact_ids\"][0]",
+          "        record = json.loads(next((project / \"registry\" / \"artifacts\").glob(\"*.json\")).read_text(encoding=\"utf-8\"))",
+          "        stored = project / record[\"stored_relative_path\"]",
+          "        stored.write_text(\"tampered\", encoding=\"utf-8\")",
+          "        try:",
+          ">           run_dft_operation(",
+          "            \"dft.provenance.package\",",
+          "                project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],"
+        ],
+        "error_lines": [
+          "E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "assertion_lines": [
+          "E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "full_block_chars": 1321
+      }
+    },
+    "summary_lines": [
+      "2 failed in 0.10s"
+    ],
+    "stdout_chars": 4076
+  },
+  "file_test_dft_evidence": {
+    "failed_node_ids": [
+      "tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance"
+    ],
+    "blocks": {
+      "test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-650/test_combined_dft_md_evidence_0')",
+          "    def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tmp_path: Path):",
+          "        dft_run = create_dft_analysis_run(",
+          "            operation_id=\"dft.provenance.package\",",
+          "            operation_version=\"1.0.0\",",
+          "            input_artifacts=[{\"artifact_id\": \"ART-DFT-IN\", \"sha256\": _sha(\"dft-input\"), \"role\": \"cp2k_output\"}],",
+          "            output_artifacts=[{\"artifact_id\": \"ART-DFT-OUT\", \"sha256\": _sha(\"dft-output\"), \"role\": \"normalized_result\"}],",
+          "            parameters={\"run_type\": \"ENERGY_FORCE\"},",
+          "            software={\"cp2k\": \"2025.2\", \"data-analysis\": \"0.3.0\"},",
+          "            parser_id=\"cp2k-output-tools\",",
+          "            parser_version=\"0.5.0\",",
+          "            units={\"energy\": \"hartree\"},",
+          "            warnings=[\"synthetic DFT fixture\"],",
+          "            assumptions=[\"Synthetic report for contract validation only.\"],",
+          "            qc_status=\"not_assessed\",",
+          "        )"
+        ],
+        "error_lines": [
+          "E           jsonschema.exceptions.ValidationError: '1.0.0' was expected",
+          "E           Failed validating 'const' in schema['properties']['contract_version']:",
+          "E               {'const': '1.0.0'}",
+          "E           On instance['contract_version']:",
+          "E               '1.1.0'",
+          "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance"
+        ],
+        "assertion_lines": [
+          "E           jsonschema.exceptions.ValidationError: '1.0.0' was expected",
+          "E           Failed validating 'const' in schema['properties']['contract_version']:",
+          "E               {'const': '1.0.0'}",
+          "E           On instance['contract_version']:",
+          "E               '1.1.0'",
+          "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance"
+        ],
+        "full_block_chars": 4531
+      }
+    },
+    "summary_lines": [
+      "1 failed, 1 passed in 0.21s"
+    ],
+    "stdout_chars": 4851
+  },
+  "combined": {
+    "failed_node_ids": [
+      "tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev",
+      "tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]",
+      "tests/test_cp2k_scf_convergence.py::test_cp2k_output_reader_is_built_in_and_registered",
+      "tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy",
+      "tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]",
+      "tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention",
+      "tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged",
+      "tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns",
+      "tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+      "tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts",
+      "tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units",
+      "tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader",
+      "tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run",
+      "tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source",
+      "tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance"
+    ],
+    "blocks": {
+      "test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev": {
+        "first_traceback_lines": [
+          "    def test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev():",
+          "        content = BROADENED_CURVE.replace(\"Energy[eV]\", \"Energy[a.u.]\")",
+          "        content = content.replace(\"-5.00000000\", \"-0.183746\")",
+          "        content = content.replace(\" 0.00000000\", \" 0.00000000\")",
+          "        content = content.replace(\" 5.00000000\", \" 0.183746\")",
+          "        content = content.replace(\"  0.10000000  0.04000000  0.06000000\", f\"  {HARTREE_TO_EV:.8f}  {HARTREE_TO_EV * 0.4:.8f}  {HARTREE_TO_EV * 0.6:.8f}\")",
+          "        content = content.replace(\"  1.00000000  0.40000000  0.60000000\", f\"  {HARTREE_TO_EV * 2:.8f}  {HARTREE_TO_EV * 0.8:.8f}  {HARTREE_TO_EV * 1.2:.8f}\")",
+          "        content = content.replace(\"  0.20000000  0.10000000  0.10000000\", f\"  {HARTREE_TO_EV * 0.5:.8f}  {HARTREE_TO_EV * 0.25:.8f}  {HARTREE_TO_EV * 0.25:.8f}\")",
+          ">       result = parse_cp2k_pdos_from_text(\"project-ALPHA_k1-1_0.pdos\", content)",
+          "                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "tests\\test_cp2k_pdos.py:137: ",
+          "tests\\test_cp2k_pdos.py:231: in parse_cp2k_pdos_from_text",
+          "    return parse_cp2k_pdos(",
+          "path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/tmpktaqrh_z/project-ALPHA_k1-1_0.pdos')",
+          "max_rows = 250000, max_source_bytes = 67108864, max_line_bytes = 65536",
+          "max_header_lines = 256, max_columns = 512"
+        ],
+        "error_lines": [
+          "E           data_analysis.cp2k_pdos.Cp2kPdosParseError: filename kind scope conflicts with the PDOS list header"
+        ],
+        "assertion_lines": [
+          "E           data_analysis.cp2k_pdos.Cp2kPdosParseError: filename kind scope conflicts with the PDOS list header"
+        ],
+        "full_block_chars": 9368
+      },
+      "test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_incremental_parser_enforc3')",
+          "content = '# Projected DOS for atomic kind H at iteration step i = 1\\n# E(Fermi) = 0.100000 a.u. = 2.721139 eV\\n# E(HOCO)  = 0.0...  2   0.200000        0.000000  0.50000000  0.50000000\\n       3   0.300000        0.000000  0.20000000  0.10000000\\\\n'",
+          "limits = {'max_rows': 2}, message = 'row safety limit'",
+          "    @pytest.mark.parametrize(",
+          "        (\"content\", \"limits\", \"message\"),",
+          "        [",
+          "            (STATE_RESOLVED, {\"max_line_bytes\": 16}, \"line 1 exceeds\"),",
+          "            (STATE_RESOLVED, {\"max_header_lines\": 2}, \"header exceeds\"),",
+          "            (STATE_RESOLVED, {\"max_columns\": 3}, \"columns\"),",
+          "            (",
+          "                STATE_RESOLVED + \"       3   0.300000        0.000000  0.20000000  0.10000000\\\\n\",",
+          "                {\"max_rows\": 2},",
+          "                \"row safety limit\",",
+          "            ),",
+          "        ],",
+          "    )"
+        ],
+        "error_lines": [
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'row safety limit'",
+          "E         Actual message: 'non-numeric content at line 7 after the PDOS header'"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'row safety limit'",
+          "E         Actual message: 'non-numeric content at line 7 after the PDOS header'"
+        ],
+        "full_block_chars": 1433
+      },
+      "test_cp2k_output_reader_is_built_in_and_registered": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_cp2k_output_reader_is_bui0')",
+          "    def test_cp2k_output_reader_is_built_in_and_registered(tmp_path: Path):",
+          "        source = _write(tmp_path / \"calc.out\", _cp2k())",
+          "        readers = list_dft_readers(\"cp2k_output\")",
+          "        assert readers[0][\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "        assert readers[0][\"available\"] is True",
+          "        result = read_dft_file(source)",
+          "        assert result[\"status\"] == \"parsed\"",
+          "        assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "        assert result[\"reader_version\"] == \"1.0.1\"",
+          "        assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "        segment = result[\"data\"][\"scf_segments\"][0]",
+          "        assert segment[\"convergence_state\"] == \"converged\"",
+          "        assert segment[\"reported_converged_steps\"] == 2",
+          "        assert segment[\"energy_unit\"] == \"a.u.\"",
+          "        assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)"
+        ],
+        "error_lines": [
+          "assert result[\"status\"] == \"parsed\"",
+          "assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert result[\"reader_version\"] == \"1.0.1\"",
+          "assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "assert segment[\"convergence_state\"] == \"converged\"",
+          "assert segment[\"reported_converged_steps\"] == 2",
+          "assert segment[\"energy_unit\"] == \"a.u.\"",
+          "assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)",
+          "E       assert -0.0517 == -0.0517469533 ± 5.2e-08",
+          "E         comparison failed",
+          "E         Obtained: -0.0517",
+          "E         Expected: -0.0517469533 ± 5.2e-08"
+        ],
+        "assertion_lines": [
+          "assert readers[0][\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert readers[0][\"available\"] is True",
+          "assert result[\"status\"] == \"parsed\"",
+          "assert result[\"reader_id\"] == \"stdlib-cp2k-out\"",
+          "assert result[\"reader_version\"] == \"1.0.1\"",
+          "assert result[\"data\"][\"program_version\"] == \"CP2K version 2025.2\"",
+          "assert segment[\"convergence_state\"] == \"converged\"",
+          "assert segment[\"reported_converged_steps\"] == 2",
+          "assert segment[\"energy_unit\"] == \"a.u.\"",
+          "assert segment[\"iterations\"][0][\"total_energy\"] == pytest.approx(-453.3605987256)",
+          "E       assert -0.0517 == -0.0517469533 ± 5.2e-08",
+          "E         comparison failed",
+          "E         Obtained: -0.0517",
+          "E         Expected: -0.0517469533 ± 5.2e-08"
+        ],
+        "full_block_chars": 1301
+      },
+      "test_generic_energy_prose_is_not_treated_as_force_eval_energy": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_generic_energy_prose_is_n0')",
+          "    def test_generic_energy_prose_is_not_treated_as_force_eval_energy(tmp_path: Path):",
+          "        source = _write(",
+          "            tmp_path / \"prose.out\",",
+          "            \"CP2K| version string: CP2K version 2025.2\\n\"",
+          "            \"The total energy of the previous step was -123.4 eV.\\n\"",
+          "            \"PROGRAM ENDED AT fixture\\n\",",
+          "        )",
+          "        result = read_dft_file(source)",
+          ">       assert result[\"status\"] == \"parsed\"",
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         ",
+          "E         - parsed",
+          "E         + unsupported_format",
+          "tests\\test_cp2k_scf_convergence.py:190: AssertionError"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         - parsed",
+          "E         + unsupported_format"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'unsupported_format' == 'parsed'",
+          "E         - parsed",
+          "E         + unsupported_format"
+        ],
+        "full_block_chars": 724
+      },
+      "test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0')",
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001973CD76540>",
+          "fault_point = 'after_first_artifact_registration', expected_registered = 1",
+          "    @pytest.mark.parametrize(",
+          "        (\"fault_point\", \"expected_registered\"),",
+          "        [",
+          "            (\"after_first_artifact_registration\", 1),",
+          "            (\"after_subsequent_artifact_registration\", 2),",
+          "            (\"after_analysis_run_persistence\", 2),",
+          "        ],",
+          "    )",
+          "    def test_scf_output_commit_is_recoverable_without_dangling_artifacts(",
+          "        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,",
+          "        fault_point: str, expected_registered: int,",
+          "    ):",
+          "        pytest.importorskip(\"matplotlib\")"
+        ],
+        "error_lines": [
+          "assert journal[\"status\"] == \"recovery_required\"",
+          "assert len(derived_before_retry) == expected_registered",
+          "assert stored.is_file()",
+          "assert hashlib.sha256(stored.read_bytes()).hexdigest() == record[\"sha256\"]",
+          "assert {item[\"artifact_id\"] for item in derived_before_retry}.issubset(event_ids)",
+          "assert recovered[\"status\"] == \"completed\"",
+          "assert len(recovered[\"derived_artifacts\"]) == 2",
+          "E       AssertionError: assert 3 == (1 + 1)",
+          "E        +  where 3 = len([WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')])",
+          "E        +    where [WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')] = list(<generator object Path.glob at 0x0000019737B2E020>)",
+          "E        +      where <generator object Path.glob at 0x0000019737B2E020> = glob('*.json')",
+          "E        +        where glob = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts').glob"
+        ],
+        "assertion_lines": [
+          "pytest.importorskip(\"matplotlib\")",
+          "assert failed[\"status\"] == \"artifact_recovery_required\"",
+          "assert journal[\"status\"] == \"recovery_required\"",
+          "assert len(derived_before_retry) == expected_registered",
+          "assert stored.is_file()",
+          "assert hashlib.sha256(stored.read_bytes()).hexdigest() == record[\"sha256\"]",
+          "assert {item[\"artifact_id\"] for item in derived_before_retry}.issubset(event_ids)",
+          "assert recovered[\"status\"] == \"completed\"",
+          "assert len(recovered[\"derived_artifacts\"]) == 2",
+          "E       AssertionError: assert 3 == (1 + 1)",
+          "E        +  where 3 = len([WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')])",
+          "E        +    where [WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')] = list(<generator object Path.glob at 0x0000019737B2E020>)",
+          "E        +      where <generator object Path.glob at 0x0000019737B2E020> = glob('*.json')",
+          "E        +        where glob = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts').glob"
+        ],
+        "full_block_chars": 5807
+      },
+      "test_negative_grid_counts_preserve_angstrom_coordinate_convention": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_negative_grid_counts_pres0')",
+          "    def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):",
+          "        counts = (2, 3, 4)",
+          "        vectors = ((0.5, 0.0, 0.0), (0.1, 0.6, 0.0), (0.0, 0.2, 0.7))",
+          "        values = np.arange(24, dtype=float).reshape(counts)",
+          "        source = _write(",
+          "            tmp_path / \"negative-counts-angstrom.cube\",",
+          "            _cube_text(",
+          "                counts=counts, vectors=vectors, values=values,",
+          "                origin=(1.2, -0.5, 2.0), coordinate_unit=\"angstrom\",",
+          "                atom_coordinates=(0.4, 0.5, 0.6),",
+          "            ),",
+          "        )",
+          "        parsed = parse_cube_file(source, coordinate_unit_override=\"angstrom\")",
+          "        np.testing.assert_array_equal(parsed.values, values)",
+          "        assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\""
+        ],
+        "error_lines": [
+          "assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\"",
+          "assert parsed.metadata[\"coordinate_unit_basis\"] == \"explicit_caller_override\"",
+          "assert parsed.metadata[\"origin_angstrom\"] == pytest.approx([1.2, -0.5, 2.0])",
+          "E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0",
+          "E         full sequence: [[0.4, 0.5, 0.6]]"
+        ],
+        "assertion_lines": [
+          "assert parsed.metadata[\"source_coordinate_unit\"] == \"angstrom\"",
+          "assert parsed.metadata[\"coordinate_unit_basis\"] == \"explicit_caller_override\"",
+          "assert parsed.metadata[\"origin_angstrom\"] == pytest.approx([1.2, -0.5, 2.0])",
+          "E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0",
+          "E         full sequence: [[0.4, 0.5, 0.6]]"
+        ],
+        "full_block_chars": 1545
+      },
+      "test_nul_bytes_are_reported_before_ase_and_source_is_unchanged": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_nul_bytes_are_reported_be0')",
+          "    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):",
+          "        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode(\"ascii\")",
+          "        source = _write(tmp_path / \"nul.cube\", original.replace(b\"0 1 2\", b\"0\\x001 2\", 1))",
+          "        before = hashlib.sha256(source.read_bytes()).hexdigest()",
+          "        with pytest.raises(CubeReadError) as caught:",
+          "            parse_cube_file(source)",
+          ">       assert caught.value.status == \"corrupt_input\"",
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         ",
+          "E         - corrupt_input",
+          "E         + source_unavailable",
+          "tests\\test_cp2k_cube.py:232: AssertionError"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         - corrupt_input",
+          "E         + source_unavailable"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+          "E         - corrupt_input",
+          "E         + source_unavailable"
+        ],
+        "full_block_chars": 812
+      },
+      "test_force_table_requires_all_explicit_mapping_and_vector_columns": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_force_table_requires_all_0')",
+          "    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):",
+          "        header = \"displacement_id,atom_index,force_x,force_y,force_z,unit\\n\"",
+          "        assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          ">       assert _detect(tmp_path, \"forces.txt\", \"atom,fx,fy,fz\\n\")[\"format_id\"] == \"unknown\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         ",
+          "E         - unknown",
+          "E         + delimited_text",
+          "tests\\test_dft.py:41: AssertionError"
+        ],
+        "error_lines": [
+          "assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         - unknown",
+          "E         + delimited_text"
+        ],
+        "assertion_lines": [
+          "assert _detect(tmp_path, \"forces.csv\", header)[\"format_id\"] == \"finite_displacement_force_table\"",
+          "E       AssertionError: assert 'delimited_text' == 'unknown'",
+          "E         - unknown",
+          "E         + delimited_text"
+        ],
+        "full_block_chars": 655
+      },
+      "test_resolver_rechecks_sha256_and_rejects_tampering": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_resolver_rechecks_sha256_0')",
+          "    def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):",
+          "        project, source_id = _project_with_input(tmp_path)",
+          "        output = project / \"data\" / \"derived\" / \"parsed.json\"",
+          "        output.parent.mkdir(parents=True)",
+          "        output.write_text('{\"parsed\": true}\\n', encoding=\"utf-8\")",
+          "        derived = register_derived_artifact(",
+          "            project, output, source_artifact_ids=[source_id], format_id=\"json_records\"",
+          "        )",
+          "        assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "        output.write_text('{\"parsed\": false}\\n', encoding=\"utf-8\")",
+          ">       with pytest.raises(ValueError, match=\"SHA-256 mismatch\"):",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'",
+          "tests\\test_dft_artifact_api.py:94: AssertionError"
+        ],
+        "error_lines": [
+          "assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'"
+        ],
+        "assertion_lines": [
+          "assert resolve_artifact_path(project, derived[\"artifact_id\"]) == output.resolve()",
+          "E       AssertionError: Regex pattern did not match.",
+          "E         Expected regex: 'SHA-256 mismatch'",
+          "E         Actual message: 'artifact size mismatch: expected 18, found 19'"
+        ],
+        "full_block_chars": 1032
+      },
+      "test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_analysis_run_reje0')",
+          "    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):",
+          "        project, source_id = _project_with_input(tmp_path)",
+          "        output = project / \"data\" / \"derived\" / \"dft\" / \"partial-result.json\"",
+          "        output.parent.mkdir(parents=True)",
+          "        output.write_text('{\"status\": \"partial\"}\\\\n', encoding=\"utf-8\")",
+          "        derived = register_derived_artifact(",
+          "            project,",
+          "            output,",
+          "            source_artifact_ids=[source_id],",
+          "            format_id=\"json_records\",",
+          "            source_class=\"other\",",
+          "            parser_id=\"synthetic-parser\",",
+          "            parser_version=\"1.0\",",
+          "            parse_status=\"partial\",",
+          "            parse_assurance=\"structurally_validated\","
+        ],
+        "error_lines": [
+          "E       AttributeError: 'bytes' object has no attribute 'read_bytes'"
+        ],
+        "assertion_lines": [
+          "E       AttributeError: 'bytes' object has no attribute 'read_bytes'"
+        ],
+        "full_block_chars": 2371
+      },
+      "test_pdos_reader_uses_registered_cli_and_returns_units": {
+        "first_traceback_lines": [
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001974014FBF0>",
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_pdos_reader_uses_register1')",
+          "    def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):",
+          "        source = _write(tmp_path / \"H.pdos\", \"# Projected DOS for atomic kind H at iteration step i = 1\\n\")",
+          "        captured = {}",
+          "        def fake_run(command, **kwargs):",
+          "            captured[\"command\"] = command",
+          "            return subprocess.CompletedProcess(",
+          "                command, 0,",
+          "                \"Energy_[eV] s p\\n-1.0 0.1 0.2\\n0.0 0.3 0.4\\n\",",
+          "                \"sigma diagnostic\\n\",",
+          "            )",
+          "        monkeypatch.setattr(\"data_analysis.dft_readers.shutil.which\", lambda name: \"cp2k_pdos\" if name == \"cp2k_pdos\" else None)",
+          "        monkeypatch.setattr(\"data_analysis.dft_readers.subprocess.run\", fake_run)",
+          "        result = read_dft_file(source, pdos_sigma_hartree=0.03)",
+          ">       assert result[\"status\"] == \"parsed\""
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "full_block_chars": 1197
+      },
+      "test_cp2k_output_tools_is_an_explicit_alternate_reader": {
+        "first_traceback_lines": [
+          "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000019756F51400>",
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_cp2k_output_tools_is_an_e0')",
+          "    def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path: Path):",
+          "        source = _write(",
+          "            tmp_path / \"demo.out\",",
+          "            \"CP2K| version string: CP2K version 2025.2\\n\"",
+          "            \"GLOBAL| Run type ENERGY\\n\"",
+          "            \"PROGRAM STARTED AT fixture\\n\"",
+          "            \"SCF WAVEFUNCTION OPTIMIZATION\\n\"",
+          "            \"Step Update method Time Convergence Total energy Change\\n\"",
+          "            \"1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\\n\"",
+          "            \"*** SCF run converged in 1 steps ***\\n\"",
+          "            \"ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.0\\n\"",
+          "            \"PROGRAM ENDED AT fixture\\n\",",
+          "        )",
+          "        def match_program_info(text, *, end=None):"
+        ],
+        "error_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "assertion_lines": [
+          "E       AssertionError: assert 'parse_failed' == 'parsed'",
+          "E         - parsed",
+          "E         + parse_failed"
+        ],
+        "full_block_chars": 2069
+      },
+      "test_project_provenance_verifies_registered_artifact_hash_and_persists_run": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_provenance_verifi0')",
+          "    def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(tmp_path: Path):",
+          "        project = tmp_path / \"project\"",
+          "        incoming = tmp_path / \"incoming\"",
+          "        incoming.mkdir()",
+          "        source = incoming / \"cp2k.inp\"",
+          "        payload = b\"&GLOBAL\\n PROJECT synthetic\\n&END GLOBAL\\n&FORCE_EVAL\\n&END FORCE_EVAL\\n\"",
+          "        source.write_bytes(payload)",
+          "        manifest = register_inputs(project, source, source_class=\"computational_output\")",
+          "        artifact_id = manifest[\"artifact_ids\"][0]",
+          "        output = project / \"data\" / \"derived\" / \"dft\" / \"normalized-result.json\"",
+          "        output.parent.mkdir(parents=True, exist_ok=True)",
+          "        output.write_bytes(b\"synthetic output\")",
+          "        output_descriptor = register_derived_artifact(",
+          "            project,",
+          "            output,"
+        ],
+        "error_lines": [
+          "E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "assertion_lines": [
+          "E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "full_block_chars": 2111
+      },
+      "test_project_provenance_rejects_modified_registered_source": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_provenance_reject0')",
+          "    def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):",
+          "        project = tmp_path / \"project\"",
+          "        incoming = tmp_path / \"incoming\"",
+          "        incoming.mkdir()",
+          "        source = incoming / \"result.out\"",
+          "        source.write_text(\"CP2K VERSION 2025.2\\nPROGRAM STARTED\\nENERGY|\", encoding=\"utf-8\")",
+          "        manifest = register_inputs(project, source, source_class=\"computational_output\")",
+          "        artifact_id = manifest[\"artifact_ids\"][0]",
+          "        record = json.loads(next((project / \"registry\" / \"artifacts\").glob(\"*.json\")).read_text(encoding=\"utf-8\"))",
+          "        stored = project / record[\"stored_relative_path\"]",
+          "        stored.write_text(\"tampered\", encoding=\"utf-8\")",
+          "        try:",
+          ">           run_dft_operation(",
+          "            \"dft.provenance.package\",",
+          "                project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],"
+        ],
+        "error_lines": [
+          "E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "assertion_lines": [
+          "E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'"
+        ],
+        "full_block_chars": 1321
+      },
+      "test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance": {
+        "first_traceback_lines": [
+          "tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_combined_dft_md_evidence_0')",
+          "    def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tmp_path: Path):",
+          "        dft_run = create_dft_analysis_run(",
+          "            operation_id=\"dft.provenance.package\",",
+          "            operation_version=\"1.0.0\",",
+          "            input_artifacts=[{\"artifact_id\": \"ART-DFT-IN\", \"sha256\": _sha(\"dft-input\"), \"role\": \"cp2k_output\"}],",
+          "            output_artifacts=[{\"artifact_id\": \"ART-DFT-OUT\", \"sha256\": _sha(\"dft-output\"), \"role\": \"normalized_result\"}],",
+          "            parameters={\"run_type\": \"ENERGY_FORCE\"},",
+          "            software={\"cp2k\": \"2025.2\", \"data-analysis\": \"0.3.0\"},",
+          "            parser_id=\"cp2k-output-tools\",",
+          "            parser_version=\"0.5.0\",",
+          "            units={\"energy\": \"hartree\"},",
+          "            warnings=[\"synthetic DFT fixture\"],",
+          "            assumptions=[\"Synthetic report for contract validation only.\"],",
+          "            qc_status=\"not_assessed\",",
+          "        )"
+        ],
+        "error_lines": [
+          "FAILED tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy",
+          "FAILED tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]",
+          "FAILED tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention",
+          "FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged",
+          "FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns",
+          "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+          "FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts",
+          "FAILED tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units",
+          "FAILED tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader",
+          "FAILED tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run",
+          "FAILED tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source",
+          "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance"
+        ],
+        "assertion_lines": [
+          "E           jsonschema.exceptions.ValidationError: '1.0.0' was expected",
+          "E           Failed validating 'const' in schema['properties']['contract_version']:",
+          "E               {'const': '1.0.0'}",
+          "E           On instance['contract_version']:",
+          "E               '1.1.0'",
+          "FAILED tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev",
+          "FAILED tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]",
+          "FAILED tests/test_cp2k_scf_convergence.py::test_cp2k_output_reader_is_built_in_and_registered",
+          "FAILED tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy",
+          "FAILED tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]",
+          "FAILED tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention",
+          "FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged",
+          "FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns",
+          "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering"
+        ],
+        "full_block_chars": 6005
+      }
+    },
+    "summary_lines": [
+      "15 failed, 93 passed in 9.09s"
+    ],
+    "stdout_chars": 39575
+  },
+  "comparison": {
+    "combined_failed_count": 15,
+    "per_file_union_failed_count": 15,
+    "only_in_combined": [],
+    "only_in_per_file": [],
+    "order_dependency_detected": false
+  }
+}

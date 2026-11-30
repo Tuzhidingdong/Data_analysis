@@ -1,0 +1,21 @@
+Collecting cp2k-output-tools==0.5.0
+  Using cached cp2k_output_tools-0.5.0-py3-none-any.whl.metadata (15 kB)
+Collecting click<9.0.0,>=8.0.1 (from cp2k-output-tools==0.5.0)
+  Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting numpy<2.0,>=1.19 (from cp2k-output-tools==0.5.0)
+  Using cached numpy-1.26.4-cp312-cp312-win_amd64.whl.metadata (61 kB)
+Collecting regex<2022.0,>=2021.4 (from cp2k-output-tools==0.5.0)
+  Using cached regex-2021.11.10.tar.gz (702 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Using cached cp2k_output_tools-0.5.0-py3-none-any.whl (22 kB)
+Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Using cached numpy-1.26.4-cp312-cp312-win_amd64.whl (15.5 MB)
+Building wheels for collected packages: regex
+  Building wheel for regex (pyproject.toml): started
+  Building wheel for regex (pyproject.toml): finished with status 'error'
+Failed to build regex

@@ -1,0 +1,87 @@
+.F..F                                                                    [100%]
+================================== FAILURES ===================================
+_____________ test_resolver_rechecks_sha256_and_rejects_tampering _____________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-647/test_resolver_rechecks_sha256_0')
+
+    def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "parsed.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"parsed": true}\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project, output, source_artifact_ids=[source_id], format_id="json_records"
+        )
+    
+        assert resolve_artifact_path(project, derived["artifact_id"]) == output.resolve()
+        output.write_text('{"parsed": false}\n', encoding="utf-8")
+>       with pytest.raises(ValueError, match="SHA-256 mismatch"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'SHA-256 mismatch'
+E         Actual message: 'artifact size mismatch: expected 18, found 19'
+
+tests\test_dft_artifact_api.py:94: AssertionError
+_ test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts _
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-647/test_project_analysis_run_reje0')
+
+    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "dft" / "partial-result.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"status": "partial"}\\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[source_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0",
+            parse_status="partial",
+            parse_assurance="structurally_validated",
+            warnings=["Synthetic truncated output fixture"],
+            limitations=["Output ended before a normal-termination marker."],
+            provenance={"fixture": "truncated-output"},
+        )
+    
+        common = {
+            "project_root": str(project),
+            "input_artifact_ids": [source_id],
+            "operation_id": "dft.provenance.package",
+            "operation_version": "1.0.0",
+            "parameters": {"fixture": "truncated"},
+            "software": {"data-analysis": "0.1.0"},
+            "status": "partial",
+            "parser_id": "synthetic-parser",
+            "parser_version": "1.0",
+            "warnings": ["Synthetic truncated output fixture"],
+            "qc_status": "blocked",
+        }
+    
+        with pytest.raises(FileNotFoundError, match="registered Artifact record not found"):
+            create_dft_analysis_run_from_project(
+                **common,
+                output_artifacts=[{
+                    "artifact_id": "ART-NOT-REGISTERED",
+>                   "sha256": _sha(b"forged output"),
+                              ^^^^^^^^^^^^^^^^^^^^^^
+                    "role": "dft_result",
+                }],
+            )
+
+tests\test_dft_artifact_api.py:164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = b'forged output'
+
+    def _sha(path: Path) -> str:
+>       return hashlib.sha256(path.read_bytes()).hexdigest()
+                              ^^^^^^^^^^^^^^^
+E       AttributeError: 'bytes' object has no attribute 'read_bytes'
+
+tests\test_dft_artifact_api.py:15: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering
+FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts
+2 failed, 3 passed in 0.14s

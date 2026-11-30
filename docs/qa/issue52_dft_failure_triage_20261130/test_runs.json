@@ -1,0 +1,140 @@
+{
+  "exact_head": "873aa220581bcef9f0cda92fa31c96e02f5e6b6f",
+  "runs": [
+    {
+      "label": "file_test_cp2k_pdos",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_cp2k_pdos.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_cp2k_pdos_stdout.txt",
+      "stderr_file": "file_test_cp2k_pdos_stderr.txt",
+      "stdout_bytes": 11651,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev",
+        "FAILED tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]",
+        "2 failed, 37 passed in 6.02s"
+      ]
+    },
+    {
+      "label": "file_test_cp2k_scf_convergence",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_cp2k_scf_convergence.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_cp2k_scf_convergence_stdout.txt",
+      "stderr_file": "file_test_cp2k_scf_convergence_stderr.txt",
+      "stdout_bytes": 8716,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy",
+        "FAILED tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]",
+        "3 failed, 21 passed in 2.06s"
+      ]
+    },
+    {
+      "label": "file_test_cp2k_cube",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_cp2k_cube.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_cp2k_cube_stdout.txt",
+      "stderr_file": "file_test_cp2k_cube_stderr.txt",
+      "stdout_bytes": 2981,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention",
+        "FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged",
+        "2 failed, 13 passed in 1.85s"
+      ]
+    },
+    {
+      "label": "file_test_dft",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_dft.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_dft_stdout.txt",
+      "stderr_file": "file_test_dft_stderr.txt",
+      "stdout_bytes": 1096,
+      "stderr_bytes": 0,
+      "tail": [
+        "=========================== short test summary info ===========================",
+        "FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns",
+        "1 failed, 5 passed in 0.10s"
+      ]
+    },
+    {
+      "label": "file_test_dft_artifact_api",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_dft_artifact_api.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_dft_artifact_api_stdout.txt",
+      "stderr_file": "file_test_dft_artifact_api_stderr.txt",
+      "stdout_bytes": 4119,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering",
+        "FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts",
+        "2 failed, 3 passed in 0.14s"
+      ]
+    },
+    {
+      "label": "file_test_dft_readers",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_dft_readers.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_dft_readers_stdout.txt",
+      "stderr_file": "file_test_dft_readers_stderr.txt",
+      "stdout_bytes": 3875,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units",
+        "FAILED tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader",
+        "2 failed, 13 passed in 0.17s"
+      ]
+    },
+    {
+      "label": "file_test_dft_provenance_storage",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_dft_provenance_storage.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_dft_provenance_storage_stdout.txt",
+      "stderr_file": "file_test_dft_provenance_storage_stderr.txt",
+      "stdout_bytes": 4076,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run",
+        "FAILED tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source",
+        "2 failed in 0.10s"
+      ]
+    },
+    {
+      "label": "file_test_dft_evidence",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_dft_evidence.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "file_test_dft_evidence_stdout.txt",
+      "stderr_file": "file_test_dft_evidence_stderr.txt",
+      "stdout_bytes": 4851,
+      "stderr_bytes": 0,
+      "tail": [
+        "=========================== short test summary info ===========================",
+        "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance",
+        "1 failed, 1 passed in 0.21s"
+      ]
+    },
+    {
+      "label": "combined",
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider tests/test_cp2k_pdos.py tests/test_cp2k_scf_convergence.py tests/test_cp2k_cube.py tests/test_dft.py tests/test_dft_artifact_api.py tests/test_dft_readers.py tests/test_dft_provenance_storage.py tests/test_dft_evidence.py",
+      "cwd": "<QA_TREE>",
+      "exit_code": 1,
+      "stdout_file": "combined_stdout.txt",
+      "stderr_file": "combined_stderr.txt",
+      "stdout_bytes": 39577,
+      "stderr_bytes": 0,
+      "tail": [
+        "FAILED tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source",
+        "FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance",
+        "15 failed, 93 passed in 9.09s"
+      ]
+    }
+  ]
+}

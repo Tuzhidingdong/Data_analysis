@@ -1,0 +1,2 @@
+BASE {"status": "parsed", "reader_id": "stdlib-cp2k-out", "error": null}
+PATCHED {"status": "parse_failed", "reader_id": "stdlib-cp2k-out", "error": "TypeError: fake_import() got an unexpected keyword argument 'package'"}
