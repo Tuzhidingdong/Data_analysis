@@ -205,7 +205,10 @@ def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path
     assert metadata["field"]["role"] == "electron_density_difference"
     assert metadata["storage"]["volume_artifact_id"] == outputs["volume"]["artifact_id"]
     assert metadata["storage"]["cube_artifact_id"] == outputs["cube"]["artifact_id"]
-    assert metadata["integrated_electron_count_difference"] == pytest.approx(float(np.sum(expected)), abs=1e-8)
+    assert metadata["bohr_angstrom"] == float(Bohr)
+    voxel_volume = abs(float(np.linalg.det(np.asarray(ab["result"]["data"]["voxel_vectors_angstrom"], dtype=float))))
+    expected_electrons = float(np.sum(expected) * voxel_volume / (float(Bohr) ** 3))
+    assert metadata["integrated_electron_count_difference"] == pytest.approx(expected_electrons, abs=1e-8)
     assert metadata["calculation_context"]["attestation_basis"] == "caller_supplied_not_independently_verified"
     assert metadata["scientific_qc_status"] == "not_assessed"
     assert outputs["cube"]["artifact"]["parent_artifact_ids"]
