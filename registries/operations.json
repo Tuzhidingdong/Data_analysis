@@ -1,176 +1,143 @@
 {
   "registry_version": "1.0.0",
-  "policy": "Operation registry is separate from reader registry. Every executed operation must record version, parameters, inputs, outputs, units and assumptions.",
+  "policy": "Operation registry is separate from reader registry. Every executed operation must record version, parameters, inputs, outputs, units and assumptions. Operation registration does not imply runtime capability, scientific validity, or validation level; consult registries/capabilities.json.",
   "operations": [
     {
-      "operation_id": "evidence.package",
-      "family": "provenance",
+      "operation_id": "battery.cycle_metrics",
+      "family": "battery_testing",
       "status": "implemented",
       "inputs": [
-        "parser_dataset_summaries"
+        "normalized_step_table",
+        "explicit_column_map",
+        "explicit_mode_labels",
+        "capacity_unit"
       ],
       "outputs": [
-        "compact_evidence_package"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "description": "Build a compact source-linked summary package; raw numeric rows and arrays are excluded."
-    },
-    {
-      "operation_id": "table.profile",
-      "family": "generic",
-      "status": "implemented",
-      "inputs": [
-        "delimited_table"
-      ],
-      "outputs": [
-        "column_profile",
-        "dataset_summary"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "table.validate",
-      "family": "generic",
-      "status": "planned",
-      "inputs": [
-        "dataset"
-      ],
-      "outputs": [
-        "validation_report"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "table.units",
-      "family": "generic",
-      "status": "planned",
-      "inputs": [
-        "dataset",
-        "unit_map"
-      ],
-      "outputs": [
-        "converted_dataset",
-        "conversion_record"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "statistics.descriptive",
-      "family": "statistics",
-      "status": "implemented",
-      "inputs": [
-        "normalized_table",
-        "explicit_value_columns",
-        "explicit_group_columns",
-        "optional_replicate_mapping"
-      ],
-      "outputs": [
-        "observation_level_descriptive_statistics",
-        "optional_independent_replicate_statistics",
-        "statistics_summary"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "notes": [
-        "Rows are not assumed to be independent replicates",
-        "Independent replicate means are calculated only after explicit user declaration"
-      ]
-    },
-    {
-      "operation_id": "statistics.inference",
-      "family": "statistics",
-      "status": "planned",
-      "inputs": [
-        "observations",
-        "study_design"
-      ],
-      "outputs": [
-        "test_results",
-        "effect_sizes",
-        "uncertainty"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "spectra.baseline",
-      "family": "spectroscopy",
-      "status": "planned",
-      "inputs": [
-        "spectrum"
-      ],
-      "outputs": [
-        "corrected_spectrum"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "spectra.peaks",
-      "family": "spectroscopy",
-      "status": "planned",
-      "inputs": [
-        "spectrum",
-        "peak_config"
-      ],
-      "outputs": [
-        "peak_table"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "spectra.fit",
-      "family": "spectroscopy",
-      "status": "planned",
-      "inputs": [
-        "spectrum",
-        "fit_model"
-      ],
-      "outputs": [
-        "fit_parameters",
-        "residuals",
-        "fit_report"
-      ],
-      "deterministic": true,
-      "model_required": false
-    },
-    {
-      "operation_id": "xrd.profile",
-      "family": "diffraction",
-      "status": "implemented",
-      "inputs": [
-        "normalized_xy_scan",
-        "peak_screening_parameters"
-      ],
-      "outputs": [
-        "peak_table",
-        "xrd_peak_report"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "notes": [
-        "No smoothing or global background subtraction",
-        "d-spacing requires explicit two_theta declaration and wavelength"
-      ]
-    },
-    {
-      "operation_id": "electrochem.metrics",
-      "family": "electrochemistry",
-      "status": "planned",
-      "inputs": [
-        "electrochemical_run"
-      ],
-      "outputs": [
+        "segment_endpoints",
         "cycle_metrics",
-        "capacity_metrics"
+        "battery_metrics_report"
       ],
       "deterministic": true,
-      "model_required": false
+      "model_required": false,
+      "assumptions": [
+        "Cumulative capacity at last source-order row of each segment",
+        "Segments are summed only after explicit user declaration"
+      ]
+    },
+    {
+      "operation_id": "causal.effect_estimate",
+      "family": "causal_inference",
+      "status": "partial_pending_validation",
+      "inputs": [
+        "explicit_causal_question",
+        "confirmed_study_design",
+        "confirmed_assumptions",
+        "normalized_table"
+      ],
+      "outputs": [
+        "randomized_or_block_adjusted_effect",
+        "paired_effect",
+        "observational_adjusted_effect",
+        "causal_or_nonidentification_status",
+        "identification_warnings"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Initial estimators cover randomized two-arm contrasts, blocked ANCOVA, paired contrasts and adjusted binary categorical observational contrasts.",
+        "Repeated-measures, cluster-randomized and propensity-score estimators are not implemented.",
+        "Unconfirmed or unsupported designs return non-causal or non-identifiable statuses rather than forcing an estimate."
+      ]
+    },
+    {
+      "operation_id": "dft.analysis_run.persist",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "analysis_run_record",
+        "project_root"
+      ],
+      "outputs": [
+        "registry_analysis_run_json",
+        "append_only_event"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Persist an existing Analysis Run schema record under registry/analysis_runs and append its event without introducing a database or Artifact Store."
+    },
+    {
+      "operation_id": "dft.artifact.read",
+      "family": "computational_chemistry_io",
+      "status": "implemented",
+      "inputs": [
+        "registered_or_supplied_dft_file",
+        "optional_format_id",
+        "optional_reader_id"
+      ],
+      "outputs": [
+        "reader_result_with_status_and_source_hash"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
+    },
+    {
+      "operation_id": "dft.normalized_result.package",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "externally_normalized_dft_result",
+        "artifact_lineage"
+      ],
+      "outputs": [
+        "normalized_result_envelope"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
+    },
+    {
+      "operation_id": "dft.provenance.package",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "registered_input_artifact_descriptors",
+        "registered_output_artifact_descriptors",
+        "software_and_parameters"
+      ],
+      "outputs": [
+        "analysis_run_provenance_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Create a source-linked DFT Analysis Run record using existing Artifact and Analysis Run identifiers/hashes; does not parse CP2K files or create an Artifact Store."
+    },
+    {
+      "operation_id": "eis.equivalent_circuit_fit",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum",
+        "user_selected_randles_rc_or_cpe_topology",
+        "user_initial_parameter_values"
+      ],
+      "outputs": [
+        "fitted_parameters",
+        "predicted_impedance",
+        "residuals",
+        "fit_diagnostics"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Requires optional SciPy dependency",
+        "No automatic circuit selection",
+        "Only Randles RC and Randles CPE are supported initially"
+      ]
     },
     {
       "operation_id": "eis.fit",
@@ -196,19 +163,289 @@
       ]
     },
     {
-      "operation_id": "thermal.metrics",
-      "family": "thermal",
-      "status": "planned",
+      "operation_id": "eis.parse",
+      "family": "electrochemistry",
+      "status": "implemented",
       "inputs": [
-        "thermal_run"
+        "gamry_dta_or_generic_eis_text_table",
+        "explicit_or_header_mapped_columns",
+        "unit_and_imaginary_sign_convention"
       ],
       "outputs": [
-        "onset",
-        "mass_loss",
-        "enthalpy_metrics"
+        "canonical_eis_spectrum",
+        "eis_parse_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Frequency order and duplicate values are preserved",
+        "Im(Z) and -Im(Z) source conventions are normalized with provenance"
+      ]
+    },
+    {
+      "operation_id": "eis.plot",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum"
+      ],
+      "outputs": [
+        "nyquist_and_bode_assets",
+        "figure_manifests",
+        "preflight_reports",
+        "compact_figure_summaries",
+        "nyquist_png",
+        "bode_png",
+        "plot_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Nyquist displays -Im(Z) without modifying canonical source values",
+        "Bode display order is increasing frequency for presentation only",
+        "Domain presets populate the complete Plot Plan; Agent supplies only dataset/sample selectors and optional overlay IDs",
+        "All figure modes export TIFF + SVG only; Draft TIFF is 300 DPI and Publication TIFF is 600-DPI RGB/sRGB/LZW",
+        "Full Manifest and Preflight JSON are persisted to disk; tool response contains only status, preview paths and non-PASS deltas",
+        "Figure width is selected from content-aware one-third/half/full presets and recorded with its reason; simple plots must not default to full width",
+        "Dimensionless units remain in axis metadata but are omitted from visible labels",
+        "Sample colours are persisted by sample_id in the Analysis Run palette registry"
+      ]
+    },
+    {
+      "operation_id": "eis.screening_metrics",
+      "family": "electrochemistry",
+      "status": "implemented",
+      "inputs": [
+        "canonical_eis_spectrum"
+      ],
+      "outputs": [
+        "nyquist_bode_screening_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Reports measured endpoints only",
+        "No intercept extrapolation or Kramers-Kronig validation"
+      ]
+    },
+    {
+      "operation_id": "electrochem.metrics",
+      "family": "electrochemistry",
+      "status": "planned",
+      "inputs": [
+        "electrochemical_run"
+      ],
+      "outputs": [
+        "cycle_metrics",
+        "capacity_metrics"
       ],
       "deterministic": true,
       "model_required": false
+    },
+    {
+      "operation_id": "evidence.package",
+      "family": "provenance",
+      "status": "implemented",
+      "inputs": [
+        "parser_dataset_summaries"
+      ],
+      "outputs": [
+        "compact_evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "description": "Build a compact source-linked summary package; raw numeric rows and arrays are excluded."
+    },
+    {
+      "operation_id": "excel.descriptive_statistics",
+      "family": "statistics",
+      "status": "implemented",
+      "inputs": [
+        "excel_parsed_normalized_table",
+        "explicit_value_columns",
+        "explicit_group_columns",
+        "optional_confirmed_replicate_mapping"
+      ],
+      "outputs": [
+        "statistics_summary",
+        "descriptive_statistics_csv"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Delegates to existing statistics.descriptive implementation",
+        "No independent n unless the mapping explicitly confirms independent replicates"
+      ]
+    },
+    {
+      "operation_id": "excel.inspect",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "registered_or_user_supplied_xlsx_xlsm"
+      ],
+      "outputs": [
+        "workbook_inspection",
+        "mapping_template",
+        "raw_cell_inventory_jsonl",
+        "stage_statuses",
+        "coverage_report",
+        "bounded_data_preview_max_8_rows_12_columns"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Structure and header suggestions are candidates only",
+        "No formulas/macros/external links are executed",
+        "Optional openpyxl via tabular extra",
+        "No implicit first-sheet/region/header selection; emits NEEDS_MAPPING or AMBIGUOUS_STRUCTURE.",
+        "Detects unsupported chart/drawing/media/pivot/comment/slicer/query/data-model/embedded/control components and marks the workbook UNSUPPORTED_FORMAT while preserving ordinary cells when readable.",
+        "Each region has a bounded source-coordinate cell preview for optional AI proposals; it is not automatically accepted or promoted."
+      ]
+    },
+    {
+      "operation_id": "excel.parse",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "registered_excel_artifact",
+        "researcher_confirmed_mapping_config"
+      ],
+      "outputs": [
+        "dataset_json",
+        "normalized_table",
+        "observations_jsonl",
+        "cell_provenance_jsonl",
+        "parse_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Preserves exact workbook/sheet/cell/range provenance",
+        "Formula policy is explicit; no formula execution",
+        "Synthetic tests authored but not executed; no real-workbook acceptance.",
+        "Blocks parse when unsupported OOXML components are detected; no cell-only downgrade."
+      ],
+      "validation": "synthetic-tests-authored-not-executed"
+    },
+    {
+      "operation_id": "excel.qc",
+      "family": "quality_control",
+      "status": "implemented",
+      "inputs": [
+        "parsed_excel_region",
+        "explicit_qc_limits"
+      ],
+      "outputs": [
+        "excel_qc_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Missing/invalid/duplicate rows, axis ordering and explicit numeric-bound checks",
+        "Findings are reported; source values are never removed or modified",
+        "QC is a distinct parse-stage output; it does not imply analysis completion."
+      ]
+    },
+    {
+      "operation_id": "excel.region_detection",
+      "family": "tabular",
+      "status": "candidate_only",
+      "inputs": [
+        "workbook_structure"
+      ],
+      "outputs": [
+        "candidate_data_regions",
+        "header_hierarchy_candidates",
+        "unit_text_candidates"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Heuristic proposals only; no first-region or first-header fallback.",
+        "True recall cannot be measured without annotated reference workbooks."
+      ]
+    },
+    {
+      "operation_id": "excel.scientific_workflow",
+      "family": "scientific_analysis",
+      "status": "implemented_not_executed",
+      "inputs": [
+        "registered_excel_artifact",
+        "user_confirmed_mapping_config"
+      ],
+      "outputs": [
+        "dataset_and_observations",
+        "qc_reports",
+        "descriptive_statistics",
+        "evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Single command orchestrates parse, QC, existing descriptive statistics and Evidence Package.",
+        "No real sample or vendor workbook validation is claimed."
+      ]
+    },
+    {
+      "operation_id": "excel.semantic_mapping",
+      "family": "tabular",
+      "status": "explicit_user_confirmation_required",
+      "inputs": [
+        "candidate_regions",
+        "persistent_mapping_config"
+      ],
+      "outputs": [
+        "confirmed_mapping_config",
+        "mapping_confirmation_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "AI suggestions are stored separately as unconfirmed proposals.",
+        "Mapping is bound to source SHA-256 and persisted with the parsed outputs."
+      ]
+    },
+    {
+      "operation_id": "excel.workbook_reading",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "xlsx_or_xlsm_ooxml_workbook"
+      ],
+      "outputs": [
+        "workbook_structure",
+        "raw_cell_inventory_jsonl"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": "synthetic-tests-authored-not-executed",
+      "notes": [
+        "Preserves non-empty source cell records across all worksheets, including formulas, cached values, units and coordinates.",
+        "Does not infer table or scientific semantics."
+      ]
+    },
+    {
+      "operation_id": "figure.preflight",
+      "family": "figure_production",
+      "status": "implemented",
+      "inputs": [
+        "figure_manifest",
+        "exported_assets"
+      ],
+      "outputs": [
+        "figure_preflight_report",
+        "compact_status_summary"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Rechecks source/style/output hashes, raster physical dimensions and TIFF LZW metadata",
+        "Does not replace visual review"
+      ]
     },
     {
       "operation_id": "image.calibrate",
@@ -240,35 +477,9 @@
       "model_required": false
     },
     {
-      "operation_id": "md.rdf",
-      "family": "molecular_dynamics",
-      "status": "implemented",
-      "inputs": [
-        "trajectory",
-        "topology",
-        "selection"
-      ],
-      "outputs": [
-        "rdf_curve"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "implementation": "data_analysis.md_operations.run_md_operation",
-      "engine": "MDAnalysis.analysis.rdf.InterRDF",
-      "version": "1.0.0",
-      "notes": [
-        "Requires MDAnalysis and ASE; install the md extra.",
-        "Requires explicit topology mode, atom selections, position units, constant cell and full PBC.",
-        "Delegates RDF algorithm and normalization to MDAnalysis; no custom RDF implementation.",
-        "A streaming ASE preflight checks that atom count and symbol ordering remain stable across every XYZ frame.",
-        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions.",
-        "Identical selections use MDAnalysis exclusion_block=(1, 1) to omit atom-self pairs; partially overlapping non-identical selections are blocked."
-      ]
-    },
-    {
       "operation_id": "md.msd",
       "family": "molecular_dynamics",
-      "status": "implemented",
+      "status": "planned",
       "inputs": [
         "trajectory",
         "topology",
@@ -279,19 +490,22 @@
         "diffusion_estimate"
       ],
       "deterministic": true,
-      "model_required": false,
-      "implementation": "data_analysis.md_operations.run_md_operation",
-      "engine": "MDAnalysis.analysis.msd.EinsteinMSD",
-      "diffusion_fit": "my_sci_toolkit.md.analysis.calculate_diffusion_coefficient",
-      "version": "1.0.0",
-      "notes": [
-        "Requires MDAnalysis and ASE, plus the pinned chem-scitoolkit source in the md extra.",
-        "Requires explicit topology mode, selection, coordinate wrapping convention, timestep, position units, constant cell and full PBC.",
-        "MSD is delegated to MDAnalysis; diffusion fitting is delegated to chem-scitoolkit.",
-        "No custom MSD or diffusion algorithm is implemented.",
-        "A streaming ASE preflight checks atom count and symbol ordering in every XYZ frame.",
-        "Caller must explicitly declare trajectory_role='positions'; force XYZ trajectories are not accepted as positions."
-      ]
+      "model_required": false
+    },
+    {
+      "operation_id": "md.rdf",
+      "family": "molecular_dynamics",
+      "status": "planned",
+      "inputs": [
+        "trajectory",
+        "topology",
+        "selection"
+      ],
+      "outputs": [
+        "rdf_curve"
+      ],
+      "deterministic": true,
+      "model_required": false
     },
     {
       "operation_id": "ml.metrics",
@@ -312,6 +526,130 @@
       "model_required": false
     },
     {
+      "operation_id": "scientific_analysis.condition_response",
+      "family": "scientific_analysis",
+      "status": "implemented_pending_validation",
+      "inputs": [
+        "normalized_table",
+        "confirmed_study_design",
+        "confirmed_analysis_plan"
+      ],
+      "outputs": [
+        "exploratory_summary",
+        "statistics_inference",
+        "effect_estimates",
+        "model_diagnostics",
+        "causal_report",
+        "analysis_run",
+        "evidence_package"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Study Design and Analysis Plan require explicit researcher confirmation.",
+        "Analysis Run records source Artifact IDs, Dataset ID, input/design/plan hashes, software versions and output hashes.",
+        "Initial release is intentionally limited; see docs/condition_aware_analysis.md for unsupported designs and estimators."
+      ]
+    },
+    {
+      "operation_id": "spectra.baseline",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum"
+      ],
+      "outputs": [
+        "corrected_spectrum"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "spectra.fit",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum",
+        "fit_model"
+      ],
+      "outputs": [
+        "fit_parameters",
+        "residuals",
+        "fit_report"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "spectra.peaks",
+      "family": "spectroscopy",
+      "status": "planned",
+      "inputs": [
+        "spectrum",
+        "peak_config"
+      ],
+      "outputs": [
+        "peak_table"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "statistics.descriptive",
+      "family": "statistics",
+      "status": "implemented",
+      "inputs": [
+        "normalized_table",
+        "explicit_value_columns",
+        "explicit_group_columns",
+        "optional_replicate_mapping"
+      ],
+      "outputs": [
+        "observation_level_descriptive_statistics",
+        "optional_independent_replicate_statistics",
+        "statistics_summary"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Rows are not assumed to be independent replicates",
+        "Independent replicate means are calculated only after explicit user declaration"
+      ]
+    },
+    {
+      "operation_id": "statistics.inference",
+      "family": "statistics",
+      "status": "implemented_pending_validation",
+      "inputs": [
+        "normalized_table",
+        "researcher_confirmed_study_design",
+        "researcher_confirmed_analysis_plan",
+        "observations",
+        "study_design"
+      ],
+      "outputs": [
+        "Welch_two_group_comparisons",
+        "Welch_multigroup_ANOVA",
+        "pairwise_Welch_Holm_adjustment",
+        "paired_t_test",
+        "Hedges_g",
+        "OLS_coefficients_and_interactions",
+        "confidence_intervals",
+        "model_diagnostics",
+        "test_results",
+        "effect_sizes",
+        "uncertainty"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Rows are not treated as independent experimental units unless the confirmed design identifies unique units.",
+        "Initial comparisons include two-group Welch, multi-group Welch ANOVA with optional Holm-adjusted pairwise Welch contrasts, and paired t-tests when a pairing_id is confirmed.",
+        "OLS requires explicit categorical reference levels and pre-specified interaction terms.",
+        "Repeated-measure and clustered inference is stopped until a matching estimator is implemented."
+      ]
+    },
+    {
       "operation_id": "synthesis.patterns",
       "family": "scientific_synthesis",
       "status": "planned",
@@ -325,43 +663,85 @@
       "model_required": true
     },
     {
-      "operation_id": "battery.cycle_metrics",
-      "family": "battery_testing",
+      "operation_id": "table.profile",
+      "family": "generic",
       "status": "implemented",
       "inputs": [
-        "normalized_step_table",
-        "explicit_column_map",
-        "explicit_mode_labels",
-        "capacity_unit"
+        "delimited_table"
       ],
       "outputs": [
-        "segment_endpoints",
-        "cycle_metrics",
-        "battery_metrics_report"
+        "column_profile",
+        "dataset_summary"
       ],
       "deterministic": true,
-      "model_required": false,
-      "assumptions": [
-        "Cumulative capacity at last source-order row of each segment",
-        "Segments are summed only after explicit user declaration"
-      ]
+      "model_required": false
     },
     {
-      "operation_id": "xrd.parse",
-      "family": "diffraction",
-      "status": "implemented",
+      "operation_id": "table.units",
+      "family": "generic",
+      "status": "planned",
       "inputs": [
-        "xrdml_or_xy_or_optional_vendor_binary"
+        "dataset",
+        "unit_map"
       ],
       "outputs": [
-        "normalized_scan_csv",
-        "scan_metadata"
+        "converted_dataset",
+        "conversion_record"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "table.validate",
+      "family": "generic",
+      "status": "planned",
+      "inputs": [
+        "dataset"
+      ],
+      "outputs": [
+        "validation_report"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "thermal.metrics",
+      "family": "thermal",
+      "status": "planned",
+      "inputs": [
+        "thermal_run"
+      ],
+      "outputs": [
+        "onset",
+        "mass_loss",
+        "enthalpy_metrics"
+      ],
+      "deterministic": true,
+      "model_required": false
+    },
+    {
+      "operation_id": "visualization.condition_response",
+      "family": "visualization",
+      "status": "implemented_pending_validation",
+      "inputs": [
+        "normalized_dataset_or_table",
+        "researcher_confirmed_variable_roles",
+        "response_variables",
+        "factors",
+        "optional_time_configuration"
+      ],
+      "outputs": [
+        "condition_response_figures",
+        "plot_data_tables",
+        "plot_manifest",
+        "exploratory_analysis_report"
       ],
       "deterministic": true,
       "model_required": false,
       "notes": [
-        "Vendor binary route uses optional OpenReadout",
-        "Only complete regular-axis XRD traces are accepted"
+        "Reader-independent normalized table input; no semantic roles are inferred.",
+        "Initial plots include categorical strip/box and size-eligible violin, continuous scatter, two-categorical-factor interaction means and explicitly declared time series.",
+        "Figure Annotation is delegated to the existing external Skill; publication QC remains blocked until that Skill is invoked and returns per-figure QC PASS."
       ]
     },
     {
@@ -404,151 +784,41 @@
       ]
     },
     {
-      "operation_id": "eis.parse",
-      "family": "electrochemistry",
+      "operation_id": "xrd.parse",
+      "family": "diffraction",
       "status": "implemented",
       "inputs": [
-        "gamry_dta_or_generic_eis_text_table",
-        "explicit_or_header_mapped_columns",
-        "unit_and_imaginary_sign_convention"
+        "xrdml_or_xy_or_optional_vendor_binary"
       ],
       "outputs": [
-        "canonical_eis_spectrum",
-        "eis_parse_report"
+        "normalized_scan_csv",
+        "scan_metadata"
       ],
       "deterministic": true,
       "model_required": false,
       "notes": [
-        "Frequency order and duplicate values are preserved",
-        "Im(Z) and -Im(Z) source conventions are normalized with provenance"
+        "Vendor binary route uses optional OpenReadout",
+        "Only complete regular-axis XRD traces are accepted"
       ]
     },
     {
-      "operation_id": "eis.screening_metrics",
-      "family": "electrochemistry",
+      "operation_id": "xrd.profile",
+      "family": "diffraction",
       "status": "implemented",
       "inputs": [
-        "canonical_eis_spectrum"
+        "normalized_xy_scan",
+        "peak_screening_parameters"
       ],
       "outputs": [
-        "nyquist_bode_screening_metrics"
+        "peak_table",
+        "xrd_peak_report"
       ],
       "deterministic": true,
       "model_required": false,
       "notes": [
-        "Reports measured endpoints only",
-        "No intercept extrapolation or Kramers-Kronig validation"
+        "No smoothing or global background subtraction",
+        "d-spacing requires explicit two_theta declaration and wavelength"
       ]
-    },
-    {
-      "operation_id": "eis.equivalent_circuit_fit",
-      "family": "electrochemistry",
-      "status": "implemented",
-      "inputs": [
-        "canonical_eis_spectrum",
-        "user_selected_randles_rc_or_cpe_topology",
-        "user_initial_parameter_values"
-      ],
-      "outputs": [
-        "fitted_parameters",
-        "predicted_impedance",
-        "residuals",
-        "fit_diagnostics"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "notes": [
-        "Requires optional SciPy dependency",
-        "No automatic circuit selection",
-        "Only Randles RC and Randles CPE are supported initially"
-      ]
-    },
-    {
-      "operation_id": "eis.plot",
-      "family": "electrochemistry",
-      "status": "implemented",
-      "inputs": [
-        "canonical_eis_spectrum"
-      ],
-      "outputs": [
-        "nyquist_png",
-        "bode_png",
-        "plot_report"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "notes": [
-        "Nyquist displays -Im(Z) without modifying source values",
-        "Bode display order is increasing frequency",
-        "No fitted overlay or correction is applied"
-      ]
-    },
-    {
-      "operation_id": "dft.provenance.package",
-      "family": "computational_chemistry_provenance",
-      "status": "implemented",
-      "inputs": [
-        "registered_input_artifact_descriptors",
-        "registered_output_artifact_descriptors",
-        "software_and_parameters"
-      ],
-      "outputs": [
-        "analysis_run_provenance_record"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "validation_status": "synthetic_tests_added",
-      "description": "Create a source-linked DFT Analysis Run record using existing Artifact and Analysis Run identifiers/hashes; does not parse CP2K files or create an Artifact Store."
-    },
-    {
-      "operation_id": "dft.normalized_result.package",
-      "family": "computational_chemistry",
-      "status": "implemented",
-      "inputs": [
-        "externally_normalized_dft_result",
-        "artifact_lineage"
-      ],
-      "outputs": [
-        "normalized_result_envelope"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "validation_status": "synthetic_tests_added",
-      "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
-    },
-    {
-      "operation_id": "dft.artifact.read",
-      "family": "computational_chemistry_io",
-      "status": "implemented",
-      "inputs": [
-        "registered_or_supplied_dft_file",
-        "optional_format_id",
-        "optional_reader_id"
-      ],
-      "outputs": [
-        "reader_result_with_status_and_source_hash"
-      ],
-      "deterministic": true,
-      "model_required": false,
-      "operation_version": "1.0.0",
-      "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
-    },
-    {
-      "operation_id": "dft.analysis_run.persist",
-      "family": "computational_chemistry_provenance",
-      "status": "implemented",
-      "inputs": [
-        "analysis_run_record",
-        "project_root"
-      ],
-      "outputs": [
-        "registry_analysis_run_json",
-        "append_only_event"
-      ],
-      "deterministic": false,
-      "model_required": false,
-      "operation_version": "1.0.0",
-      "description": "Persist an existing Analysis Run schema record under registry/analysis_runs and append its event without introducing a database or Artifact Store."
     }
   ]
 }
