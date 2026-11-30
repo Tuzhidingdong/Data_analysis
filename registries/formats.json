@@ -170,13 +170,12 @@
       ],
       "detection": "CP2K output markers and run context; generic log suffix is not proof.",
       "reader_candidates": [
-        "cp2k-output-tools",
-        "cp2k-parser",
-        "ase"
+        "stdlib-cp2k-out",
+        "cp2k-output-tools"
       ],
-      "adapter_status": "candidate",
-      "validation": "external_parser_adapter_added; runtime fixture validation pending",
-      "notes": "Parsing delegates to cp2k-output-tools 0.5.0; validate representative CP2K 2025.2 outputs before relying on complete field coverage."
+      "adapter_status": "implemented",
+      "validation": "synthetic_fixture_tests_added; real CP2K output sample and Windows Python 3.12 acceptance pending",
+      "notes": "Default reader is the built-in, deterministic standard-library SCF/energy parser with line locators and separate run/SCF segments. cp2k-output-tools remains an optional generic block parser fallback; it is not the only runtime path."
     },
     {
       "format_id": "cp2k_pdos",

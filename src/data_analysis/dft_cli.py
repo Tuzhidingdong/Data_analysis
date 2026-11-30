@@ -47,6 +47,11 @@ def main() -> int:
     read.add_argument("--pdos-step-hartree", type=float, default=0.001)
     read.add_argument("--output", type=Path)
 
+    plot_scf = sub.add_parser("plot-scf", help="plot SCF convergence from a registered CP2K output Artifact")
+    plot_scf.add_argument("--project-root", required=True, type=Path)
+    plot_scf.add_argument("--artifact-id", required=True)
+    plot_scf.add_argument("--dpi", type=int, default=180)
+
     args = parser.parse_args()
     try:
         if args.command == "readers":
@@ -58,6 +63,15 @@ def main() -> int:
         if args.command == "capabilities":
             _emit(dft_capabilities(args.format))
             return 0
+        if args.command == "plot-scf":
+            result = run_dft_operation(
+                "dft.scf.convergence.plot",
+                project_root=args.project_root,
+                source_artifact_id=args.artifact_id,
+                dpi=args.dpi,
+            )
+            _emit(result)
+            return 0 if result.get("status") == "completed" else 2
         result = run_dft_operation(
             "dft.artifact.read",
             path=args.input,

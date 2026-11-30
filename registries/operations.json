@@ -825,6 +825,27 @@
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
       ]
+    },
+    {
+      "operation_id": "dft.scf.convergence.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_output_artifact_id",
+        "project_root",
+        "optional_dpi"
+      ],
+      "outputs": [
+        "scf_normalized_records_json",
+        "scf_energy_convergence_plot_png",
+        "analysis_run_record",
+        "derived_artifacts"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_fixture_tests_added; real_artifact_acceptance_pending",
+      "description": "Parse a registered CP2K .out Artifact into source-line-linked SCF segments and separately labelled Total FORCE_EVAL energies; plot iteration energy and available energy change only for segments with sufficient records and explicit SCF table unit semantics. Registers derived records, figures and an Analysis Run without changing source bytes."
     }
   ]
 }

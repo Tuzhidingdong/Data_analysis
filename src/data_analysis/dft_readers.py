@@ -57,6 +57,8 @@ def _version(package: str | None, fallback: str | None = None) -> str:
 def _reader_availability(reader: Mapping[str, Any], format_id: str) -> tuple[bool, str, str | None]:
     reader_id = str(reader.get("reader_id", ""))
     package = reader.get("package")
+    if reader_id == "stdlib-cp2k-out" and format_id == "cp2k_output":
+        return True, "built-in standard-library CP2K .out parser is available", None
     if reader_id == "python-csv":
         return True, "Python standard library csv module is available", None
     if reader_id == "cp2k-input-tools":
@@ -322,6 +324,15 @@ def read_dft_file(
                 error=None if completed.returncode == 0 else "cp2klint rejected the CP2K input",
                 warnings=["cp2klint fallback validates syntax but does not return the parsed CP2K tree."] if status == "validated" else [],
                 stdout=completed.stdout, stderr=completed.stderr, command=command,
+            )
+
+        if selected_id == "stdlib-cp2k-out" and detected_id == "cp2k_output":
+            parser_module = importlib.import_module(".cp2k_scf", package=__package__)
+            data = parser_module.parse_cp2k_output(source)
+            return _result(
+                status="parsed", source=source, digest=_sha256(source), detection=detection,
+                reader_id=selected_id, reader_version=parser_module.PARSER_VERSION,
+                data=data, warnings=data.get("warnings", []),
             )
 
         if selected_id == "cp2k-output-tools" and detected_id == "cp2k_output":

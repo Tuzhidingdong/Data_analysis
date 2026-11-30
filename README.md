@@ -301,3 +301,8 @@ Request/response contracts: `schemas/pipeline_job_analysis_request.schema.json` 
 `schemas/pipeline_job_analysis_response.schema.json`. MD RDF/MSD remain supported through the existing CP2K metadata path. The Job API blocks explicit non-XMOL CP2K trajectory formats presented as XYZ unless a verified same-Job conversion Artifact and parent SHA lineage are present. A missing CP2K trajectory FORMAT is explicitly recorded as XMOL/defaulted.
 
 This is an implementation candidate pending the exact-head GitHub Actions run and upstream Pipeline caller integration. It does not submit jobs or assert scientific QC: AnalysisRun QC remains `not_assessed`.
+
+
+### CP2K parser selection notes
+
+`pymatgen.io.cp2k.outputs.Cp2kOutput` provides `.out`-appropriate methods including `parse_cp2k_params()`, `parse_dft_params()`, `parse_scf_opt()` and `parse_energies()`. Its `parse_energy_file()` is documented for energy files from calculations with multiple ionic steps, so it is not used as the `.out` reader. `cp2k-output-tools==0.5.0` exposes `parse_iter()` / `cp2kparse`, but its last PyPI release was 2021-07-29 and its package metadata only advertises Python 3.6–3.9. Both packages remain optional; neither is made a required Windows/Python 3.12 dependency. The registered `.out` adapter uses Python's standard library. Real-site Windows 3.12 and representative CP2K-version acceptance is still required before calling the reader vendor-validated.

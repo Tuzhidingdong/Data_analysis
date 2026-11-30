@@ -903,6 +903,32 @@
       "capabilities": [
         "XAS/XAFS data handling"
       ]
+    },
+    {
+      "reader_id": "stdlib-cp2k-out",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "cp2k_output"
+      ],
+      "capabilities": [
+        "CP2K program version, run type and termination state extraction",
+        "SCF optimization table rows with iteration, convergence residual, total energy and energy change",
+        "Total FORCE_EVAL energy values with explicit printed units",
+        "restart/run and multiple SCF block segmentation",
+        "warnings, errors, missing-field states and source line locators"
+      ],
+      "package": "Data_analysis",
+      "package_version": "0.3.0",
+      "license": "MIT",
+      "wrapper_status": "implemented",
+      "wrapper_path": "src/data_analysis/cp2k_scf.py",
+      "validation": "synthetic fixtures; real CP2K output and Windows Python 3.12 validation pending",
+      "limits": [
+        "The SCF table is parsed only when CP2K prints the labelled SCF optimization table; variants that omit it yield no iteration curve.",
+        "SCF iteration energies use CP2K's documented atomic-unit output convention; ENERGY_UNIT on the separate Total FORCE_EVAL summary is retained independently.",
+        "No convergence threshold assessment or scientific QC approval is performed."
+      ]
     }
   ]
 }

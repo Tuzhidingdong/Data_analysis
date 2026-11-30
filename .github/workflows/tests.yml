@@ -32,6 +32,8 @@ jobs:
           src/data_analysis/figure_presets.py
           src/data_analysis/neware.py
           src/data_analysis/artifact_store.py
+          src/data_analysis/cp2k_scf.py
+          tests/test_cp2k_scf_convergence.py
           src/data_analysis/evidence.py
           src/data_analysis/capabilities.py
           tests/test_capabilities.py
@@ -50,6 +52,7 @@ jobs:
           tests/test_figure_engine.py
           tests/test_neware.py
           tests/test_dft_artifact_api.py
+          tests/test_cp2k_scf_convergence.py
           tests/test_dft_evidence.py
           tests/test_md_pipeline_contract.py
           tests/test_pipeline_job_analysis_api.py

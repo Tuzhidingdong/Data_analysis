@@ -597,6 +597,45 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 effective = dict(params)
                 warnings = list(parsed.get("warnings") or [])
 
+            elif operation_id == "dft.scf.convergence.plot":
+                if len(selected) != 1:
+                    raise PipelineJobAnalysisError(
+                        "METADATA_AMBIGUITY",
+                        "dft.scf.convergence.plot requires exactly one selected CP2K output Artifact",
+                    )
+                source = selected[0]
+                plotted = run_dft_operation(
+                    operation_id,
+                    project_root=str(root),
+                    source_artifact_id=source["artifact_id"],
+                    dpi=int(params.get("dpi", 180)),
+                )
+                if plotted.get("status") != "completed":
+                    raise PipelineJobAnalysisError(
+                        "PARSE_FAILURE",
+                        str(plotted.get("error") or f"SCF plot operation returned {plotted.get('status')}"),
+                    )
+                run_path = Path(plotted["analysis_run_path"])
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = list(plotted.get("derived_artifacts") or [])
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(
+                        root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint}
+                    )
+                consumed = [source]
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(plotted.get("warnings") or [])
+
             elif operation_id == "dft.provenance.package":
                 if not output_members:
                     raise PipelineJobAnalysisError("MISSING_ARTIFACT", "dft.provenance.package requires at least one registered same-Job output Artifact")
