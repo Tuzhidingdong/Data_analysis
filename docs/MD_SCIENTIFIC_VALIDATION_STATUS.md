@@ -80,3 +80,31 @@ The current Computation--pipeline `RealMDDataAnalysisAdapter` was found not to p
 4. Reuse the existing UCAS-C1 / Job 172158 registered `.ener` Artifact (source SHA above); locate its local Artifact ID by SHA and perform field-by-field adapter comparison. Separately validate registered CP2K 2025.2 `.inp`, `.out`, and motion `.restart` samples, comparing PR #16's metadata extraction with the DFT Reader route where both expose the same field. Add a dedicated restart format ID/detector only after its content signature is supported by real samples.
 5. Validate position and force trajectory files separately, including role, units, element order, cell/PBC and SHA provenance; confirm force trajectories never enter RDF/MSD input lineage.
 6. Keep Evidence Schema/Builder changes under A's single owner and perform the actual Builder-instance-vs-schema validation on the eventual unified integration branch.
+
+## CP2K 2025.2 default-value audit
+
+The narrow Job metadata parser has documented defaults for fields that CP2K itself defaults. These are tagged `defaulted`, not `extracted`, and are applied only when the relevant input section exists:
+
+| Field | Parser default | CP2K 2025.2 manual | Status handling |
+|---|---|---|---|
+| `MOTION/MD/ENSEMBLE` | `NVE` | `NVE` | `ensemble_status=defaulted` |
+| `MOTION/MD/TIMESTEP` | `0.5 fs` | `0.5 fs` | `timestep_status=defaulted` |
+| `SUBSYS/CELL/PERIODIC` | `XYZ` | `XYZ` | `periodic_status=defaulted` |
+| `MOTION/PRINT/TRAJECTORY/UNIT` | `angstrom` | `angstrom` | `trajectory_unit_status=defaulted` |
+| `MOTION/PRINT/TRAJECTORY/EACH/MD` | `1` | `1` | `trajectory_stride_status=defaulted` |
+
+Authoritative CP2K 2025.2 references:
+- [MOTION/MD](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/MD.html) documents the NVE and 0.5 fs defaults.
+- [FORCE_EVAL/SUBSYS/CELL](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/FORCE_EVAL/SUBSYS/CELL.html) documents the XYZ periodicity default and external cell-file semantics.
+- [MOTION/PRINT/TRAJECTORY](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/PRINT/TRAJECTORY.html) documents XMOL/XYZ as the default format and Angstrom as the default coordinate unit.
+- [MOTION/PRINT/TRAJECTORY/EACH](https://manual.cp2k.org/cp2k-2025_2-branch/CP2K_INPUT/MOTION/PRINT/TRAJECTORY/EACH.html) documents MD stride default 1.
+
+These manual defaults do not establish that a particular Job used them: the associated input, output, trajectory and Job Artifact records remain the source of its provenance. The parser's `defaulted` state must remain visible in every downstream metadata/evidence record. A missing `&CELL` is not converted into an invented cell; a `CELL_FILE_NAME` external-cell declaration remains blocked because external-file parsing is not implemented.
+
+## Additional static-audit findings for PR #16
+
+- The PR #16 Job metadata resolver uses its own narrow `_parse_cp2k_text()` and `_scan_cp2k_output()` paths. These are separate from the PR #11 DFT Reader integrations (`cp2k-input-tools` / `cp2k-output-tools`). Where both paths report the same field (RUN_TYPE, TIMESTEP, ENSEMBLE, CELL, atom identity), they need real-sample cross-validation; passing one parser's synthetic tests does not establish parity.
+- The resolver rejects an input `RUN_TYPE` other than MD, rejects an associated output that explicitly reports a non-MD RUN_TYPE, and rejects an explicit input/output ENSEMBLE conflict. Cell, PBC, timestep, trajectory stride and atom element order are cross-checked when corresponding same-Job sources exist.
+- It refuses RDF/MSD for variable-cell ensembles, non-XYZ PBC, external `CELL_FILE_NAME` with unresolved external data, force-role trajectories, incomplete/variable embedded XYZ cell/PBC, unstable element order, and unsupported non-Angstrom position units. It does not infer wrapped/unwrapped coordinates; MSD requires a caller declaration.
+- The parser currently recognizes motion restart by semantic role / selected format aliases, but `registries/formats.json` has no dedicated `cp2k_restart` content signature. Until a real registered CP2K restart sample and detector exist, restart support is narrow metadata extraction only, not a generally validated format Reader.
+- A completed parser call is not scientific QC. The returned AnalysisRun QC remains `not_assessed`; no static-audit finding upgrades sample or scientific validation status.
