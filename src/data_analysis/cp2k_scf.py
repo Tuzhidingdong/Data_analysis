@@ -576,9 +576,9 @@ def plot_scf_convergence(
                 "last_error": {
                     "type": "UnjournaledStagingDirectory",
                     "message": (
-                    "Legacy output directory contains unknown entries; "
-                    "contents were preserved for inspection."
-                ),
+                        "Legacy output directory contains unknown entries; "
+                        "contents were preserved for inspection."
+                    ),
                     "entries": entries,
                 },
             })
@@ -603,7 +603,9 @@ def plot_scf_convergence(
                     f"{type(exc).__name__}: {exc}"
                 ),
                 "recovery_journal_path": journal_path.relative_to(root).as_posix(),
-                "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
+                "retryable": not journal_path.with_name(
+                    journal_path.name + ".tmp"
+                ).is_symlink(),
             }
         return {
             "status": "artifact_recovery_required",

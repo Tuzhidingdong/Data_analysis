@@ -433,7 +433,7 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     "failure_mode",
     ["temporary_file_write", "atomic_replace"],
 )
-def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
+def test_scf_initial_journal_failure_preserves_retry_and_allows_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_mode: str,
 ):
     pytest.importorskip("matplotlib")
@@ -477,7 +477,11 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     else:
         def fail_initial_replace(self, destination):
             nonlocal injected
-            if self.name.endswith(".json.tmp") and self.parent.name == ".operations" and not injected:
+            if (
+                self.name.endswith(".json.tmp")
+                and self.parent.name == ".operations"
+                and not injected
+            ):
                 injected = True
                 raise OSError("injected initial journal atomic-replace failure")
             return real_replace(self, destination)
