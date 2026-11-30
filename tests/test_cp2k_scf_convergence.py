@@ -463,7 +463,11 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     if failure_mode == "temporary_file_write":
         def fail_temporary_write(self, data, *args, **kwargs):
             nonlocal injected
-            if self.name.endswith(".json.tmp") and self.parent.name == ".operations" and not injected:
+            if (
+                self.name.endswith(".json.tmp")
+                and self.parent.name == ".operations"
+                and not injected
+            ):
                 injected = True
                 real_write_text(self, data[:16], *args, **kwargs)
                 raise OSError("injected initial journal temporary-file write failure")
@@ -511,7 +515,6 @@ def test_scf_initial_journal_failure_cleans_staging_and_allows_retry(
     assert journal_path.is_file()
     assert json.loads(journal_path.read_text(encoding="utf-8"))["status"] == "completed"
     assert len(list(artifact_dir.glob("*.json"))) == len(artifacts_before) + 2
-
 
 
 def test_scf_legacy_unjournaled_output_is_preserved_with_diagnostic_recovery_path(

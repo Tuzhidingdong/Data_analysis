@@ -553,7 +553,7 @@ def plot_scf_convergence(
             try:
                 journal = json.loads(legacy_journal_path.read_text(encoding="utf-8"))
                 legacy_journal_needs_migration = True
-            except (OSError, json.JSONDecodeError) as exc:
+            except (OSError, json.JSONDecodeError, ValueError) as exc:
                 journal = new_initial_journal()
                 journal.update({
                     "stage": "legacy_unjournaled_staging",
@@ -575,7 +575,10 @@ def plot_scf_convergence(
                 "status": "recovery_required",
                 "last_error": {
                     "type": "UnjournaledStagingDirectory",
-                    "message": "Legacy output directory contains unknown entries; contents were preserved for inspection.",
+                    "message": (
+                    "Legacy output directory contains unknown entries; "
+                    "contents were preserved for inspection."
+                ),
                     "entries": entries,
                 },
             })
@@ -583,19 +586,32 @@ def plot_scf_convergence(
         # A safe empty/temporary-only legacy staging directory was removed;
         # a fresh parent-level journal is initialized below.
 
+    if journal is not None and legacy_journal_needs_migration:
+        if not isinstance(journal, dict):
+            return {"status": "output_conflict", "error": "legacy SCF journal must contain a JSON object"}
+        if any(journal.get(key) != value for key, value in expected_identity.items()):
+            return {"status": "output_conflict", "error": "legacy SCF journal belongs to a different operation identity"}
+
     if legacy_diagnostic_needs_persist:
         try:
             _write_operation_journal(journal_path, journal)
         except Exception as exc:
             return {
                 "status": "artifact_recovery_required",
-                "error": f"could not persist legacy SCF recovery diagnostic: {type(exc).__name__}: {exc}",
+                "error": (
+                    "could not persist legacy SCF recovery diagnostic: "
+                    f"{type(exc).__name__}: {exc}"
+                ),
                 "recovery_journal_path": journal_path.relative_to(root).as_posix(),
                 "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
             }
         return {
             "status": "artifact_recovery_required",
-            "error": "legacy SCF output directory is preserved because it is not a safe empty staging directory; inspect the parent-level recovery journal before retrying",
+            "error": (
+                "legacy SCF output directory is preserved because it is not a safe "
+                "empty staging directory; inspect the parent-level recovery journal "
+                "before retrying"
+            ),
             "recovery_journal_path": journal_path.relative_to(root).as_posix(),
             "retryable": False,
         }
@@ -606,22 +622,35 @@ def plot_scf_convergence(
         except Exception as exc:
             return {
                 "status": "artifact_recovery_required",
-                "error": f"could not migrate the legacy SCF recovery journal: {type(exc).__name__}: {exc}",
+                "error": (
+                    "could not migrate the legacy SCF recovery journal: "
+                    f"{type(exc).__name__}: {exc}"
+                ),
                 "recovery_journal_path": journal_path.relative_to(root).as_posix(),
                 "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
             }
 
     if journal is not None:
         if not isinstance(journal, dict):
-            return {"status": "output_conflict", "error": "SCF recovery journal must contain a JSON object"}
+            return {
+                "status": "output_conflict",
+                "error": "SCF recovery journal must contain a JSON object",
+            }
         if any(journal.get(key) != value for key, value in expected_identity.items()):
-            return {"status": "output_conflict", "error": "existing SCF recovery journal belongs to a different operation identity"}
+            return {
+                "status": "output_conflict",
+                "error": "existing SCF recovery journal belongs to a different operation identity",
+            }
 
         if journal.get("stage") == "legacy_unjournaled_staging":
             if target.exists() and not _discard_unjournaled_staging_directory(target):
                 return {
                     "status": "artifact_recovery_required",
-                    "error": "legacy SCF output directory is preserved because it is not a safe empty staging directory; inspect the parent-level recovery journal before retrying",
+                    "error": (
+                        "legacy SCF output directory is preserved because it is not a safe "
+                        "empty staging directory; inspect the parent-level recovery journal "
+                        "before retrying"
+                    ),
                     "recovery_journal_path": journal_path.relative_to(root).as_posix(),
                     "retryable": False,
                 }
@@ -631,9 +660,14 @@ def plot_scf_convergence(
             except Exception as exc:
                 return {
                     "status": "artifact_recovery_required",
-                    "error": f"could not checkpoint SCF recovery after legacy staging cleanup: {type(exc).__name__}: {exc}",
+                    "error": (
+                        "could not checkpoint SCF recovery after legacy staging cleanup: "
+                        f"{type(exc).__name__}: {exc}"
+                    ),
                     "recovery_journal_path": journal_path.relative_to(root).as_posix(),
-                    "retryable": not journal_path.with_name(journal_path.name + ".tmp").is_symlink(),
+                    "retryable": not journal_path.with_name(
+                        journal_path.name + ".tmp"
+                    ).is_symlink(),
                 }
     else:
         journal = new_initial_journal()
