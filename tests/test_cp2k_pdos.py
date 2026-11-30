@@ -553,6 +553,146 @@ def test_different_calculation_absolute_axes_require_alignment_provenance_or_opt
     assert payload["plot_plan"]["energy_alignment_decision"]["provenance"]["method"] == "vacuum_level_alignment"
 
 
+
+def test_caller_calculation_reference_id_does_not_authorize_absolute_axis_overlay(tmp_path: Path):
+    project = tmp_path / "project"
+    calc1 = GROUND_STATE_INPUT.replace("test_project", "calc_one")
+    calc2 = GROUND_STATE_INPUT.replace("test_project", "calc_two")
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "calc_one.inp": calc1,
+            "calc_one-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+            "calc_two.inp": calc2,
+            "calc_two-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    common = {
+        "project_root": project,
+        "artifact_ids": pdos_ids,
+        "projection_selectors": ["s"],
+        "energy_reference": "absolute",
+        "calculation_reference_id": "caller-claims-same-calculation",
+    }
+    with pytest.raises(ValueError, match="different or unidentified calculations"):
+        run_dft_operation("dft.pdos.plot", **common)
+
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        **common,
+        allow_unaligned_absolute=True,
+    )
+    manifest_path = project / result["result"]["manifest_artifact"]["path"]
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    decision = payload["plot_plan"]["energy_alignment_decision"]
+    assert decision["mode"] == "explicit_unaligned_absolute_opt_in"
+    assert decision["calculation_reference_ids"] == [None, None]
+    assert decision["caller_calculation_reference_ids"] == [
+        "caller-claims-same-calculation",
+        "caller-claims-same-calculation",
+    ]
+
+
+def test_unresolved_linked_cp2k_include_cannot_be_overridden_by_caller_assertion(tmp_path: Path):
+    project = tmp_path / "project"
+    input_with_include = GROUND_STATE_INPUT + "\n@INCLUDE 'external.inc'\n"
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "test_project.inp": input_with_include,
+            "test_project-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    evidence = detect_format(
+        next((tmp_path / "incoming").glob("test_project.inp"))
+    )["calculation_family_evidence"]
+    assert evidence["calculation_family"] == "unknown"
+    assert evidence["reason"] == "cp2k_input_contains_unresolved_include"
+
+    with pytest.raises(ValueError, match="caller calculation_family assertions cannot override it"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=pdos_ids,
+            projection_selectors=["s"],
+            energy_reference="absolute",
+            calculation_family="ground_state_dft",
+        )
+
+
+def test_unreadable_linked_cp2k_input_cannot_be_overridden_by_caller_assertion(
+    tmp_path: Path, monkeypatch
+):
+    import data_analysis.dft_pdos_plot as pdos_plot
+
+    project = tmp_path / "project"
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "test_project.inp": GROUND_STATE_INPUT,
+            "test_project-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    input_ids = []
+    for artifact_id in manifest["artifact_ids"]:
+        record = json.loads(
+            (project / "registry" / "artifacts" / f"{artifact_id}.json").read_text(encoding="utf-8")
+        )
+        if record.get("format_id") == "cp2k_input":
+            input_ids.append(artifact_id)
+    assert len(input_ids) == 1
+    input_artifact_id = input_ids[0]
+
+    original_resolve = pdos_plot.resolve_artifact_path
+
+    def fail_linked_input(root, artifact_id):
+        if artifact_id == input_artifact_id:
+            raise FileNotFoundError("injected missing linked CP2K input")
+        return original_resolve(root, artifact_id)
+
+    monkeypatch.setattr(pdos_plot, "resolve_artifact_path", fail_linked_input)
+    with pytest.raises(ValueError, match="linked_cp2k_input_unreadable"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=pdos_ids,
+            projection_selectors=["s"],
+            energy_reference="absolute",
+            calculation_family="ground_state_dft",
+        )
+
+
+def test_caller_task_family_assertion_is_distinct_from_registered_input_evidence(tmp_path: Path):
+    project = tmp_path / "project"
+    unknown_input = GROUND_STATE_INPUT.replace("RUN_TYPE ENERGY", "RUN_TYPE MD")
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "test_project.inp": unknown_input,
+            "test_project-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        project_root=project,
+        artifact_ids=pdos_ids,
+        projection_selectors=["s"],
+        energy_reference="absolute",
+        calculation_family="ground_state_dft",
+    )
+    normalized_path = project / result["result"]["normalized_dataset_artifact"]["path"]
+    normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
+    family_evidence = normalized["source_artifacts"][0]["calculation_family_evidence"]
+    assert family_evidence["evidence_type"] == "caller_assertion_over_inconclusive_input"
+    assert family_evidence["calculation_family"] == "ground_state_dft"
+    assert family_evidence["underlying_input_evidence"]["calculation_family"] == "unknown"
+    assert family_evidence["underlying_input_evidence"]["evidence_type"] == "registered_cp2k_input_artifact"
+
+
 def test_implicit_default_projection_uses_intersection_of_available_columns(tmp_path: Path):
     first = _state_fixture_with_columns(
         "Total s p",
