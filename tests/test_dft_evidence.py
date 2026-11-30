@@ -110,7 +110,7 @@ def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tm
         question="Validate DFT and MD provenance handoff",
     )
     instance_path = tmp_path / "evidence_package.json"
-    instance_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    instance_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     instance = json.loads(instance_path.read_text(encoding="utf-8"))
     schema = json.loads(
         (Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8")
