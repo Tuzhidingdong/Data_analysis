@@ -36,10 +36,10 @@ def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None):
     return "\n".join(lines) + "\n"
 
 
-def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), unit="e/bohr^3", explicit=True):
+def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), vectors=None, unit="e/bohr^3", explicit=True):
     incoming.mkdir(parents=True, exist_ok=True)
     source = incoming / f"{name}.cube"
-    source.write_text(_cube_text(values, atoms, counts=counts), encoding="ascii")
+    source.write_text(_cube_text(values, atoms, counts=counts, vectors=vectors), encoding="ascii")
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     registered = register_inputs(project, source, source_class="computational_output")
     source_id = registered["artifact_ids"][0]
@@ -130,6 +130,34 @@ def test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata(tmp_path):
     assert render_meta["geometry"]["source_shape"] == [3, 3, 3]
     assert render_meta["geometry"]["display_point_count"] <= 1000
     assert render_meta["scientific_qc_status"] == "not_assessed"
+
+
+def test_cube_3d_preserves_skewed_voxel_geometry(tmp_path):
+    pytest.importorskip("plotly")
+    project = tmp_path / "project"
+    project.mkdir()
+    values = np.arange(27, dtype=float).reshape((3, 3, 3))
+    vectors = ((1.0, 0.0, 0.0), (0.2, 1.0, 0.0), (0.1, -0.15, 1.0))
+    source = _read_density(
+        project, tmp_path / "incoming", "skewed",
+        values, [(29, (0.5, 0.5, 0.5))],
+        vectors=vectors,
+        explicit=False,
+    )
+    plotted = plot_cube_isosurface(
+        project, source["volume_id"], source["metadata_id"],
+        iso_value=10.0, max_render_points=1000,
+    )
+    render_meta_path = project / plotted["output_artifacts"]["metadata"]["relative_path"]
+    render_meta = json.loads(render_meta_path.read_text(encoding="utf-8"))
+    expected_vectors = np.asarray(vectors) * 0.529177210903
+    np.testing.assert_allclose(
+        render_meta["geometry"]["voxel_vectors_angstrom"],
+        expected_vectors,
+        rtol=0,
+        atol=1e-10,
+    )
+    assert render_meta["field"]["identity_basis"] == "unknown"
 
 
 def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path):
