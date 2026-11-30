@@ -546,3 +546,131 @@ def test_pipeline_manifest_rejects_cube_role_format_mismatch():
     with pytest.raises(api.PipelineJobAnalysisError) as error:
         api._manifest(request)
     assert error.value.code == "ROLE_MISMATCH"
+
+
+def _job_request_from_members(members, selected_ids, operation_id, parameters, *, job_suffix):
+    reference = _reference()
+    reference = {
+        **reference,
+        "job_record_id": f"JOBREC-{job_suffix}",
+        "scheduler_job_id": f"slurm-{job_suffix}",
+        "task_id": f"TASK-{job_suffix}",
+        "stage_id": f"STAGE-{job_suffix}",
+    }
+    normalized = [{**member, "job_reference": reference} for member in members]
+    manifest = {
+        "schema_version": "1.0.0",
+        "job_reference": reference,
+        "artifacts": sorted(normalized, key=lambda item: (item["direction"], item["role"], item["artifact_id"])),
+    }
+    canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    request = _request()
+    request.update({
+        "request_id": f"REQ-{job_suffix}",
+        "task_id": reference["task_id"],
+        "stage_id": reference["stage_id"],
+        "workflow_run_id": reference["workflow_run_id"],
+        "project_run_id": reference["project_run_id"],
+        "job_reference": reference,
+        "job_artifacts": normalized,
+        "job_artifact_manifest_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "selected_input_artifact_ids": selected_ids,
+        "operation_id": operation_id,
+        "operation_version": "1.0.0",
+        "parameters": parameters,
+        "idempotency_key": f"idem-{job_suffix}",
+    })
+    return request
+
+
+def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays(tmp_path: Path):
+    pytest.importorskip("ase")
+    pytest.importorskip("matplotlib")
+    pytest.importorskip("PIL")
+    from data_analysis.register import register_inputs
+
+    project = tmp_path / "project"
+    project.mkdir()
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = incoming / "density.cube"
+    source.write_text(
+        "synthetic cube fixture\\n"
+        "scalar field fixture\\n"
+        "1 0.0 0.0 0.0\\n"
+        "2 1.0 0.0 0.0\\n"
+        "2 0.0 1.0 0.0\\n"
+        "2 0.0 0.0 1.0\\n"
+        "1 1.0 0.0 0.0 0.0\\n"
+        "0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0\\n",
+        encoding="utf-8",
+    )
+    registered = register_inputs(project, source, source_class="computational_output")
+    source_id = registered["artifact_ids"][0]
+    source_record_path = project / "registry" / "artifacts" / f"{source_id}.json"
+    source_record = json.loads(source_record_path.read_text(encoding="utf-8"))
+    first_ref = _reference()
+    source_record.update({"semantic_role": "volumetric_field", "direction": "input", "job_reference": first_ref})
+    source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    source_member = {
+        "artifact_id": source_id,
+        "sha256": source_record["sha256"],
+        "format_id": source_record["format_id"],
+        "role": "volumetric_field",
+        "size_bytes": source_record["size_bytes"],
+        "parent_artifact_ids": list(source_record.get("parent_artifact_ids") or []),
+        "direction": "input",
+    }
+    read_request = _job_request_from_members(
+        [source_member], [source_id], "dft.cube.read",
+        {"field_role": "unknown", "field_name": "synthetic scalar field", "field_unit": "unknown"},
+        job_suffix="CUBE-READ",
+    )
+    # The fixture is structurally recognized as Gaussian Cube, not merely by suffix.
+    assert source_member["format_id"] == "gaussian_cube"
+    read_response = api.run_job_analysis(read_request, project_root=project)
+    assert read_response["status"] == "completed", read_response["blocking_reasons"]
+    assert read_response["qc"]["status"] == "not_assessed"
+    assert read_response["evidence_package"]["artifact_id"]
+    volume = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_npy")
+    metadata = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_metadata")
+    assert source_id in volume["parent_artifact_ids"]
+    assert source_id in metadata["parent_artifact_ids"]
+    for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+        record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["semantic_role"] = role
+        record["direction"] = "input"
+        # The consumer Job supplies its own complete manifest reference. The
+        # producer Job lineage stays in pipeline_job_analysis provenance.
+        record.pop("job_reference", None)
+        record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    second_members = []
+    for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+        record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        artifact_path = api.resolve_artifact_path(project, item["artifact_id"])
+        second_members.append({
+            "artifact_id": item["artifact_id"],
+            "sha256": api.sha256_file(artifact_path),
+            "format_id": record["format_id"],
+            "role": role,
+            "size_bytes": artifact_path.stat().st_size,
+            "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+            "direction": "input",
+        })
+    slice_request = _job_request_from_members(
+        second_members, [item["artifact_id"] for item in second_members],
+        "dft.cube.slice.plot", {"axis": "z", "index": 1, "export_mode": "draft"},
+        job_suffix="CUBE-SLICE",
+    )
+    slice_response = api.run_job_analysis(slice_request, project_root=project)
+    assert slice_response["status"] == "completed", slice_response["blocking_reasons"]
+    assert slice_response["qc"]["status"] == "not_assessed"
+    assert slice_response["evidence_package"]["artifact_id"]
+    slice_formats = {item["format_id"] for item in slice_response["derived_artifacts"]}
+    assert {"png_image", "tiff_image", "svg_document", "dft_cube_slice_metadata"} <= slice_formats
+    replay = api.run_job_analysis(slice_request, project_root=project)
+    assert replay["status"] == "completed"
+    assert replay.get("idempotent_reuse") is True
+    assert replay["analysis_run_id"] == slice_response["analysis_run_id"]

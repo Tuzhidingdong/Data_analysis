@@ -619,16 +619,27 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 warnings = list(parsed.get("warnings") or [])
 
             elif operation_id == "dft.pdos.plot":
-                if not selected or any(item["role"] != "pdos" or item["format_id"] != "cp2k_pdos" for item in selected):
+                pdos_inputs = [item for item in selected if item["role"] == "pdos" and item["format_id"] == "cp2k_pdos"]
+                if not pdos_inputs or any(item["role"] not in {"pdos", "cp2k_input"} for item in selected):
                     raise PipelineJobAnalysisError(
                         "ROLE_MISMATCH",
-                        "dft.pdos.plot accepts only explicitly selected Job inputs with role=pdos and format_id=cp2k_pdos",
+                        "dft.pdos.plot requires one or more pdos/cp2k_pdos inputs; optional selected cp2k_input Artifacts may anchor calculation provenance",
                     )
+                pdos_ids = [item["artifact_id"] for item in pdos_inputs]
                 plot_params = dict(params)
                 plot_params.pop("project_root", None)
                 plot_params.pop("artifact_ids", None)
+                declared_calculation_inputs = plot_params.get("calculation_input_artifact_ids")
+                if declared_calculation_inputs is not None and (
+                    not isinstance(declared_calculation_inputs, list)
+                    or not set(declared_calculation_inputs).issubset({item["artifact_id"] for item in selected if item["role"] == "cp2k_input"})
+                ):
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "calculation_input_artifact_ids must be selected Job cp2k_input members",
+                    )
                 plotted = run_dft_operation(
-                    operation_id, project_root=str(root), artifact_ids=selected_ids, **plot_params,
+                    operation_id, project_root=str(root), artifact_ids=pdos_ids, **plot_params,
                 )
                 if plotted.get("status") != "completed":
                     operation_status = str(plotted.get("status") or "unknown")
