@@ -213,6 +213,7 @@ def register_derived_artifact(
     file_path: str | Path,
     *,
     source_artifact_ids: Sequence[str],
+    artifact_id: str | None = None,
     format_id: str | None = None,
     source_class: str = "computational_output",
     parser_id: str | None = None,
@@ -274,7 +275,10 @@ def register_derived_artifact(
         format_record["format_id"] = format_id
         format_record["declared_by"] = "register_derived_artifact"
     now = datetime.now(timezone.utc).isoformat()
-    artifact_id = "ART-" + uuid.uuid4().hex[:16].upper()
+    if artifact_id is None:
+        artifact_id = "ART-" + uuid.uuid4().hex[:16].upper()
+    elif not isinstance(artifact_id, str) or not _ARTIFACT_ID.fullmatch(artifact_id):
+        raise ValueError(f"invalid explicit Artifact ID: {artifact_id!r}")
     record = {
         "schema_version": "1.0.0",
         "artifact_id": artifact_id,
