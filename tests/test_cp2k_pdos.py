@@ -439,6 +439,28 @@ def test_resource_byte_limit_is_checked_before_opening_or_materializing_file(tmp
         parse_cp2k_pdos(source, max_source_bytes=128)
 
 
+
+@pytest.mark.parametrize(
+    ("content", "limits", "message"),
+    [
+        (STATE_RESOLVED, {"max_line_bytes": 16}, "line 1 exceeds"),
+        (STATE_RESOLVED, {"max_header_lines": 2}, "header exceeds"),
+        (STATE_RESOLVED, {"max_columns": 3}, "columns"),
+        (
+            STATE_RESOLVED + "       3   0.300000        0.000000  0.20000000  0.10000000\\n",
+            {"max_rows": 2},
+            "row safety limit",
+        ),
+    ],
+)
+def test_incremental_parser_enforces_line_header_column_and_row_caps(
+    tmp_path: Path, content: str, limits: dict, message: str
+):
+    source = _write(tmp_path / "bounded.pdos", content)
+    with pytest.raises(Cp2kPdosParseError, match=message):
+        parse_cp2k_pdos(source, **limits)
+
+
 def test_plot_uses_linked_xas_tdp_input_evidence_to_fail_closed(tmp_path: Path):
     project = tmp_path / "project"
     manifest, pdos_ids = _register_file_set(
