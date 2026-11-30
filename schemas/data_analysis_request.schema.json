@@ -9,7 +9,8 @@
     "request_id",
     "operation_ids",
     "parameters",
-    "output_policy"
+    "output_policy",
+    "project_root"
   ],
   "properties": {
     "contract_id": {
@@ -32,7 +33,8 @@
         "type": "string",
         "minLength": 1
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "minItems": 1
     },
     "input_paths": {
       "type": "array",
@@ -40,7 +42,8 @@
         "type": "string",
         "minLength": 1
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "minItems": 1
     },
     "capability_ids": {
       "type": "array",
