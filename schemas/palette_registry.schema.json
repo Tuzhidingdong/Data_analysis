@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/palette_registry.schema.json",
+  "title": "Analysis Run sample colour registry",
+  "type": "object",
+  "required": ["schema_version", "analysis_run_id", "palette_sha256", "sample_colors"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "analysis_run_id": {"type": "string", "minLength": 1},
+    "palette_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "sample_colors": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}}
+  },
+  "additionalProperties": false
+}

@@ -54,3 +54,12 @@ If any upstream source changes, only explicitly linked downstream outputs should
 ## 7. Cache integrity
 
 Cache key = source SHA-256 + adapter/operation ID + adapter/operation version + canonical configuration + schema version. Verify that cached output files still exist and their hashes match. A cache hit does not grant scientific approval.
+
+
+## 8. Externally managed source files
+
+Data_manager Handoff v1.0.0 can register external managed files as \`external_managed_reference\` Artifacts. The importer retains the managed-file ID, manager record and version IDs, submission ID, raw test/sample labels and supplied V6 source metadata. The user supplies the managed storage root; it is not hard-coded in this framework.
+
+The importer validates the read-only Handoff, file size and SHA-256, and rejects absolute paths, traversal and symlinks. It does not copy, move, rename or modify managed source files. The Artifact reader rechecks the expected hash at access time and blocks missing, changed or mismatched bytes. Deterministic identity uses managed_file_id, manager_record_version_id and SHA-256; revised upstream versions/hashes remain distinct Artifacts.
+
+Direct file/folder intake remains supported as \`local_copy\`. The custody routes are explicit and are not silently interchanged.

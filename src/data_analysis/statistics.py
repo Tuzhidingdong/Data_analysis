@@ -63,12 +63,36 @@ def _delimiter(path: Path, provided: str | None) -> str:
         if provided not in {",", ";", "\t"}:
             raise ValueError("delimiter must be comma, semicolon or tab")
         return provided
+
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         sample = stream.read(8192)
+
     try:
         return csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
-    except csv.Error as exc:
-        raise ValueError("cannot determine table delimiter; provide an explicit delimited file") from exc
+    except csv.Error:
+        # Sniffer is unreliable for one-column inputs and rows with width errors.
+        # Detect the delimiter without discarding malformed fields; DictReader
+        # below remains responsible for reporting unassigned extra columns.
+        lines = [line for line in sample.splitlines() if line.strip()]
+        counts = {
+            delimiter: sum(line.count(delimiter) for line in lines)
+            for delimiter in (",", ";", "\t")
+        }
+        best = max(counts.values(), default=0)
+        if best:
+            candidates = [delimiter for delimiter, count in counts.items() if count == best]
+            preferred = {".csv": ",", ".tsv": "\t"}.get(path.suffix.casefold())
+            if preferred in candidates:
+                return preferred
+            if len(candidates) == 1:
+                return candidates[0]
+            raise ValueError("table delimiter is ambiguous; provide an explicit delimiter")
+
+        if path.suffix.casefold() == ".csv":
+            return ","
+        if path.suffix.casefold() == ".tsv":
+            return "\t"
+        raise ValueError("cannot determine table delimiter; provide an explicit delimited file")
 
 def summarize_table(
     source: str | Path,

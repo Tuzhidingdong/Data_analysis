@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/figure_preflight_report.schema.json",
+  "title": "Scientific figure preflight report",
+  "type": "object",
+  "required": ["schema_version", "status", "checks", "issues", "summary"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "status": {"enum": ["PASS", "WARN", "FAIL"]},
+    "checks": {"type": "array", "items": {"type": "object", "required": ["id", "status", "message"], "properties": {"id": {"type": "string"}, "status": {"enum": ["PASS", "WARN", "FAIL", "NEEDS_AUTHOR_INPUT", "NOT_APPLICABLE", "NOT_CHECKED"]}, "message": {"type": "string"}}}},
+    "issues": {"type": "array", "items": {"type": "object"}},
+    "summary": {"type": "object", "required": ["pass_count", "warning_count", "failure_count"], "properties": {"pass_count": {"type": "integer"}, "warning_count": {"type": "integer"}, "failure_count": {"type": "integer"}}}
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,15 @@
+# Python bytecode and runtime caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Editable-install metadata
+*.egg-info/
+
+# Test/tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Build outputs
+build/
+dist/

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "presets": {
+    "eis.nyquist.v1": {
+      "operation_id": "eis.plot",
+      "figure_kind": "nyquist",
+      "required_columns": ["z_real_ohm", "z_imag_ohm"],
+      "x_axis": {"column": "z_real_ohm", "quantity": "Real impedance", "label": "Z' ($\\Omega$)", "unit": "Ω"},
+      "y_axis": {"column": "z_imag_ohm", "quantity": "Negative imaginary impedance", "label": "-Z'' ($\\Omega$)", "unit": "Ω", "display_transform": "negate"},
+      "series_semantics": "one frequency sweep per series; sample_id controls colour identity",
+      "error_bar_policy": "not_applicable_single_frequency_sweep",
+      "default_legend_mode": "none",
+      "internal_title": false
+    },
+    "eis.bode.v1": {
+      "operation_id": "eis.plot",
+      "figure_kind": "bode",
+      "required_columns": ["frequency_hz", "z_real_ohm", "z_imag_ohm"],
+      "x_axis": {"column": "frequency_hz", "quantity": "Frequency", "label": "Frequency (Hz)", "unit": "Hz", "scale": "log"},
+      "y_axes": [
+        {"quantity": "Impedance modulus", "formula": "hypot(z_real_ohm, z_imag_ohm)", "label": "|Z| (Ω)", "unit": "Ω", "scale": "log"},
+        {"quantity": "Phase angle", "formula": "degrees(atan2(z_imag_ohm, z_real_ohm))", "label": "Phase (°)", "unit": "°", "scale": "linear"}
+      ],
+      "display_order": "increasing_frequency",
+      "error_bar_policy": "not_applicable_single_frequency_sweep",
+      "default_legend_mode": "none",
+      "internal_title": false
+    }
+  }
+}

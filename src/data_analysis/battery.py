@@ -44,12 +44,36 @@ def _delimiter(path: Path, supplied: str | None) -> str:
         if supplied not in {",", ";", "\t"}:
             raise ValueError("delimiter must be comma, semicolon or tab")
         return supplied
+
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         sample = stream.read(8192)
+
     try:
         return csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
-    except csv.Error as exc:
-        raise ValueError("could not determine CSV delimiter; pass an explicit delimiter") from exc
+    except csv.Error:
+        # Sniffer fails on valid one-column CSVs and on malformed-width rows.
+        # Fall back to observed separators so DictReader can report extra fields.
+        lines = [line for line in sample.splitlines() if line.strip()]
+        counts = {
+            delimiter: sum(line.count(delimiter) for line in lines)
+            for delimiter in (",", ";", "\t")
+        }
+        best = max(counts.values(), default=0)
+        if best:
+            candidates = [delimiter for delimiter, count in counts.items() if count == best]
+            preferred = {".csv": ",", ".tsv": "\t"}.get(path.suffix.casefold())
+            if preferred in candidates:
+                return preferred
+            if len(candidates) == 1:
+                return candidates[0]
+            raise ValueError("table delimiter is ambiguous; pass an explicit delimiter")
+
+        # A .csv with one field per row is still a valid comma-delimited file.
+        if path.suffix.casefold() == ".csv":
+            return ","
+        if path.suffix.casefold() == ".tsv":
+            return "\t"
+        raise ValueError("could not determine table delimiter; pass an explicit delimiter")
 
 def _validate_columns(header: list[str], requested: Sequence[str]) -> None:
     if len(header) != len(set(header)):
@@ -348,7 +372,23 @@ def analyze_battery_steps(
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
 
-def main() -> int:
+def _capacity_unit_argument(value: str) -> str:
+    if value not in CAPACITY_TO_MAH:
+        raise argparse.ArgumentTypeError(
+            "expected Ah, mAh, uAh or nAh; the Unicode micro-sign alias is also accepted"
+        )
+    return value
+
+
+def _energy_unit_argument(value: str) -> str:
+    if value not in ENERGY_TO_MWH:
+        raise argparse.ArgumentTypeError(
+            "expected Wh, mWh or uWh; the Unicode micro-sign alias is also accepted"
+        )
+    return value
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="normalized CSV/TSV table")
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -357,14 +397,26 @@ def main() -> int:
     parser.add_argument("--capacity-column", required=True)
     parser.add_argument("--charge-labels", required=True, help="comma-separated explicit labels")
     parser.add_argument("--discharge-labels", required=True, help="comma-separated explicit labels")
-    parser.add_argument("--capacity-unit", required=True, choices=sorted(CAPACITY_TO_MAH))
+    parser.add_argument(
+        "--capacity-unit", required=True, type=_capacity_unit_argument,
+        metavar="CAPACITY_UNIT",
+        help="Ah, mAh, uAh or nAh (the Unicode micro-sign alias is accepted)",
+    )
     parser.add_argument("--segment-column")
     parser.add_argument("--segments-additive", action="store_true")
     parser.add_argument("--energy-column")
-    parser.add_argument("--energy-unit", choices=sorted(ENERGY_TO_MWH))
+    parser.add_argument(
+        "--energy-unit", type=_energy_unit_argument, metavar="ENERGY_UNIT",
+        help="Wh, mWh or uWh (the Unicode micro-sign alias is accepted)",
+    )
     parser.add_argument("--source-artifact-id")
     parser.add_argument("--delimiter", choices=[",", ";", "\t"])
     parser.add_argument("--strict-modes", action="store_true")
+    return parser
+
+
+def main() -> int:
+    parser = _build_parser()
     args = parser.parse_args()
     report = analyze_battery_steps(
         args.input, args.output_dir,
