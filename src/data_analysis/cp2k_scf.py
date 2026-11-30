@@ -512,7 +512,7 @@ def plot_scf_convergence(
     output_files: list[dict[str, str]] = []
     records_path = target / "scf_records.json"
     try:
-        if journal.get("stage") != "outputs_staged":
+        if journal.get("stage") not in {"outputs_staged", "artifacts_registered", "analysis_run_persisted"}:
             # No Artifact is registered until the complete output set is staged.
             # Rewriting partial files here is safe because this stage has not
             # published any registry references.
