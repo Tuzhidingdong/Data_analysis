@@ -910,6 +910,44 @@
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
       ]
+    },
+    {
+      "operation_id": "dft.cube.isosurface.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "file_backed_volume_npy_artifact_id",
+        "volume_metadata_artifact_id",
+        "explicit_nonzero_iso_value"
+      ],
+      "outputs": [
+        "self_contained_interactive_html",
+        "isosurface_metadata",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Render a registered Cube scalar field as a self-contained interactive 3D Plotly isosurface HTML Artifact, using the recorded Cartesian origin and voxel vectors. The Plotly dependency is optional; field meaning and units are never inferred."
+    },
+    {
+      "operation_id": "dft.cube.charge_density_difference",
+      "family": "computational_chemistry_analysis",
+      "status": "implemented",
+      "inputs": [
+        "AB_A_B_electron_density_volume_artifact_pairs",
+        "explicit_caller_calculation_context"
+      ],
+      "outputs": [
+        "delta_density_npy_artifact",
+        "delta_density_cube_artifact",
+        "delta_density_metadata_artifact",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Compute delta_rho = rho_AB - rho_A - rho_B only for explicitly identified electron-density fields with matching units, shape, axes, origin, voxel vectors and compatible frozen-fragment atom geometry. No resampling or filename inference is allowed; electronic-structure settings are caller-attested and scientific QC remains not_assessed."
     }
   ]
 }
