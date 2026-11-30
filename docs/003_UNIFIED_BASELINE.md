@@ -54,7 +54,7 @@ AnalysisRun schema version remains the PR #16 schema. Each run records operation
 
 Do not collapse these values into one boolean:
 
-- `parse_status`: whether/how the bytes were decoded (e.g. parsed, partial, failed, unsupported, ambiguous).
+- `parse_status`: whether/how the bytes were decoded (not_attempted, parsed, partial, failed, unsupported, ambiguous).
 - `quality_status`: data QC assessment (not_assessed, acceptable, acceptable_with_caveat, suspect, failed_qc, unreadable).
 - `analysis_eligibility`: whether the artifact/data can enter a specified analysis (not_assessed, eligible, eligible_with_caveat, ineligible, pending_author_decision).
 - `use_status`: whether it is selected/used in the study (undecided, candidate, used, not_used, pending_author_decision).
