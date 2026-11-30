@@ -66,8 +66,6 @@ def _reader_availability(reader: Mapping[str, Any], format_id: str) -> tuple[boo
         if executable:
             return True, "cp2klint fallback executable is available", executable
         return False, "optional cp2k-input-tools module and cp2klint executable are unavailable", None
-    if reader_id == "stdlib-cp2k-out" and format_id == "cp2k_output":
-        return True, "built-in standard-library CP2K .out parser is available", None
     if reader_id == "cp2k-pdos-native" and format_id == "cp2k_pdos":
         return True, "built-in CP2K PDOS parser is available (no optional dependency)", None
     if reader_id == "cp2k-output-tools":
@@ -326,15 +324,6 @@ def read_dft_file(
                 error=None if completed.returncode == 0 else "cp2klint rejected the CP2K input",
                 warnings=["cp2klint fallback validates syntax but does not return the parsed CP2K tree."] if status == "validated" else [],
                 stdout=completed.stdout, stderr=completed.stderr, command=command,
-            )
-
-        if selected_id == "stdlib-cp2k-out" and detected_id == "cp2k_output":
-            parser_module = importlib.import_module(".cp2k_scf", package=__package__)
-            data = parser_module.parse_cp2k_output(source)
-            return _result(
-                status="parsed", source=source, digest=_sha256(source), detection=detection,
-                reader_id=selected_id, reader_version=parser_module.PARSER_VERSION,
-                data=data, warnings=data.get("warnings", []),
             )
 
         if selected_id == "cp2k-pdos-native" and detected_id == "cp2k_pdos":

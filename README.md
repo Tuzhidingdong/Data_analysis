@@ -306,3 +306,11 @@ Request/response contracts: `schemas/pipeline_job_analysis_request.schema.json` 
 `schemas/pipeline_job_analysis_response.schema.json`. MD RDF/MSD remain supported through the existing CP2K metadata path. The Job API blocks explicit non-XMOL CP2K trajectory formats presented as XYZ unless a verified same-Job conversion Artifact and parent SHA lineage are present. A missing CP2K trajectory FORMAT is explicitly recorded as XMOL/defaulted.
 
 This is an implementation candidate pending the exact-head GitHub Actions run and upstream Pipeline caller integration. It does not submit jobs or assert scientific QC: AnalysisRun QC remains `not_assessed`.
+
+### CP2K SCF convergence (diagnostic)
+
+The registered `dft.scf.convergence.plot` operation reads a registered CP2K output Artifact and produces source-line-linked SCF records and diagnostic PNG plots. The standalone command is `python -m data_analysis.dft_cli plot-scf --project-root PROJECT --artifact-id ARTIFACT_ID`. It does not run CP2K or establish scientific QC; Analysis Run quality remains `not_assessed`.
+
+### CP2K Cube volumetric fields
+
+The `dft.cube.read` operation delegates numeric parsing to ASE, stores the 3D field as a file-backed NPY derived Artifact, and stores geometry/field provenance in a separate JSON Artifact. `dft.cube.slice.plot` validates the stored byte identity before memory-mapped slice extraction. Field role and units remain `unknown` unless supplied explicitly; a successful parse or figure preflight does not assess scientific quality.
