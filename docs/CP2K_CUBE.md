@@ -310,7 +310,9 @@ The CLI accepts a JSON calculation-context attestation. This is an explicit call
   "pseudopotential": "GTH-PBE",
   "charge_spin": "charge=0; multiplicity=1",
   "density_type": "electron_density",
+  "density_definition": "TOTAL_DENSITY",
   "geometry_policy": "frozen_AB_geometry",
+  "fragment_basis_policy": "ghost_basis_on_absent_fragment",
   "grid_policy": "same_grid",
   "attestation": "I confirm AB, A and B were calculated with the same settings and grid, with A/B geometries fixed to their positions in AB."
 }
