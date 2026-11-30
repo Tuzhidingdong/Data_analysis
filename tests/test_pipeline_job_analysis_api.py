@@ -583,6 +583,165 @@ def _job_request_from_members(members, selected_ids, operation_id, parameters, *
     return request
 
 
+def _register_job_cube_density_pair(project, incoming, name, values, atoms, *, role):
+    from data_analysis.cp2k_cube import read_cube_artifact
+    from data_analysis.register import register_inputs
+
+    incoming.mkdir(parents=True, exist_ok=True)
+    source = incoming / f"{name}.cube"
+    lines = [
+        "synthetic Cube for Pipeline Job density output isolation",
+        "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+        f"{len(atoms)} 0.0 0.0 0.0",
+        "2 1.0 0.0 0.0",
+        "2 0.0 1.0 0.0",
+        "2 0.0 0.0 1.0",
+    ]
+    lines.extend(
+        f"{number} 0.0 {position[0]} {position[1]} {position[2]}"
+        for number, position in atoms
+    )
+    flat = list(values.ravel(order="C"))
+    lines.extend(
+        " ".join(f"{value:.12e}" for value in flat[offset:offset + 6])
+        for offset in range(0, len(flat), 6)
+    )
+    source.write_text("\n".join(lines) + "\n", encoding="ascii")
+    registered = register_inputs(project, source, source_class="computational_output")
+    parsed = read_cube_artifact(
+        project,
+        registered["artifact_ids"][0],
+        field_role="electron_density",
+        field_name="electron_density",
+        field_unit="e/bohr^3",
+    )
+    pair = []
+    for artifact_id, semantic_role in (
+        (parsed["data"]["volume_artifact_id"], "volumetric_field"),
+        (parsed["data"]["metadata_artifact_id"], "volumetric_metadata"),
+    ):
+        record_path = project / "registry" / "artifacts" / f"{artifact_id}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["semantic_role"] = semantic_role
+        record["direction"] = "input"
+        record.pop("job_reference", None)
+        record_path.write_text(
+            json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        artifact_path = api.resolve_artifact_path(project, artifact_id)
+        pair.append({
+            "artifact_id": artifact_id,
+            "sha256": api.sha256_file(artifact_path),
+            "format_id": record["format_id"],
+            "role": semantic_role,
+            "size_bytes": artifact_path.stat().st_size,
+            "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+            "direction": "input",
+        })
+    return pair
+
+
+def _assert_artifacts_confined_to_job_scope(project, response, expected_subdir):
+    fingerprint = response["provenance"]["request_fingerprint"]
+    expected = (
+        project / "data" / "derived" / "pipeline_job_analysis"
+        / fingerprint / expected_subdir
+    ).resolve()
+    run_path = project / response["analysis_run_locator"]
+    run = json.loads(run_path.read_text(encoding="utf-8"))
+    for artifact_id in run["output_artifact_ids"]:
+        record = api.load_artifact_record(project, artifact_id)
+        output_path = api.resolve_artifact_path(project, artifact_id)
+        assert output_path.parent.resolve() == expected
+        assert record["provenance"]["pipeline_job_analysis"]["request_fingerprint"] == fingerprint
+
+
+def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+    pytest.importorskip("ase")
+    pytest.importorskip("plotly")
+    from data_analysis.register import register_inputs
+
+    project = tmp_path / "project"
+    project.mkdir()
+    pair = _register_job_cube_density_pair(
+        project, tmp_path / "incoming-iso", "ab",
+        np.linspace(1.0, 3.0, 8).reshape((2, 2, 2)),
+        [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+        role="AB",
+    )
+    hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_isosurface"
+    request = _job_request_from_members(
+        pair, [item["artifact_id"] for item in pair],
+        "dft.cube.isosurface.plot",
+        {"iso_value": 1.5, "output_dir": str(hostile)},
+        job_suffix="CUBE-ISO-OUTPUT-ISOLATION",
+    )
+    response = api.run_job_analysis(request, project_root=project)
+    assert response["status"] == "completed", response["blocking_reasons"]
+    _assert_artifacts_confined_to_job_scope(project, response, "cube_isosurface")
+    assert not hostile.exists()
+
+
+def test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+    pytest.importorskip("ase")
+    import numpy as np
+
+    project = tmp_path / "project"
+    project.mkdir()
+    delta = np.linspace(-0.5, 0.5, 8).reshape((2, 2, 2))
+    ab_pair = _register_job_cube_density_pair(
+        project, tmp_path / "incoming-ab", "ab", 2.0 + delta,
+        [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+        role="AB",
+    )
+    a_pair = _register_job_cube_density_pair(
+        project, tmp_path / "incoming-a", "a", np.ones((2, 2, 2)),
+        [(1, (0.0, 0.0, 0.0))],
+        role="A",
+    )
+    b_pair = _register_job_cube_density_pair(
+        project, tmp_path / "incoming-b", "b", np.ones((2, 2, 2)),
+        [(8, (1.0, 0.0, 0.0))],
+        role="B",
+    )
+    pairs = [*ab_pair, *a_pair, *b_pair]
+    ids = [item["artifact_id"] for item in pairs]
+    hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_density_difference"
+    request = _job_request_from_members(
+        pairs,
+        ids,
+        "dft.cube.charge_density_difference",
+        {
+            "ab_volume_artifact_id": ab_pair[0]["artifact_id"],
+            "ab_metadata_artifact_id": ab_pair[1]["artifact_id"],
+            "a_volume_artifact_id": a_pair[0]["artifact_id"],
+            "a_metadata_artifact_id": a_pair[1]["artifact_id"],
+            "b_volume_artifact_id": b_pair[0]["artifact_id"],
+            "b_metadata_artifact_id": b_pair[1]["artifact_id"],
+            "calculation_context": {
+                "engine": "CP2K",
+                "functional": "PBE",
+                "basis_set": "DZVP-MOLOPT-SR",
+                "pseudopotential": "GTH-PBE",
+                "charge_spin": "charge=0; multiplicity=1",
+                "density_type": "electron_density",
+                "density_definition": "TOTAL_DENSITY",
+                "geometry_policy": "frozen_AB_geometry",
+                "fragment_basis_policy": "ghost_basis_on_absent_fragment",
+                "grid_policy": "same_grid",
+                "attestation": "Synthetic fixtures; common grid and frozen AB geometry declared.",
+            },
+            "output_dir": str(hostile),
+        },
+        job_suffix="CUBE-DIFF-OUTPUT-ISOLATION",
+    )
+    response = api.run_job_analysis(request, project_root=project)
+    assert response["status"] == "completed", response["blocking_reasons"]
+    _assert_artifacts_confined_to_job_scope(project, response, "cube_density_difference")
+    assert not hostile.exists()
+
+
 def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays(tmp_path: Path):
     pytest.importorskip("ase")
     pytest.importorskip("matplotlib")
