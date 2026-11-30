@@ -1,6 +1,11 @@
 """Script-first EIS parsing, screening metrics and explicit Randles fitting."""
 from __future__ import annotations
-import argparse, csv, hashlib, json, math, re
+import argparse
+import csv
+import hashlib
+import json
+import math
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -19,8 +24,17 @@ def _sha256(path: Path) -> str:
             digest.update(block)
     return digest.hexdigest()
 
+_UNIT_SUFFIX = re.compile(
+    r"\\s*(?:/|\\(|\\[)?\\s*(?:k|m|u|µ|μ)?(?:hz|ohms?|ω)\\s*(?:\\)|\\])?\\s*$",
+    re.IGNORECASE,
+)
+
+
 def _normalise_label(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", value.casefold())
+    # Units are parsed separately from the original label. Remove only a
+    # recognized trailing unit for strict role matching.
+    without_unit = _UNIT_SUFFIX.sub("", value.strip())
+    return re.sub(r"[^a-z0-9]+", "", without_unit.casefold())
 
 def _detect_delimiter(lines: Sequence[str], suffix: str) -> str | None:
     if suffix.casefold() == ".dta":
@@ -35,15 +49,25 @@ def _split(line: str, delimiter: str | None) -> list[str]:
         return line.strip().split()
     return [item.strip() for item in next(csv.reader([line], delimiter=delimiter))]
 
+def _role_matches(label: str, role: str) -> bool:
+    """Match a quantity column independently of trailing unit annotations."""
+    normalized = _normalise_label(label)
+    if role == "z_imag" and normalized.startswith("minus"):
+        normalized = normalized[len("minus"):]
+    return normalized in _ALIASES[role]
+
+
 def _header_index(tokens: Sequence[str]) -> int | None:
-    normalised = [_normalise_label(token) for token in tokens]
-    found = {key: any(token in aliases for token in normalised) for key, aliases in _ALIASES.items()}
+    found = {
+        role: any(_role_matches(token, role) for token in tokens)
+        for role in _ALIASES
+    }
     return 0 if all(found.values()) else None
+
 
 def _resolve_column(spec: str | int | None, labels: Sequence[str], role: str) -> int:
     if spec is None:
-        aliases = _ALIASES[role]
-        matches = [i for i, label in enumerate(labels) if _normalise_label(label) in aliases]
+        matches = [i for i, label in enumerate(labels) if _role_matches(label, role)]
         if len(matches) != 1:
             raise ValueError(f"cannot identify exactly one {role} column; supply an explicit column mapping")
         return matches[0]
@@ -151,16 +175,19 @@ def parse_eis(
     if len({f_index, re_index, im_index}) != 3:
         raise ValueError("frequency, real and imaginary columns must be distinct")
 
+    if not is_header and imaginary_convention == "auto":
+        raise ValueError("headerless EIS data requires an explicit imaginary_convention")
+
     selected_frequency_unit = frequency_unit
     if selected_frequency_unit == "auto":
         if not is_header:
             raise ValueError("headerless EIS data requires an explicit frequency_unit")
         frequency_label = labels[f_index]
-        if "kHz" in frequency_label:
+        if re.search(r"(?<![A-Za-z])kHz\b", frequency_label):
             selected_frequency_unit = "kHz"
-        elif "mHz" in frequency_label:
+        elif re.search(r"(?<![A-Za-z])mHz\b", frequency_label):
             selected_frequency_unit = "mHz"
-        elif "Hz" in frequency_label or "hz" in frequency_label:
+        elif re.search(r"(?<![A-Za-z])Hz\b", frequency_label, flags=re.IGNORECASE):
             selected_frequency_unit = "Hz"
         else:
             raise ValueError("frequency unit is not declared in headers; provide frequency_unit explicitly")
@@ -279,7 +306,9 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(path)
     source_hash = _sha256(path)
-    frequencies: list[float] = []; z_real: list[float] = []; z_imag: list[float] = []
+    frequencies: list[float] = []
+    z_real: list[float] = []
+    z_imag: list[float] = []
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
@@ -292,7 +321,9 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
                 raise ValueError(f"invalid numeric EIS value at canonical CSV line {line_number}") from exc
             if not all(math.isfinite(value) for value in values) or values[0] <= 0:
                 raise ValueError(f"non-finite impedance or non-positive frequency at line {line_number}")
-            frequencies.append(values[0]); z_real.append(values[1]); z_imag.append(values[2])
+            frequencies.append(values[0])
+            z_real.append(values[1])
+            z_imag.append(values[2])
     if len(frequencies) < 3:
         raise ValueError("at least three EIS points are required")
     by_frequency = sorted(range(len(frequencies)), key=lambda i: frequencies[i])
@@ -329,23 +360,51 @@ def analyze_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
     (output / "eis_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return metrics
 
-def plot_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
-    """Create Nyquist and Bode plots from a canonical EIS spectrum."""
+def plot_eis(
+    source: str | Path,
+    output_dir: str | Path,
+    *,
+    export_mode: str = "draft",
+    style_path: str | Path | None = None,
+    dataset_id: str | None = None,
+    sample_id: str | None = None,
+    analysis_run_id: str | None = None,
+    analysis_run_dir: str | Path | None = None,
+    legend_mode: str | None = None,
+) -> dict[str, Any]:
+    """Create traceable Nyquist and Bode figures through the shared Figure Engine."""
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError as exc:
-        raise RuntimeError("EIS plotting requires matplotlib; install it with pip install .[eis]") from exc
+        raise RuntimeError("EIS plotting requires matplotlib; install .[plotting]") from exc
+
+    from .figure_style import default_style_path, load_style_profile, publication_style
+    from .figure_plotting import (
+        PaletteRegistry,
+        apply_axis_metadata,
+        configure_legend,
+        create_fixed_figure,
+        export_figure,
+        resolve_figure_width,
+        export_standalone_legend,
+        style_axes,
+    )
+    from .figure_preflight import preflight_figure, write_preflight_report
+    from .figure_manifest import (
+        build_figure_manifest,
+        compact_figure_summary,
+        write_json_atomic,
+    )
 
     path = Path(source).expanduser().resolve()
     if not path.is_file():
         raise FileNotFoundError(path)
+    source_hash = _sha256(path)
     frequencies: list[float] = []
     z_real: list[float] = []
     z_imag: list[float] = []
-    modulus: list[float] = []
-    phase: list[float] = []
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
@@ -353,71 +412,281 @@ def plot_eis(source: str | Path, output_dir: str | Path) -> dict[str, Any]:
             raise ValueError("plot input must be canonical eis_spectrum.csv")
         for line_number, row in enumerate(reader, start=2):
             try:
-                f = float(row["frequency_hz"])
-                re_value = float(row["z_real_ohm"])
-                im_value = float(row["z_imag_ohm"])
+                frequency = float(row["frequency_hz"])
+                real = float(row["z_real_ohm"])
+                imaginary = float(row["z_imag_ohm"])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"invalid EIS value at CSV line {line_number}") from exc
-            if not all(math.isfinite(v) for v in (f, re_value, im_value)) or f <= 0:
+            if not all(math.isfinite(value) for value in (frequency, real, imaginary)) or frequency <= 0:
                 raise ValueError(f"invalid frequency or impedance at CSV line {line_number}")
-            frequencies.append(f)
-            z_real.append(re_value)
-            z_imag.append(im_value)
-            modulus.append(math.hypot(re_value, im_value))
-            phase.append(math.degrees(math.atan2(im_value, re_value)))
+            frequencies.append(frequency)
+            z_real.append(real)
+            z_imag.append(imaginary)
     if len(frequencies) < 3:
         raise ValueError("at least three EIS points are required for plotting")
+
     output = _safe_output(output_dir, path)
-    order = sorted(range(len(frequencies)), key=lambda i: frequencies[i])
+    style_profile_path = Path(style_path).expanduser().resolve() if style_path else default_style_path()
+    profile = load_style_profile(style_profile_path)
+    heights = profile["canvas"]["default_heights_cm"]
+    canvas_decisions: dict[str, dict[str, Any]] = {}
+    nyquist_height_cm = float(heights["single_panel"])
+    bode_height_cm = float(heights["two_panel"])
+    run_id = analysis_run_id or (
+        "EISRUN-" + hashlib.sha256(json.dumps({
+            "source_sha256": source_hash,
+            "operation_id": "eis.plot",
+            "style_profile_sha256": _sha256(style_profile_path),
+        }, sort_keys=True).encode()).hexdigest()[:16]
+    )
+    resolved_dataset_id = dataset_id or ("EIS-" + source_hash[:16])
+    resolved_sample_id = sample_id or resolved_dataset_id
+    run_directory = Path(analysis_run_dir).expanduser().resolve() if analysis_run_dir else output / "analysis_run"
+    palette_path = run_directory / "palette_registry.json"
+    palette = PaletteRegistry(palette_path, run_id, profile["palette"]["categorical"])
+    line_color = palette.color_for(resolved_sample_id)
+    order = sorted(range(len(frequencies)), key=lambda index: frequencies[index])
+    sorted_frequency = [frequencies[index] for index in order]
+    sorted_modulus = [
+        math.hypot(z_real[index], z_imag[index]) for index in order
+    ]
+    sorted_phase = [
+        math.degrees(math.atan2(z_imag[index], z_real[index])) for index in order
+    ]
 
-    nyquist_path = output / "nyquist.png"
-    fig, ax = plt.subplots(figsize=(5.2, 4.2), constrained_layout=True)
-    ax.plot(z_real, [-value for value in z_imag], marker="o", markersize=3, linewidth=1)
-    ax.set_xlabel("Z' (ohm)")
-    ax.set_ylabel("-Z'' (ohm)")
-    ax.set_title("Nyquist plot")
-    ax.grid(True, alpha=0.25)
-    ax.set_aspect("equal", adjustable="datalim")
-    fig.savefig(nyquist_path, dpi=300)
-    plt.close(fig)
+    figure_summaries: list[dict[str, Any]] = []
+    all_plot_files: list[str] = []
+    issue_messages: list[str] = []
+    overall_status = "PASS"
 
-    bode_path = output / "bode.png"
-    fig, (ax_mag, ax_phase) = plt.subplots(2, 1, figsize=(5.2, 6.0), sharex=True, constrained_layout=True)
-    ax_mag.loglog([frequencies[i] for i in order], [modulus[i] for i in order], marker="o", markersize=3, linewidth=1)
-    ax_mag.set_ylabel("|Z| (ohm)")
-    ax_mag.set_title("Bode plot")
-    ax_mag.grid(True, which="both", alpha=0.25)
-    ax_phase.semilogx([frequencies[i] for i in order], [phase[i] for i in order], marker="o", markersize=3, linewidth=1)
-    ax_phase.set_xlabel("Frequency (Hz)")
-    ax_phase.set_ylabel("Phase (degree)")
-    ax_phase.grid(True, which="both", alpha=0.25)
-    fig.savefig(bode_path, dpi=300)
-    plt.close(fig)
+    figure_specs = [
+        {
+            "figure_id": f"{run_id}-NYQUIST",
+            "name": "nyquist",
+            "default_legend_mode": "none",
+            "height_cm": nyquist_height_cm,
+            "axis_metadata": [{
+                "x": {"label": "Z'", "unit": "Ω"},
+                "y": {"label": "−Z''", "unit": "Ω"},
+            }],
+        },
+        {
+            "figure_id": f"{run_id}-BODE",
+            "name": "bode",
+            "default_legend_mode": "none",
+            "height_cm": bode_height_cm,
+            "axis_metadata": [
+                {
+                    "x": {"label": "Frequency", "unit": "Hz", "display_label": False},
+                    "y": {"label": "|Z|", "unit": "Ω"},
+                },
+                {
+                    "x": {"label": "Frequency", "unit": "Hz"},
+                    "y": {"label": "Phase", "unit": "°"},
+                },
+            ],
+        },
+    ]
 
+    with publication_style(profile) as font_info:
+        for spec in figure_specs:
+            selected_legend_mode = (
+                legend_mode
+                or spec.get("default_legend_mode")
+                or profile["legend"]["default_mode"]
+            )
+            axis_label_bases = [
+                axis.get(dimension, {}).get("label", axis.get(dimension, {}).get("quantity", ""))
+                for axis in spec["axis_metadata"]
+                for dimension in ("x", "y")
+            ]
+            width_decision = resolve_figure_width(
+                profile,
+                width_class="auto",
+                series_count=1,
+                panel_count=len(spec["axis_metadata"]),
+                legend_mode=selected_legend_mode,
+                axis_labels=axis_label_bases,
+                annotation_count=0,
+            )
+            width_cm = float(width_decision["width_cm"])
+            canvas_decisions[spec["name"]] = {
+                "width_class": width_decision["width_class"],
+                "width_cm": width_cm,
+                "height_cm": float(spec["height_cm"]),
+                "selection_reason": width_decision["selection_reason"],
+            }
+            figure_directory = output / spec["name"]
+            figure_directory.mkdir(parents=True, exist_ok=True)
+            if spec["name"] == "nyquist":
+                fig, axis = create_fixed_figure(
+                    width_cm, spec["height_cm"], profile,
+                    width_decision=width_decision,
+                )
+                axes = [axis]
+                axis.plot(
+                    z_real,
+                    [-value for value in z_imag],
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+                axis.set_aspect("equal", adjustable="datalim")
+            else:
+                fig, axes_array = create_fixed_figure(
+                    width_cm, spec["height_cm"], profile,
+                    nrows=2, ncols=1, sharex=True,
+                    width_decision=width_decision,
+                )
+                axes = list(axes_array)
+                axes[0].loglog(
+                    sorted_frequency,
+                    sorted_modulus,
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+                axes[1].semilogx(
+                    sorted_frequency,
+                    sorted_phase,
+                    color=line_color,
+                    linewidth=float(profile["rendering"]["line_width_pt"]),
+                    marker="o",
+                    markersize=float(profile["rendering"]["marker_size_pt"]),
+                    label=resolved_sample_id,
+                )
+            apply_axis_metadata(axes, spec["axis_metadata"])
+            style_axes(axes, profile)
+            handles, labels = configure_legend(axes, selected_legend_mode, profile)
+            if selected_legend_mode == "standalone":
+                legend_paths = export_standalone_legend(
+                    handles, labels, figure_directory, "legend", profile, mode=export_mode
+                )
+                all_plot_files.extend(
+                    str(Path(item).relative_to(output)) for item in legend_paths
+                )
+
+            output_stem = figure_directory / "figure"
+            outputs = export_figure(fig, output_stem, profile, mode=export_mode)
+            dynamic_preflight = preflight_figure(
+                fig,
+                axes,
+                outputs,
+                profile,
+                axis_metadata=spec["axis_metadata"],
+                font_info=font_info,
+                export_mode=export_mode,
+            )
+            preflight_path = write_preflight_report(
+                figure_directory / "preflight_report.json", dynamic_preflight
+            )
+            plot_plan = {
+                "preset_id": f"eis.{spec['name']}.v1",
+                "sample_id": resolved_sample_id,
+                "legend_mode": selected_legend_mode,
+                "width_class": width_decision["width_class"],
+                "width_cm": width_decision["width_cm"],
+                "width_selection_reason": width_decision["selection_reason"],
+                "frequency_display_order": "increasing" if spec["name"] == "bode" else "source_order",
+                "transformations": (
+                    ["sort by increasing frequency for display"]
+                    if spec["name"] == "bode" else ["plot -Im(Z); preserve canonical source values"]
+                ),
+            }
+            assumptions = [
+                "Nyquist ordinate displays -Im(Z); canonical signed Im(Z) values are unchanged.",
+                "Bode curves are displayed in increasing frequency order; canonical CSV acquisition order is unchanged.",
+                "No smoothing, outlier removal, background correction, inductance correction or equivalent-circuit overlay is applied.",
+            ]
+            manifest = build_figure_manifest(
+                figure_id=spec["figure_id"],
+                operation_id="eis.plot",
+                operation_version="1.0.0",
+                source_path=path,
+                dataset_id=resolved_dataset_id,
+                analysis_run_id=run_id,
+                plot_plan=plot_plan,
+                axis_metadata=spec["axis_metadata"],
+                style_profile=profile,
+                style_profile_path=style_profile_path,
+                figure_size_cm=(width_cm, spec["height_cm"]),
+                export_mode=export_mode,
+                outputs=outputs,
+                preflight_report=dynamic_preflight,
+                font_info=font_info,
+                warnings=[
+                    item["message"] for item in dynamic_preflight["issues"]
+                ],
+                assumptions=assumptions,
+            )
+            manifest_path = write_json_atomic(
+                figure_directory / "figure_manifest.json", manifest
+            )
+            summary = compact_figure_summary(
+                spec["figure_id"],
+                outputs["tiff"]["path"],
+                manifest_path,
+                preflight_path,
+                dynamic_preflight,
+            )
+            figure_summaries.append(summary)
+            for extension, record in outputs.items():
+                relative = str(Path(record["path"]).relative_to(output))
+                all_plot_files.append(Path(relative).as_posix())
+            if dynamic_preflight["status"] == "FAIL":
+                overall_status = "FAIL"
+            elif dynamic_preflight["status"] == "WARN" and overall_status == "PASS":
+                overall_status = "WARN"
+            issue_messages.extend(
+                item["message"] for item in dynamic_preflight["issues"]
+            )
+            plt.close(fig)
+
+    output_hashes = {
+        filename: _sha256(output / filename)
+        for filename in all_plot_files
+        if (output / filename).is_file()
+    }
     report = {
         "schema_version": "1.0.0",
-        "analysis_run_id": "EISPLOT-" + hashlib.sha256(json.dumps({
-            "source_sha256": _sha256(path), "operation_id": "eis.plot"
-        }, sort_keys=True).encode()).hexdigest()[:16],
+        "analysis_run_id": run_id,
         "operation_id": "eis.plot",
-        "source_sha256": _sha256(path),
+        "operation_version": "1.0.0",
+        "source_path": str(path),
+        "source_sha256": source_hash,
+        "dataset_id": resolved_dataset_id,
+        "sample_id": resolved_sample_id,
         "point_count": len(frequencies),
-        "plot_files": ["nyquist.png", "bode.png"],
-        "output_hashes": {
-            "nyquist.png": _sha256(nyquist_path),
-            "bode.png": _sha256(bode_path),
+        "export_mode": export_mode,
+        "style_profile": {
+            "profile_id": profile["profile_id"],
+            "profile_version": profile["profile_version"],
+            "path": str(style_profile_path),
+            "sha256": _sha256(style_profile_path),
         },
-        "warnings": [
-            "Nyquist ordinate is plotted as -Im(Z); source values remain unchanged in the canonical CSV.",
-            "Bode data are ordered by increasing frequency for display; the source CSV acquisition order is untouched.",
-            "Plots are screening visualizations without background/inductance correction or fitted-model overlays.",
-        ],
-        "status": "completed",
+        "physical_canvases": canvas_decisions,
+        "plot_files": all_plot_files,
+        "output_hashes": output_hashes,
+        "figure_summaries": figure_summaries,
+        "warnings": issue_messages,
+        "status": overall_status,
     }
-    (output / "eis_plot_report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    return report
+    write_json_atomic(output / "eis_plot_report.json", report)
+    return {
+        "schema_version": report["schema_version"],
+        "analysis_run_id": run_id,
+        "operation_id": "eis.plot",
+        "point_count": len(frequencies),
+        "plot_files": all_plot_files,
+        "figure_summaries": figure_summaries,
+        "report_path": str(output / "eis_plot_report.json"),
+        "status": overall_status,
+    }
+
 
 def fit_randles(
     source: str | Path, output_dir: str | Path, *, circuit: str,
@@ -451,7 +720,8 @@ def fit_randles(
     path = Path(source).expanduser().resolve()
     if not path.is_file():
         raise FileNotFoundError(path)
-    f_values = []; z_values = []
+    f_values = []
+    z_values = []
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         required_columns = {"frequency_hz", "z_real_ohm", "z_imag_ohm"}
@@ -462,10 +732,12 @@ def fit_randles(
             impedance = complex(float(row["z_real_ohm"]), float(row["z_imag_ohm"]))
             if not math.isfinite(frequency) or frequency <= 0 or not math.isfinite(impedance.real) or not math.isfinite(impedance.imag):
                 raise ValueError("fit input contains invalid frequencies or impedance")
-            f_values.append(frequency); z_values.append(impedance)
+            f_values.append(frequency)
+            z_values.append(impedance)
     if len(f_values) < 6:
         raise ValueError("at least six EIS points are required for fitting")
-    f = np.asarray(f_values, dtype=float); z = np.asarray(z_values, dtype=complex)
+    f = np.asarray(f_values, dtype=float)
+    z = np.asarray(z_values, dtype=complex)
     keys = ["Rs", "Rct", "Cdl"] if circuit == "randles_rc" else ["Rs", "Rct", "Q", "alpha"]
     x0 = [math.log10(float(initial_guess[key])) for key in keys if key != "alpha"]
     if circuit == "randles_cpe":
@@ -473,16 +745,20 @@ def fit_randles(
     x0 = np.asarray(x0, dtype=float)
 
     def unpack(parameters):
-        result = {}; cursor = 0
+        result = {}
+        cursor = 0
         for key in keys:
             if key == "alpha":
-                result[key] = float(parameters[cursor]); cursor += 1
+                result[key] = float(parameters[cursor])
+                cursor += 1
             else:
-                result[key] = float(10.0 ** parameters[cursor]); cursor += 1
+                result[key] = float(10.0 ** parameters[cursor])
+                cursor += 1
         return result
 
     def predict(parameters):
-        p = unpack(parameters); omega = 2.0 * np.pi * f
+        p = unpack(parameters)
+        omega = 2.0 * np.pi * f
         exponent = 1.0 if circuit == "randles_rc" else p["alpha"]
         q = p["Cdl"] if circuit == "randles_rc" else p["Q"]
         z_element = 1.0 / (q * (1j * omega) ** exponent)
@@ -493,11 +769,14 @@ def fit_randles(
     def residual(parameters):
         delta = (predict(parameters) - z) / scale
         return np.concatenate([delta.real, delta.imag])
-    lower = [-12.0] * len(x0); upper = [12.0] * len(x0)
+    lower = [-12.0] * len(x0)
+    upper = [12.0] * len(x0)
     if circuit == "randles_cpe":
         lower[-1], upper[-1] = 1e-4, 1.0
     result = least_squares(residual, x0, bounds=(lower, upper), x_scale="jac", max_nfev=20000)
-    fitted = unpack(result.x); predicted = predict(result.x); difference = predicted - z
+    fitted = unpack(result.x)
+    predicted = predict(result.x)
+    difference = predicted - z
     rmse = float(np.sqrt(np.mean(np.abs(difference) ** 2)))
     errors: dict[str, float | None] = {key: None for key in keys}
     covariance_warning = None
@@ -546,21 +825,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     parse = sub.add_parser("parse", help="parse generic or Gamry DTA EIS tables")
-    parse.add_argument("--input", required=True, type=Path); parse.add_argument("--output-dir", required=True, type=Path)
-    parse.add_argument("--frequency-column"); parse.add_argument("--z-real-column"); parse.add_argument("--z-imag-column")
+    parse.add_argument("--input", required=True, type=Path)
+    parse.add_argument("--output-dir", required=True, type=Path)
+    parse.add_argument("--frequency-column")
+    parse.add_argument("--z-real-column")
+    parse.add_argument("--z-imag-column")
     parse.add_argument("--delimiter", choices=["tab", "comma", "semicolon", "whitespace"])
     parse.add_argument("--has-header", choices=["yes", "no", "auto"], default="auto")
-    parse.add_argument("--skip-rows", type=int, default=0); parse.add_argument("--frequency-unit", choices=["auto", "Hz", "kHz", "mHz"], default="auto")
+    parse.add_argument("--skip-rows", type=int, default=0)
+    parse.add_argument("--frequency-unit", choices=["auto", "Hz", "kHz", "mHz"], default="auto")
     parse.add_argument("--impedance-unit", choices=["auto", "ohm", "kohm", "mohm", "uohm", "megohm"], default="auto")
     parse.add_argument("--imaginary-convention", choices=["auto", "imaginary", "negative_imaginary"], default="auto")
     metrics = sub.add_parser("metrics", help="calculate Nyquist/Bode screening metrics")
-    metrics.add_argument("--input", required=True, type=Path); metrics.add_argument("--output-dir", required=True, type=Path)
+    metrics.add_argument("--input", required=True, type=Path)
+    metrics.add_argument("--output-dir", required=True, type=Path)
     plot = sub.add_parser("plot", help="create Nyquist and Bode plots")
-    plot.add_argument("--input", required=True, type=Path); plot.add_argument("--output-dir", required=True, type=Path)
+    plot.add_argument("--input", required=True, type=Path)
+    plot.add_argument("--output-dir", required=True, type=Path)
+    plot.add_argument("--export-mode", choices=["draft", "publication"], default="draft")
+    plot.add_argument("--style-profile", type=Path)
+    plot.add_argument("--dataset-id")
+    plot.add_argument("--sample-id")
+    plot.add_argument("--analysis-run-id")
+    plot.add_argument("--analysis-run-dir", type=Path)
+    plot.add_argument("--legend-mode", choices=["inside", "none", "standalone"])
     fit = sub.add_parser("fit", help="fit an explicitly selected Randles circuit")
-    fit.add_argument("--input", required=True, type=Path); fit.add_argument("--output-dir", required=True, type=Path)
+    fit.add_argument("--input", required=True, type=Path)
+    fit.add_argument("--output-dir", required=True, type=Path)
     fit.add_argument("--circuit", choices=["randles_rc", "randles_cpe"], required=True)
-    fit.add_argument("--initial-guess-json", required=True, type=Path); fit.add_argument("--weighting", choices=["uniform", "modulus"], default="uniform")
+    fit.add_argument("--initial-guess-json", required=True, type=Path)
+    fit.add_argument("--weighting", choices=["uniform", "modulus"], default="uniform")
     args = parser.parse_args()
     if args.command == "parse":
         delimiter = {"tab": "\t", "comma": ",", "semicolon": ";", "whitespace": None}.get(args.delimiter)
@@ -576,9 +870,20 @@ def main() -> int:
         print(json.dumps({"analysis_run_id": result["analysis_run_id"], "point_count": result["point_count"]}, ensure_ascii=False))
         return 0
     if args.command == "plot":
-        result = plot_eis(args.input, args.output_dir)
-        print(json.dumps({"analysis_run_id": result["analysis_run_id"], "plot_files": result["plot_files"]}, ensure_ascii=False))
-        return 0
+        result = plot_eis(
+            args.input, args.output_dir, export_mode=args.export_mode,
+            style_path=args.style_profile, dataset_id=args.dataset_id,
+            sample_id=args.sample_id, analysis_run_id=args.analysis_run_id,
+            analysis_run_dir=args.analysis_run_dir, legend_mode=args.legend_mode,
+        )
+        response = {
+            "analysis_run_id": result["analysis_run_id"],
+            "status": result["status"],
+            "figures": result["figure_summaries"],
+            "report_path": result["report_path"],
+        }
+        print(json.dumps(response, ensure_ascii=False))
+        return 2 if result["status"] == "FAIL" else 0
     guess = json.loads(args.initial_guess_json.read_text(encoding="utf-8"))
     if not isinstance(guess, dict):
         parser.error("initial guess JSON must be an object")
