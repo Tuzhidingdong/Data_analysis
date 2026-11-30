@@ -794,6 +794,132 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 effective = dict(run.get("parameters") or {})
                 warnings = list(run.get("warnings") or [])
 
+            elif operation_id == "dft.cube.isosurface.plot":
+                volume_inputs = [item for item in selected if item["role"] == "volumetric_field" and item["format_id"] == "dft_cube_volume_npy"]
+                metadata_inputs = [item for item in selected if item["role"] == "volumetric_metadata" and item["format_id"] == "dft_cube_volume_metadata"]
+                if len(selected) != 2 or len(volume_inputs) != 1 or len(metadata_inputs) != 1:
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "dft.cube.isosurface.plot requires exactly one registered volume NPY and one matching volume metadata Artifact",
+                    )
+                iso_params = dict(params)
+                for reserved in ("project_root", "volume_artifact_id", "metadata_artifact_id"):
+                    iso_params.pop(reserved, None)
+                plotted = run_dft_operation(
+                    operation_id, project_root=str(root),
+                    volume_artifact_id=volume_inputs[0]["artifact_id"],
+                    metadata_artifact_id=metadata_inputs[0]["artifact_id"],
+                    **iso_params,
+                )
+                if plotted.get("status") != "completed":
+                    operation_status = str(plotted.get("status") or "unknown")
+                    blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
+                    raise PipelineJobAnalysisError(
+                        blocker_code,
+                        str(plotted.get("error") or f"Cube isosurface operation returned {operation_status}"),
+                        details={"operation_id": operation_id, "operation_status": operation_status,
+                                 "selected_input_artifact_ids": selected_ids},
+                    )
+                run_path = Path(str(plotted.get("analysis_run_path") or ""))
+                if not run_path.is_absolute():
+                    run_path = root / run_path
+                if not run_path.is_file():
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube isosurface operation did not persist its Analysis Run")
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = [
+                    _registered_output_descriptor(root, aid)
+                    for aid in list(run.get("output_artifact_ids") or [])
+                ]
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                consumed = selected
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(run.get("warnings") or [])
+
+            elif operation_id == "dft.cube.charge_density_difference":
+                volume_inputs = [item for item in selected if item["role"] == "volumetric_field" and item["format_id"] == "dft_cube_volume_npy"]
+                metadata_inputs = [item for item in selected if item["role"] == "volumetric_metadata" and item["format_id"] == "dft_cube_volume_metadata"]
+                parameter_names = (
+                    "ab_volume_artifact_id", "ab_metadata_artifact_id",
+                    "a_volume_artifact_id", "a_metadata_artifact_id",
+                    "b_volume_artifact_id", "b_metadata_artifact_id",
+                )
+                requested_ids = [params.get(name) for name in parameter_names]
+                if (
+                    len(selected) != 6
+                    or len(volume_inputs) != 3
+                    or len(metadata_inputs) != 3
+                    or any(not isinstance(value, str) or not value for value in requested_ids)
+                    or len(set(requested_ids)) != 6
+                    or set(requested_ids) != set(selected_ids)
+                ):
+                    raise PipelineJobAnalysisError(
+                        "ROLE_MISMATCH",
+                        "dft.cube.charge_density_difference requires exactly three selected volume NPY Artifacts and three selected volume metadata Artifacts, with explicit AB/A/B IDs",
+                        details={"selected_input_artifact_ids": selected_ids, "requested_input_artifact_ids": requested_ids},
+                    )
+                selected_by_id = {item["artifact_id"]: item for item in selected}
+                for index, name in enumerate(parameter_names):
+                    expected_format = "dft_cube_volume_npy" if index % 2 == 0 else "dft_cube_volume_metadata"
+                    expected_role = "volumetric_field" if index % 2 == 0 else "volumetric_metadata"
+                    member = selected_by_id[str(params[name])]
+                    if member["format_id"] != expected_format or member["role"] != expected_role:
+                        raise PipelineJobAnalysisError(
+                            "ROLE_MISMATCH",
+                            f"{name} must identify a selected {expected_format} Artifact with role {expected_role}",
+                        )
+                diff_params = dict(params)
+                diff_params.pop("project_root", None)
+                diff_params.pop("idempotency_key", None)
+                diff_params.pop("operation_id", None)
+                plotted = run_dft_operation(
+                    operation_id, project_root=str(root), **diff_params,
+                )
+                if plotted.get("status") != "completed":
+                    operation_status = str(plotted.get("status") or "unknown")
+                    blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
+                    raise PipelineJobAnalysisError(
+                        blocker_code,
+                        str(plotted.get("error") or f"Cube charge-density-difference operation returned {operation_status}"),
+                        details={"operation_id": operation_id, "operation_status": operation_status,
+                                 "selected_input_artifact_ids": selected_ids},
+                    )
+                run_path = Path(str(plotted.get("analysis_run_path") or ""))
+                if not run_path.is_absolute():
+                    run_path = root / run_path
+                if not run_path.is_file():
+                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube density-difference operation did not persist its Analysis Run")
+                run = json.loads(run_path.read_text(encoding="utf-8"))
+                output_artifacts = [
+                    _registered_output_descriptor(root, aid)
+                    for aid in list(run.get("output_artifact_ids") or [])
+                ]
+                run["job_scoped_provenance"] = {
+                    **scope, "request_fingerprint": fingerprint,
+                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                }
+                _write_analysis_run(run_path, run)
+                for item in output_artifacts:
+                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                consumed = selected
+                package = build_evidence_package(
+                    dft_analysis_runs=[run_path],
+                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                )
+                software = dict(run.get("software") or {})
+                effective = dict(run.get("parameters") or {})
+                warnings = list(run.get("warnings") or [])
+
             elif operation_id == "dft.scf.convergence.plot":
                 if len(selected) != 1:
                     raise PipelineJobAnalysisError(
