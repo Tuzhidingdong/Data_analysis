@@ -466,6 +466,36 @@ def _registered_output_descriptor(project_root: Path, artifact_id: str) -> dict[
     }
 
 
+def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) -> str:
+    """Resolve a fixed Cube output directory strictly inside one Job fingerprint."""
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "invalid Job request fingerprint")
+    if operation_subdir not in {"cube_isosurface", "cube_density_difference"}:
+        raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "unsupported Job Cube output scope")
+    project_root = root.expanduser().resolve()
+    derived_root = (project_root / "data" / "derived").resolve()
+    jobs_root = (derived_root / "pipeline_job_analysis").resolve()
+    job_root = (jobs_root / fingerprint).resolve()
+    target = (job_root / operation_subdir).resolve()
+    try:
+        jobs_root.relative_to(derived_root)
+        job_root.relative_to(jobs_root)
+        target.relative_to(job_root)
+    except ValueError as exc:
+        raise PipelineJobAnalysisError(
+            "CROSS_JOB_ARTIFACT",
+            "Cube output path escapes the current Job fingerprint directory",
+        ) from exc
+    # Reject symlinks in every existing component so a reparse point cannot redirect output.
+    for candidate in (derived_root, jobs_root, job_root, target):
+        if candidate.is_symlink():
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                f"Cube Job output path contains a symlink: {candidate}",
+            )
+    return str(target)
+
+
 def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) -> dict[str, Any]:
     """Execute one canonical Job-scoped request against registered Data_analysis Artifacts."""
     if not isinstance(request, Mapping):
@@ -805,9 +835,10 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 iso_params = dict(params)
                 for reserved in ("project_root", "volume_artifact_id", "metadata_artifact_id"):
                     iso_params.pop(reserved, None)
-                iso_params.setdefault(
-                    "output_dir",
-                    str(root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / "cube_isosurface"),
+                # A request parameter must never redirect a Job-scoped operation.
+                iso_params.pop("output_dir", None)
+                iso_params["output_dir"] = _job_cube_output_dir(
+                    root, fingerprint, "cube_isosurface",
                 )
                 plotted = run_dft_operation(
                     operation_id, project_root=str(root),
@@ -886,9 +917,10 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 diff_params.pop("project_root", None)
                 diff_params.pop("idempotency_key", None)
                 diff_params.pop("operation_id", None)
-                diff_params.setdefault(
-                    "output_dir",
-                    str(root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / "cube_density_difference"),
+                # A request parameter must never redirect a Job-scoped operation.
+                diff_params.pop("output_dir", None)
+                diff_params["output_dir"] = _job_cube_output_dir(
+                    root, fingerprint, "cube_density_difference",
                 )
                 plotted = run_dft_operation(
                     operation_id, project_root=str(root), **diff_params,
