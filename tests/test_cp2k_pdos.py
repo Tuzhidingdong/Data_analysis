@@ -22,6 +22,14 @@ STATE_RESOLVED = """# Projected DOS for atomic kind H at iteration step i = 1
        2   0.200000        0.000000  0.50000000  0.50000000
 """
 
+STATE_RESOLVED_EIGENVALUE = """# Projected DOS for atomic kind CU at iteration step i = 1
+# E(Fermi) = -0.050049 a.u.
+# MO Eigenvalue [a.u.] Occupation s p d f
+1 -0.369641 1.000000 0.8 0.1 0.1 0.0
+2 -0.200000 1.000000 0.7 0.2 0.1 0.0
+3  0.100000 0.000000 0.1 0.2 0.5 0.2
+"""
+
 BROADENED_CURVE = """# Projected DOS for atom list 1 at iteration step i = 1
 # E(Fermi) = 0.200000 a.u. = 5.442277 eV
 # E(HOCO)  = 0.100000 a.u. = 2.721139 eV
@@ -62,18 +70,18 @@ def test_state_resolved_cp2k_layout_preserves_mo_weights_spin_scope_and_source()
     assert result["fermi_energy"]["value_ev"] == pytest.approx(2.721139)
 
 
-def test_state_resolved_cp2k_eigenvalue_header_alias_preserves_units_and_values():
-    content = STATE_RESOLVED.replace("MO Energy[a.u.]", "MO Eigenvalue [a.u.]")
-    result = parse_cp2k_pdos_from_text("ALPHA_k1-1_0.pdos", content)
+def test_state_resolved_cp2k_eigenvalue_header_without_total_column_preserves_units_and_values():
+    result = parse_cp2k_pdos_from_text("aimd-ALPHA_k1-1.pdos", STATE_RESOLVED_EIGENVALUE)
 
     assert result["format_variant"] == "state_resolved"
     assert result["energy_unit"] == "eV"
     assert result["energy_values_ev"] == pytest.approx(
-        [-0.5 * HARTREE_TO_EV, 0.2 * HARTREE_TO_EV]
+        [-0.369641 * HARTREE_TO_EV, -0.2 * HARTREE_TO_EV, 0.1 * HARTREE_TO_EV]
     )
     assert result["state_records"][0]["mo_index"] == 1
-    assert result["state_records"][0]["occupation"] == pytest.approx(2.0)
-    assert [item["column_label"] for item in result["projections"]] == ["Total", "s"]
+    assert result["state_records"][0]["occupation"] == pytest.approx(1.0)
+    assert [item["column_label"] for item in result["projections"]] == ["s", "p", "d", "f"]
+    assert [item["source_locator"]["column_index_1based"] for item in result["projections"]] == [4, 5, 6, 7]
 
 
 def test_cp2k_2026_curve_layout_preserves_list_scope_and_fermi_zero():
@@ -162,9 +170,8 @@ def test_reader_routes_cp2k_pdos_to_builtin_native_parser(tmp_path: Path):
     assert result["source_sha256"] == result["data"]["source_sha256"]
 
 
-def test_reader_routes_cp2k_mo_eigenvalue_header_to_builtin_native_parser(tmp_path: Path):
-    content = STATE_RESOLVED.replace("MO Energy[a.u.]", "MO Eigenvalue [a.u.]")
-    source = _write(tmp_path / "ALPHA_k1-1_0.pdos", content)
+def test_reader_routes_cp2k_mo_eigenvalue_header_without_total_to_builtin_native_parser(tmp_path: Path):
+    source = _write(tmp_path / "aimd-ALPHA_k1-1.pdos", STATE_RESOLVED_EIGENVALUE)
     result = read_dft_file(source)
 
     assert result["status"] == "parsed"
@@ -173,8 +180,9 @@ def test_reader_routes_cp2k_mo_eigenvalue_header_to_builtin_native_parser(tmp_pa
     assert result["data"]["energy_unit"] == "eV"
     assert result["data"]["energy_values_ev"] is None
     assert result["data"]["energy_values_candidate_ev"] == pytest.approx(
-        [-0.5 * HARTREE_TO_EV, 0.2 * HARTREE_TO_EV]
+        [-0.369641 * HARTREE_TO_EV, -0.2 * HARTREE_TO_EV, 0.1 * HARTREE_TO_EV]
     )
+    assert [item["column_label"] for item in result["data"]["projections"]] == ["s", "p", "d", "f"]
 
 
 @pytest.mark.parametrize(
