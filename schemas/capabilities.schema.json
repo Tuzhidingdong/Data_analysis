@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/capabilities.schema.json",
+  "title": "Scientific capability registry",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "registry_version",
+    "status_legend",
+    "status_precedence",
+    "capability_semantics",
+    "capabilities"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "registry_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status_legend": {
+      "type": "object",
+      "required": [
+        "implemented",
+        "synthetic_validated",
+        "sample_validated",
+        "vendor_verified",
+        "blocked",
+        "unsupported"
+      ],
+      "properties": {
+        "implemented": {
+          "type": "string",
+          "minLength": 1
+        },
+        "synthetic_validated": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sample_validated": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor_verified": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocked": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unsupported": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "status_precedence": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "implemented",
+          "synthetic_validated",
+          "sample_validated",
+          "vendor_verified",
+          "blocked",
+          "unsupported"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "capability_semantics": {
+      "type": "object",
+      "required": [
+        "registry_presence",
+        "operation_registry",
+        "scientific_quality",
+        "evidence"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "capability_id",
+          "status",
+          "description",
+          "code_refs",
+          "test_refs",
+          "runtime_requirements",
+          "validation",
+          "limitations"
+        ],
+        "properties": {
+          "capability_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]+$"
+          },
+          "status": {
+            "enum": [
+              "implemented",
+              "synthetic_validated",
+              "sample_validated",
+              "vendor_verified",
+              "blocked",
+              "unsupported"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runtime_requirements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validation": {
+            "type": "object",
+            "required": [
+              "automated_tests",
+              "real_sample",
+              "vendor_reference"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
