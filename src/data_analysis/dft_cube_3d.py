@@ -20,9 +20,6 @@ from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
 ISOSURFACE_OPERATION = "dft.cube.isosurface.plot"
 DIFFERENCE_OPERATION = "dft.cube.charge_density_difference"
 OPERATION_VERSION = "1.0.0"
-_BOHR_ANGSTROM = 0.529177210903
-
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -1018,11 +1015,37 @@ def calculate_charge_density_difference(
     if not math.isfinite(voxel_volume_angstrom3) or voxel_volume_angstrom3 <= 0:
         raise ValueError("Cube voxel volume is invalid")
 
+    declared_bohr_factors = [
+        metadata.get("parser", {}).get("bohr_angstrom")
+        for metadata in (meta_ab, meta_a, meta_b)
+        if isinstance(metadata.get("parser"), Mapping)
+        and metadata["parser"].get("bohr_angstrom") is not None
+    ]
+    if declared_bohr_factors:
+        bohr_angstrom = float(declared_bohr_factors[0])
+        if (
+            not math.isfinite(bohr_angstrom)
+            or bohr_angstrom <= 0
+            or any(
+                not math.isclose(float(value), bohr_angstrom, rel_tol=0.0, abs_tol=0.0)
+                for value in declared_bohr_factors[1:]
+            )
+        ):
+            raise ValueError("AB, A and B Cube metadata declare inconsistent ASE Bohr-to-Angstrom constants")
+    else:
+        try:
+            from ase.units import Bohr
+        except ImportError as exc:
+            raise ValueError("ASE Bohr conversion constant is unavailable for electron-count integration") from exc
+        bohr_angstrom = float(Bohr)
+
     integrated_electrons = None
     integrated_basis = None
     if reference_unit in {"e/bohr^3", "electron/bohr^3", "electrons/bohr^3"}:
-        integrated_electrons = float(np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3 / (_BOHR_ANGSTROM ** 3))
-        integrated_basis = "voxel_volume_angstrom3_converted_to_bohr3"
+        integrated_electrons = float(
+            np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3 / (bohr_angstrom ** 3)
+        )
+        integrated_basis = "voxel_volume_angstrom3_converted_to_bohr3_using_recorded_ase_constant"
     elif reference_unit in {"e/angstrom^3", "electron/angstrom^3", "electrons/angstrom^3"}:
         integrated_electrons = float(np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3)
         integrated_basis = "voxel_volume_angstrom3"
@@ -1130,6 +1153,7 @@ def calculate_charge_density_difference(
             "voxel_vectors_angstrom": reference_vectors.tolist(),
             "data_axis_order": list(reference_axes),
             "voxel_volume_angstrom3": voxel_volume_angstrom3,
+            "bohr_angstrom": bohr_angstrom,
             "value_statistics": {
                 "minimum": float(np.min(delta)),
                 "maximum": float(np.max(delta)),
