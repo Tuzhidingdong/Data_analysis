@@ -254,29 +254,15 @@ class _FakeAtoms:
         return ["H"]
 
 
-def test_cube_reader_delegates_to_ase_without_guessing_field_role(monkeypatch, tmp_path: Path):
-    source = _write(tmp_path / "field.cube",
-        "cube fixture\ncomment\n1 0 0 0\n2 1 0 0\n2 0 1 0\n2 0 0 1\n1 1 0 0 0\n0.1 0.2\n")
-    fake_cube = SimpleNamespace(read_cube_data=lambda path: ([[[0.1,0.2]]], _FakeAtoms()))
-    fake_package = SimpleNamespace(__version__="3.22.1")
-
-    def fake_import_module(name: str):
-        if name == "ase":
-            return fake_package
-        if name == "ase.io.cube":
-            return fake_cube
-        raise AssertionError(f"unexpected optional import: {name}")
-
+def test_cube_generic_reader_requires_artifact_volume_operation(monkeypatch, tmp_path: Path):
+    source = _write(
+        tmp_path / "field.cube",
+        "cube fixture\\ncomment\\n1 0 0 0\\n2 1 0 0\\n2 0 1 0\\n2 0 0 1\\n1 1 0 0 0\\n0.1 0.2\\n",
+    )
     monkeypatch.setattr(dft_readers, "_module_available", lambda name: True)
-    # Replace only this module's import facade; do not patch the shared importlib
-    # module through a dotted string target.
-    monkeypatch.setattr(dft_readers, "importlib", SimpleNamespace(import_module=fake_import_module))
-    monkeypatch.setattr(dft_readers, "_version", lambda package, fallback=None: "3.22.1")
     result = read_dft_file(source)
-    assert result["status"] == "parsed"
-    assert result["reader_id"] == "ase"
-    assert result["data"]["field_role"] is None
-    assert result["data"]["chemical_symbols"] == ["H"]
+    assert result["status"] == "unsupported_format"
+    assert "dft.cube.read" in result["error"]
 
 
 def test_registered_dft_operations_are_discoverable_and_callable(tmp_path: Path):
@@ -286,7 +272,7 @@ def test_registered_dft_operations_are_discoverable_and_callable(tmp_path: Path)
         "d0,0,1,2,3,eV/angstrom\n",
     )
     ids = {item["operation_id"] for item in list_dft_operations()}
-    assert {"dft.artifact.read", "dft.provenance.package", "dft.normalized_result.package", "dft.analysis_run.persist"} <= ids
+    assert {"dft.artifact.read", "dft.provenance.package", "dft.normalized_result.package", "dft.analysis_run.persist", "dft.pdos.plot", "dft.scf.convergence.plot", "dft.cube.read", "dft.cube.slice.plot"} <= ids
     result = run_dft_operation("dft.artifact.read", path=source)
     assert result["status"] == "parsed"
     assert result["operation_id"] == "dft.artifact.read"

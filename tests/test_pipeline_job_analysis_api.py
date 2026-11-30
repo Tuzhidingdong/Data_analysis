@@ -482,3 +482,67 @@ def test_scf_job_api_returns_scoped_derived_artifacts_and_evidence(tmp_path: Pat
         assert record["provenance"]["pipeline_job_analysis"]["request_fingerprint"] == job_scope["request_fingerprint"]
         resolved = artifact_store.resolve_artifact_path(project, item["artifact_id"])
         assert resolved.is_file()
+
+
+def _request_with_job_members(members, selected_ids):
+    request = _request()
+    reference = _reference()
+    normalized = []
+    for member in members:
+        normalized.append({**member, "job_reference": reference})
+    manifest = {
+        "schema_version": "1.0.0",
+        "job_reference": reference,
+        "artifacts": sorted(normalized, key=lambda item: (item["direction"], item["role"], item["artifact_id"])),
+    }
+    canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    request.update({
+        "job_reference": reference,
+        "job_artifacts": normalized,
+        "job_artifact_manifest_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "selected_input_artifact_ids": selected_ids,
+    })
+    return request
+
+
+@pytest.mark.parametrize(
+    ("role", "format_id", "operation_id"),
+    [
+        ("pdos", "cp2k_pdos", "dft.pdos.plot"),
+        ("volumetric_field", "gaussian_cube", "dft.cube.read"),
+        ("volumetric_field", "dft_cube_volume_npy", "dft.cube.slice.plot"),
+        ("volumetric_metadata", "dft_cube_volume_metadata", "dft.cube.slice.plot"),
+    ],
+)
+def test_pipeline_manifest_accepts_explicit_dft_visualization_roles(role, format_id, operation_id):
+    member = {
+        "artifact_id": f"ART-{role}-{format_id}",
+        "sha256": _sha(role + format_id),
+        "format_id": format_id,
+        "role": role,
+        "size_bytes": 10,
+        "parent_artifact_ids": [],
+        "direction": "input",
+    }
+    request = _request_with_job_members([member], [member["artifact_id"]])
+    request["operation_id"] = operation_id
+    manifest, digest, identity = api._manifest(request)
+    assert digest == request["job_artifact_manifest_sha256"]
+    assert identity["selected_members"][0]["role"] == role
+    assert manifest["artifacts"][0]["format_id"] == format_id
+
+
+def test_pipeline_manifest_rejects_cube_role_format_mismatch():
+    member = {
+        "artifact_id": "ART-BAD-CUBE",
+        "sha256": _sha("bad-cube"),
+        "format_id": "cp2k_output",
+        "role": "volumetric_field",
+        "size_bytes": 10,
+        "parent_artifact_ids": [],
+        "direction": "input",
+    }
+    request = _request_with_job_members([member], [member["artifact_id"]])
+    with pytest.raises(api.PipelineJobAnalysisError) as error:
+        api._manifest(request)
+    assert error.value.code == "ROLE_MISMATCH"
