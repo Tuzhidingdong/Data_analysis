@@ -197,15 +197,16 @@ def resolve_artifact_path(project_root: str | Path, artifact_id: str) -> Path:
 def _write_json_new(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp-" + uuid.uuid4().hex[:8])
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
     try:
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
         # Link publication is atomic and fails rather than replacing an existing record.
-        os.link(temporary, path)
-    except FileExistsError:
-        raise FileExistsError(f"refusing to overwrite an existing file: {path}") from None
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise FileExistsError(f"refusing to overwrite an existing file: {path}") from None
     finally:
         temporary.unlink(missing_ok=True)
 
