@@ -597,7 +597,7 @@ def build_evidence_package(
 ) -> dict[str, Any]:
     """Create compact source-linked evidence; large raw arrays and rows are excluded."""
     if not dataset_summaries and not battery_reports and not statistics_reports and not xrd_reports and not xanes_reports and not eis_reports and not cross_modal_reports and not dft_analysis_runs and not md_analysis_runs:
-        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES, EIS or cross-modal report")
+        raise ValueError("provide at least one dataset, battery, statistics, XRD, XANES, EIS, cross-modal, DFT or MD report")
     if max_cycles_per_battery_report < 1 or max_groups_per_statistics_report < 1 or max_peaks_per_xrd_report < 1:
         raise ValueError("evidence sampling limits must be positive")
     if max_columns_per_dataset < 1:
@@ -761,7 +761,7 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if not any([args.dataset_json, args.battery_json, args.statistics_json, args.xrd_json, args.xanes_json, args.eis_json, args.cross_modal_json, args.dft_run_json, args.md_run_json]):
-        parser.error("provide at least one data, battery, statistics, XRD, XANES, EIS or cross-modal report")
+        parser.error("provide at least one data, battery, statistics, XRD, XANES, EIS, cross-modal, DFT or MD report")
     package = build_evidence_package(
         args.dataset_json,
         battery_reports=args.battery_json,
