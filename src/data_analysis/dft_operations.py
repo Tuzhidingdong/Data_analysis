@@ -38,6 +38,9 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
                 "error": f"operation is registered with status {descriptor.get('status')!r}"}
     if operation_id == "dft.pdos.plot":
         return run_cp2k_pdos_plot(**parameters)
+    if operation_id == "dft.scf.convergence.plot":
+        from .cp2k_scf import plot_scf_convergence
+        return plot_scf_convergence(**parameters)
     if operation_id == "dft.artifact.read":
         result = read_dft_file(**parameters)
         return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}
