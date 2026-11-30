@@ -11,6 +11,7 @@ from data_analysis.dft_pdos_plot import _resolve_energy_reference
 from data_analysis.figure_preflight import preflight_manifest
 from data_analysis.dft_readers import read_dft_file
 from data_analysis.register import register_inputs
+from data_analysis.inventory import detect_format
 
 
 STATE_RESOLVED = """# Projected DOS for atomic kind H at iteration step i = 1
@@ -140,6 +141,10 @@ def test_reader_routes_cp2k_pdos_to_builtin_native_parser(tmp_path: Path):
     assert result["format_id"] == "cp2k_pdos"
     assert result["reader_id"] == "cp2k-pdos-native"
     assert result["data"]["format_variant"] == "state_resolved"
+    assert result["data"]["calculation_family"] == "unknown"
+    assert result["data"]["energy_reference"] == "unknown"
+    assert result["data"]["energy_values_ev"] is None
+    assert result["data"]["energy_values_candidate_ev"] is not None
     assert result["source_sha256"] == result["data"]["source_sha256"]
 
 
@@ -186,7 +191,11 @@ def parse_cp2k_pdos_from_text(filename: str, content: str) -> dict:
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / filename
         source.write_text(content, encoding="utf-8")
-        return parse_cp2k_pdos(source)
+        return parse_cp2k_pdos(
+            source,
+            calculation_family="ground_state_dft",
+            task_family_evidence={"evidence_type": "synthetic_test_fixture", "source_file_name": filename},
+        )
 
 
 
@@ -236,6 +245,7 @@ def test_broadened_curve_artifact_runs_through_normalization_and_plotting(tmp_pa
         projection_selectors=["p"],
         energy_reference="auto",
         export_mode="draft",
+        calculation_family="ground_state_dft",
     )
 
     assert result["status"] == "completed"
@@ -280,6 +290,8 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
         spin_channels=["ALPHA"],
         energy_reference="auto",
         export_mode="draft",
+        calculation_family="ground_state_dft",
+        calculation_reference_id="fixture-calc",
     )
 
     assert result["status"] == "completed"
@@ -322,6 +334,8 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
         projection_selectors=["s"],
         energy_reference="auto",
         export_mode="draft",
+        calculation_family="ground_state_dft",
+        calculation_reference_id="fixture-calc",
     )
     assert combined["status"] == "completed"
     combined_manifest_path = project / combined["result"]["manifest_artifact"]["path"]
@@ -329,3 +343,336 @@ def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_ru
     assert {item["spin_channel"] for item in combined_manifest["series"]} == {"ALPHA", "BETA"}
     combined_analysis = json.loads(Path(combined["result"]["analysis_run_path"]).read_text(encoding="utf-8"))
     assert combined_analysis["input_artifact_ids"] == artifact_ids
+
+
+GROUND_STATE_INPUT = """&GLOBAL
+  PROJECT test_project
+  RUN_TYPE ENERGY
+&END GLOBAL
+&FORCE_EVAL
+  METHOD QS
+  &DFT
+  &END DFT
+&END FORCE_EVAL
+"""
+
+XAS_TDP_INPUT = """&GLOBAL
+  PROJECT xas_project
+  RUN_TYPE ENERGY
+&END GLOBAL
+&FORCE_EVAL
+  METHOD QS
+  &DFT
+    &XAS_TDP
+      N_EXCITED 5
+    &END XAS_TDP
+  &END DFT
+&END FORCE_EVAL
+"""
+
+
+def _registered_pdos_ids(project: Path, manifest: dict) -> list[str]:
+    ids = []
+    for artifact_id in manifest["artifact_ids"]:
+        record_path = project / "registry" / "artifacts" / f"{artifact_id}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        if record.get("format_id") == "cp2k_pdos":
+            ids.append(artifact_id)
+    return ids
+
+
+def _register_file_set(project: Path, incoming: Path, files: dict[str, str]) -> tuple[dict, list[str]]:
+    incoming.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        _write(incoming / name, content)
+    manifest = register_inputs(project, incoming, source_class="computational_output")
+    return manifest, _registered_pdos_ids(project, manifest)
+
+
+def _state_fixture_with_columns(labels: str, row1: str, row2: str) -> str:
+    return (
+        "# Projected DOS for atomic kind H at iteration step i = 1\n"
+        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\n"
+        f"#          MO Energy[a.u.]      Occupation      {labels}\n"
+        f"{row1}\n{row2}\n"
+    )
+
+
+def test_task_family_inventory_distinguishes_ground_state_xas_and_unknown(tmp_path: Path):
+    ground = _write(tmp_path / "ground.inp", GROUND_STATE_INPUT)
+    xas = _write(tmp_path / "xas.inp", XAS_TDP_INPUT)
+    unknown_text = GROUND_STATE_INPUT.replace("RUN_TYPE ENERGY", "RUN_TYPE MD")
+    unknown = _write(tmp_path / "unknown.inp", unknown_text)
+
+    ground_evidence = detect_format(ground)["calculation_family_evidence"]
+    xas_evidence = detect_format(xas)["calculation_family_evidence"]
+    unknown_evidence = detect_format(unknown)["calculation_family_evidence"]
+
+    assert ground_evidence["calculation_family"] == "ground_state_dft"
+    assert ground_evidence["source_sha256"]
+    assert ground_evidence["source_locator"]["line_number"] == 3
+    assert xas_evidence["calculation_family"] == "xas_tdp"
+    assert xas_evidence["source_locator"]["section"] == "XAS_TDP"
+    assert unknown_evidence["calculation_family"] == "unknown"
+
+
+def test_unknown_task_family_never_exposes_candidate_energy_as_ks_axis(tmp_path: Path):
+    source = _write(tmp_path / "unclassified.pdos", STATE_RESOLVED)
+    result = parse_cp2k_pdos(source)
+
+    assert result["calculation_family"] == "unknown"
+    assert result["source_energy_reference"] == "absolute"
+    assert result["energy_reference"] == "unknown"
+    assert result["energy_values_candidate_ev"] is not None
+    assert result["energy_values_ev"] is None
+    assert all(item["energy_ev"] is None for item in result["state_records"])
+
+
+def test_resource_byte_limit_is_checked_before_opening_or_materializing_file(tmp_path: Path, monkeypatch):
+    source = _write(tmp_path / "large.pdos", STATE_RESOLVED + ("x" * 4096))
+
+    def forbidden_open(*args, **kwargs):
+        raise AssertionError("parser opened/materialized a file already known to exceed max_source_bytes")
+
+    monkeypatch.setattr(Path, "open", forbidden_open)
+    with pytest.raises(Cp2kPdosParseError, match="configured limit"):
+        parse_cp2k_pdos(source, max_source_bytes=128)
+
+
+def test_plot_uses_linked_xas_tdp_input_evidence_to_fail_closed(tmp_path: Path):
+    project = tmp_path / "project"
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "xas_project.inp": XAS_TDP_INPUT,
+            "xas_project-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    assert len(pdos_ids) == 1
+
+    with pytest.raises(ValueError, match="XAS_TDP"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=pdos_ids,
+            projection_selectors=["s"],
+            energy_reference="absolute",
+        )
+
+
+def test_plot_refuses_unknown_task_family_without_explicit_evidence(tmp_path: Path):
+    source = _write(tmp_path / "unlinked.pdos", STATE_RESOLVED)
+    project = tmp_path / "project"
+    manifest = register_inputs(project, source, source_class="computational_output")
+
+    with pytest.raises(ValueError, match="task family is unknown"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=manifest["artifact_ids"],
+            projection_selectors=["s"],
+        )
+
+
+def test_same_calculation_absolute_axis_alignment_is_allowed_from_one_linked_input(tmp_path: Path):
+    project = tmp_path / "project"
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "test_project.inp": GROUND_STATE_INPUT,
+            "test_project-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+            "test_project-BETA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    assert len(pdos_ids) == 2
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        project_root=project,
+        artifact_ids=pdos_ids,
+        projection_selectors=["s"],
+        energy_reference="absolute",
+    )
+    payload = json.loads((project / result["result"]["manifest_artifact"]["path"]).read_text(encoding="utf-8"))
+    assert payload["plot_plan"]["energy_alignment_decision"]["mode"] == "same_verified_calculation_input"
+    assert len(set(payload["plot_plan"]["energy_alignment_decision"]["calculation_reference_ids"])) == 1
+
+
+def test_different_calculation_absolute_axes_require_alignment_provenance_or_opt_in(tmp_path: Path):
+    project = tmp_path / "project"
+    calc1 = GROUND_STATE_INPUT.replace("test_project", "calc_one")
+    calc2 = GROUND_STATE_INPUT.replace("test_project", "calc_two")
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "calc_one.inp": calc1,
+            "calc_one-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+            "calc_two.inp": calc2,
+            "calc_two-ALPHA_k1-1_0.pdos": STATE_RESOLVED,
+        },
+    )
+    assert len(pdos_ids) == 2
+    common = {
+        "project_root": project,
+        "artifact_ids": pdos_ids,
+        "projection_selectors": ["s"],
+        "energy_reference": "absolute",
+    }
+    with pytest.raises(ValueError, match="different or unidentified calculations"):
+        run_dft_operation("dft.pdos.plot", **common)
+
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        **common,
+        potential_alignment_provenance={
+            "method": "vacuum_level_alignment",
+            "description": "Synthetic test provenance for an explicitly aligned pair.",
+            "evidence_locator": "tests/fixtures/alignment/test-evidence.json",
+        },
+    )
+    payload = json.loads((project / result["result"]["manifest_artifact"]["path"]).read_text(encoding="utf-8"))
+    assert payload["plot_plan"]["energy_alignment_decision"]["mode"] == "caller_supplied_potential_alignment_provenance"
+    assert payload["plot_plan"]["energy_alignment_decision"]["provenance"]["method"] == "vacuum_level_alignment"
+
+
+def test_implicit_default_projection_uses_intersection_of_available_columns(tmp_path: Path):
+    first = _state_fixture_with_columns(
+        "Total s p",
+        "1 -0.5 2.0 1.0 0.8 0.2",
+        "2  0.2 0.0 0.5 0.4 0.1",
+    )
+    second = _state_fixture_with_columns(
+        "Total s d",
+        "1 -0.5 2.0 1.0 0.7 0.3",
+        "2  0.2 0.0 0.5 0.2 0.3",
+    )
+    project = tmp_path / "project"
+    manifest, pdos_ids = _register_file_set(
+        project,
+        tmp_path / "incoming",
+        {
+            "same-ALPHA_k1-1_0.pdos": first,
+            "same-BETA_k1-1_0.pdos": second,
+        },
+    )
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        project_root=project,
+        artifact_ids=pdos_ids,
+        energy_reference="auto",
+        calculation_family="ground_state_dft",
+        calculation_reference_id="synthetic-shared-calculation",
+    )
+    payload = json.loads((project / result["result"]["manifest_artifact"]["path"]).read_text(encoding="utf-8"))
+    assert payload["plot_plan"]["projection_selectors"] == ["s"]
+    assert {item["projection"] for item in payload["series"]} == {"s"}
+
+
+def _make_explicit_plot_project(tmp_path: Path) -> tuple[Path, str]:
+    project = tmp_path / "project"
+    source = _write(tmp_path / "input.pdos", STATE_RESOLVED)
+    manifest = register_inputs(project, source, source_class="computational_output")
+    return project, manifest["artifact_ids"][0]
+
+
+@pytest.mark.parametrize("fail_after", [1, 3])
+def test_failure_after_artifact_registration_keeps_every_registered_file_and_journals_state(
+    tmp_path: Path, monkeypatch, fail_after: int
+):
+    import data_analysis.dft_pdos_plot as pdos_plot
+
+    project, artifact_id = _make_explicit_plot_project(tmp_path)
+    original = pdos_plot.register_derived_artifact
+    calls = 0
+
+    def register_then_fail(*args, **kwargs):
+        nonlocal calls
+        result = original(*args, **kwargs)
+        calls += 1
+        if calls == fail_after:
+            raise RuntimeError("injected Artifact registration failure")
+        return result
+
+    monkeypatch.setattr(pdos_plot, "register_derived_artifact", register_then_fail)
+    with pytest.raises(RuntimeError, match="injected Artifact"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=[artifact_id],
+            projection_selectors=["s"],
+            calculation_family="ground_state_dft",
+        )
+
+    journal_paths = list((project / "registry" / "operations").glob("pdos-*.json"))
+    assert len(journal_paths) == 1
+    journal = json.loads(journal_paths[0].read_text(encoding="utf-8"))
+    assert journal["status"] == "partial_failed"
+    assert len(journal["registered_artifacts"]) == fail_after
+    for item in journal["registered_artifacts"]:
+        target = project / item["relative_path"]
+        assert target.is_file()
+        assert item["hash_matches"] is True
+
+
+def test_analysis_run_persistence_failure_keeps_registered_outputs_recoverable(tmp_path: Path, monkeypatch):
+    import data_analysis.dft_pdos_plot as pdos_plot
+
+    project, artifact_id = _make_explicit_plot_project(tmp_path)
+
+    def fail_analysis_run(**kwargs):
+        raise RuntimeError("injected Analysis Run persistence failure")
+
+    monkeypatch.setattr(pdos_plot, "create_dft_analysis_run_from_project", fail_analysis_run)
+    with pytest.raises(RuntimeError, match="Analysis Run persistence"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=[artifact_id],
+            projection_selectors=["s"],
+            calculation_family="ground_state_dft",
+        )
+
+    journal_path = next((project / "registry" / "operations").glob("pdos-*.json"))
+    journal = json.loads(journal_path.read_text(encoding="utf-8"))
+    assert journal["status"] == "partial_failed"
+    assert len(journal["registered_artifacts"]) == 5
+    assert all((project / item["relative_path"]).is_file() for item in journal["registered_artifacts"])
+
+
+def test_export_failure_cleans_unregistered_staging_directory_and_allows_retry(tmp_path: Path, monkeypatch):
+    import data_analysis.dft_pdos_plot as pdos_plot
+
+    project, artifact_id = _make_explicit_plot_project(tmp_path)
+    original_export = pdos_plot.export_figure
+
+    def fail_export(*args, **kwargs):
+        raise RuntimeError("injected export failure")
+
+    monkeypatch.setattr(pdos_plot, "export_figure", fail_export)
+    with pytest.raises(RuntimeError, match="export failure"):
+        run_dft_operation(
+            "dft.pdos.plot",
+            project_root=project,
+            artifact_ids=[artifact_id],
+            projection_selectors=["s"],
+            calculation_family="ground_state_dft",
+        )
+
+    journal_path = next((project / "registry" / "operations").glob("pdos-*.json"))
+    journal = json.loads(journal_path.read_text(encoding="utf-8"))
+    assert journal["status"] == "failed_cleaned"
+    assert journal["registered_artifacts"] == []
+    assert not (project / journal["output_directory"]).exists()
+
+    monkeypatch.setattr(pdos_plot, "export_figure", original_export)
+    retry = run_dft_operation(
+        "dft.pdos.plot",
+        project_root=project,
+        artifact_ids=[artifact_id],
+        projection_selectors=["s"],
+        calculation_family="ground_state_dft",
+    )
+    assert retry["status"] == "completed"
+    assert retry["result"]["operation_journal_status"] == "committed"

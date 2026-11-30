@@ -9,17 +9,20 @@ The built-in `cp2k-pdos-native` reader handles two documented CP2K `.pdos` layou
 
 A file is accepted by its PDOS content header, not just by the `.pdos` extension. Unknown or missing energy units are retained as unknown in the Reader result; they are never assumed to be eV. Plotting requires an explicitly supported eV or Hartree energy unit. Hartree energies are converted to eV. For broadened curves the density axis is scaled reciprocally, so states/Hartree becomes states/eV; state-resolved projection weights remain dimensionless.
 
+**Task-family evidence is mandatory before plotting.** The Reader preserves source numeric energies as candidates, but its public Kohn–Sham axis is left unknown until the plot operation verifies a ground-state DFT task family. The intake inventory inspects a bounded CP2K input Artifact and records its SHA-256, project name, source locator and task-family evidence. A same-intake input must match the PDOS filename's CP2K project prefix. An explicit `&XAS_TDP`/`&TDP_XAS` section identifies XAS_TDP and is rejected by the ordinary ground-state PDOS plot even when `RUN_TYPE ENERGY` is present. A ground-state classification requires an explicit `RUN_TYPE ENERGY` or `ENERGY_FORCE`, a `&DFT` section, and no unresolved include/response section. Inconclusive or missing evidence fails closed. The Python operation also accepts the explicit caller parameter `calculation_family="ground_state_dft"`; this is recorded as a caller assertion, not mistaken for input-file verification.
+
 ## Scope, spin and energy references
 
 The Reader preserves the original column names and one-based source column numbers. It records source SHA-256, source line spans, file name, spin token (`ALPHA`/`BETA` where declared), CP2K atomic-kind label/index (for `k1`, `k2`, …) or atom-list index/count (for `list1`, …), Fermi/HOCO values and the declared curve energy-zero label. It recognizes both CP2K list-title variants: the traditional `Projected DOS for list N of M atoms` and the broadened-curve `Projected DOS for atom list N`; where the latter omits the atom count, that count remains unknown. Filename and header list indices must agree. Unknown spin or scope is not inferred from the atomic-kind name.
 
 Energy-axis handling is deliberately conservative:
 
-- State-resolved MO eigenvalues are absolute Kohn–Sham energies in their source unit.
+- State-resolved MO energies are retained as candidate values, but are exposed as absolute Kohn–Sham energies only after the ground-state task family is verified.
 - A curve explicitly declaring FERMI (including `AUTO -> FERMI`) is converted/retained as (E-E_F).
 - A curve declaring ABSOLUTE remains on its absolute Kohn–Sham axis.
 - HOCO-relative and otherwise unrecognized curve zeros remain explicitly identified as source-relative/unknown. A Fermi line can be shown only when the source Fermi and HOCO metadata determine its position.
-- Multiple files are combined only when their variant, projection units and energy reference can be reconciled. The operation refuses mixed state-resolved and broadened curves, missing requested projection columns, unknown spin when a spin filter is requested, or incompatible/unknown energy references. It does not imply vacuum or electrostatic-potential alignment between separate calculations.
+- Multiple files are combined only when their variant, projection units and energy reference can be reconciled. Implicit projection selection uses the intersection of available source columns; an explicit missing selector still fails closed.
+- Absolute energy axes are automatically overlaid only when all inputs reference the same verified CP2K input Artifact. Different or unidentified calculations require explicit potential-alignment provenance (method, description and evidence locator), or the explicit `allow_unaligned_absolute=True` caller opt-in. Both decisions are persisted in the Manifest and Analysis Run. Fermi-relative axes remain separately normalized to each source Fermi energy.
 
 A shell selector such as `--projection p` selects all source columns beginning with that shell (for example `py`, `pz`, `px`). Exact source labels can also be selected. The source columns are never silently re-mapped.
 
@@ -47,7 +50,7 @@ The package metadata declares Python >=3.10. The dedicated Windows Actions job e
 
 ## Register source files and create a plot
 
-Register original CP2K PDOS source files with the normal Artifact intake path. Do not replace them with a screenshot, processed TIFF, spreadsheet or an externally broadened table:
+Register the CP2K input file and its PDOS outputs together in one intake batch (same input directory), preserving the CP2K project-name prefix in the PDOS filenames. This allows the Artifact workflow to associate the task-family evidence with the data source. Do not replace original CP2K files with a screenshot, processed TIFF, spreadsheet or an externally broadened table:
 
     da-register --project-root ./research_project --input ./cp2k_output --source-class computational_output
 
@@ -59,13 +62,14 @@ Repeat `--artifact-id` to compare several source files. Repeat `--projection` to
 
 ## Outputs and quality boundary
 
-The operation writes under `data/derived/dft/cp2k_pdos/<run-stamp>/` and registers all persisted outputs in the existing Artifact Store:
+The operation writes under `data/derived/dft/cp2k_pdos/<run-stamp>/` and registers all persisted outputs in the existing Artifact Store. The parser enforces a default 64 MiB source-byte limit before hashing/reading, incremental line parsing, a 64 KiB line limit, 256 header lines, 512 numeric columns and 250,000 rows; limits can be overridden through the parser API. The byte limit prevents whole-file materialization, while the other limits bound parser metadata and row expansion.
 
 - `normalized_pdos.json`: numeric arrays, units, energy reference, projection columns, spin/kind/list scope and source locators.
 - `cp2k_pdos.png` and `cp2k_pdos.svg`: the project's required paired raster/vector outputs (sRGB/DPI/physical-size-validated PNG and editable-text SVG). The general Figure Engine default remains TIFF+SVG; this PDOS operation explicitly selects the PNG+SVG pair required by Issue #27.
 - `figure_manifest.json`: source Artifact IDs/hashes, selected columns, alignment decision, style hash, canvas, output hashes and Preflight summary.
 - `preflight_report.json`: the complete Figure Engine integrity/layout report.
 - A persisted DFT Analysis Run and append-only registry event containing input/output Artifact IDs and hashes, operation/parser versions, parameters, software, units, warnings and source locators.
+- A per-run lifecycle journal under `registry/operations/pdos-<run-id>.json`. Outputs are staged in a unique run directory. Before any Artifact is registered, a failed run removes its unregistered output directory; after the first registration, all referenced files are preserved and the journal records a recoverable `partial_failed` state. Registry history is never deleted, and retries use a new unique directory.
 
 All derived files link to the original registered Artifact IDs as parents. The operation does not modify or copy over source bytes. Parse success and Figure Preflight success are not scientific-QC approval: the Analysis Run keeps QC as `not_assessed`. SCF convergence, k-point adequacy, functional/basis suitability, projection interpretation and energy alignment between different electrostatic references remain the researcher's responsibility.
 

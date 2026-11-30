@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 PARSER_ID = "cp2k-pdos-native"
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.1.0"
 HARTREE_TO_EV = 27.211386245988
 _FLOAT = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?"
 _SPIN_TOKEN = re.compile(r"(?:^|[-_])(ALPHA|BETA)(?=$|[-_])", re.IGNORECASE)
@@ -27,10 +27,19 @@ class Cp2kPdosParseError(ValueError):
     """The source does not match a complete, internally consistent CP2K PDOS layout."""
 
 
-def _sha256(path: Path) -> str:
+def _sha256(path: Path, *, max_bytes: int | None = None) -> str:
     digest = hashlib.sha256()
+    consumed = 0
     with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
+        while True:
+            block = stream.read(1024 * 1024)
+            if not block:
+                break
+            consumed += len(block)
+            if max_bytes is not None and consumed > max_bytes:
+                raise Cp2kPdosParseError(
+                    f"PDOS source exceeds the configured {max_bytes}-byte safety limit"
+                )
             digest.update(block)
     return digest.hexdigest()
 
@@ -200,85 +209,147 @@ def _energy_zero(lines: list[str], variant: str) -> tuple[str | None, str, str]:
     return None, "unknown", "not_declared"
 
 
-def _parse_rows(
-    lines: list[str],
-    header: dict[str, Any],
+def parse_cp2k_pdos(
+    path: str | Path,
     *,
-    max_rows: int,
-) -> tuple[list[dict[str, Any]], list[int]]:
-    rows: list[dict[str, Any]] = []
-    source_lines: list[int] = []
-    expected = header["fixed_numeric_columns"] + len(header["projection_labels"])
-    previous_energy = -math.inf
-    curve = header["variant"] == "broadened_curve"
-    for line_number, raw_line in enumerate(lines, start=1):
-        stripped = raw_line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        fields = stripped.split()
-        try:
-            values = [float(item.replace("D", "E").replace("d", "e")) for item in fields]
-        except ValueError as exc:
-            raise Cp2kPdosParseError(
-                f"non-numeric content at line {line_number} after the PDOS header"
-            ) from exc
-        if len(values) != expected:
-            raise Cp2kPdosParseError(
-                f"row {line_number} has {len(values)} numeric columns; expected exactly {expected}"
-            )
-        if not all(math.isfinite(value) for value in values):
-            raise Cp2kPdosParseError(f"non-finite numeric value at line {line_number}")
-        energy_index = 0 if curve else 1
-        energy = values[energy_index]
-        if energy < previous_energy or (curve and energy <= previous_energy):
-            condition = "strictly increasing" if curve else "non-decreasing"
-            raise Cp2kPdosParseError(
-                f"energy values must be {condition}; violation at line {line_number}"
-            )
-        previous_energy = energy
-        if not curve:
-            mo_index = values[0]
-            if not math.isclose(mo_index, round(mo_index), abs_tol=1e-9) or mo_index < 1:
-                raise Cp2kPdosParseError(f"invalid molecular-orbital index at line {line_number}")
-        if len(rows) >= max_rows:
-            raise Cp2kPdosParseError(
-                f"PDOS exceeds the configured {max_rows}-row safety limit; no partial dataset was emitted"
-            )
-        rows.append({
-            "energy_raw": energy,
-            "occupation": values[2] if not curve else None,
-            "mo_index": int(round(values[0])) if not curve else None,
-            "projection_raw": values[3:] if not curve else values[1:],
-        })
-        source_lines.append(line_number)
-    if len(rows) < 2:
-        raise Cp2kPdosParseError("PDOS contains fewer than two complete numeric data rows")
-    return rows, source_lines
+    max_rows: int = 250_000,
+    max_source_bytes: int = 64 * 1024 * 1024,
+    max_line_bytes: int = 64 * 1024,
+    max_header_lines: int = 256,
+    max_columns: int = 512,
+    calculation_family: str = "unknown",
+    task_family_evidence: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Parse a CP2K PDOS file with bounded, incremental input handling.
 
-
-def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, Any]:
-    """Parse one CP2K .pdos file, preserving explicit layout and source provenance.
-
-    State-resolved weights are dimensionless and remain discrete. Broadened curve
-    values are normalized to states/eV using CP2K's reciprocal-energy density
-    scaling when the source energy unit is known.
+    Numeric candidate energies are retained, but are exposed as a Kohn-Sham
+    energy axis only when ground-state task-family evidence is supplied.
     """
     source = Path(path).expanduser().resolve()
-    if max_rows < 2:
-        raise ValueError("max_rows must be at least two")
+    limits = (max_rows, max_source_bytes, max_line_bytes, max_header_lines, max_columns)
+    if any(value <= 0 for value in limits) or max_rows < 2:
+        raise ValueError("PDOS parser limits must be positive and max_rows must be at least two")
+    if calculation_family not in {"ground_state_dft", "xas_tdp", "unknown"}:
+        raise ValueError("calculation_family must be ground_state_dft, xas_tdp, or unknown")
     if not source.is_file():
         raise FileNotFoundError(source)
-    digest_before = _sha256(source)
-    content = source.read_text(encoding="utf-8-sig")
-    lines = content.splitlines()
-    digest_after = _sha256(source)
+
+    before_stat = source.stat()
+    if before_stat.st_size > max_source_bytes:
+        raise Cp2kPdosParseError(
+            f"PDOS source is {before_stat.st_size} bytes; configured limit is {max_source_bytes} bytes"
+        )
+    digest_before = _sha256(source, max_bytes=max_source_bytes)
+
+    header_lines: list[str] = []
+    rows: list[dict[str, Any]] = []
+    source_lines: list[int] = []
+    header: dict[str, Any] | None = None
+    expected_columns = 0
+    actual_bytes = 0
+    line_number = 0
+    with source.open("rb") as stream:
+        while True:
+            raw_bytes = stream.readline(max_line_bytes + 1)
+            if not raw_bytes:
+                break
+            line_number += 1
+            actual_bytes += len(raw_bytes)
+            if len(raw_bytes) > max_line_bytes:
+                raise Cp2kPdosParseError(
+                    f"PDOS line {line_number} exceeds the configured {max_line_bytes}-byte line limit"
+                )
+            if actual_bytes > max_source_bytes:
+                raise Cp2kPdosParseError(
+                    f"PDOS source exceeds the configured {max_source_bytes}-byte safety limit while reading"
+                )
+            try:
+                raw_line = raw_bytes.decode("utf-8-sig" if line_number == 1 else "utf-8")
+            except UnicodeDecodeError as exc:
+                raise Cp2kPdosParseError(f"PDOS source is not valid UTF-8 at line {line_number}") from exc
+            raw_line = raw_line.rstrip("\r\n")
+            is_header_line = raw_line.lstrip().startswith("#") and bool(
+                re.search(r"\bMO\s+Energy(?:\s*\[[^\]]+\])?\s+Occupation\b", raw_line, re.IGNORECASE)
+                or re.search(r"\bEnergy\s*\[[^\]]+\]", raw_line, re.IGNORECASE)
+            )
+            if header is None:
+                header_lines.append(raw_line)
+                if len(header_lines) > max_header_lines:
+                    raise Cp2kPdosParseError(
+                        f"PDOS header exceeds the configured {max_header_lines}-line limit"
+                    )
+                if is_header_line:
+                    header = _header(header_lines)
+                    expected_columns = header["fixed_numeric_columns"] + len(header["projection_labels"])
+                    if expected_columns > max_columns:
+                        raise Cp2kPdosParseError(
+                            f"PDOS header declares {expected_columns} columns; configured limit is {max_columns}"
+                        )
+                continue
+
+            if is_header_line:
+                raise Cp2kPdosParseError(
+                    "multiple PDOS data blocks were found; select one CP2K iteration/file before parsing"
+                )
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            fields = stripped.split()
+            if len(fields) > max_columns:
+                raise Cp2kPdosParseError(
+                    f"PDOS row at line {line_number} exceeds the configured {max_columns}-column limit"
+                )
+            try:
+                values = [float(item.replace("D", "E").replace("d", "e")) for item in fields]
+            except ValueError as exc:
+                raise Cp2kPdosParseError(
+                    f"non-numeric content at line {line_number} after the PDOS header"
+                ) from exc
+            if len(values) != expected_columns:
+                raise Cp2kPdosParseError(
+                    f"row {line_number} has {len(values)} numeric columns; expected exactly {expected_columns}"
+                )
+            if not all(math.isfinite(value) for value in values):
+                raise Cp2kPdosParseError(f"non-finite numeric value at line {line_number}")
+            curve = header["variant"] == "broadened_curve"
+            energy_index = 0 if curve else 1
+            energy = values[energy_index]
+            previous_energy = rows[-1]["energy_raw"] if rows else -math.inf
+            if energy < previous_energy or (curve and energy <= previous_energy):
+                condition = "strictly increasing" if curve else "non-decreasing"
+                raise Cp2kPdosParseError(
+                    f"energy values must be {condition}; violation at line {line_number}"
+                )
+            if not curve:
+                mo_index = values[0]
+                if not math.isclose(mo_index, round(mo_index), abs_tol=1e-9) or mo_index < 1:
+                    raise Cp2kPdosParseError(f"invalid molecular-orbital index at line {line_number}")
+            if len(rows) >= max_rows:
+                raise Cp2kPdosParseError(
+                    f"PDOS exceeds the configured {max_rows}-row safety limit; no partial dataset was emitted"
+                )
+            rows.append({
+                "energy_raw": energy,
+                "occupation": values[2] if not curve else None,
+                "mo_index": int(round(values[0])) if not curve else None,
+                "projection_raw": values[3:] if not curve else values[1:],
+            })
+            source_lines.append(line_number)
+
+    if header is None:
+        raise Cp2kPdosParseError("no recognized CP2K MO-energy or Energy[unit] PDOS column header was found")
+    if len(rows) < 2:
+        raise Cp2kPdosParseError("PDOS contains fewer than two complete numeric data rows")
+    after_stat = source.stat()
+    if actual_bytes != after_stat.st_size or before_stat.st_size != after_stat.st_size:
+        raise Cp2kPdosParseError("source size changed while the PDOS content was being read")
+    digest_after = _sha256(source, max_bytes=max_source_bytes)
     if digest_before != digest_after:
         raise Cp2kPdosParseError("source file changed while the PDOS content was being read")
-    digest = digest_after
-    header = _header(lines)
+
     variant = header["variant"]
     filename = _filename_scope(source)
-    scope = _projected_scope(lines)
+    scope = _projected_scope(header_lines)
     if filename["kind_index"] is not None and scope["list_index_from_header"] is not None:
         raise Cp2kPdosParseError("filename kind scope conflicts with the PDOS list header")
     if (
@@ -292,17 +363,16 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
         raise Cp2kPdosParseError("PDOS file declares both an atomic-kind and atom-list scope")
 
     unit_source = header["energy_unit_source"]
-    rows, source_lines = _parse_rows(lines, header, max_rows=max_rows)
-    header_count = sum(("mo energy" in line.casefold() and "occupation" in line.casefold()) or "energy[" in line.casefold() for line in lines)
-    if header_count > 1:
-        raise Cp2kPdosParseError("multiple PDOS data blocks were found; select one CP2K iteration/file before parsing")
-    energy_zero_raw, energy_reference, reference_assurance = _energy_zero(lines, variant)
-    fermi = _metadata_energy(lines, "E(Fermi)")
-    hoco = _metadata_energy(lines, "E(HOCO)")
-
+    energy_zero_raw, source_energy_reference, reference_assurance = _energy_zero(header_lines, variant)
+    fermi = _metadata_energy(header_lines, "E(Fermi)")
+    hoco = _metadata_energy(header_lines, "E(HOCO)")
     energy_scale = HARTREE_TO_EV if unit_source == "Hartree" else (1.0 if unit_source == "eV" else None)
     energy_raw = [row["energy_raw"] for row in rows]
-    energy_ev = [value * energy_scale for value in energy_raw] if energy_scale is not None else None
+    candidate_energy_ev = [value * energy_scale for value in energy_raw] if energy_scale is not None else None
+    trusted_task_family = calculation_family == "ground_state_dft"
+    energy_reference = source_energy_reference if trusted_task_family else "unknown"
+    energy_reference_assurance = reference_assurance if trusted_task_family else "task_family_unverified"
+
     curve_scale = (
         1.0 / HARTREE_TO_EV if variant == "broadened_curve" and unit_source == "Hartree"
         else 1.0 if unit_source == "eV"
@@ -318,9 +388,8 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
         else "unknown" if variant == "broadened_curve"
         else "dimensionless"
     )
-    projection_labels = header["projection_labels"]
     projections: list[dict[str, Any]] = []
-    for column_offset, label in enumerate(projection_labels):
+    for column_offset, label in enumerate(header["projection_labels"]):
         raw_values = [row["projection_raw"][column_offset] for row in rows]
         values = [value * curve_scale for value in raw_values] if curve_scale is not None else raw_values
         column_index = header["fixed_numeric_columns"] + column_offset + 1
@@ -342,9 +411,11 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
             },
         })
 
-    if variant == "state_resolved":
-        energy_reference = "absolute"
     warnings: list[str] = []
+    if calculation_family == "xas_tdp":
+        warnings.append("XAS_TDP output uses excitation-energy semantics and is not a ground-state Kohn-Sham PDOS axis.")
+    elif not trusted_task_family:
+        warnings.append("Calculation family is unknown; numeric energies are preserved as candidates but not exposed as a Kohn-Sham axis.")
     if filename["spin_channel"] == "unknown":
         warnings.append("Spin channel is not declared in the filename or PDOS header.")
     if scope["kind_name"] is None and list_index is None:
@@ -353,17 +424,17 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
         warnings.append("Fermi energy is not present in the source header.")
     if unit_source == "unknown":
         warnings.append("Energy-column unit is missing or unsupported; raw values are preserved without conversion.")
-    if variant == "broadened_curve" and energy_reference == "unknown":
+    if variant == "broadened_curve" and source_energy_reference == "unknown":
         warnings.append("Curve energy zero is not a recognized ABSOLUTE or FERMI reference; values remain unshifted.")
     if variant == "state_resolved":
-        warnings.append(
-            "State-resolved PDOS values are discrete Löwdin projection weights, not a broadened continuous DOS curve."
-        )
+        warnings.append("State-resolved PDOS values are discrete Löwdin projection weights, not a broadened continuous DOS curve.")
     if variant == "broadened_curve":
-        warnings.append(
-            "The CP2K total column is the total projection for this kind/list, not the total DOS of the full system."
-        )
+        warnings.append("The CP2K total column is the total projection for this kind/list, not the total DOS of the full system.")
 
+    family_evidence = task_family_evidence or (
+        {"evidence_type": "explicit_parser_argument", "calculation_family": calculation_family}
+        if trusted_task_family or calculation_family == "xas_tdp" else None
+    )
     return {
         "schema_version": "1.0.0",
         "parser_id": PARSER_ID,
@@ -373,21 +444,25 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
         "format_variant": variant,
         "source_path": str(source),
         "source_file_name": source.name,
-        "source_sha256": digest,
-        "source_size_bytes": source.stat().st_size,
+        "source_sha256": digest_after,
+        "source_size_bytes": after_stat.st_size,
         "source_header": header["header_text"],
         "header_line": header["header_line"],
         "row_count": len(rows),
-        "energy_values_ev": energy_ev,
+        "energy_values_ev": candidate_energy_ev if trusted_task_family else None,
+        "energy_values_candidate_ev": candidate_energy_ev,
         "energy_values_source": energy_raw,
         "energy_unit": "eV" if unit_source != "unknown" else "unknown",
         "energy_unit_source": unit_source,
         "energy_normalization_scale_to_ev": energy_scale,
         "energy_reference": energy_reference,
-        "energy_reference_assurance": reference_assurance,
+        "source_energy_reference": source_energy_reference,
+        "energy_reference_assurance": energy_reference_assurance,
         "energy_zero_label": energy_zero_raw,
         "fermi_energy": fermi,
         "hoco_energy": hoco,
+        "calculation_family": calculation_family,
+        "calculation_family_evidence": family_evidence,
         "spin_channel": filename["spin_channel"],
         "scope": {
             "type": "atomic_kind" if scope["kind_name"] is not None else (
@@ -404,7 +479,8 @@ def parse_cp2k_pdos(path: str | Path, *, max_rows: int = 250_000) -> dict[str, A
                 {
                     "mo_index": row["mo_index"],
                     "occupation": row["occupation"],
-                    "energy_ev": energy_ev[index] if energy_ev is not None else None,
+                    "energy_ev": candidate_energy_ev[index] if trusted_task_family and candidate_energy_ev is not None else None,
+                    "energy_candidate_ev": candidate_energy_ev[index] if candidate_energy_ev is not None else None,
                     "energy_source_value": energy_raw[index],
                     "energy_source_unit": unit_source,
                     "source_line": source_lines[index],
