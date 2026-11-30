@@ -341,42 +341,13 @@ def register_derived_artifact(
 
 
 def load_artifact_record(project_root: str | Path, artifact_id: str) -> dict:
-    if not artifact_id or Path(artifact_id).name != artifact_id or artifact_id in {".", ".."}:
-        raise ValueError("invalid artifact_id")
-    root = Path(project_root).expanduser().resolve(strict=True)
-    record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
-    if record_path.is_symlink() or not record_path.is_file():
-        raise FileNotFoundError(f"Artifact registry record not found: {artifact_id}")
+    """Load an Artifact record only through the project-contained registry path."""
+    root = _project_root(project_root)
+    record_path = _artifact_record_path(root, artifact_id)
     payload = json.loads(record_path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or payload.get("artifact_id") != artifact_id:
         raise ValueError(f"invalid Artifact registry record: {artifact_id}")
     return payload
-
-
-def resolve_artifact_path(project_root: str | Path, artifact_id: str) -> Path:
-    """Locate an Artifact and re-check its size and SHA-256 before reader use."""
-    record = load_artifact_record(project_root, artifact_id)
-    mode = record.get("storage_mode")
-    root = Path(project_root).expanduser().resolve(strict=True)
-    if mode == "external_managed_reference":
-        reference = record.get("external_reference")
-        if not isinstance(reference, dict):
-            raise ValueError("external Artifact is missing external_reference")
-        if reference.get("read_only") is not True or reference.get("access_mode") not in {
-            "read_only", "read-only", "readonly", "ro", "r", "read"
-        }:
-            raise PermissionError("managed Artifact is not declared read-only")
-        storage_root = Path(reference.get("storage_root", "")).expanduser()
-        path = _resolve_without_symlinks(storage_root, reference.get("relative_path"))
-    else:
-        # Records predating storage_mode remain readable without a Registry migration.
-        relative = record.get("stored_relative_path") or record.get("relative_path")
-        if not relative:
-            raise ValueError("local Artifact has no stored_relative_path")
-        path = _resolve_without_symlinks(root, relative)
-    _verify_file(path, record)
-    return path
-
 
 @contextmanager
 def open_artifact(project_root: str | Path, artifact_id: str) -> Iterator[BinaryIO]:
