@@ -1,0 +1,22 @@
+{
+  "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+  "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+  "reader_id": "ase",
+  "reader_version": "3.30.0",
+  "format_id": "gaussian_cube",
+  "atom_count": 48,
+  "element_counts": {
+    "Cu": 48
+  },
+  "cube_grid_shape": [
+    63,
+    63,
+    135
+  ],
+  "field_role": null,
+  "reader_warnings": [
+    "Cube field was read by ASE; physical field role and coordinate metadata remain caller-supplied."
+  ],
+  "limitation": "DA cube reader exposes grid shape and atom symbols but no field values; this figure is element composition of the parsed structure, not a density slice."
+}
+

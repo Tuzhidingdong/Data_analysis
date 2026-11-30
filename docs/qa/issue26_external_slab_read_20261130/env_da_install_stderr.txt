@@ -1,0 +1,11 @@
+  Running command git clone --filter=blob:none --quiet https://github.com/Tuzhidingdong/chem-scitoolkit.git 'C:\Users\<USER>\AppData\Local\Temp\pip-install-dqolgg_q\chem-scitoolkit_ed648d082d7d4a9e9b9aa92d8b8b9d75'
+  fatal: unable to access 'https://github.com/Tuzhidingdong/chem-scitoolkit.git/': Connection timed out after 300039 milliseconds
+  error: subprocess-exited-with-error
+  
+  × git clone --filter=blob:none --quiet https://github.com/Tuzhidingdong/chem-scitoolkit.git 'C:\Users\<USER>\AppData\Local\Temp\pip-install-dqolgg_q\chem-scitoolkit_ed648d082d7d4a9e9b9aa92d8b8b9d75' did not run successfully.
+  │ exit code: 128
+  ╰─> No available output.
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+ERROR: Failed to build 'chem-scitoolkit' when git clone --filter=blob:none --quiet https://github.com/tuzhidingdong/chem-scitoolkit.git 'c:\users\administrator\appdata\local\temp\pip-install-dqolgg_q\chem-scitoolkit_ed648d082d7d4a9e9b9aa92d8b8b9d75'
+

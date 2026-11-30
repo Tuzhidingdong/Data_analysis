@@ -1,0 +1,285 @@
+{
+  "plot_data": {
+    "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+    "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+    "reader_id": "ase",
+    "reader_version": "3.30.0",
+    "format_id": "gaussian_cube",
+    "atom_count": 48,
+    "element_counts": {
+      "Cu": 48
+    },
+    "cube_grid_shape": [
+      63,
+      63,
+      135
+    ],
+    "field_role": null,
+    "reader_warnings": [
+      "Cube field was read by ASE; physical field role and coordinate metadata remain caller-supplied."
+    ],
+    "limitation": "DA cube reader exposes grid shape and atom symbols but no field values; this figure is element composition of the parsed structure, not a density slice."
+  },
+  "style_profile_path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\configs\\figure_styles\\default_v1.json",
+  "font_info": {
+    "requested_font": "Arial",
+    "resolved_font": "Arial",
+    "font_path": "C:\\Windows\\Fonts\\arial.ttf",
+    "font_status": "PASS"
+  },
+  "outputs": {
+    "tiff": {
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.tiff",
+      "dpi": 300
+    },
+    "svg": {
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.svg",
+      "dpi": null
+    }
+  },
+  "preflight": {
+    "schema_version": "1.0.0",
+    "status": "PASS",
+    "checks": [
+      {
+        "id": "fixed_canvas",
+        "status": "PASS",
+        "message": "Figure canvas has a finite, positive physical size.",
+        "width_in": 6.692913385826771,
+        "height_in": 3.937007874015748
+      },
+      {
+        "id": "layout_engine",
+        "status": "PASS",
+        "message": "Constrained layout is active on the fixed canvas."
+      },
+      {
+        "id": "layout_within_canvas",
+        "status": "PASS",
+        "message": "Text and axis decorations fit inside the fixed canvas.",
+        "overflow_inches": 0.0
+      },
+      {
+        "id": "axes_area_0",
+        "status": "PASS",
+        "message": "Plotting area is usable.",
+        "width_fraction": 0.9331593688878675,
+        "height_fraction": 0.849212540607639
+      },
+      {
+        "id": "axis_units",
+        "status": "PASS",
+        "message": "All axes declare quantity labels and units.",
+        "missing": []
+      },
+      {
+        "id": "dimensionless_axis_label",
+        "status": "PASS",
+        "message": "Dimensionless axes do not display fake unit suffixes.",
+        "issues": []
+      },
+      {
+        "id": "font_resolution",
+        "status": "PASS",
+        "message": "Resolved figure font: Arial.",
+        "requested_font": "Arial",
+        "resolved_font": "Arial",
+        "font_path": "C:\\Windows\\Fonts\\arial.ttf"
+      },
+      {
+        "id": "output_formats",
+        "status": "PASS",
+        "message": "Figure exports contain TIFF and SVG only.",
+        "expected_formats": [
+          "svg",
+          "tiff"
+        ],
+        "actual_formats": [
+          "svg",
+          "tiff"
+        ]
+      },
+      {
+        "id": "asset_exists_tiff",
+        "status": "PASS",
+        "message": "Exported TIFF asset exists."
+      },
+      {
+        "id": "tiff_lzw_tiff",
+        "status": "PASS",
+        "message": "TIFF uses LZW compression."
+      },
+      {
+        "id": "icc_profile_tiff",
+        "status": "PASS",
+        "message": "TIFF embeds an ICC colour profile."
+      },
+      {
+        "id": "raster_rgb_tiff",
+        "status": "PASS",
+        "message": "TIFF output is RGB."
+      },
+      {
+        "id": "raster_dpi_tiff",
+        "status": "PASS",
+        "message": "Raster DPI metadata matches the export profile."
+      },
+      {
+        "id": "physical_size_tiff",
+        "status": "PASS",
+        "message": "Raster dimensions match the fixed physical canvas.",
+        "pixel_width": 2007,
+        "pixel_height": 1181,
+        "dpi": 300.0,
+        "actual_width_cm": 16.9926,
+        "actual_height_cm": 9.999133333333333,
+        "width_error_cm": 0.007400000000000517,
+        "height_error_cm": 0.0008666666666670153
+      },
+      {
+        "id": "effective_ppi_tiff",
+        "status": "PASS",
+        "message": "Raster matches Matplotlib's integer 300-DPI pixel grid; sub-pixel canvas quantization is accepted.",
+        "effective_ppi": 299.8694117647059,
+        "minimum_ppi": 300,
+        "target_dpi": 300.0,
+        "embedded_dpi": [
+          300.0,
+          300.0
+        ],
+        "expected_pixel_width": 2007,
+        "expected_pixel_height": 1181,
+        "pixel_width": 2007,
+        "pixel_height": 1181,
+        "dpi_metadata_valid": true,
+        "pixel_grid_valid": true,
+        "target_meets_minimum": true
+      },
+      {
+        "id": "asset_exists_svg",
+        "status": "PASS",
+        "message": "Exported SVG asset exists."
+      },
+      {
+        "id": "svg_document",
+        "status": "PASS",
+        "message": "SVG document root is present."
+      },
+      {
+        "id": "svg_editable_text",
+        "status": "PASS",
+        "message": "SVG retains editable text elements."
+      },
+      {
+        "id": "svg_vector_content",
+        "status": "PASS",
+        "message": "SVG contains vector path elements."
+      },
+      {
+        "id": "curve_collision",
+        "status": "PASS",
+        "message": "No legend/annotation overlap above the configured threshold."
+      }
+    ],
+    "issues": [],
+    "summary": {
+      "pass_count": 20,
+      "warning_count": 0,
+      "failure_count": 0
+    }
+  },
+  "figure_manifest": {
+    "schema_version": "1.0.0",
+    "figure_id": "external-slab-cube-composition",
+    "operation_id": "figure.external-dft-composition",
+    "operation_version": "1.0.0",
+    "dataset_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+    "analysis_run_id": "EXTERNAL-SLAB-READ-NOT-A-PIPELINE-RUN",
+    "source_artifacts": [
+      {
+        "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "path": "<WORKSPACE>\\hyy\\read_test\\slab_111_UO2_energy_slab\\aimd-ELECTRON_DENSITY-1_0.cube",
+        "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e"
+      }
+    ],
+    "plot_plan": {
+      "kind": "bar",
+      "x": "element",
+      "y": "atom_count",
+      "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91"
+    },
+    "axes": [
+      {
+        "x": {
+          "label": "Element",
+          "unit": "dimensionless"
+        },
+        "y": {
+          "label": "Atom count (atoms)",
+          "unit": "atoms"
+        }
+      }
+    ],
+    "style_profile": {
+      "profile_id": "data_analysis_default",
+      "profile_version": "1.0.2",
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\configs\\figure_styles\\default_v1.json",
+      "sha256": "a5a643ab8b92736ec6fee629b31934582b6dc64c816ae26a8998d262183382af"
+    },
+    "physical_canvas": {
+      "width_cm": 17.0,
+      "height_cm": 10.0,
+      "bbox_inches": null,
+      "layout_engine": "constrained"
+    },
+    "typography": {
+      "requested_font": "Arial",
+      "resolved_font": "Arial",
+      "font_path": "C:\\Windows\\Fonts\\arial.ttf",
+      "body_pt": 7,
+      "tick_pt": 7,
+      "legend_pt": 7,
+      "mathtext_fontset": "custom",
+      "svg_fonttype": "none"
+    },
+    "export_mode": "draft",
+    "outputs": {
+      "tiff": {
+        "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.tiff",
+        "sha256": "256daf2c965bcbc731837d5e9e9d74715015ea80eb1c2ec2f8f3fab76db95da7",
+        "dpi": 300,
+        "bytes": 119330
+      },
+      "svg": {
+        "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.svg",
+        "sha256": "b298dfe030b3fd0586736eb158d8ffa50a2bca51767990288d833ee512be9620",
+        "dpi": null,
+        "bytes": 6218
+      }
+    },
+    "preflight": {
+      "status": "PASS",
+      "report_file": "preflight_report.json",
+      "warning_count": 0,
+      "failure_count": 0
+    },
+    "software": {
+      "python": "3.12.4",
+      "matplotlib": "3.11.2"
+    },
+    "warnings": [
+      "Not a density visualization: cube reader did not expose field values."
+    ],
+    "assumptions": [
+      "Element counts come from the DA-read cube atom symbols."
+    ],
+    "created_at": "2026-11-30T08:04:38.694447+00:00"
+  },
+  "thumbnail": {
+    "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition_thumb.png",
+    "sha256": "c6082e04b724fed66c36c081d21d8a9eb227553e85dd23096b50c3c130b0af0a",
+    "size_bytes": 18054
+  },
+  "status": "PASS"
+}
+

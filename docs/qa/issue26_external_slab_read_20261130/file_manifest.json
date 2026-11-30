@@ -1,0 +1,176 @@
+[
+  {
+    "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+    "extension": ".cube",
+    "size_bytes": 7059684,
+    "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e"
+  },
+  {
+    "relative_path": "aimd-RESTART.wfn",
+    "extension": ".wfn",
+    "size_bytes": 4554752,
+    "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13"
+  },
+  {
+    "relative_path": "aimd-RESTART.wfn.bak-1",
+    "extension": ".bak-1",
+    "size_bytes": 4505600,
+    "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107"
+  },
+  {
+    "relative_path": "aimd-S_SPIN_1-1_0.csr",
+    "extension": ".csr",
+    "size_bytes": 4603904,
+    "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b"
+  },
+  {
+    "relative_path": "aimd-v_hartree-1_0.cube",
+    "extension": ".cube",
+    "size_bytes": 4898816,
+    "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895"
+  },
+  {
+    "relative_path": "aimd.cif",
+    "extension": ".cif",
+    "size_bytes": 2825,
+    "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47"
+  },
+  {
+    "relative_path": "aimd.inp",
+    "extension": ".inp",
+    "size_bytes": 1167,
+    "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba"
+  },
+  {
+    "relative_path": "aimd.pdb",
+    "extension": ".pdb",
+    "size_bytes": 3951,
+    "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716"
+  },
+  {
+    "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40914,
+    "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96"
+  },
+  {
+    "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647"
+  },
+  {
+    "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30"
+  },
+  {
+    "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482"
+  },
+  {
+    "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa"
+  },
+  {
+    "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40914,
+    "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96"
+  },
+  {
+    "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647"
+  },
+  {
+    "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30"
+  },
+  {
+    "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482"
+  },
+  {
+    "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+    "extension": ".pdos",
+    "size_bytes": 40918,
+    "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa"
+  },
+  {
+    "relative_path": "batch.sh",
+    "extension": ".sh",
+    "size_bytes": 143,
+    "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72"
+  },
+  {
+    "relative_path": "dft.inp",
+    "extension": ".inp",
+    "size_bytes": 3296,
+    "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2"
+  },
+  {
+    "relative_path": "motion.inp",
+    "extension": ".inp",
+    "size_bytes": 959,
+    "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342"
+  },
+  {
+    "relative_path": "pdos_1.tiff",
+    "extension": ".tiff",
+    "size_bytes": 22937462,
+    "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f"
+  },
+  {
+    "relative_path": "pdos_1.xlsx",
+    "extension": ".xlsx",
+    "size_bytes": 228321,
+    "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708"
+  },
+  {
+    "relative_path": "pdos_2.tiff",
+    "extension": ".tiff",
+    "size_bytes": 22937462,
+    "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7"
+  },
+  {
+    "relative_path": "pdos_2.xlsx",
+    "extension": ".xlsx",
+    "size_bytes": 228266,
+    "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f"
+  },
+  {
+    "relative_path": "pdos_3.tiff",
+    "extension": ".tiff",
+    "size_bytes": 22937462,
+    "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815"
+  },
+  {
+    "relative_path": "pdos_3.xlsx",
+    "extension": ".xlsx",
+    "size_bytes": 228106,
+    "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8"
+  },
+  {
+    "relative_path": "slurm-11561824.out",
+    "extension": ".out",
+    "size_bytes": 33526,
+    "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110"
+  },
+  {
+    "relative_path": "sub.sh",
+    "extension": ".sh",
+    "size_bytes": 202,
+    "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da"
+  }
+]

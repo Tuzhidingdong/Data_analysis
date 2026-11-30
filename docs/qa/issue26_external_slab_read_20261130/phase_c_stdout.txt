@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "error": null,
+  "outputs": {
+    "tiff": {
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.tiff",
+      "dpi": 300
+    },
+    "svg": {
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.svg",
+      "dpi": null
+    }
+  },
+  "thumb": {
+    "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition_thumb.png",
+    "sha256": "c6082e04b724fed66c36c081d21d8a9eb227553e85dd23096b50c3c130b0af0a",
+    "size_bytes": 18054
+  }
+}
+

@@ -1,0 +1,839 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#26",
+  "decision": "PARTIAL_EXTERNAL_READ_ONE_PARSED_FIGURE_GENERATED",
+  "repo": "Tuzhidingdong/Data_analysis",
+  "branch": "PR #25",
+  "head": "7db1b0ab9ecc3270603f5456c7f554475ec98f1a",
+  "git_status": "",
+  "data_root": "hyy/read_test/slab_111_UO2_energy_slab (relative; original untouched)",
+  "environment": {
+    "python": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.19044-SP0",
+    "packages": {
+      "scientific-data-analysis": "0.3.0",
+      "chem-scitoolkit": "0.1.0",
+      "pytest": "9.2.0",
+      "ase": "NOT_INSTALLED",
+      "MDAnalysis": "NOT_INSTALLED",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2",
+      "jsonschema": "4.26.0",
+      "cp2k-output-tools": "NOT_INSTALLED"
+    },
+    "imports": {
+      "data_analysis.register": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\register.py",
+      "data_analysis.artifact_store": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\artifact_store.py",
+      "data_analysis.inventory": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\inventory.py",
+      "data_analysis.visualization": "ModuleNotFoundError: No module named 'data_analysis.visualization'",
+      "data_analysis.plots": "ModuleNotFoundError: No module named 'data_analysis.plots'",
+      "data_analysis.dft_readers": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\dft_readers.py",
+      "data_analysis.md_readers": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\md_readers.py",
+      "data_analysis.evidence": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\src\\data_analysis\\evidence.py"
+    },
+    "functions": {
+      "data_analysis.register": [
+        "detect_format",
+        "sha256_file",
+        "register_inputs",
+        "main"
+      ],
+      "data_analysis.artifact_store": [
+        "contextmanager",
+        "detect_format",
+        "resolve_artifact_path",
+        "register_derived_artifact",
+        "load_artifact_record",
+        "open_artifact"
+      ],
+      "data_analysis.inventory": [
+        "sha256_file",
+        "detect_format",
+        "inventory_directory",
+        "write_jsonl",
+        "main"
+      ],
+      "data_analysis.dft_readers": [
+        "detect_format",
+        "list_dft_readers",
+        "read_dft_file"
+      ],
+      "data_analysis.md_readers": [
+        "urlparse",
+        "resolve_artifact_path",
+        "detect_format",
+        "sha256_file",
+        "list_md_readers",
+        "read_cp2k_energy_artifact",
+        "iter_cp2k_xyz_frames",
+        "iter_cp2k_xyz_artifact_frames",
+        "md_reader_capabilities"
+      ],
+      "data_analysis.evidence": [
+        "strip_preview_fields",
+        "build_evidence_package",
+        "main"
+      ]
+    },
+    "cst_direct_url": {
+      "url": "file:///F:/cp2k%20practical/outputs/da_issue26_realdata_20261130/chem_pinned",
+      "vcs": null,
+      "commit_id": null
+    }
+  },
+  "pip_check": "No broken requirements found.",
+  "cp2k_output_tools_install": "FAILED: regex wheel build requires Microsoft Visual C++ 14.0",
+  "phase_a": {
+    "file_count": 29,
+    "symlinks_skipped": 0,
+    "source_files_changed_after_run": []
+  },
+  "phase_b": {
+    "handoff": "Data_manager Handoff v1.0.0 read-only external references",
+    "imported": 29,
+    "skipped": 0,
+    "failed": 0,
+    "source_files_copied": false,
+    "status_counts": {
+      "PASS": 1,
+      "UNSUPPORTED_FORMAT": 10,
+      "FAIL": 1,
+      "TOOL_UNAVAILABLE": 17
+    },
+    "files": [
+      {
+        "relative_path": "aimd-ELECTRON_DENSITY-1_0.cube",
+        "extension": ".cube",
+        "size_bytes": 7059684,
+        "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "custody_ok": true,
+        "detected_format": "gaussian_cube",
+        "reader_id": "ase",
+        "reader_status_native": "parsed",
+        "status": "PASS",
+        "error": "None",
+        "reader_warnings": 1
+      },
+      {
+        "relative_path": "aimd-RESTART.wfn",
+        "extension": ".wfn",
+        "size_bytes": 4554752,
+        "sha256": "eb63ff354c578dbc56d722b989f4bb3c41320af102d09311d9c39e24f9b05d13",
+        "artifact_id": "ART-MNG-EE22E208ECCBC30555A1",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd-RESTART.wfn.bak-1",
+        "extension": ".bak-1",
+        "size_bytes": 4505600,
+        "sha256": "2a6c1e5cad56b94d2471c08f7a25585958975b0c338a531c77d05938c2546107",
+        "artifact_id": "ART-MNG-CE17C93985AEF582610B",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd-S_SPIN_1-1_0.csr",
+        "extension": ".csr",
+        "size_bytes": 4603904,
+        "sha256": "bf7e4cfc7de68bbd5a3bc023d9b8405b8e74fc6fe31b2098057424d5abc91c9b",
+        "artifact_id": "ART-MNG-1226B6A8DF0ADCACCF6D",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd-v_hartree-1_0.cube",
+        "extension": ".cube",
+        "size_bytes": 4898816,
+        "sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895",
+        "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+        "custody_ok": true,
+        "detected_format": "gaussian_cube",
+        "reader_id": "ase",
+        "reader_status_native": "parse_failed",
+        "status": "FAIL",
+        "error": "ValueError: could not convert string to float: '0.1\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd.cif",
+        "extension": ".cif",
+        "size_bytes": 2825,
+        "sha256": "ce1b2d1ed8d8b3af98ff67425b2d2f2813c6bda08b7467ffa550be1e406b3f47",
+        "artifact_id": "ART-MNG-9C3227C8E5E887787748",
+        "custody_ok": true,
+        "detected_format": "cif",
+        "reader_id": "ase",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "reader 'ase' is registered but has no adapter for 'cif'",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd.inp",
+        "extension": ".inp",
+        "size_bytes": 1167,
+        "sha256": "7b8eb5be466d31ad8f5675abdd0eca6e0042463c74c29983d0ea67ee401667ba",
+        "artifact_id": "ART-MNG-F325A21C5FF2D56D7A73",
+        "custody_ok": true,
+        "detected_format": "cp2k_input",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd.pdb",
+        "extension": ".pdb",
+        "size_bytes": 3951,
+        "sha256": "9160f465615587f6f7f441037a222da167490aa9b6041082b3812b996ff96716",
+        "artifact_id": "ART-MNG-972083B8EAAB4C5924D6",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-ALPHA_k1-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40914,
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-ALPHA_list1-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-ALPHA_list2-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-ALPHA_list3-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "artifact_id": "ART-MNG-658064740A68489F0D0B",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-ALPHA_list4-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-BETA_k1-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40914,
+        "sha256": "ec2480c92c0b8c1b53319594f98fecb158fe22ae6fba3f493bacdeae68cf7c96",
+        "artifact_id": "ART-MNG-05C02E3B63FEB9D8E7C5",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-BETA_list1-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "320b152d8a7518883e09d4f789633bc913056404493de9417c5c0abbc73d6647",
+        "artifact_id": "ART-MNG-24109ABE48FCE2C79710",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-BETA_list2-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "5dcbf8c14ec35721bcb9f6ed14441a6e8a403342e9246153d7321cd374cffb30",
+        "artifact_id": "ART-MNG-512BDAC37894D08E6201",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-BETA_list3-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "116a0d960e8c1cfc13482c3e939467a1eaf9ed36f064597828e3ba40c8d3e482",
+        "artifact_id": "ART-MNG-658064740A68489F0D0B",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "aimd_pdos-BETA_list4-1.pdos",
+        "extension": ".pdos",
+        "size_bytes": 40918,
+        "sha256": "d11846552b933c0a36fc2e898cb72e7914f19af708f55e4353cebe65d19098aa",
+        "artifact_id": "ART-MNG-4D0CEA2980EFF277FB25",
+        "custody_ok": true,
+        "detected_format": "cp2k_pdos",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "batch.sh",
+        "extension": ".sh",
+        "size_bytes": 143,
+        "sha256": "7d090bec1fce6eb434b3af0436c3b60d90f8cf280e25c5f46ac957de20a6cf72",
+        "artifact_id": "ART-MNG-8441E01334B4F4613307",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "dft.inp",
+        "extension": ".inp",
+        "size_bytes": 3296,
+        "sha256": "bce44512da824a4d527330328fdae1b76bcd92944b57acf1fd1b81bf18871cd2",
+        "artifact_id": "ART-MNG-AFD5BA05F73D13972FE8",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "motion.inp",
+        "extension": ".inp",
+        "size_bytes": 959,
+        "sha256": "6c34146ff16ff1719fd6bb89e8235b0fe332e13b0b155c365c31885d5a251342",
+        "artifact_id": "ART-MNG-6AF474B28C87506DF0C2",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_1.tiff",
+        "extension": ".tiff",
+        "size_bytes": 22937462,
+        "sha256": "73ea9eccad227ffe4507b3d9ad53f5ae30e0b986b17fda6ee56174d22b74c59f",
+        "artifact_id": "ART-MNG-FA1B0CE0C7A9CC15770A",
+        "custody_ok": true,
+        "detected_format": "tiff_image",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_1.xlsx",
+        "extension": ".xlsx",
+        "size_bytes": 228321,
+        "sha256": "1e17c470368953bfc58469134cd08e074d61905e393b4a1dd2a5136239bba708",
+        "artifact_id": "ART-MNG-87D3F0D6775B7829472D",
+        "custody_ok": true,
+        "detected_format": "excel_workbook",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_2.tiff",
+        "extension": ".tiff",
+        "size_bytes": 22937462,
+        "sha256": "1caa9f85a21a6f405c44c4b27206578df74bde4a411c9bb2a59211a8bb84cac7",
+        "artifact_id": "ART-MNG-ED7EEAE5FE09BA980AD2",
+        "custody_ok": true,
+        "detected_format": "tiff_image",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_2.xlsx",
+        "extension": ".xlsx",
+        "size_bytes": 228266,
+        "sha256": "a756d785249386911c40780a1bc154daf33369a53f85b027915204ced1c8384f",
+        "artifact_id": "ART-MNG-5FDEB1104C05FAFC2420",
+        "custody_ok": true,
+        "detected_format": "excel_workbook",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_3.tiff",
+        "extension": ".tiff",
+        "size_bytes": 22937462,
+        "sha256": "f9c122491493347d184f3f63a9240b169a1c4a9e8c8d6ad7031e6fcebda4c815",
+        "artifact_id": "ART-MNG-D551D88E3FC887E9D87A",
+        "custody_ok": true,
+        "detected_format": "tiff_image",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "pdos_3.xlsx",
+        "extension": ".xlsx",
+        "size_bytes": 228106,
+        "sha256": "94e89118a2490f52c050f7b8829a4a626cd446132fd4c2541ed547611fd6d5d8",
+        "artifact_id": "ART-MNG-A7EABD9918B05B70A7FB",
+        "custody_ok": true,
+        "detected_format": "excel_workbook",
+        "reader_id": "None",
+        "reader_status_native": "reader_unavailable",
+        "status": "TOOL_UNAVAILABLE",
+        "error": "no registered reader is currently available",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "slurm-11561824.out",
+        "extension": ".out",
+        "size_bytes": 33526,
+        "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+        "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+        "custody_ok": true,
+        "detected_format": "cp2k_output",
+        "reader_id": "ase",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "reader 'ase' is registered but has no adapter for 'cp2k_output'",
+        "reader_warnings": 0
+      },
+      {
+        "relative_path": "sub.sh",
+        "extension": ".sh",
+        "size_bytes": 202,
+        "sha256": "1e53f7644070b8cd359953243b3dab3703922635ddc62e8c02732d4bc34a24da",
+        "artifact_id": "ART-MNG-8A17AF2FC36FFCB87E74",
+        "custody_ok": true,
+        "detected_format": "unknown",
+        "reader_id": "None",
+        "reader_status_native": "unsupported_format",
+        "status": "UNSUPPORTED_FORMAT",
+        "error": "file content does not identify a supported DFT format",
+        "reader_warnings": 0
+      }
+    ],
+    "windows_path_fix": "artifact_store.py imports PureWindowsPath; _safe_relative_path rejects absolute/drive-qualified paths; external managed reference resolution succeeded for all 29 Windows paths"
+  },
+  "phase_c": {
+    "modules": [
+      "data_analysis.figure_style",
+      "data_analysis.figure_plotting",
+      "data_analysis.figure_preflight",
+      "data_analysis.figure_manifest",
+      "data_analysis.figure_presets",
+      "data_analysis.figure_labels",
+      "data_analysis.eis.plot_eis",
+      "data_analysis.md_operations._save_publication_plot"
+    ],
+    "registered_operations": [
+      "figure.preflight",
+      "eis.plot",
+      "condition.response.figures"
+    ],
+    "dft_specific_plot_operation": "NOT_FOUND",
+    "invoked": "figure_style.publication_style -> figure_plotting.create_fixed_figure/style_axes/export_figure -> figure_preflight.preflight_figure -> figure_manifest.build_figure_manifest",
+    "status": "PASS",
+    "preflight_status": "PASS",
+    "preflight_checks": [
+      {
+        "id": "fixed_canvas",
+        "status": "PASS",
+        "message": "Figure canvas has a finite, positive physical size.",
+        "width_in": 6.692913385826771,
+        "height_in": 3.937007874015748
+      },
+      {
+        "id": "layout_engine",
+        "status": "PASS",
+        "message": "Constrained layout is active on the fixed canvas."
+      },
+      {
+        "id": "layout_within_canvas",
+        "status": "PASS",
+        "message": "Text and axis decorations fit inside the fixed canvas.",
+        "overflow_inches": 0.0
+      },
+      {
+        "id": "axes_area_0",
+        "status": "PASS",
+        "message": "Plotting area is usable.",
+        "width_fraction": 0.9331593688878675,
+        "height_fraction": 0.849212540607639
+      },
+      {
+        "id": "axis_units",
+        "status": "PASS",
+        "message": "All axes declare quantity labels and units.",
+        "missing": []
+      },
+      {
+        "id": "dimensionless_axis_label",
+        "status": "PASS",
+        "message": "Dimensionless axes do not display fake unit suffixes.",
+        "issues": []
+      },
+      {
+        "id": "font_resolution",
+        "status": "PASS",
+        "message": "Resolved figure font: Arial.",
+        "requested_font": "Arial",
+        "resolved_font": "Arial",
+        "font_path": "C:\\Windows\\Fonts\\arial.ttf"
+      },
+      {
+        "id": "output_formats",
+        "status": "PASS",
+        "message": "Figure exports contain TIFF and SVG only.",
+        "expected_formats": [
+          "svg",
+          "tiff"
+        ],
+        "actual_formats": [
+          "svg",
+          "tiff"
+        ]
+      },
+      {
+        "id": "asset_exists_tiff",
+        "status": "PASS",
+        "message": "Exported TIFF asset exists."
+      },
+      {
+        "id": "tiff_lzw_tiff",
+        "status": "PASS",
+        "message": "TIFF uses LZW compression."
+      },
+      {
+        "id": "icc_profile_tiff",
+        "status": "PASS",
+        "message": "TIFF embeds an ICC colour profile."
+      },
+      {
+        "id": "raster_rgb_tiff",
+        "status": "PASS",
+        "message": "TIFF output is RGB."
+      },
+      {
+        "id": "raster_dpi_tiff",
+        "status": "PASS",
+        "message": "Raster DPI metadata matches the export profile."
+      },
+      {
+        "id": "physical_size_tiff",
+        "status": "PASS",
+        "message": "Raster dimensions match the fixed physical canvas.",
+        "pixel_width": 2007,
+        "pixel_height": 1181,
+        "dpi": 300.0,
+        "actual_width_cm": 16.9926,
+        "actual_height_cm": 9.999133333333333,
+        "width_error_cm": 0.007400000000000517,
+        "height_error_cm": 0.0008666666666670153
+      },
+      {
+        "id": "effective_ppi_tiff",
+        "status": "PASS",
+        "message": "Raster matches Matplotlib's integer 300-DPI pixel grid; sub-pixel canvas quantization is accepted.",
+        "effective_ppi": 299.8694117647059,
+        "minimum_ppi": 300,
+        "target_dpi": 300.0,
+        "embedded_dpi": [
+          300.0,
+          300.0
+        ],
+        "expected_pixel_width": 2007,
+        "expected_pixel_height": 1181,
+        "pixel_width": 2007,
+        "pixel_height": 1181,
+        "dpi_metadata_valid": true,
+        "pixel_grid_valid": true,
+        "target_meets_minimum": true
+      },
+      {
+        "id": "asset_exists_svg",
+        "status": "PASS",
+        "message": "Exported SVG asset exists."
+      },
+      {
+        "id": "svg_document",
+        "status": "PASS",
+        "message": "SVG document root is present."
+      },
+      {
+        "id": "svg_editable_text",
+        "status": "PASS",
+        "message": "SVG retains editable text elements."
+      },
+      {
+        "id": "svg_vector_content",
+        "status": "PASS",
+        "message": "SVG contains vector path elements."
+      },
+      {
+        "id": "curve_collision",
+        "status": "PASS",
+        "message": "No legend/annotation overlap above the configured threshold."
+      }
+    ],
+    "font_info": {
+      "requested_font": "Arial",
+      "resolved_font": "Arial",
+      "font_path": "C:\\Windows\\Fonts\\arial.ttf",
+      "font_status": "PASS"
+    },
+    "plot_data": {
+      "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+      "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+      "reader_id": "ase",
+      "reader_version": "3.30.0",
+      "format_id": "gaussian_cube",
+      "atom_count": 48,
+      "element_counts": {
+        "Cu": 48
+      },
+      "cube_grid_shape": [
+        63,
+        63,
+        135
+      ],
+      "field_role": null,
+      "reader_warnings": [
+        "Cube field was read by ASE; physical field role and coordinate metadata remain caller-supplied."
+      ],
+      "limitation": "DA cube reader exposes grid shape and atom symbols but no field values; this figure is element composition of the parsed structure, not a density slice."
+    },
+    "outputs": {
+      "tiff": {
+        "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.tiff",
+        "dpi": 300
+      },
+      "svg": {
+        "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.svg",
+        "dpi": null
+      }
+    },
+    "thumbnail": {
+      "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition_thumb.png",
+      "sha256": "c6082e04b724fed66c36c081d21d8a9eb227553e85dd23096b50c3c130b0af0a",
+      "size_bytes": 18054
+    },
+    "figure_manifest": {
+      "schema_version": "1.0.0",
+      "figure_id": "external-slab-cube-composition",
+      "operation_id": "figure.external-dft-composition",
+      "operation_version": "1.0.0",
+      "dataset_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+      "analysis_run_id": "EXTERNAL-SLAB-READ-NOT-A-PIPELINE-RUN",
+      "source_artifacts": [
+        {
+          "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+          "path": "<WORKSPACE>\\hyy\\read_test\\slab_111_UO2_energy_slab\\aimd-ELECTRON_DENSITY-1_0.cube",
+          "sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e"
+        }
+      ],
+      "plot_plan": {
+        "kind": "bar",
+        "x": "element",
+        "y": "atom_count",
+        "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91"
+      },
+      "axes": [
+        {
+          "x": {
+            "label": "Element",
+            "unit": "dimensionless"
+          },
+          "y": {
+            "label": "Atom count (atoms)",
+            "unit": "atoms"
+          }
+        }
+      ],
+      "style_profile": {
+        "profile_id": "data_analysis_default",
+        "profile_version": "1.0.2",
+        "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\da\\configs\\figure_styles\\default_v1.json",
+        "sha256": "a5a643ab8b92736ec6fee629b31934582b6dc64c816ae26a8998d262183382af"
+      },
+      "physical_canvas": {
+        "width_cm": 17.0,
+        "height_cm": 10.0,
+        "bbox_inches": null,
+        "layout_engine": "constrained"
+      },
+      "typography": {
+        "requested_font": "Arial",
+        "resolved_font": "Arial",
+        "font_path": "C:\\Windows\\Fonts\\arial.ttf",
+        "body_pt": 7,
+        "tick_pt": 7,
+        "legend_pt": 7,
+        "mathtext_fontset": "custom",
+        "svg_fonttype": "none"
+      },
+      "export_mode": "draft",
+      "outputs": {
+        "tiff": {
+          "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.tiff",
+          "sha256": "256daf2c965bcbc731837d5e9e9d74715015ea80eb1c2ec2f8f3fab76db95da7",
+          "dpi": 300,
+          "bytes": 119330
+        },
+        "svg": {
+          "path": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\tmp\\figures\\external_slab_cube_composition.svg",
+          "sha256": "b298dfe030b3fd0586736eb158d8ffa50a2bca51767990288d833ee512be9620",
+          "dpi": null,
+          "bytes": 6218
+        }
+      },
+      "preflight": {
+        "status": "PASS",
+        "report_file": "preflight_report.json",
+        "warning_count": 0,
+        "failure_count": 0
+      },
+      "software": {
+        "python": "3.12.4",
+        "matplotlib": "3.11.2"
+      },
+      "warnings": [
+        "Not a density visualization: cube reader did not expose field values."
+      ],
+      "assumptions": [
+        "Element counts come from the DA-read cube atom symbols."
+      ],
+      "created_at": "2026-11-30T08:04:38.694447+00:00"
+    },
+    "limitation": "Cube reader exposes grid shape and atom symbols but no field values; figure is element composition of parsed structure, not a density slice."
+  },
+  "figure_files": [
+    {
+      "name": "external_slab_cube_composition.svg",
+      "sha256": "b298dfe030b3fd0586736eb158d8ffa50a2bca51767990288d833ee512be9620",
+      "size_bytes": 6218
+    },
+    {
+      "name": "external_slab_cube_composition.tiff",
+      "sha256": "256daf2c965bcbc731837d5e9e9d74715015ea80eb1c2ec2f8f3fab76db95da7",
+      "size_bytes": 119330
+    },
+    {
+      "name": "external_slab_cube_composition_thumb.png",
+      "sha256": "c6082e04b724fed66c36c081d21d8a9eb227553e85dd23096b50c3c130b0af0a",
+      "size_bytes": 18054
+    }
+  ],
+  "not_run": [
+    "cp2k-output-tools reader",
+    "MDAnalysis RDF/MSD",
+    "EIS plot on DFT data",
+    "condition-response figures",
+    "CP2K input execution",
+    "HPC/Slurm"
+  ],
+  "boundaries": {
+    "raw_data_copied_to_repo": false,
+    "credentials_read": false,
+    "source_files_modified": false,
+    "production_code_modified": false,
+    "hpc_ssh_slurm_cp2k": false,
+    "pr_or_main_modified": false
+  }
+}
+

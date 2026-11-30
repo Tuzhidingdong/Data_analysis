@@ -1,0 +1,36 @@
+{
+  "steps": {
+    "clone_cst": {
+      "command": "git clone -q https://github.com/Tuzhidingdong/chem-scitoolkit.git <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\chem_pinned",
+      "exit_code": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    "checkout_cst": {
+      "command": "git -C <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\chem_pinned checkout -q 2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
+      "exit_code": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    "da_install_no_md": {
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pip install -e .[dev,eis]",
+      "exit_code": 0,
+      "stdout_tail": "py3-none-any.whl (92 kB)\nUsing cached referencing-0.37.0-py3-none-any.whl (26 kB)\nUsing cached rpds_py-2026.9.1-cp312-cp312-win_amd64.whl (222 kB)\nUsing cached ruff-0.17.6-py3-none-win_amd64.whl (10.4 MB)\nUsing cached scipy-1.18.1-cp312-cp312-win_amd64.whl (36.7 MB)\nUsing cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)\nUsing cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)\nBuilding wheels for collected packages: scientific-data-analysis\n  Building editable for scientific-data-analysis (pyproject.toml): started\n  Building editable for scientific-data-analysis (pyproject.toml): finished with status 'done'\n  Created wheel for scientific-data-analysis: filename=scientific_data_analysis-0.3.0-0.editable-py3-none-any.whl size=11230 sha256=b3015e54e5e337fbb7d9a58fa51c804367ddf1ed9d2bcf2cbd091a5e528b496d\n  Stored in directory: C:\\Users\\<USER>\\AppData\\Local\\Temp\\pip-ephem-wheel-cache-zn2bx3ds\\wheels\\c7\\68\\18\\d23b285dbedad64114d2d5922be634c0bd02e7a15fe3b561a0\nSuccessfully built scientific-data-analysis\nInstalling collected packages: tzdata, typing-extensions, scientific-data-analysis, ruff, rpds-py, pyparsing, pygments, pluggy, Pillow, packaging, numpy, kiwisolver, iniconfig, fonttools, cycler, colorama, attrs, scipy, referencing, python-dateutil, pytest, contourpy, matplotlib, jsonschema-specifications, jsonschema\n\nSuccessfully installed Pillow-13.0.0 attrs-26.1.0 colorama-0.4.6 contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 iniconfig-2.3.1 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 packaging-26.4 pluggy-1.7.0 pygments-2.21.0 pyparsing-3.3.3 pytest-9.2.0 python-dateutil-4.0.0 referencing-0.37.0 rpds-py-2026.9.1 ruff-0.17.6 scientific-data-analysis-0.3.0 scipy-1.18.1 typing-extensions-4.16.0 tzdata-2026.6\n",
+      "stderr_tail": ""
+    },
+    "cst_install_local": {
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pip install -e <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\chem_pinned",
+      "exit_code": 0,
+      "stdout_tail": "oolkit==0.1.0) (26.4)\nRequirement already satisfied: pillow>=9 in <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Lib\\site-packages (from matplotlib>=3.5.0->chem-scitoolkit==0.1.0) (13.0.0)\nRequirement already satisfied: pyparsing>=3 in <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Lib\\site-packages (from matplotlib>=3.5.0->chem-scitoolkit==0.1.0) (3.3.3)\nRequirement already satisfied: python-dateutil>=2.7 in <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Lib\\site-packages (from matplotlib>=3.5.0->chem-scitoolkit==0.1.0) (4.0.0)\nCollecting et-xmlfile (from openpyxl>=3.0.0->chem-scitoolkit==0.1.0)\n  Using cached et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)\nRequirement already satisfied: tzdata in <WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Lib\\site-packages (from pandas>=1.4.0->chem-scitoolkit==0.1.0) (2026.6)\nUsing cached openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)\nUsing cached pandas-3.1.1-cp312-cp312-win_amd64.whl (10.8 MB)\nUsing cached et_xmlfile-2.0.0-py3-none-any.whl (18 kB)\nBuilding wheels for collected packages: chem-scitoolkit\n  Building editable for chem-scitoolkit (pyproject.toml): started\n  Building editable for chem-scitoolkit (pyproject.toml): finished with status 'done'\n  Created wheel for chem-scitoolkit: filename=chem_scitoolkit-0.1.0-py3-none-any.whl size=10240 sha256=296df477cfaa9de36e6f830c664f11c914d148ecdbc17e5992fba864e3f63e3e\n  Stored in directory: C:\\Users\\<USER>\\AppData\\Local\\Temp\\pip-ephem-wheel-cache-qlgvtzlm\\wheels\\2e\\f5\\0b\\200beee8a66ef557701b7d4d5c16647ddd72f5b29879eec1dd\nSuccessfully built chem-scitoolkit\nInstalling collected packages: et-xmlfile, pandas, openpyxl, chem-scitoolkit\n\nSuccessfully installed chem-scitoolkit-0.1.0 et-xmlfile-2.0.0 openpyxl-3.1.5 pandas-3.1.1\n",
+      "stderr_tail": ""
+    },
+    "pip_check": {
+      "command": "<WORKSPACE>\\outputs\\da_issue26_realdata_20261130\\venv\\Scripts\\python.exe -m pip check",
+      "exit_code": 0,
+      "stdout_tail": "No broken requirements found.\n",
+      "stderr_tail": ""
+    }
+  },
+  "cst_head": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06"
+}
+
