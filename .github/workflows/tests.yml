@@ -33,12 +33,15 @@ jobs:
           src/data_analysis/neware.py
           src/data_analysis/artifact_store.py
           src/data_analysis/evidence.py
+          src/data_analysis/capabilities.py
+          tests/test_capabilities.py
           tests/test_figure_engine.py
           tests/test_neware.py
       - name: Focused interoperability and scientific workflow tests
         run: >-
           python -m pytest -q
           tests/test_register.py
+          tests/test_capabilities.py
           tests/test_managed_handoff.py
           tests/test_evidence.py
           tests/test_scientific_analysis.py
