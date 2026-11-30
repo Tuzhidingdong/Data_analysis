@@ -23,6 +23,16 @@ Energy-axis handling is deliberately conservative:
 
 A shell selector such as `--projection p` selects all source columns beginning with that shell (for example `py`, `pz`, `px`). Exact source labels can also be selected. The source columns are never silently re-mapped.
 
+## Existing parser and tool assessment
+
+The CP2K reader was checked against upstream implementations before choosing the runtime path:
+
+- **pymatgen** currently exposes its CP2K output implementation from the `materialsproject/pymatgen-core` repository. At upstream commit [`8de20ece41bee858515e833bd7a76c6d91ffb603`](https://github.com/materialsproject/pymatgen-core/tree/8de20ece41bee858515e833bd7a76c6d91ffb603), `Cp2kOutput.parse_dos(...)` orchestrates DOS/PDOS/LDOS files, `parse_pdos(...)` parses one traditional PDOS snapshot, and `parse_dos(...)` parses the separate total-DOS file. The current `parse_pdos` implementation infers spin from the filename when no explicit argument is supplied, assumes a fixed legacy header layout, maps CP2K labels into pymatgen orbital enums, removes the MO-index column, and reconstructs its `efermi` from the last occupied level rather than preserving the source's Fermi/HOCO metadata and source locator. It documents that concatenated snapshots are unsupported. It is therefore a useful optional comparison path for legacy data, but not a lossless replacement for this Artifact-oriented Reader. The separate `parse_dos` path is not a PDOS parser and its source currently retains a TODO warning about CP2K DOS output.
+- **CP2K output tools** (`cp2k-output-tools==0.5.0`, already listed in the optional `dft` extra) provides the `cp2k_pdos` broadening/export CLI. That is a useful optional post-processing tool, but its CLI emits a broadened curve rather than the original native per-column MO/scope/energy-zero record required here. It is not required by `cp2k-pdos-native`, and its environment constraints are not imposed on the Windows Python 3.12 Reader path.
+- The implementation uses the existing Figure Engine's Matplotlib/Pillow installation. It does not add a new parser dependency. The Windows CI job installs only `.[dev,plotting]` for this path; the normal `dft` extra remains optional for the repository's other CP2K routes.
+
+The implementation's own Reader intentionally preserves source metadata and unknowns rather than adopting the convenience parser's inferred Fermi level or orbital remapping. A local tester should still inspect the actually installed pymatgen version and compare it with a real user PDOS file before declaring tool-version compatibility.
+
 ## Installation
 
 The native PDOS reader uses the Python standard library. For the plotting operation, install the project's existing optional plotting extra:
