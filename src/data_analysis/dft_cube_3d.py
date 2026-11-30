@@ -4,7 +4,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
+import re
 from pathlib import Path
+import tempfile
 from typing import Any, Mapping, Sequence
 
 from .artifact_store import (
@@ -17,9 +20,6 @@ from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
 ISOSURFACE_OPERATION = "dft.cube.isosurface.plot"
 DIFFERENCE_OPERATION = "dft.cube.charge_density_difference"
 OPERATION_VERSION = "1.0.0"
-_BOHR_ANGSTROM = 0.529177210903
-
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -84,6 +84,14 @@ def _load_volume_pair(
     storage = metadata.get("storage")
     if not isinstance(storage, Mapping):
         raise ValueError("Cube volume metadata is missing its storage descriptor")
+    stored_volume_id = storage.get("volume_artifact_id", metadata.get("volume_artifact_id"))
+    stored_volume_sha = storage.get(
+        "volume_artifact_sha256", metadata.get("volume_artifact_sha256"),
+    )
+    if stored_volume_id != volume_artifact_id:
+        raise ValueError("Cube storage descriptor does not identify the requested volume Artifact")
+    if stored_volume_sha != volume_record.get("sha256"):
+        raise ValueError("Cube storage descriptor volume SHA-256 does not match its Artifact record")
     actual_size = volume_path.stat().st_size
     actual_sha = _sha256(volume_path)
     if actual_size != storage.get("size_bytes") or actual_size != volume_record.get("size_bytes"):
@@ -112,6 +120,356 @@ def _artifact_destination(root: Path, output_dir: str | Path | None, default_nam
         raise ValueError("Cube 3D outputs must be stored beneath project data/derived") from exc
     destination.mkdir(parents=True, exist_ok=True)
     return destination
+
+
+def _write_recovery_record(path: Path, payload: Mapping[str, Any]) -> None:
+    """Atomically update the operation-owned recovery record."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent),
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            json.dump(payload, stream, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
+            stream.write("\n")
+        os.replace(temporary_name, path)
+    finally:
+        if os.path.exists(temporary_name):
+            os.unlink(temporary_name)
+
+
+def _read_event_matches(event_path: Path, *, event_type: str, id_field: str, identifier: str) -> list[dict[str, Any]]:
+    if not event_path.is_file():
+        return []
+    matches: list[dict[str, Any]] = []
+    with event_path.open("r", encoding="utf-8") as stream:
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, Mapping) and event.get("event_type") == event_type and event.get(id_field) == identifier:
+                matches.append(dict(event))
+    return matches
+
+
+def _ensure_artifact_registered_event(root: Path, record: Mapping[str, Any]) -> None:
+    artifact_id = str(record["artifact_id"])
+    record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
+    event_path = root / "registry" / "events" / "events.jsonl"
+    expected = {
+        "event_type": "artifact_registered",
+        "artifact_kind": "derived",
+        "timestamp": record.get("receipt_time"),
+        "artifact_id": artifact_id,
+        "sha256": record.get("sha256"),
+        "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+        "record_relative_path": record_path.relative_to(root).as_posix(),
+    }
+    matches = _read_event_matches(
+        event_path, event_type="artifact_registered", id_field="artifact_id", identifier=artifact_id,
+    )
+    if len(matches) > 1:
+        raise ValueError(f"duplicate artifact_registered events exist for {artifact_id}")
+    if matches:
+        if any(matches[0].get(key) != value for key, value in expected.items()):
+            raise ValueError(f"artifact_registered event conflicts with the registered Artifact {artifact_id}")
+        return
+    event_path.parent.mkdir(parents=True, exist_ok=True)
+    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(expected, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def _ensure_analysis_run_event(root: Path, run_path: Path, run: Mapping[str, Any]) -> None:
+    run_id = str(run["analysis_run_id"])
+    event_path = root / "registry" / "events" / "events.jsonl"
+    expected = {
+        "event_type": "analysis_run_recorded",
+        "timestamp": run.get("completed_at"),
+        "analysis_run_id": run_id,
+        "operation_id": run["operation_id"],
+        "input_artifact_ids": list(run["input_artifact_ids"]),
+        "output_artifact_ids": list(run.get("output_artifact_ids") or []),
+        "input_hashes": dict(run.get("input_hashes") or {}),
+        "output_hashes": dict(run.get("output_hashes") or {}),
+        "record_relative_path": run_path.relative_to(root).as_posix(),
+    }
+    matches = _read_event_matches(
+        event_path, event_type="analysis_run_recorded",
+        id_field="analysis_run_id", identifier=run_id,
+    )
+    if len(matches) > 1:
+        raise ValueError(f"duplicate analysis_run_recorded events exist for {run_id}")
+    if matches:
+        if any(matches[0].get(key) != value for key, value in expected.items()):
+            raise ValueError(f"analysis_run_recorded event conflicts with AnalysisRun {run_id}")
+        return
+    event_path.parent.mkdir(parents=True, exist_ok=True)
+    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(expected, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def _persist_recovery_analysis_run(root: Path, analysis_run: Mapping[str, Any]) -> str:
+    run_path = Path(persist_dft_analysis_run(str(root), analysis_run))
+    persisted = json.loads(run_path.read_text(encoding="utf-8"))
+    _ensure_analysis_run_event(root, run_path, persisted)
+    return str(run_path)
+
+
+def _register_recovery_artifact(
+    root: Path,
+    path: Path,
+    artifact_id: str,
+    *,
+    source_artifact_ids: Sequence[str],
+    format_id: str,
+    parser_id: str,
+    provenance: Mapping[str, Any],
+    warnings: Sequence[str] = (),
+    limitations: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Register or verify one output owned by this exact operation fingerprint."""
+    expected_parents = list(dict.fromkeys(source_artifact_ids))
+    relative = path.relative_to(root).as_posix()
+    record_path = root / "registry" / "artifacts" / f"{artifact_id}.json"
+    event_path = root / "registry" / "events" / "events.jsonl"
+    if record_path.exists():
+        record = load_artifact_record(root, artifact_id)
+        expected_fields = {
+            "artifact_id": artifact_id,
+            "sha256": _sha256(path),
+            "size_bytes": path.stat().st_size,
+            "format_id": format_id,
+            "stored_relative_path": relative,
+            "relative_path": relative,
+            "parent_artifact_ids": expected_parents,
+            "derived_from_artifact_ids": expected_parents,
+            "parser_id": parser_id,
+            "parser_version": OPERATION_VERSION,
+            "parse_status": "parsed",
+            "parse_assurance": "structurally_validated",
+            "quality_status": "not_assessed",
+            "provenance": dict(provenance),
+        }
+        if any(record.get(key) != value for key, value in expected_fields.items()):
+            raise ValueError(f"existing Artifact {artifact_id} does not match this operation fingerprint")
+        resolved = resolve_artifact_path(root, artifact_id)
+        if resolved != path.resolve():
+            raise ValueError(f"existing Artifact {artifact_id} resolves to an unexpected output path")
+        _ensure_artifact_registered_event(root, record)
+        return {
+            "artifact_id": artifact_id,
+            "sha256": record["sha256"],
+            "role": "derived_output",
+            "format_id": record["format_id"],
+            "source_locator": {"stored_relative_path": relative, "original_name": path.name},
+            "relative_path": relative,
+            "stored_relative_path": relative,
+            "record_path": str(record_path),
+            "artifact": record,
+        }
+
+    if _read_event_matches(
+        event_path, event_type="artifact_registered", id_field="artifact_id", identifier=artifact_id,
+    ):
+        raise ValueError(f"artifact_registered event exists without its Artifact record: {artifact_id}")
+    registered = register_derived_artifact(
+        root,
+        path,
+        source_artifact_ids=expected_parents,
+        artifact_id=artifact_id,
+        format_id=format_id,
+        parser_id=parser_id,
+        parser_version=OPERATION_VERSION,
+        provenance=provenance,
+        parse_status="parsed",
+        parse_assurance="structurally_validated",
+        quality_status="not_assessed",
+        warnings=warnings,
+        limitations=limitations,
+    )
+    record = registered["artifact"]
+    _ensure_artifact_registered_event(root, record)
+    return registered
+
+
+def _stage_and_publish_outputs(
+    destination: Path,
+    *,
+    operation_id: str,
+    fingerprint: str,
+    stem: str,
+    output_specs: Mapping[str, Mapping[str, str]],
+    writers: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Stage a complete operation-owned output set, then publish it without overwrites."""
+    if operation_id not in {ISOSURFACE_OPERATION, DIFFERENCE_OPERATION}:
+        raise ValueError("recovery staging is restricted to the Cube isosurface and density-difference operations")
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        raise ValueError("operation recovery fingerprint must be a full SHA-256 digest")
+    roles = list(output_specs)
+    if not roles or set(roles) != set(writers):
+        raise ValueError("recovery output specifications and writers must have identical non-empty roles")
+    normalized_specs = {
+        role: {"filename": str(output_specs[role]["filename"]), "artifact_id": str(output_specs[role]["artifact_id"])}
+        for role in roles
+    }
+    for spec in normalized_specs.values():
+        if Path(spec["filename"]).name != spec["filename"] or spec["filename"] in {"", ".", ".."}:
+            raise ValueError("recovery output filenames must be simple basenames")
+
+    destination.mkdir(parents=True, exist_ok=True)
+    destination = destination.resolve()
+    recovery_path = destination / f".{stem}.recovery.json"
+    stage_dir = destination / f".{stem}.staging"
+    owner_path = stage_dir / ".owner.json"
+    owner = {
+        "schema_version": "1.0.0",
+        "operation_id": operation_id,
+        "request_fingerprint": fingerprint,
+        "outputs": normalized_specs,
+    }
+    if recovery_path.is_symlink() or stage_dir.is_symlink():
+        raise ValueError("operation recovery paths must not be symlinks")
+
+    if recovery_path.is_file():
+        recovery = json.loads(recovery_path.read_text(encoding="utf-8"))
+        if any(recovery.get(key) != value for key, value in owner.items()):
+            raise ValueError("existing recovery record belongs to a different operation or output set")
+    else:
+        final_paths = [destination / spec["filename"] for spec in normalized_specs.values()]
+        if any(path.exists() or path.is_symlink() for path in final_paths):
+            raise FileExistsError("deterministic Cube output path exists without a matching recovery record")
+        recovery = {**owner, "state": "prepared", "staged_outputs": {}, "registered_artifacts": {}}
+        _write_recovery_record(recovery_path, recovery)
+
+    if stage_dir.exists():
+        if not stage_dir.is_dir() or stage_dir.is_symlink():
+            raise ValueError("operation staging path is not a regular directory")
+        if owner_path.is_file():
+            existing_owner = json.loads(owner_path.read_text(encoding="utf-8"))
+            if existing_owner != owner:
+                raise ValueError("staging directory is owned by a different operation")
+        elif any(stage_dir.iterdir()):
+            raise ValueError("unmarked staging directory contains files and will not be adopted")
+    else:
+        stage_dir.mkdir(parents=True, exist_ok=False)
+    if not owner_path.exists():
+        _write_recovery_record(owner_path, owner)
+
+    staged_outputs = recovery.get("staged_outputs")
+    available: dict[str, Path] = {}
+    final_paths = {role: destination / spec["filename"] for role, spec in normalized_specs.items()}
+    stage_paths = {role: stage_dir / spec["filename"] for role, spec in normalized_specs.items()}
+
+    if not staged_outputs:
+        if any(path.exists() or path.is_symlink() for path in final_paths.values()):
+            raise FileExistsError("Cube outputs exist before a complete staged set was recorded; refusing to adopt them")
+        allowed_stage_names = {".owner.json", *(path.name for path in stage_paths.values())}
+        unexpected = [path.name for path in stage_dir.iterdir() if path.name not in allowed_stage_names]
+        if unexpected:
+            raise ValueError(f"staging directory contains unowned files: {unexpected}")
+        for stage_path in stage_paths.values():
+            if stage_path.is_symlink():
+                raise ValueError("staged output path must not be a symlink")
+            stage_path.unlink(missing_ok=True)
+
+        staged_info: dict[str, Any] = {}
+        for role in roles:
+            stage_path = stage_paths[role]
+            writers[role](stage_path, dict(available))
+            if stage_path.is_symlink() or not stage_path.is_file():
+                raise ValueError(f"staging writer did not create a regular file for output role {role}")
+            staged_info[role] = {
+                "filename": normalized_specs[role]["filename"],
+                "sha256": _sha256(stage_path),
+                "size_bytes": stage_path.stat().st_size,
+            }
+            available[role] = stage_path
+        recovery["staged_outputs"] = staged_info
+        recovery["state"] = "staged"
+        _write_recovery_record(recovery_path, recovery)
+    else:
+        if not isinstance(staged_outputs, Mapping) or set(staged_outputs) != set(roles):
+            raise ValueError("recovery record contains an incomplete staged output manifest")
+        for role in roles:
+            expected = staged_outputs[role]
+            if expected.get("filename") != normalized_specs[role]["filename"]:
+                raise ValueError(f"recovery output filename changed for role {role}")
+            final_path = final_paths[role]
+            stage_path = stage_paths[role]
+            if final_path.is_symlink() or stage_path.is_symlink():
+                raise ValueError("recovery output files must not be symlinks")
+            if final_path.is_file():
+                candidate = final_path
+            elif stage_path.is_file():
+                candidate = stage_path
+            else:
+                writer = writers[role]
+                writer(stage_path, dict(available))
+                candidate = stage_path
+            if _sha256(candidate) != expected.get("sha256") or candidate.stat().st_size != expected.get("size_bytes"):
+                if candidate == final_path:
+                    raise ValueError(f"published output hash conflicts with recovery record: {role}")
+                stage_path.unlink(missing_ok=True)
+                writers[role](stage_path, dict(available))
+                candidate = stage_path
+                if _sha256(candidate) != expected.get("sha256") or candidate.stat().st_size != expected.get("size_bytes"):
+                    raise ValueError(f"regenerated staged output does not match recovery record: {role}")
+            available[role] = candidate
+
+    staged_outputs = recovery["staged_outputs"]
+    for role in roles:
+        final_path = final_paths[role]
+        stage_path = stage_paths[role]
+        expected = staged_outputs[role]
+        if final_path.is_symlink() or stage_path.is_symlink():
+            raise ValueError("recovery output files must not be symlinks")
+        if final_path.is_file():
+            if _sha256(final_path) != expected["sha256"] or final_path.stat().st_size != expected["size_bytes"]:
+                raise ValueError(f"published output hash conflicts with recovery record: {role}")
+            if stage_path.is_file():
+                if _sha256(stage_path) != expected["sha256"]:
+                    raise ValueError(f"staged output hash conflicts with recovery record: {role}")
+                stage_path.unlink()
+        else:
+            if not stage_path.is_file() or _sha256(stage_path) != expected["sha256"]:
+                raise ValueError(f"verified staged output is missing for role {role}")
+            try:
+                os.link(stage_path, final_path)
+            except FileExistsError:
+                if not final_path.is_file() or _sha256(final_path) != expected["sha256"]:
+                    raise ValueError(f"output path was concurrently occupied by a different file: {role}")
+            stage_path.unlink(missing_ok=True)
+        if not final_path.is_file() or _sha256(final_path) != expected["sha256"]:
+            raise ValueError(f"published output failed post-publication verification: {role}")
+
+    recovery["state"] = "published"
+    _write_recovery_record(recovery_path, recovery)
+    return {
+        "paths": final_paths,
+        "recovery_path": recovery_path,
+        "staged_outputs": dict(staged_outputs),
+        "artifact_ids": {role: spec["artifact_id"] for role, spec in normalized_specs.items()},
+    }
+
+
+def _record_recovery_progress(
+    recovery_path: Path,
+    *,
+    role: str | None = None,
+    artifact_id: str | None = None,
+    analysis_run_id: str | None = None,
+) -> None:
+    recovery = json.loads(recovery_path.read_text(encoding="utf-8"))
+    if role is not None and artifact_id is not None:
+        registered = dict(recovery.get("registered_artifacts") or {})
+        registered[role] = artifact_id
+        recovery["registered_artifacts"] = registered
+    if analysis_run_id is not None:
+        recovery["analysis_run_id"] = analysis_run_id
+        recovery["state"] = "completed"
+    _write_recovery_record(recovery_path, recovery)
 
 
 def _sampling_indices(shape: Sequence[int], maximum_points: int) -> tuple[Any, Any, Any]:
@@ -173,8 +531,8 @@ def plot_cube_isosurface(
     threshold = float(iso_value)
     if not math.isfinite(threshold) or threshold == 0.0:
         raise ValueError("iso_value must be a finite non-zero number")
-    if isinstance(surface_count, bool) or not isinstance(surface_count, int) or not 1 <= surface_count <= 8:
-        raise ValueError("surface_count must be an integer between 1 and 8")
+    if isinstance(surface_count, bool) or not isinstance(surface_count, int) or surface_count != 1:
+        raise ValueError("this exact-isovalue API supports one surface; surface_count must be 1")
 
     root = Path(project_root).expanduser().resolve()
     values, metadata, volume_record, metadata_record = _load_volume_pair(
@@ -219,23 +577,21 @@ def plot_cube_isosurface(
 
     def add_surface(
         *,
-        lower: float,
-        upper: float,
+        level: float,
         name: str,
         colorscale: str,
         showscale: bool,
         values_for_surface: Any = scalar_values,
     ) -> None:
-        if lower > upper:
-            return
         figure.add_trace(go.Isosurface(
             x=x_values,
             y=y_values,
             z=z_values,
             value=values_for_surface,
-            isomin=lower,
-            isomax=upper,
-            surface_count=surface_count,
+            customdata=scalar_values,
+            isomin=level,
+            isomax=level,
+            surface_count=1,
             caps={"x_show": False, "y_show": False, "z_show": False},
             colorscale=colorscale,
             showscale=showscale,
@@ -243,21 +599,28 @@ def plot_cube_isosurface(
             name=name,
             hovertemplate=(
                 "x=%{x:.4f} Å<br>y=%{y:.4f} Å<br>z=%{z:.4f} Å"
-                "<br>value=%{value:.6g}<extra>" + name + "</extra>"
+                "<br>value=%{customdata:.6g}<extra>" + name + "</extra>"
             ),
         ))
 
+    actual_levels: list[float] = []
     if is_difference:
         positive_level = abs(threshold)
         if data_max >= positive_level:
+            actual_levels.append(positive_level)
             add_surface(
-                lower=positive_level, upper=data_max,
-                name="Electron accumulation (positive Δρ)", colorscale="Reds", showscale=False,
+                level=positive_level,
+                name=f"Electron accumulation at +{positive_level:g} Δρ",
+                colorscale="Reds",
+                showscale=False,
             )
         if data_min <= -positive_level:
+            actual_levels.append(-positive_level)
             add_surface(
-                lower=positive_level, upper=-data_min,
-                name="Electron depletion (negative Δρ)", colorscale="Blues", showscale=False,
+                level=positive_level,
+                name=f"Electron depletion at {-positive_level:g} Δρ",
+                colorscale="Blues",
+                showscale=False,
                 values_for_surface=-scalar_values,
             )
         if not figure.data:
@@ -265,16 +628,22 @@ def plot_cube_isosurface(
     elif threshold > 0:
         if data_max < threshold:
             raise ValueError(f"iso_value {threshold:g} exceeds the sampled maximum {data_max:g}")
+        actual_levels.append(threshold)
         add_surface(
-            lower=threshold, upper=data_max,
-            name=f"Isosurface at or above {threshold:g}", colorscale="Viridis", showscale=True,
+            level=threshold,
+            name=f"Isosurface at +{threshold:g}",
+            colorscale="Viridis",
+            showscale=True,
         )
     else:
         if data_min > threshold:
             raise ValueError(f"iso_value {threshold:g} is below the sampled minimum {data_min:g}")
+        actual_levels.append(threshold)
         add_surface(
-            lower=-threshold, upper=-data_min,
-            name=f"Isosurface at or below {threshold:g}", colorscale="Viridis", showscale=True,
+            level=-threshold,
+            name=f"Isosurface at {threshold:g}",
+            colorscale="Viridis",
+            showscale=True,
             values_for_surface=-scalar_values,
         )
 
@@ -318,25 +687,19 @@ def plot_cube_isosurface(
 
     destination = _artifact_destination(root, output_dir, "cube_isosurfaces")
     fingerprint = hashlib.sha256(json.dumps({
+        "operation_id": ISOSURFACE_OPERATION,
+        "output_directory": destination.relative_to(root).as_posix(),
         "volume": [volume_artifact_id, volume_record["sha256"]],
         "metadata": [metadata_artifact_id, metadata_record["sha256"]],
         "iso_value": threshold,
         "max_render_points": max_render_points,
-        "surface_count": surface_count,
-    }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+        "surface_count": 1,
+    }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     stem = f"cube-isosurface-{fingerprint}"
-    html_path = destination / f"{stem}.html"
-    metadata_path = destination / f"{stem}.metadata.json"
-    if html_path.exists() or metadata_path.exists():
-        raise FileExistsError("Cube isosurface output already exists for this input and parameter set")
-
-    figure.write_html(
-        str(html_path),
-        full_html=True,
-        include_plotlyjs=True,
-        auto_open=False,
-        config={"responsive": True, "displaylogo": False},
-    )
+    output_ids = {
+        "html": f"ART-D3-{fingerprint}-HTML",
+        "metadata": f"ART-D3-{fingerprint}-METADATA",
+    }
     render_metadata = {
         "schema_version": "1.0.0",
         "operation_id": ISOSURFACE_OPERATION,
@@ -360,7 +723,8 @@ def plot_cube_isosurface(
         },
         "isosurface": {
             "requested_iso_value": threshold,
-            "surface_count": surface_count,
+            "surface_count": 1,
+            "actual_levels": actual_levels,
             "data_min": data_min,
             "data_max": data_max,
             "positive_negative_split": is_difference,
@@ -370,6 +734,7 @@ def plot_cube_isosurface(
             "version": str(plotly.__version__),
             "html_self_contained": True,
         },
+        "output_artifact_ids": output_ids,
         "scientific_qc_status": "not_assessed",
         "warnings": [
             "An isosurface is a visualization of sampled scalar values, not scientific quality control.",
@@ -378,26 +743,70 @@ def plot_cube_isosurface(
         ],
         "limitations": list(metadata.get("limitations", [])),
     }
-    _write_json_new(metadata_path, render_metadata)
+
+    def write_html(path: Path, _available: Mapping[str, Path]) -> None:
+        figure.write_html(
+            str(path),
+            full_html=True,
+            include_plotlyjs=True,
+            auto_open=False,
+            config={"responsive": True, "displaylogo": False},
+        )
+
+    def write_render_metadata(path: Path, _available: Mapping[str, Path]) -> None:
+        _write_json_new(path, render_metadata)
+
+    staged = _stage_and_publish_outputs(
+        destination,
+        operation_id=ISOSURFACE_OPERATION,
+        fingerprint=fingerprint,
+        stem=stem,
+        output_specs={
+            "html": {"filename": f"{stem}.html", "artifact_id": output_ids["html"]},
+            "metadata": {"filename": f"{stem}.metadata.json", "artifact_id": output_ids["metadata"]},
+        },
+        writers={"html": write_html, "metadata": write_render_metadata},
+    )
+    html_path = staged["paths"]["html"]
+    metadata_path = staged["paths"]["metadata"]
     parent_ids = [volume_artifact_id, metadata_artifact_id]
-    html_artifact = register_derived_artifact(
-        root, html_path, source_artifact_ids=parent_ids,
-        format_id="html_document", parser_id=ISOSURFACE_OPERATION,
-        parser_version=OPERATION_VERSION,
-        provenance={"operation_id": ISOSURFACE_OPERATION, "iso_value": threshold, "display_point_count": int(sampled.size)},
-        parse_status="parsed", parse_assurance="structurally_validated",
-        quality_status="not_assessed", warnings=render_metadata["warnings"],
-        limitations=render_metadata["limitations"],
+    html_warnings = render_metadata["warnings"]
+    html_limitations = render_metadata["limitations"]
+    html_artifact = _register_recovery_artifact(
+        root,
+        html_path,
+        output_ids["html"],
+        source_artifact_ids=parent_ids,
+        format_id="html_document",
+        parser_id=ISOSURFACE_OPERATION,
+        provenance={
+            "operation_id": ISOSURFACE_OPERATION,
+            "request_fingerprint": fingerprint,
+            "output_role": "html",
+            "iso_value": threshold,
+            "display_point_count": int(sampled.size),
+        },
+        warnings=html_warnings,
+        limitations=html_limitations,
     )
-    metadata_artifact = register_derived_artifact(
-        root, metadata_path, source_artifact_ids=[*parent_ids, html_artifact["artifact_id"]],
-        format_id="dft_cube_isosurface_metadata", parser_id=ISOSURFACE_OPERATION,
-        parser_version=OPERATION_VERSION,
-        provenance={"operation_id": ISOSURFACE_OPERATION, "html_artifact_id": html_artifact["artifact_id"]},
-        parse_status="parsed", parse_assurance="structurally_validated",
-        quality_status="not_assessed", warnings=render_metadata["warnings"],
-        limitations=render_metadata["limitations"],
+    _record_recovery_progress(staged["recovery_path"], role="html", artifact_id=html_artifact["artifact_id"])
+    metadata_artifact = _register_recovery_artifact(
+        root,
+        metadata_path,
+        output_ids["metadata"],
+        source_artifact_ids=[*parent_ids, html_artifact["artifact_id"]],
+        format_id="dft_cube_isosurface_metadata",
+        parser_id=ISOSURFACE_OPERATION,
+        provenance={
+            "operation_id": ISOSURFACE_OPERATION,
+            "request_fingerprint": fingerprint,
+            "output_role": "metadata",
+            "html_artifact_id": html_artifact["artifact_id"],
+        },
+        warnings=html_warnings,
+        limitations=html_limitations,
     )
+    _record_recovery_progress(staged["recovery_path"], role="metadata", artifact_id=metadata_artifact["artifact_id"])
 
     inputs = [
         _artifact_descriptor(root, volume_artifact_id),
@@ -412,17 +821,20 @@ def plot_cube_isosurface(
         parameters={
             "iso_value": threshold,
             "max_render_points": max_render_points,
-            "surface_count": surface_count,
+            "surface_count": 1,
             "display_shape": [int(len(item)) for item in sample_indices],
         },
         software={"plotly": str(plotly.__version__), "numpy": str(np.__version__)},
         units={"coordinates": "angstrom", **({"field": field_unit} if field_unit != "unknown" else {})},
         warnings=render_metadata["warnings"],
-        assumptions=["The renderer uses the normalized Cube array-axis order and voxel vectors recorded by the ASE reader."],
+        assumptions=["The renderer uses normalized XYZ Cube array axes and the matching voxel-vector basis."],
         source_locators=[item["source_locator"] for item in inputs],
         qc_status="not_assessed",
     )
-    run_path = persist_dft_analysis_run(str(root), analysis_run)
+    run_path = _persist_recovery_analysis_run(root, analysis_run)
+    _record_recovery_progress(
+        staged["recovery_path"], analysis_run_id=json.loads(Path(run_path).read_text(encoding="utf-8"))["analysis_run_id"],
+    )
     return {
         "status": "completed",
         "operation_id": ISOSURFACE_OPERATION,
@@ -611,11 +1023,37 @@ def calculate_charge_density_difference(
     if not math.isfinite(voxel_volume_angstrom3) or voxel_volume_angstrom3 <= 0:
         raise ValueError("Cube voxel volume is invalid")
 
+    declared_bohr_factors = [
+        metadata.get("parser", {}).get("bohr_angstrom")
+        for metadata in (meta_ab, meta_a, meta_b)
+        if isinstance(metadata.get("parser"), Mapping)
+        and metadata["parser"].get("bohr_angstrom") is not None
+    ]
+    if declared_bohr_factors:
+        bohr_angstrom = float(declared_bohr_factors[0])
+        if (
+            not math.isfinite(bohr_angstrom)
+            or bohr_angstrom <= 0
+            or any(
+                not math.isclose(float(value), bohr_angstrom, rel_tol=0.0, abs_tol=0.0)
+                for value in declared_bohr_factors[1:]
+            )
+        ):
+            raise ValueError("AB, A and B Cube metadata declare inconsistent ASE Bohr-to-Angstrom constants")
+    else:
+        try:
+            from ase.units import Bohr
+        except ImportError as exc:
+            raise ValueError("ASE Bohr conversion constant is unavailable for electron-count integration") from exc
+        bohr_angstrom = float(Bohr)
+
     integrated_electrons = None
     integrated_basis = None
     if reference_unit in {"e/bohr^3", "electron/bohr^3", "electrons/bohr^3"}:
-        integrated_electrons = float(np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3 / (_BOHR_ANGSTROM ** 3))
-        integrated_basis = "voxel_volume_angstrom3_converted_to_bohr3"
+        integrated_electrons = float(
+            np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3 / (bohr_angstrom ** 3)
+        )
+        integrated_basis = "voxel_volume_angstrom3_converted_to_bohr3_using_recorded_ase_constant"
     elif reference_unit in {"e/angstrom^3", "electron/angstrom^3", "electrons/angstrom^3"}:
         integrated_electrons = float(np.sum(delta, dtype=np.float64) * voxel_volume_angstrom3)
         integrated_basis = "voxel_volume_angstrom3"
@@ -624,28 +1062,29 @@ def calculate_charge_density_difference(
 
     destination = _artifact_destination(root, output_dir, "cube_density_differences")
     fingerprint = hashlib.sha256(json.dumps({
+        "operation_id": DIFFERENCE_OPERATION,
+        "output_directory": destination.relative_to(root).as_posix(),
         "inputs": [
             [ab_volume_artifact_id, rec_ab["sha256"], ab_metadata_artifact_id, meta_rec_ab["sha256"]],
             [a_volume_artifact_id, rec_a["sha256"], a_metadata_artifact_id, meta_rec_a["sha256"]],
             [b_volume_artifact_id, rec_b["sha256"], b_metadata_artifact_id, meta_rec_b["sha256"]],
         ],
         "calculation_context": context,
-    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     stem = f"delta-rho-{fingerprint}"
     values_path = destination / f"{stem}.values.npy"
     cube_path = destination / f"{stem}.cube"
     metadata_path = destination / f"{stem}.metadata.json"
-    if values_path.exists() or cube_path.exists() or metadata_path.exists():
-        raise FileExistsError("charge-density-difference output already exists for these inputs")
-
-    with values_path.open("xb") as stream:
-        np.save(stream, delta, allow_pickle=False)
+    output_ids = {
+        "volume": f"ART-D3-{fingerprint}-VOLUME",
+        "cube": f"ART-D3-{fingerprint}-CUBE",
+        "metadata": f"ART-D3-{fingerprint}-METADATA",
+    }
 
     try:
         from ase import Atoms
         from ase.io.cube import write_cube
     except ImportError:
-        values_path.unlink(missing_ok=True)
         return {
             "status": "operation_unavailable",
             "operation_id": DIFFERENCE_OPERATION,
@@ -656,7 +1095,6 @@ def calculate_charge_density_difference(
     atom_numbers = [int(value) for value in meta_ab.get("atom_atomic_numbers", [])]
     atom_positions = np.asarray(meta_ab.get("atom_positions_angstrom"), dtype=float)
     if atom_positions.shape != (len(atom_numbers), 3):
-        values_path.unlink(missing_ok=True)
         raise ValueError("AB Cube metadata has incomplete atom positions for Cube export")
     output_cell = reference_vectors * np.asarray(reference_shape, dtype=float)[:, None]
     atoms = Atoms(
@@ -665,24 +1103,6 @@ def calculate_charge_density_difference(
         cell=output_cell,
         pbc=True,
     )
-    try:
-        with cube_path.open("x", encoding="ascii", newline="\n") as stream:
-            write_cube(
-                stream,
-                atoms,
-                data=delta,
-                origin=reference_origin,
-                comment=(
-                    "Electron density difference: rho_AB - rho_A - rho_B; "
-                    f"field_unit={str((meta_ab.get('field') or {}).get('unit'))}; "
-                    "metadata Artifact contains caller attestation and provenance"
-                ),
-            )
-    except Exception:
-        values_path.unlink(missing_ok=True)
-        cube_path.unlink(missing_ok=True)
-        raise
-
     input_ids = requested
     input_sha = {
         ab_volume_artifact_id: rec_ab["sha256"],
@@ -693,113 +1113,177 @@ def calculate_charge_density_difference(
         b_metadata_artifact_id: meta_rec_b["sha256"],
     }
     parent_ids = list(input_ids)
-    values_artifact = register_derived_artifact(
-        root, values_path, source_artifact_ids=parent_ids,
-        format_id="dft_cube_volume_npy", parser_id=DIFFERENCE_OPERATION,
-        parser_version=OPERATION_VERSION,
-        provenance={"operation_id": DIFFERENCE_OPERATION, "input_artifact_hashes": input_sha},
-        parse_status="parsed", parse_assurance="structurally_validated",
-        quality_status="not_assessed",
-        warnings=["Calculation settings and frozen-fragment equivalence are caller-attested, not independently verified."],
-        limitations=["The result is only valid when the three input densities were generated with compatible electronic-structure settings."],
-    )
-    cube_artifact = register_derived_artifact(
-        root, cube_path, source_artifact_ids=[*parent_ids, values_artifact["artifact_id"]],
-        format_id="gaussian_cube", parser_id=DIFFERENCE_OPERATION,
-        parser_version=OPERATION_VERSION,
-        provenance={"operation_id": DIFFERENCE_OPERATION, "difference_values_artifact_id": values_artifact["artifact_id"]},
-        parse_status="parsed", parse_assurance="structurally_validated",
-        quality_status="not_assessed",
-        warnings=["The Cube comment contains a unit hint; use the metadata Artifact for authoritative field identity and units."],
-        limitations=["Cube format does not encode the full calculation-context attestation or Artifact lineage."],
-    )
-
     field = {
         "role": "electron_density_difference",
         "name": "rho_AB - rho_A - rho_B",
         "unit": str((meta_ab.get("field") or {}).get("unit")),
         "identity_basis": "derived_from_explicit_density_metadata_and_caller_attestation",
     }
-    output_metadata = {
-        "schema_version": "1.0.0",
-        "dataset_type": "volumetric_electron_density_difference",
-        "operation_id": DIFFERENCE_OPERATION,
-        "operation_version": OPERATION_VERSION,
-        "formula": "delta_rho = rho_AB - rho_A - rho_B",
-        "sign_convention": {
-            "positive": "electron accumulation relative to isolated fragments",
-            "negative": "electron depletion relative to isolated fragments",
-        },
-        "field": field,
-        "shape": list(reference_shape),
-        "dtype": str(delta.dtype),
-        "voxel_count": int(delta.size),
-        "finite_value_count": int(np.isfinite(delta).sum()),
-        "origin_angstrom": reference_origin.tolist(),
-        "voxel_vectors_angstrom": reference_vectors.tolist(),
-        "data_axis_order": list(reference_axes),
-        "voxel_volume_angstrom3": voxel_volume_angstrom3,
-        "value_statistics": {
-            "minimum": float(np.min(delta)),
-            "maximum": float(np.max(delta)),
-            "mean": float(np.mean(delta)),
-            "absolute_maximum": float(np.max(np.abs(delta))),
-        },
-        "integrated_electron_count_difference": integrated_electrons,
-        "integrated_electron_count_basis": integrated_basis,
-        "calculation_context": context,
-        "input_artifacts": [
-            {"artifact_id": artifact_id, "sha256": input_sha[artifact_id]}
-            for artifact_id in input_ids
-        ],
-        "fragment_geometry": {
-            "atom_tolerance_angstrom": float(atom_tolerance_angstrom),
-            "A_matched_AB_indices": sorted(a_indices),
-            "B_matched_AB_indices": sorted(b_indices),
-            "AB_real_atom_indices": sorted(ab_real),
-            "matching_status": "exact_partition_within_tolerance",
-        },
-        "volume_artifact_id": values_artifact["artifact_id"],
-        "volume_artifact_sha256": values_artifact["sha256"],
-        "storage": {
-            "format": "NumPy NPY",
-            "path": values_path.relative_to(root).as_posix(),
-            "sha256": _sha256(values_path),
-            "size_bytes": values_path.stat().st_size,
-            "dtype": str(delta.dtype),
+
+    def write_values(path: Path, _available: Mapping[str, Path]) -> None:
+        with path.open("xb") as stream:
+            np.save(stream, delta, allow_pickle=False)
+
+    def write_cube_output(path: Path, _available: Mapping[str, Path]) -> None:
+        with path.open("x", encoding="ascii", newline="\n") as stream:
+            write_cube(
+                stream,
+                atoms,
+                data=delta,
+                origin=reference_origin,
+                comment=(
+                    "Electron density difference: rho_AB - rho_A - rho_B; "
+                    f"field_unit={field['unit']}; metadata Artifact contains caller attestation and provenance"
+                ),
+            )
+
+    def write_difference_metadata(path: Path, available: Mapping[str, Path]) -> None:
+        volume_stage = available["volume"]
+        cube_stage = available["cube"]
+        volume_sha = _sha256(volume_stage)
+        cube_sha = _sha256(cube_stage)
+        output_metadata = {
+            "schema_version": "1.0.0",
+            "dataset_type": "volumetric_electron_density_difference",
+            "operation_id": DIFFERENCE_OPERATION,
+            "operation_version": OPERATION_VERSION,
+            "formula": "delta_rho = rho_AB - rho_A - rho_B",
+            "sign_convention": {
+                "positive": "electron accumulation relative to isolated fragments",
+                "negative": "electron depletion relative to isolated fragments",
+            },
+            "field": field,
             "shape": list(reference_shape),
-            "memory_mappable": True,
-            "cube_path": cube_path.relative_to(root).as_posix(),
-            "cube_sha256": _sha256(cube_path),
-            "cube_size_bytes": cube_path.stat().st_size,
-            "cube_artifact_id": cube_artifact["artifact_id"],
-            "cube_artifact_sha256": cube_artifact["sha256"],
+            "dtype": str(delta.dtype),
+            "voxel_count": int(delta.size),
+            "finite_value_count": int(np.isfinite(delta).sum()),
+            "origin_angstrom": reference_origin.tolist(),
+            "voxel_vectors_angstrom": reference_vectors.tolist(),
+            "data_axis_order": list(reference_axes),
+            "voxel_volume_angstrom3": voxel_volume_angstrom3,
+            "bohr_angstrom": bohr_angstrom,
+            "value_statistics": {
+                "minimum": float(np.min(delta)),
+                "maximum": float(np.max(delta)),
+                "mean": float(np.mean(delta)),
+                "absolute_maximum": float(np.max(np.abs(delta))),
+            },
+            "integrated_electron_count_difference": integrated_electrons,
+            "integrated_electron_count_basis": integrated_basis,
+            "calculation_context": context,
+            "input_artifacts": [
+                {"artifact_id": artifact_id, "sha256": input_sha[artifact_id]}
+                for artifact_id in input_ids
+            ],
+            "fragment_geometry": {
+                "atom_tolerance_angstrom": float(atom_tolerance_angstrom),
+                "A_matched_AB_indices": sorted(a_indices),
+                "B_matched_AB_indices": sorted(b_indices),
+                "AB_real_atom_indices": sorted(ab_real),
+                "matching_status": "exact_partition_within_tolerance",
+            },
+            "volume_artifact_id": output_ids["volume"],
+            "volume_artifact_sha256": volume_sha,
+            "storage": {
+                "format": "NumPy NPY",
+                "path": values_path.relative_to(root).as_posix(),
+                "sha256": volume_sha,
+                "size_bytes": volume_stage.stat().st_size,
+                "dtype": str(delta.dtype),
+                "shape": list(reference_shape),
+                "memory_mappable": True,
+                "cube_path": cube_path.relative_to(root).as_posix(),
+                "cube_sha256": cube_sha,
+                "cube_size_bytes": cube_stage.stat().st_size,
+                "cube_artifact_id": output_ids["cube"],
+                "cube_artifact_sha256": cube_sha,
+            },
+            "scientific_qc_status": "not_assessed",
+            "warnings": [
+                "The calculation context and density-generation equivalence are caller-attested; they are not verified from Cube files.",
+                "No interpolation, regridding, geometry relaxation or unit conversion of the source densities was performed.",
+                "The integrated electron-count difference is omitted when the explicitly declared density unit is not recognized.",
+            ],
+            "limitations": [
+                "A successful subtraction is not proof that the three CP2K calculations used identical basis, functional, pseudopotential, charge, spin and density settings.",
+                "The result is a difference of the supplied electron-density fields; it is not a Bader charge transfer or atomic charge population.",
+            ],
+        }
+        _write_json_new(path, output_metadata)
+
+    staged = _stage_and_publish_outputs(
+        destination,
+        operation_id=DIFFERENCE_OPERATION,
+        fingerprint=fingerprint,
+        stem=stem,
+        output_specs={
+            "volume": {"filename": values_path.name, "artifact_id": output_ids["volume"]},
+            "cube": {"filename": cube_path.name, "artifact_id": output_ids["cube"]},
+            "metadata": {"filename": metadata_path.name, "artifact_id": output_ids["metadata"]},
         },
-        "scientific_qc_status": "not_assessed",
-        "warnings": [
-            "The calculation context and density-generation equivalence are caller-attested; they are not verified from Cube files.",
-            "No interpolation, regridding, geometry relaxation or unit conversion of the source densities was performed.",
-            "The integrated electron-count difference is omitted when the explicitly declared density unit is not recognized.",
-        ],
-        "limitations": [
-            "A successful subtraction is not proof that the three CP2K calculations used identical basis, functional, pseudopotential, charge, spin and density settings.",
-            "The result is a difference of the supplied electron-density fields; it is not a Bader charge transfer or atomic charge population.",
-        ],
-    }
-    _write_json_new(metadata_path, output_metadata)
-    metadata_artifact = register_derived_artifact(
-        root, metadata_path, source_artifact_ids=[*parent_ids, values_artifact["artifact_id"], cube_artifact["artifact_id"]],
-        format_id="dft_cube_volume_metadata", parser_id=DIFFERENCE_OPERATION,
-        parser_version=OPERATION_VERSION,
+        writers={
+            "volume": write_values,
+            "cube": write_cube_output,
+            "metadata": write_difference_metadata,
+        },
+    )
+    values_path = staged["paths"]["volume"]
+    cube_path = staged["paths"]["cube"]
+    metadata_path = staged["paths"]["metadata"]
+    output_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+
+    values_artifact = _register_recovery_artifact(
+        root,
+        values_path,
+        output_ids["volume"],
+        source_artifact_ids=parent_ids,
+        format_id="dft_cube_volume_npy",
+        parser_id=DIFFERENCE_OPERATION,
         provenance={
             "operation_id": DIFFERENCE_OPERATION,
+            "request_fingerprint": fingerprint,
+            "output_role": "volume",
+            "input_artifact_hashes": input_sha,
+        },
+        warnings=["Calculation settings and frozen-fragment equivalence are caller-attested, not independently verified."],
+        limitations=["The result is only valid when the three input densities were generated with compatible electronic-structure settings."],
+    )
+    _record_recovery_progress(staged["recovery_path"], role="volume", artifact_id=values_artifact["artifact_id"])
+    cube_artifact = _register_recovery_artifact(
+        root,
+        cube_path,
+        output_ids["cube"],
+        source_artifact_ids=[*parent_ids, values_artifact["artifact_id"]],
+        format_id="gaussian_cube",
+        parser_id=DIFFERENCE_OPERATION,
+        provenance={
+            "operation_id": DIFFERENCE_OPERATION,
+            "request_fingerprint": fingerprint,
+            "output_role": "cube",
+            "difference_values_artifact_id": values_artifact["artifact_id"],
+        },
+        warnings=["The Cube comment contains a unit hint; use the metadata Artifact for authoritative field identity and units."],
+        limitations=["Cube format does not encode the full calculation-context attestation or Artifact lineage."],
+    )
+    _record_recovery_progress(staged["recovery_path"], role="cube", artifact_id=cube_artifact["artifact_id"])
+    metadata_artifact = _register_recovery_artifact(
+        root,
+        metadata_path,
+        output_ids["metadata"],
+        source_artifact_ids=[*parent_ids, values_artifact["artifact_id"], cube_artifact["artifact_id"]],
+        format_id="dft_cube_volume_metadata",
+        parser_id=DIFFERENCE_OPERATION,
+        provenance={
+            "operation_id": DIFFERENCE_OPERATION,
+            "request_fingerprint": fingerprint,
+            "output_role": "metadata",
             "volume_artifact_id": values_artifact["artifact_id"],
             "cube_artifact_id": cube_artifact["artifact_id"],
         },
-        parse_status="parsed", parse_assurance="structurally_validated",
-        quality_status="not_assessed", warnings=output_metadata["warnings"],
+        warnings=output_metadata["warnings"],
         limitations=output_metadata["limitations"],
     )
+    _record_recovery_progress(staged["recovery_path"], role="metadata", artifact_id=metadata_artifact["artifact_id"])
 
     inputs = [_artifact_descriptor(root, artifact_id) for artifact_id in input_ids]
     outputs = [values_artifact, cube_artifact, metadata_artifact]
@@ -821,7 +1305,10 @@ def calculate_charge_density_difference(
         source_locators=[item["source_locator"] for item in inputs],
         qc_status="not_assessed",
     )
-    run_path = persist_dft_analysis_run(str(root), analysis_run)
+    run_path = _persist_recovery_analysis_run(root, analysis_run)
+    _record_recovery_progress(
+        staged["recovery_path"], analysis_run_id=json.loads(Path(run_path).read_text(encoding="utf-8"))["analysis_run_id"],
+    )
     return {
         "status": "completed",
         "operation_id": DIFFERENCE_OPERATION,

@@ -80,13 +80,14 @@ def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_pa
     np.testing.assert_array_equal(parsed.values, values)
     assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
     assert parsed.metadata["parser"]["software_version"] != "unknown"
+    assert parsed.metadata["parser"]["bohr_angstrom"] == float(Bohr)
     assert parsed.metadata["voxel_count"] == 24
     assert parsed.metadata["finite_value_count"] == 24
     assert parsed.metadata["source_sha256"] == before
-    assert parsed.metadata["origin_angstrom"] == pytest.approx(np.array([0.1, 0.2, 0.3]) * 0.529177210903)
+    assert parsed.metadata["origin_angstrom"] == pytest.approx(np.array([0.1, 0.2, 0.3]) * float(Bohr))
     np.testing.assert_allclose(
         parsed.metadata["voxel_vectors_angstrom"],
-        np.asarray(vectors) * 0.529177210903,
+        np.asarray(vectors) * float(Bohr),
         rtol=1e-8,
     )
     assert parsed.metadata["parsed_composition"] == {"H": 1}
@@ -105,8 +106,8 @@ def test_negative_grid_vector_components_are_preserved(tmp_path: Path):
         _cube_text(counts=(2, 2, 2), vectors=vectors, values=np.arange(8, dtype=float)),
     )
     parsed = parse_cube_file(source)
-    assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * 0.529177210903)
-    assert parsed.metadata["voxel_vectors_angstrom"][2] == pytest.approx(np.asarray(vectors[2]) * 0.529177210903)
+    assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))
+    assert parsed.metadata["voxel_vectors_angstrom"][2] == pytest.approx(np.asarray(vectors[2]) * float(Bohr))
 
 def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):
     counts = (2, 3, 4)
@@ -128,8 +129,22 @@ def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: 
     assert parsed.metadata["coordinate_unit_basis"] == "explicit_caller_override"
     assert parsed.metadata["origin_angstrom"] == pytest.approx([1.2, -0.5, 2.0])
     np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], vectors)
-    assert parsed.metadata["atom_positions_angstrom"] == pytest.approx([[0.4, 0.5, 0.6]])
+    np.testing.assert_allclose(
+        parsed.metadata["atom_positions_angstrom"],
+        [[0.4, 0.5, 0.6]],
+        rtol=0,
+        atol=1e-12,
+    )
 
+
+
+def test_missing_cube_source_is_classified_as_source_unavailable(tmp_path: Path):
+    missing = tmp_path / "missing.cube"
+    with pytest.raises(CubeReadError) as caught:
+        parse_cube_file(missing)
+    assert caught.value.status == "source_unavailable"
+    assert caught.value.stage == "source_resolution"
+    assert caught.value.diagnostics["source_path"] == str(missing.resolve())
 
 
 def test_negative_count_unit_is_not_guessed_without_explicit_override(tmp_path: Path):
@@ -153,25 +168,58 @@ def test_positive_nval_greater_than_one_is_rejected(tmp_path: Path):
     assert caught.value.status == "unsupported_format"
     assert "multiple scalar values" in caught.value.message
 
-def test_explicit_ase_loop_order_is_applied_to_array_and_voxel_vectors(tmp_path: Path):
-    # ASE transposes the data by the XYZ indices written in the loop-order comment.
-    counts = (2, 3, 4)
-    values = np.arange(24, dtype=float).reshape(counts)
-    second = "OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X"
-    source = _write(
-        tmp_path / "loop-order.cube",
-        _cube_text(counts=counts, values=values, second_comment=second),
+def test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz(tmp_path: Path):
+    xyz_counts = (2, 3, 4)
+    xyz_vectors = (
+        (1.0, 0.0, 0.0),
+        (0.2, 1.0, 0.0),
+        (0.0, 0.3, 1.0),
+    )
+    xyz_values = np.arange(24, dtype=float).reshape(xyz_counts)
+    zyx_values = xyz_values.transpose((2, 1, 0))
+    zyx_vectors = tuple(reversed(xyz_vectors))
+
+    xyz_source = _write(
+        tmp_path / "loop-xyz.cube",
+        _cube_text(
+            counts=xyz_counts,
+            vectors=xyz_vectors,
+            values=xyz_values,
+            second_comment="OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+        ),
+    )
+    zyx_source = _write(
+        tmp_path / "loop-zyx.cube",
+        _cube_text(
+            counts=tuple(reversed(xyz_counts)),
+            vectors=zyx_vectors,
+            values=zyx_values,
+            second_comment="OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X",
+        ),
     )
 
-    parsed = parse_cube_file(source)
+    xyz = parse_cube_file(xyz_source)
+    zyx = parse_cube_file(zyx_source)
 
-    assert parsed.values.shape == (4, 3, 2)
-    np.testing.assert_array_equal(parsed.values, values.transpose((2, 1, 0)))
-    assert parsed.metadata["data_axis_order"] == ["Z", "Y", "X"]
-    expected_vectors = np.asarray([
-        (0.0, 0.3, 1.0), (0.2, 1.0, 0.0), (1.0, 0.0, 0.0)
-    ]) * 0.529177210903
-    np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], expected_vectors)
+    assert xyz.values.shape == zyx.values.shape == xyz_counts
+    np.testing.assert_array_equal(xyz.values, xyz_values)
+    np.testing.assert_array_equal(zyx.values, xyz_values)
+    assert xyz.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert xyz.metadata["source_loop_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["source_loop_order"] == ["Z", "Y", "X"]
+    np.testing.assert_allclose(
+        xyz.metadata["voxel_vectors_angstrom"],
+        zyx.metadata["voxel_vectors_angstrom"],
+        rtol=0,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        xyz.metadata["voxel_vectors_angstrom"],
+        np.asarray(xyz_vectors) * float(Bohr),
+        rtol=0,
+        atol=1e-12,
+    )
 
 
 def test_multi_dataset_cube_is_rejected_instead_of_selecting_one(tmp_path: Path):
@@ -285,6 +333,11 @@ def test_cube_artifact_read_then_slice_plot_creates_traceable_artifacts(tmp_path
     assert storage["sha256"] == hashlib.sha256(stored_values_path.read_bytes()).hexdigest()
     volume_id = read_result["data"]["volume_artifact_id"]
     metadata_id = read_result["data"]["metadata_artifact_id"]
+    assert storage["volume_artifact_id"] == volume_id
+    volume_record = json.loads(
+        (project / "registry" / "artifacts" / f"{volume_id}.json").read_text(encoding="utf-8")
+    )
+    assert storage["volume_artifact_sha256"] == volume_record["sha256"]
 
     plotted = plot_cube_slice(
         project, volume_id, metadata_id,

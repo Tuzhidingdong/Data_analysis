@@ -91,7 +91,12 @@ def main() -> int:
     cube_3d.add_argument("--metadata-artifact-id", required=True)
     cube_3d.add_argument("--iso-value", required=True, type=float)
     cube_3d.add_argument("--max-render-points", type=int, default=150_000)
-    cube_3d.add_argument("--surface-count", type=int, default=1)
+    cube_3d.add_argument(
+        "--surface-count",
+        type=int,
+        default=1,
+        help="exact-isovalue mode only supports 1 surface; multiple levels require a separately defined range operation",
+    )
     cube_3d.add_argument("--output-dir", type=Path)
     cube_3d.add_argument("--title")
 

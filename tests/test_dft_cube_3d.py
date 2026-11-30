@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,18 +10,33 @@ import pytest
 pytest.importorskip("ase")
 
 from ase.io.cube import read_cube
+from ase.units import Bohr
 
 from data_analysis.cp2k_cube import read_cube_artifact
+from data_analysis import artifact_store as artifact_store_module
+from data_analysis import dft_cube_3d as cube3d
 from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
 from data_analysis.register import register_inputs
 
 
-def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None):
+def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None, loop_order="XYZ"):
     if vectors is None:
         vectors = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    values = np.asarray(values)
+    if loop_order == "ZYX":
+        counts = tuple(reversed(counts))
+        vectors = tuple(reversed(vectors))
+        values = values.transpose((2, 1, 0))
+    elif loop_order != "XYZ":
+        raise ValueError(f"unsupported synthetic loop order: {loop_order}")
+    second_comment = (
+        "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z"
+        if loop_order == "XYZ"
+        else "OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X"
+    )
     lines = [
         "synthetic electron density; redistributable fixture",
-        "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+        second_comment,
         f"{len(atoms)} 0.0 0.0 0.0",
     ]
     for count, vector in zip(counts, vectors):
@@ -35,10 +51,13 @@ def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None):
     return "\n".join(lines) + "\n"
 
 
-def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), vectors=None, unit="e/bohr^3", explicit=True):
+def _read_density(project, incoming, name, values, atoms, *, counts=(3, 3, 3), vectors=None, unit="e/bohr^3", explicit=True, loop_order="XYZ"):
     incoming.mkdir(parents=True, exist_ok=True)
     source = incoming / f"{name}.cube"
-    source.write_text(_cube_text(values, atoms, counts=counts, vectors=vectors), encoding="ascii")
+    source.write_text(
+        _cube_text(values, atoms, counts=counts, vectors=vectors, loop_order=loop_order),
+        encoding="ascii",
+    )
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     registered = register_inputs(project, source, source_class="computational_output")
     source_id = registered["artifact_ids"][0]
@@ -89,7 +108,11 @@ def _inputs(tmp_path, *, counts=(3, 3, 3), explicit=True, unit="e/bohr^3"):
     atom_ab = atom_a + atom_b
     ab = _read_density(project, tmp_path / "incoming-ab", "ab", rho_ab, atom_ab, counts=counts, unit=unit, explicit=explicit)
     a = _read_density(project, tmp_path / "incoming-a", "a", rho_a, atom_a, counts=counts, unit=unit, explicit=explicit)
-    b = _read_density(project, tmp_path / "incoming-b", "b", rho_b, atom_b, counts=counts, unit=unit, explicit=explicit)
+    # Use a distinct but physically equivalent source loop annotation; the stored NPY must remain XYZ.
+    b = _read_density(
+        project, tmp_path / "incoming-b", "b", rho_b, atom_b,
+        counts=counts, unit=unit, explicit=explicit, loop_order="ZYX",
+    )
     return project, ab, a, b, base
 
 
@@ -149,7 +172,7 @@ def test_cube_3d_preserves_skewed_voxel_geometry(tmp_path):
     )
     render_meta_path = project / plotted["output_artifacts"]["metadata"]["relative_path"]
     render_meta = json.loads(render_meta_path.read_text(encoding="utf-8"))
-    expected_vectors = np.asarray(vectors) * 0.529177210903
+    expected_vectors = np.asarray(vectors) * float(Bohr)
     np.testing.assert_allclose(
         render_meta["geometry"]["voxel_vectors_angstrom"],
         expected_vectors,
@@ -182,7 +205,10 @@ def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path
     assert metadata["field"]["role"] == "electron_density_difference"
     assert metadata["storage"]["volume_artifact_id"] == outputs["volume"]["artifact_id"]
     assert metadata["storage"]["cube_artifact_id"] == outputs["cube"]["artifact_id"]
-    assert metadata["integrated_electron_count_difference"] == pytest.approx(float(np.sum(expected)), abs=1e-8)
+    assert metadata["bohr_angstrom"] == float(Bohr)
+    voxel_volume = abs(float(np.linalg.det(np.asarray(ab["result"]["data"]["voxel_vectors_angstrom"], dtype=float))))
+    expected_electrons = float(np.sum(expected) * voxel_volume / (float(Bohr) ** 3))
+    assert metadata["integrated_electron_count_difference"] == pytest.approx(expected_electrons, abs=1e-8)
     assert metadata["calculation_context"]["attestation_basis"] == "caller_supplied_not_independently_verified"
     assert metadata["scientific_qc_status"] == "not_assessed"
     assert outputs["cube"]["artifact"]["parent_artifact_ids"]
@@ -241,3 +267,338 @@ def test_charge_density_difference_requires_calculation_context_attestation(tmp_
     context.pop("functional")
     with pytest.raises(ValueError, match="missing required caller attestations"):
         _calculate(project, ab, a, b, calculation_context=context)
+
+
+def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_path, monkeypatch):
+    pytest.importorskip("plotly")
+    import plotly.graph_objects as go
+
+    project, ab, a, b, _ = _inputs(tmp_path)
+    difference = _calculate(project, ab, a, b)
+    difference_volume = difference["output_artifacts"]["volume"]["artifact_id"]
+    difference_metadata = difference["output_artifacts"]["metadata"]["artifact_id"]
+    scalar = _read_density(
+        project,
+        tmp_path / "incoming-scalar",
+        "signed-scalar",
+        np.linspace(-1.0, 1.0, 27).reshape((3, 3, 3)),
+        [(1, (0.5, 0.5, 0.5))],
+        explicit=False,
+    )
+
+    original_write_html = go.Figure.write_html
+    captured = []
+
+    def capture_figure(self, *args, **kwargs):
+        captured.append(tuple(self.data))
+        return original_write_html(self, *args, **kwargs)
+
+    monkeypatch.setattr(go.Figure, "write_html", capture_figure)
+
+    plot_cube_isosurface(
+        project, scalar["volume_id"], scalar["metadata_id"], iso_value=0.5,
+    )
+    plot_cube_isosurface(
+        project, scalar["volume_id"], scalar["metadata_id"], iso_value=-0.5,
+    )
+    delta_plot = plot_cube_isosurface(
+        project, difference_volume, difference_metadata, iso_value=0.5,
+    )
+
+    positive_scalar = captured[0][0]
+    negative_scalar = captured[1][0]
+    accumulation, depletion = captured[2]
+
+    for trace, expected_level in (
+        (positive_scalar, 0.5),
+        (negative_scalar, 0.5),
+        (accumulation, 0.5),
+        (depletion, 0.5),
+    ):
+        assert trace.isomin == pytest.approx(expected_level)
+        assert trace.isomax == pytest.approx(expected_level)
+        assert trace.surface_count == 1
+
+    assert "%{customdata:.6g}" in negative_scalar.hovertemplate
+    assert np.min(np.asarray(negative_scalar.customdata, dtype=float)) < 0
+    assert np.max(np.asarray(negative_scalar.value, dtype=float)) > 0
+
+    assert "accumulation" in accumulation.name.lower()
+    assert "depletion" in depletion.name.lower()
+    assert "%{customdata:.6g}" in depletion.hovertemplate
+    assert np.min(np.asarray(depletion.customdata, dtype=float)) <= -0.5
+    assert np.max(np.asarray(depletion.value, dtype=float)) >= 0.5
+
+    render_meta_path = project / delta_plot["output_artifacts"]["metadata"]["relative_path"]
+    render_meta = json.loads(render_meta_path.read_text(encoding="utf-8"))
+    assert render_meta["isosurface"]["actual_levels"] == [0.5, -0.5]
+
+
+def test_cube_3d_rejects_multiple_surfaces_in_exact_level_api(tmp_path):
+    pytest.importorskip("plotly")
+    project, ab, a, b, _ = _inputs(tmp_path)
+    difference = _calculate(project, ab, a, b)
+    with pytest.raises(ValueError, match="supports one surface"):
+        plot_cube_isosurface(
+            project,
+            difference["output_artifacts"]["volume"]["artifact_id"],
+            difference["output_artifacts"]["metadata"]["artifact_id"],
+            iso_value=0.5,
+            surface_count=2,
+        )
+
+
+def _prepare_recovery_operation(tmp_path, operation):
+    project, ab, a, b, _ = _inputs(tmp_path)
+    if operation == "isosurface":
+        difference = _calculate(project, ab, a, b)
+        kwargs = {
+            "project_root": project,
+            "volume_artifact_id": difference["output_artifacts"]["volume"]["artifact_id"],
+            "metadata_artifact_id": difference["output_artifacts"]["metadata"]["artifact_id"],
+            "iso_value": 0.5,
+        }
+        output_directory = project / "data" / "derived" / "cube_isosurfaces"
+    else:
+        kwargs = {
+            "project_root": project,
+            "ab_volume_artifact_id": ab["volume_id"],
+            "ab_metadata_artifact_id": ab["metadata_id"],
+            "a_volume_artifact_id": a["volume_id"],
+            "a_metadata_artifact_id": a["metadata_id"],
+            "b_volume_artifact_id": b["volume_id"],
+            "b_metadata_artifact_id": b["metadata_id"],
+            "calculation_context": _context(),
+        }
+        output_directory = project / "data" / "derived" / "cube_density_differences"
+    output_directory.mkdir(parents=True, exist_ok=True)
+    sentinel = output_directory / "unrelated-user-file.txt"
+    sentinel.write_text("must remain byte-for-byte untouched", encoding="utf-8")
+    return project, kwargs, output_directory, sentinel
+
+
+@pytest.mark.parametrize(
+    ("operation", "fail_at"),
+    [
+        ("isosurface", 1),
+        ("isosurface", 2),
+        ("difference", 1),
+        ("difference", 2),
+        ("difference", 3),
+    ],
+)
+def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+    tmp_path, monkeypatch, operation, fail_at,
+):
+    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    original_register = cube3d.register_derived_artifact
+    calls = {"count": 0}
+
+    def fail_after_register(*args, **call_kwargs):
+        calls["count"] += 1
+        result = original_register(*args, **call_kwargs)
+        if calls["count"] == fail_at:
+            raise RuntimeError(f"injected registration failure {fail_at}")
+        return result
+
+    monkeypatch.setattr(cube3d, "register_derived_artifact", fail_after_register)
+    function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+    with pytest.raises(RuntimeError, match="injected registration failure"):
+        function(**kwargs)
+
+    monkeypatch.setattr(cube3d, "register_derived_artifact", original_register)
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+
+    recovery_records = list(output_directory.glob("*.recovery.json"))
+    assert len(recovery_records) == 1
+    recovery = json.loads(recovery_records[0].read_text(encoding="utf-8"))
+    event_path = project / "registry" / "events" / "events.jsonl"
+    events = [json.loads(line) for line in event_path.read_text(encoding="utf-8").splitlines()]
+    for spec in recovery["outputs"].values():
+        artifact_id = spec["artifact_id"]
+        assert (project / "registry" / "artifacts" / f"{artifact_id}.json").is_file()
+        assert sum(
+            event.get("event_type") == "artifact_registered"
+            and event.get("artifact_id") == artifact_id
+            for event in events
+        ) == 1
+    replay = function(**kwargs)
+    assert replay["status"] == "completed"
+    assert replay["analysis_run_path"] == recovered["analysis_run_path"]
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+
+
+@pytest.mark.parametrize("operation", ["isosurface", "difference"])
+def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
+    tmp_path, monkeypatch, operation,
+):
+    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    original_persist = cube3d.persist_dft_analysis_run
+    raised = {"value": False}
+
+    def fail_after_persist(*args, **call_kwargs):
+        result = original_persist(*args, **call_kwargs)
+        if not raised["value"]:
+            raised["value"] = True
+            raise RuntimeError("injected AnalysisRun persistence boundary failure")
+        return result
+
+    monkeypatch.setattr(cube3d, "persist_dft_analysis_run", fail_after_persist)
+    function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+    with pytest.raises(RuntimeError, match="AnalysisRun persistence boundary"):
+        function(**kwargs)
+
+    monkeypatch.setattr(cube3d, "persist_dft_analysis_run", original_persist)
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    run_files = list((project / "registry" / "analysis_runs").glob("*.json"))
+    operation_runs = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in run_files
+        if json.loads(path.read_text(encoding="utf-8")).get("operation_id")
+        == (cube3d.ISOSURFACE_OPERATION if operation == "isosurface" else cube3d.DIFFERENCE_OPERATION)
+    ]
+    assert len(operation_runs) == 1
+    run_id = operation_runs[0]["analysis_run_id"]
+    events = [
+        json.loads(line)
+        for line in (project / "registry" / "events" / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert sum(
+        event.get("event_type") == "analysis_run_recorded"
+        and event.get("analysis_run_id") == run_id
+        for event in events
+    ) == 1
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+
+
+@pytest.mark.parametrize(
+    ("operation", "writer_stage"),
+    [
+        ("isosurface", "html"),
+        ("isosurface", "metadata"),
+        ("difference", "npy"),
+        ("difference", "cube"),
+        ("difference", "metadata"),
+    ],
+)
+def test_cube_staged_file_write_failures_are_rebuilt_safely(
+    tmp_path, monkeypatch, operation, writer_stage,
+):
+    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    raised = {"value": False}
+
+    if writer_stage == "html":
+        go = pytest.importorskip("plotly.graph_objects").Figure
+        original = go.write_html
+
+        def fail_html_once(self, file, *args, **call_kwargs):
+            if not raised["value"]:
+                raised["value"] = True
+                Path(file).write_text("partial html", encoding="utf-8")
+                raise RuntimeError("injected staged HTML write failure")
+            return original(self, file, *args, **call_kwargs)
+
+        monkeypatch.setattr(go, "write_html", fail_html_once)
+    elif writer_stage == "metadata":
+        original = cube3d._write_json_new
+
+        def fail_metadata_once(path, payload):
+            if not raised["value"] and str(path).endswith(".metadata.json"):
+                raised["value"] = True
+                Path(path).write_text('{"partial":', encoding="utf-8")
+                raise RuntimeError("injected staged metadata write failure")
+            return original(path, payload)
+
+        monkeypatch.setattr(cube3d, "_write_json_new", fail_metadata_once)
+    elif writer_stage == "npy":
+        import numpy as np_module
+        original = np_module.save
+
+        def fail_npy_once(stream, *args, **call_kwargs):
+            if not raised["value"]:
+                raised["value"] = True
+                stream.write(b"partial npy")
+                raise RuntimeError("injected staged NPY write failure")
+            return original(stream, *args, **call_kwargs)
+
+        monkeypatch.setattr(np_module, "save", fail_npy_once)
+    elif writer_stage == "cube":
+        ase_cube = pytest.importorskip("ase.io.cube")
+        original = ase_cube.write_cube
+
+        def fail_cube_once(stream, *args, **call_kwargs):
+            if not raised["value"]:
+                raised["value"] = True
+                stream.write("partial cube")
+                raise RuntimeError("injected staged Cube write failure")
+            return original(stream, *args, **call_kwargs)
+
+        monkeypatch.setattr(ase_cube, "write_cube", fail_cube_once)
+    else:
+        raise AssertionError(writer_stage)
+
+    function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+    with pytest.raises(RuntimeError, match="injected staged"):
+        function(**kwargs)
+    assert raised["value"] is True
+
+    if writer_stage == "html":
+        monkeypatch.setattr(go, "write_html", original)
+    elif writer_stage == "metadata":
+        monkeypatch.setattr(cube3d, "_write_json_new", original)
+    elif writer_stage == "npy":
+        monkeypatch.setattr(np_module, "save", original)
+    elif writer_stage == "cube":
+        monkeypatch.setattr(ase_cube, "write_cube", original)
+
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+    assert Path(recovered["analysis_run_path"]).is_file()
+    for artifact in recovered["output_artifacts"].values():
+        assert (project / artifact["relative_path"]).is_file()
+
+
+@pytest.mark.parametrize("operation", ["isosurface", "difference"])
+def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(
+    tmp_path, monkeypatch, operation,
+):
+    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    original_write = artifact_store_module._write_json_new
+    failed = {"value": False}
+
+    def persist_record_then_interrupt(path, payload):
+        original_write(path, payload)
+        if (
+            not failed["value"]
+            and path.parent.name == "artifacts"
+            and path.name.startswith("ART-D3-")
+        ):
+            failed["value"] = True
+            raise RuntimeError("injected failure after Artifact record publication but before event append")
+
+    monkeypatch.setattr(artifact_store_module, "_write_json_new", persist_record_then_interrupt)
+    function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+    with pytest.raises(RuntimeError, match="before event append"):
+        function(**kwargs)
+    assert failed["value"] is True
+
+    monkeypatch.setattr(artifact_store_module, "_write_json_new", original_write)
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    recovery_path = next(output_directory.glob("*.recovery.json"))
+    recovery = json.loads(recovery_path.read_text(encoding="utf-8"))
+    events_path = project / "registry" / "events" / "events.jsonl"
+    events = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+    for spec in recovery["outputs"].values():
+        artifact_id = spec["artifact_id"]
+        assert sum(
+            event.get("event_type") == "artifact_registered"
+            and event.get("artifact_id") == artifact_id
+            for event in events
+        ) == 1
+    assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
+

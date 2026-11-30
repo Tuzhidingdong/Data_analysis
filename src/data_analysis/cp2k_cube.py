@@ -755,6 +755,7 @@ def parse_cube_file(
             "software": "ASE",
             "software_version": ase_version,
             "numpy_version": str(np.__version__),
+            "bohr_angstrom": bohr,
         },
         "field": {
             "role": field_role_value,
@@ -785,7 +786,8 @@ def parse_cube_file(
         "coordinate_unit_basis": coordinate_unit_basis,
         "raw_origin_in_source_units": header["raw_origin"],
         "raw_grid_vectors_in_source_units": header["raw_grid_vectors"],
-        "data_axis_order": ["XYZ"[index] for index in axis_order],
+        "data_axis_order": ["X", "Y", "Z"],
+        "source_loop_order": ["XYZ"[index] for index in axis_order],
         "dataset_value_count": header["dataset_value_count"],
         "dataset_labels": header["dataset_labels"],
         "castep_boundary_trim": header["castep_boundary_trim"],
@@ -897,6 +899,8 @@ def persist_cube_volume(
         )
         metadata["volume_artifact_id"] = binary_artifact["artifact_id"]
         metadata["volume_artifact_sha256"] = binary_artifact["sha256"]
+        metadata["storage"]["volume_artifact_id"] = binary_artifact["artifact_id"]
+        metadata["storage"]["volume_artifact_sha256"] = binary_artifact["sha256"]
         _write_json_new(metadata_path, metadata)
         metadata_artifact = register_derived_artifact(
             root, metadata_path,

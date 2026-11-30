@@ -197,15 +197,18 @@ def resolve_artifact_path(project_root: str | Path, artifact_id: str) -> Path:
 def _write_json_new(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp-" + uuid.uuid4().hex[:8])
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
     try:
-        temporary.replace(path)
-    except Exception:
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        # Link publication is atomic and fails rather than replacing an existing record.
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise FileExistsError(f"refusing to overwrite an existing file: {path}") from None
+    finally:
         temporary.unlink(missing_ok=True)
-        raise
 
 
 def register_derived_artifact(
@@ -213,6 +216,7 @@ def register_derived_artifact(
     file_path: str | Path,
     *,
     source_artifact_ids: Sequence[str],
+    artifact_id: str | None = None,
     format_id: str | None = None,
     source_class: str = "computational_output",
     parser_id: str | None = None,
@@ -274,7 +278,10 @@ def register_derived_artifact(
         format_record["format_id"] = format_id
         format_record["declared_by"] = "register_derived_artifact"
     now = datetime.now(timezone.utc).isoformat()
-    artifact_id = "ART-" + uuid.uuid4().hex[:16].upper()
+    if artifact_id is None:
+        artifact_id = "ART-" + uuid.uuid4().hex[:16].upper()
+    elif not isinstance(artifact_id, str) or not _ARTIFACT_ID.fullmatch(artifact_id):
+        raise ValueError(f"invalid explicit Artifact ID: {artifact_id!r}")
     record = {
         "schema_version": "1.0.0",
         "artifact_id": artifact_id,

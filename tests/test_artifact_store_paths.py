@@ -9,6 +9,7 @@ import pytest
 from data_analysis.artifact_store import (
     _safe_relative_path,
     open_artifact,
+    register_derived_artifact,
     resolve_artifact_path,
 )
 from data_analysis.register import register_inputs
@@ -145,3 +146,39 @@ def test_local_copy_artifact_resolver_still_opens_registered_bytes(
     with open_artifact(project, artifact_id) as stream:
         assert stream.read() == payload
         assert not stream.writable()
+
+
+
+def test_explicit_derived_artifact_id_never_overwrites_existing_registry_record(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = incoming / "source.out"
+    source.write_text("trusted source\n", encoding="utf-8")
+    source_id = register_inputs(
+        project, source, source_class="computational_output"
+    )["artifact_ids"][0]
+
+    derived = project / "data" / "derived" / "generated.json"
+    derived.parent.mkdir(parents=True, exist_ok=True)
+    derived.write_text('{"derived": true}\n', encoding="utf-8")
+
+    collision_id = "ART-COLLISION-001"
+    record_path = project / "registry" / "artifacts" / f"{collision_id}.json"
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    original_record = '{"artifact_id":"ART-COLLISION-001","keep":"untouched"}\n'
+    record_path.write_text(original_record, encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="refusing to overwrite"):
+        register_derived_artifact(
+            project,
+            derived,
+            source_artifact_ids=[source_id],
+            artifact_id=collision_id,
+            format_id="json_records",
+        )
+
+    assert record_path.read_text(encoding="utf-8") == original_record
+    assert not list(record_path.parent.glob("*.tmp-*"))
