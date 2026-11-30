@@ -189,7 +189,7 @@ def _energy_zero(lines: list[str], variant: str) -> tuple[str | None, str, str]:
             continue
         raw = match.group(1).strip()
         token = raw.upper().replace(" ", "")
-        if token == "ABSOLUTE":
+        if token == "ABSOLUTE" or token.endswith("->ABSOLUTE"):
             return raw, "absolute", "explicit_absolute"
         if token == "FERMI" or token.endswith("->FERMI"):
             return raw, "E_minus_Efermi", "explicit_fermi_zero"

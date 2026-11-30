@@ -383,8 +383,8 @@ def run_cp2k_pdos_plot(
     width_cm = float(width_decision["width_cm"])
     height_cm = 6.5 if len(plot_series) <= 6 else 8.0
     figure_id = "FIG-PDOS-" + uuid.uuid4().hex[:12].upper()
-    from matplotlib import pyplot as plt
     try:
+        from matplotlib import pyplot as plt
         with publication_style(profile) as font_info:
             fig, ax = create_fixed_figure(
                 width_cm, height_cm, profile, width_decision=width_decision

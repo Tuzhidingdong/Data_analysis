@@ -76,6 +76,15 @@ def test_cp2k_2026_curve_layout_preserves_list_scope_and_fermi_zero():
     assert result["projections"][2]["source_locator"]["column_index_1based"] == 4
 
 
+
+def test_cp2k_curve_auto_absolute_label_is_recognized_as_absolute():
+    content = BROADENED_CURVE.replace("AUTO -> FERMI", "AUTO -> ABSOLUTE")
+    result = parse_cp2k_pdos_from_text("project-BETA_list1-1_0.pdos", content)
+
+    assert result["energy_reference"] == "absolute"
+    assert result["energy_reference_assurance"] == "explicit_absolute"
+    assert result["energy_zero_label"] == "AUTO -> ABSOLUTE"
+
 def test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev():
     content = BROADENED_CURVE.replace("Energy[eV]", "Energy[a.u.]")
     content = content.replace("-5.00000000", "-0.183746")
