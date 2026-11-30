@@ -188,7 +188,8 @@
 
 - Contract ID：`pipeline-job-analysis`
 - Contract version：`1.0.0`
-- Data_analysis 公开入口：`data_analysis.pipeline_api.run_job_analysis(request, project_root=...)`
+- Data_analysis 公开入口：`data_analysis.pipeline_api.run_job_analysis(request, project_root=...)`。
+- 与 Pipeline PR #57 对齐的真实 v1.0.0 字段：producer 使用 `pipeline_commit`，不重复要求嵌套 `workflow_run_id`（顶层请求与完整 Job Reference 仍需一致）；`output_policy` 使用 `persist_derived_artifacts=true`、`create_evidence_package=true`；成功回执使用 `consumed_input_artifacts[]` 与嵌套 `operation={operation_id, operation_version, effective_parameters}`。003 同时保留旧 `input_artifacts` / flat operation 字段作为兼容别名。
 - Request / response Schema：`schemas/pipeline_job_analysis_request.schema.json`、`schemas/pipeline_job_analysis_response.schema.json`
 - Manifest 内容寻址：
   - Project Manifest 身份：`project_run_id + producer_provenance.manifest_sha256`
@@ -217,14 +218,14 @@
 ### 9.4 Pipeline 003 实现候选
 
 - Data_analysis PR #22 基线：`integration/003-unified-baseline-20261130` @ `613fcf6d0e6fad5d78b158d813c8ffa9a0e8d764`。
-- Data_analysis [Issue #24](https://github.com/Tuzhidingdong/Data_analysis/issues/24) 实现候选：[PR #25](https://github.com/Tuzhidingdong/Data_analysis/pull/25)，分支 `feat/pipeline-job-scoped-analysis-api-20261130`，HEAD `88674b05b81088d11f8befc0896531a92588e2ac`，Draft / 未合并。
+- Data_analysis [Issue #24](https://github.com/Tuzhidingdong/Data_analysis/issues/24) 实现候选：[PR #25](https://github.com/Tuzhidingdong/Data_analysis/pull/25)，分支 `feat/pipeline-job-scoped-analysis-api-20261130`，最新 HEAD `2a167cd0a432e1925b657e34d9be0e27ad15d0f3`，Draft / 未合并。
 - PR #25 增加 Job-scoped API/Schema、AnalysisRun/Evidence provenance、现有 DFT operation dispatch、`md.rdf/md.msd` dispatch、CP2K trajectory FORMAT fail-closed、统一 chem-scitoolkit pin 与回归用例。它不重写 MD/DFT 算法、不提交 HPC Job、不启动 CP2K。
-- Exact-HEAD CI run `46348557774` 第一次 Attempt 失败，但 Job steps 返回空、日志端点不可用；第二次 Attempt 已重新排队。此状态应记为 infrastructure-not-executed / retry pending，不能声称 PASS，也不能据此判定测试代码失败。
+- PR #25 初始 HEAD `88674b05` 的 CI run `46348557774` 两次 Attempt 均未提供执行 steps/logs。字段对齐后的 exact HEAD `2a167cd0` 触发 pull_request run `46349138619` 和 push run `46349131366`；两者在创建后约 2–3 秒内结束，Job 无 runner ID、无 steps、日志 Blob 不存在，commit combined status 为空。结论是 `infrastructure-not-executed`，不是代码测试失败，也不是 PASS；尚无真实执行过的 exact-HEAD 测试证据。
 - Hosted CI 通过前，PR #25 保持 Draft；即使 CI 通过，也不等于有真实注册 Artifact 的 CP2K/MD 样本验收。
 
 ### 9.5 交付顺序与仍未完成项
 
-1. PR #25 exact-HEAD Hosted CI 必须实际执行 focused tests、完整 pytest 和 compileall；若 runner 再次未分配，明确记录 infrastructure-not-executed，不得报告测试通过。
+1. PR #25 exact-HEAD Hosted CI 必须由真实 runner 实际执行 focused tests、完整 pytest 和 compileall；当前两个触发 run 均未启动步骤，需先解决 Actions runner / job 分配，再复核代码测试结果。
 2. PR #25 与 Pipeline PR #57 分别完成复审；caller 必须按上述 Schema 校验 request/response correlation，并在 WorkflowStore 持久化完整回执。
 3. 两边合并到各自约定的集成基线后，冻结三仓库精确 SHA、Schema 版本和安装命令；再做跨仓库 live API 集成。
 4. 按 Issue #20 再进入 Windows tester-only 真实 Artifact 验收；此阶段才核验真实 CP2K/MD Artifact → Reader/Operation → AnalysisRun → QC → Derived Artifact → Evidence → WorkflowStore 回传。
