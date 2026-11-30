@@ -1,6 +1,6 @@
 # Pipeline 001 ↔ 003 Job Artifact / Evidence Contract
 
-**状态：契约设计稿（Design only；依赖尚未冻结）**  
+**状态：`pipeline-job-analysis` v1.0.0 字段契约已冻结；003 实现候选见 Data_analysis PR #25（Draft，CI 待确认）**  
 **日期：2026-11-30（UTC+8）**  
 **目标：** 为同一 Pipeline Job 的完整 Artifact 清单、003 分析执行、AnalysisRun、Derived Artifact 和 Evidence Package 建立可审计、可幂等、fail-closed 的交接边界。
 
@@ -177,3 +177,57 @@
 - 002 Builder PR #1 和 Data_analysis 所 pin 的 Reader PR #5 不在同一整合 commit 上。
 
 因此本文件先以独立设计稿交付。实现开始门槛不是“某个 PR 有绿灯”，而是三个仓库的精确契约与单一依赖版本已固定。
+
+---
+
+## 9. 2026-11-30 契约冻结与双边实现状态（本节优先于历史快照结论）
+
+本节更新本设计稿在 Issue #24 / Pipeline Issue #53 并行实现后的真实状态。第 2、7、8 节中的“当前缺少 Job Record”“002 pin 尚未统一”“实现尚不可开始”等内容是 2026-11-30 早期设计审计时的历史快照；**以下精确 PR / SHA 和 v1.0.0 字段契约覆盖这些旧结论**。本节不把两个 Draft PR 的并行实现等同于已合并的跨仓库闭环。
+
+### 9.1 冻结的共享 API
+
+- Contract ID：`pipeline-job-analysis`
+- Contract version：`1.0.0`
+- Data_analysis 公开入口：`data_analysis.pipeline_api.run_job_analysis(request, project_root=...)`
+- Request / response Schema：`schemas/pipeline_job_analysis_request.schema.json`、`schemas/pipeline_job_analysis_response.schema.json`
+- Manifest 内容寻址：
+  - Project Manifest 身份：`project_run_id + producer_provenance.manifest_sha256`
+  - 同一 Job 的完整 Artifact 清单摘要：`job_artifact_manifest_sha256`（规范化 Job Manifest 的独立 SHA-256）
+  - 两个摘要代表不同对象，不能互相填充或比较相等。
+  - `manifest_id` 仅为可选兼容字段；没有它不能单独阻断 readiness，也不得把 SHA 伪装成 ID。
+- Producer lineage 必须包含 Pipeline repo/branch/commit、Job Record schema version、Project Run/Workflow Run、Project Manifest SHA、原始 Word/DOCX SHA、CalculationPlan ID/SHA 和 approved model Artifact ID/SHA。Manifest 中的每个成员使用完整一致的 Job Reference、Artifact ID、SHA、format、semantic role、size、parent IDs 和 direction。
+- 003 按 Artifact ID 对完整清单逐项重新解析/校验；selected IDs 只是本次 operation 消费子集。请求中提供的 path/locator 不是访问授权，禁止目录扫描回填。
+- AnalysisRun 区分实际消费的 input IDs 与完整 Manifest provenance；Evidence 保存 request/job/digest 对应的 lineage 和派生引用。解析成功不代表 scientific QC 通过，未评估时必须保持 `not_assessed`。
+- 相同 idempotency key + 语义 fingerprint 可复用持久化结果；不同 fingerprint 冲突不得覆盖。不同 request_id 不应改变相同请求的语义 fingerprint。
+
+### 9.2 Pipeline 001 caller 实现候选
+
+- Producer：Computation--pipeline PR #49，分支 `feat/job-record-artifact-manifest-20261130`，HEAD `eeae3ad106eb9a1e104cea22c580ae6499f9f353`。
+- Caller：Computation--pipeline [PR #57](https://github.com/Tuzhidingdong/Computation--pipeline/pull/57)，分支 `feat/job-scoped-data-analysis-caller-20261130`，HEAD `c47382d82a8f95b6f9e2aff8ccd9779913fdcd52`，Draft / 未合并。
+- Pipeline Issue #53 已确定 `manifest_id` 可选，并要求 Pipeline 保存完整 AnalysisRun / Derived Artifact / QC / Evidence 回执，不得静默退回旧的 unscoped API。
+- PR #57 精确 HEAD Hosted CI：run `46347210351`，conclusion `success`（`completed`）；其 Issue #53 交付记录称执行 `unittest discover`、完整 `pytest -q`、`compileall` 与现有项目 E2E regressions。该测试不包含真实 Data_analysis API 的跨仓库 live sample。
+- Data_analysis Issue #24 和 Pipeline Issue #53 必须保持同一 contract ID/version 与字段名；任何变更应在两边同步审议。
+
+### 9.3 Pipeline 002 统一依赖 pin
+
+- 唯一固定 chem-scitoolkit commit：`2f5a65d62529ba1477a185dd6d13c9a233fbdf06`。
+- 该 commit 统一提供 CP2K Builder、named seven-column `.ener` Reader、legacy tuple Reader 和 diffusion fitter；003 的 `pyproject.toml`、Reader 运行时 PEP 610 source check、Reader Registry 与 API smoke test 均应使用同一个 SHA。
+- 不把 PR #1 / PR #5 分支分别安装成两个互相漂移的同名 package；不把 package version 字符串代替 Git commit 来源证据。
+
+### 9.4 Pipeline 003 实现候选
+
+- Data_analysis PR #22 基线：`integration/003-unified-baseline-20261130` @ `613fcf6d0e6fad5d78b158d813c8ffa9a0e8d764`。
+- Data_analysis [Issue #24](https://github.com/Tuzhidingdong/Data_analysis/issues/24) 实现候选：[PR #25](https://github.com/Tuzhidingdong/Data_analysis/pull/25)，分支 `feat/pipeline-job-scoped-analysis-api-20261130`，HEAD `88674b05b81088d11f8befc0896531a92588e2ac`，Draft / 未合并。
+- PR #25 增加 Job-scoped API/Schema、AnalysisRun/Evidence provenance、现有 DFT operation dispatch、`md.rdf/md.msd` dispatch、CP2K trajectory FORMAT fail-closed、统一 chem-scitoolkit pin 与回归用例。它不重写 MD/DFT 算法、不提交 HPC Job、不启动 CP2K。
+- Exact-HEAD CI run `46348557774` 第一次 Attempt 失败，但 Job steps 返回空、日志端点不可用；第二次 Attempt 已重新排队。此状态应记为 infrastructure-not-executed / retry pending，不能声称 PASS，也不能据此判定测试代码失败。
+- Hosted CI 通过前，PR #25 保持 Draft；即使 CI 通过，也不等于有真实注册 Artifact 的 CP2K/MD 样本验收。
+
+### 9.5 交付顺序与仍未完成项
+
+1. PR #25 exact-HEAD Hosted CI 必须实际执行 focused tests、完整 pytest 和 compileall；若 runner 再次未分配，明确记录 infrastructure-not-executed，不得报告测试通过。
+2. PR #25 与 Pipeline PR #57 分别完成复审；caller 必须按上述 Schema 校验 request/response correlation，并在 WorkflowStore 持久化完整回执。
+3. 两边合并到各自约定的集成基线后，冻结三仓库精确 SHA、Schema 版本和安装命令；再做跨仓库 live API 集成。
+4. 按 Issue #20 再进入 Windows tester-only 真实 Artifact 验收；此阶段才核验真实 CP2K/MD Artifact → Reader/Operation → AnalysisRun → QC → Derived Artifact → Evidence → WorkflowStore 回传。
+5. 本轮线上 PR 没有执行 SSH/SCP/sbatch、没有启动 CP2K 或占用 HPC，也没有声称 Windows/真实科研样本已验收。
+
+**结论：** 字段契约已从设计稿冻结为 v1.0.0，并已分别有 001 caller 与 003 provider 的 Draft 实现候选；跨仓库 live integration 和 Issue #20 的 Windows 真实数据验收仍未完成。
