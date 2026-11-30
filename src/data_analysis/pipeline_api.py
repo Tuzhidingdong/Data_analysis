@@ -611,9 +611,29 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                     dpi=int(params.get("dpi", 180)),
                 )
                 if plotted.get("status") != "completed":
+                    operation_status = str(plotted.get("status") or "unknown")
+                    blocker_codes = {
+                        "insufficient_data": "INSUFFICIENT_DATA",
+                        "operation_unavailable": "OPERATION_UNAVAILABLE",
+                        "output_conflict": "OUTPUT_CONFLICT",
+                        "unsupported_format": "UNSUPPORTED_FORMAT",
+                        "parse_failed": "PARSE_FAILURE",
+                        "artifact_recovery_required": "ARTIFACT_RECOVERY_REQUIRED",
+                    }
+                    reader_result = plotted.get("reader_result")
+                    details = {
+                        "operation_id": operation_id,
+                        "operation_status": operation_status,
+                        "source_artifact_id": source["artifact_id"],
+                    }
+                    if plotted.get("error") is not None:
+                        details["operation_error"] = str(plotted["error"])
+                    if isinstance(reader_result, Mapping) and reader_result.get("status") is not None:
+                        details["reader_status"] = str(reader_result["status"])
                     raise PipelineJobAnalysisError(
-                        "PARSE_FAILURE",
-                        str(plotted.get("error") or f"SCF plot operation returned {plotted.get('status')}"),
+                        blocker_codes.get(operation_status, "OPERATION_FAILURE"),
+                        str(plotted.get("error") or f"SCF plot operation returned {operation_status}"),
+                        details=details,
                     )
                 run_path = Path(plotted["analysis_run_path"])
                 run = json.loads(run_path.read_text(encoding="utf-8"))

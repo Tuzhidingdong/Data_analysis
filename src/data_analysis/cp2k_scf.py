@@ -12,9 +12,12 @@ PARSER_VERSION = "1.0.0"
 _NUM = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?"
 _NUM_RE = re.compile(rf"^{_NUM}$")
 _ENERGY_START = re.compile(r"^\s*ENERGY\|\s*Total\s+FORCE_EVAL\b", re.I)
+_ENERGY_UNIT = r"(?:a\.?u\.?|hartree|ha|ev|kcalmol|kjmol|ry)"
 _ENERGY = re.compile(
     rf"^\s*ENERGY\|\s*Total\s+FORCE_EVAL\b(?P<label>.*?)"
-    rf"(?:\[(?P<unit>[^\]]+)\])?(?:\s*:)?\s*(?P<value>{_NUM})(?:\s|$)", re.I
+    rf"(?:\[\s*(?P<bracket_unit>{_ENERGY_UNIT})\s*\]|"
+    rf"\(\s*(?P<paren_unit>{_ENERGY_UNIT})\s*\))?"
+    rf"(?:\s*:)?\s*(?P<value>{_NUM})(?:\s|$)", re.I
 )
 _RUN_TYPE = re.compile(r"^\s*GLOBAL\|\s*Run type\s*:?\s*(?P<value>.+?)\s*$", re.I)
 _VERSION = re.compile(r"^\s*CP2K\|\s*version string\s*:\s*(?P<value>.+?)\s*$", re.I)
@@ -223,7 +226,7 @@ def parse_cp2k_output(path: str | Path) -> dict[str, Any]:
                 match = _ENERGY.match(line)
                 if not match:
                     raise ValueError(f"malformed Total FORCE_EVAL energy line {line_number}")
-                unit_value = match.group("unit")
+                unit_value = match.group("bracket_unit") or match.group("paren_unit")
                 unit = unit_value.strip() if unit_value else None
                 record = {
                     "energy_definition": "Total FORCE_EVAL energy",
@@ -251,16 +254,11 @@ def parse_cp2k_output(path: str | Path) -> dict[str, Any]:
         if segment["iterations"]:
             segment["energy_unit"] = "a.u."
             segment["energy_unit_status"] = "cp2k_scf_table_atomic_units"
-        last_by_series: dict[int, float] = {}
         for item in segment["iterations"]:
+            # energy_change is the CP2K source Change column only. Missing source
+            # cells (notably OT LS rows) remain null; derived deltas need a
+            # separate schema field and are deliberately not synthesized here.
             item["energy_unit"] = segment["energy_unit"]
-            energy = item["total_energy"]
-            series = int(item["series_index"])
-            if energy is not None:
-                if item["energy_change"] is None and series in last_by_series:
-                    item["energy_change"] = energy - last_by_series[series]
-                    item["energy_change_source"] = "difference_of_consecutive_scf_table_energies"
-                last_by_series[series] = energy
         run = next((item for item in runs if item["run_index"] == segment["run_index"]), None)
         if run:
             segment["termination_state"] = run["termination_state"]
@@ -297,10 +295,100 @@ def parse_cp2k_output(path: str | Path) -> dict[str, Any]:
     }
 
 
+def _sha256_file(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _write_operation_journal(path: Path, journal: dict[str, Any]) -> None:
+    """Atomically checkpoint an SCF plot operation without rewriting registry history."""
+    temporary = path.with_name(path.name + ".tmp")
+    if temporary.is_symlink():
+        raise ValueError(f"refusing symlink operation-journal temporary file: {temporary}")
+    temporary.write_text(
+        json.dumps(journal, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
+def _find_registered_output(
+    root: Path,
+    output_path: Path,
+    *,
+    expected_sha256: str,
+    source_artifact_id: str,
+    expected_format: str,
+) -> dict[str, Any] | None:
+    """Find and byte-verify a prior registration at this deterministic output path."""
+    from .artifact_store import resolve_artifact_path
+
+    relative = output_path.resolve(strict=True).relative_to(root.resolve(strict=True)).as_posix()
+    artifact_dir = root / "registry" / "artifacts"
+    if not artifact_dir.is_dir():
+        return None
+
+    matches: list[dict[str, Any]] = []
+    for record_path in artifact_dir.glob("*.json"):
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        locator = record.get("stored_relative_path") or record.get("relative_path")
+        if locator != relative:
+            continue
+        artifact_id = record.get("artifact_id")
+        provenance = record.get("provenance") if isinstance(record.get("provenance"), dict) else {}
+        if (
+            not isinstance(artifact_id, str)
+            or record.get("format_id") != expected_format
+            or str(record.get("sha256") or "").lower() != expected_sha256.lower()
+            or list(record.get("parent_artifact_ids") or []) != [source_artifact_id]
+            or provenance.get("operation_id") != "dft.scf.convergence.plot"
+            or provenance.get("operation_version") != "1.0.0"
+        ):
+            raise RuntimeError(
+                f"registered Artifact at {relative} conflicts with the current SCF operation"
+            )
+        registered_path = resolve_artifact_path(root, artifact_id)
+        if (
+            registered_path.resolve(strict=True) != output_path.resolve(strict=True)
+            or _sha256_file(registered_path).lower() != expected_sha256.lower()
+        ):
+            raise RuntimeError(
+                f"registered Artifact {artifact_id} does not resolve to the staged bytes at {relative}"
+            )
+        matches.append({
+            "artifact_id": artifact_id,
+            "sha256": expected_sha256.lower(),
+            "role": "derived_output",
+            "format_id": expected_format,
+            "source_locator": {
+                "stored_relative_path": relative,
+                "original_name": record.get("original_name"),
+            },
+            "relative_path": relative,
+            "stored_relative_path": relative,
+            "record_path": str(record_path),
+            "artifact": record,
+        })
+
+    if len(matches) > 1:
+        raise RuntimeError(f"multiple registry records point to the same SCF output: {relative}")
+    return matches[0] if matches else None
+
+
 def plot_scf_convergence(
     *, project_root: str | Path, source_artifact_id: str, dpi: int = 180
 ) -> dict[str, Any]:
-    """Plot verified registered source Artifact data, then register derived records and figures."""
+    """Plot verified CP2K SCF data with a recoverable output/Artifact commit journal."""
     from .artifact_store import (
         load_artifact_record, register_derived_artifact, resolve_artifact_path,
     )
@@ -318,26 +406,42 @@ def plot_scf_convergence(
         format_id="cp2k_output", reader_id="stdlib-cp2k-out",
     )
     if parsed.get("status") != "parsed":
-        return {"status": "parse_failed", "reader_result": parsed, "error": parsed.get("error")}
+        return {
+            "status": "parse_failed", "reader_result": parsed,
+            "error": parsed.get("error"), "source_artifact_id": source_artifact_id,
+        }
 
-    groups: dict[str, list[dict[str, Any]]] = {}
+    # Admit only series that will actually draw at least two energy points.
+    # A segment-wide count is insufficient when an iteration reset splits it
+    # into multiple singleton series.
+    groups: dict[str, list[tuple[dict[str, Any], dict[int, list[dict[str, Any]]]]]] = {}
     skipped: list[str] = []
     for segment in parsed["data"]["scf_segments"]:
         unit = segment.get("energy_unit")
-        count = sum(
-            1 for item in segment["iterations"]
-            if item.get("total_energy") is not None and item.get("energy_unit")
-        )
-        if isinstance(unit, str) and unit and count >= 2:
-            groups.setdefault(unit, []).append(segment)
+        rows_by_series: dict[int, list[dict[str, Any]]] = {}
+        if isinstance(unit, str) and unit:
+            for item in segment["iterations"]:
+                if item.get("total_energy") is None or not item.get("energy_unit"):
+                    continue
+                rows_by_series.setdefault(int(item["series_index"]), []).append(item)
+        drawable = {
+            series_id: rows
+            for series_id, rows in rows_by_series.items()
+            if len(rows) >= 2
+        }
+        if drawable:
+            groups.setdefault(unit, []).append((segment, drawable))
         else:
             skipped.append(segment["segment_id"])
+
     if not groups:
         return {
             "status": "insufficient_data", "source_artifact_id": source_artifact_id,
             "source_sha256": source["sha256"], "skipped_segments": skipped,
             "missing_fields": parsed["data"]["missing_fields"],
-            "warnings": ["No SCF segment has at least two iteration energies and an explicit energy unit; no plot was generated."],
+            "warnings": [
+                "No individual SCF series has at least two iteration energies and an explicit energy unit; no plot or derived Artifact was created."
+            ],
         }
 
     try:
@@ -350,130 +454,371 @@ def plot_scf_convergence(
 
     source_sha = str(source["sha256"]).lower()
     target = root / "data" / "derived" / "cp2k_scf_convergence" / f"{source_artifact_id}_{source_sha[:12]}"
+    journal_path = target / "operation_journal.json"
+    if target.is_symlink():
+        return {"status": "output_conflict", "error": f"refusing symlink output directory {target}"}
+
     if target.exists():
-        return {"status": "output_conflict", "error": f"refusing to overwrite {target}"}
-    target.mkdir(parents=True, exist_ok=False)
-
-    try:
-        plots = []
-        for unit, segments_for_unit in sorted(groups.items()):
-            slug = re.sub(r"[^a-z0-9]+", "_", unit.casefold()).strip("_") or "unit"
-            image_path = target / f"scf_convergence_{slug}.png"
-            fig, (energy_ax, change_ax) = plt.subplots(2, 1, figsize=(8.4, 7.2), constrained_layout=True)
-            plotted = []
-            for segment in segments_for_unit:
-                series_ids = sorted({int(item["series_index"]) for item in segment["iterations"]})
-                for series_id in series_ids:
-                    rows = [
-                        item for item in segment["iterations"]
-                        if int(item["series_index"]) == series_id
-                        and item.get("total_energy") is not None
-                    ]
-                    if len(rows) < 2:
-                        continue
-                    x = [int(item["iteration"]) for item in rows]
-                    y = [float(item["total_energy"]) for item in rows]
-                    label = segment["segment_id"] + (f" / series {series_id}" if len(series_ids) > 1 else "")
-                    energy_ax.plot(x, y, marker="o", label=label)
-                    deltas = [item for item in rows if item.get("energy_change") is not None]
-                    if deltas:
-                        change_ax.plot(
-                            [int(item["iteration"]) for item in deltas],
-                            [float(item["energy_change"]) for item in deltas],
-                            marker="o", label=label,
-                        )
-                    plotted.append({
-                        "segment_id": segment["segment_id"], "series_index": series_id,
-                        "source_line_numbers": [int(item["source_line_number"]) for item in rows],
-                    })
-            energy_ax.set(title="CP2K SCF total energy", xlabel="SCF iteration", ylabel=f"SCF table total energy [{unit}]")
-            energy_ax.grid(True, alpha=0.3)
-            energy_ax.legend(loc="best", fontsize="small")
-            change_ax.set(title="SCF energy change", xlabel="SCF iteration", ylabel=f"Energy change [{unit}]")
-            change_ax.grid(True, alpha=0.3)
-            if change_ax.lines:
-                change_ax.legend(loc="best", fontsize="small")
-            else:
-                change_ax.text(0.5, 0.5, "No energy-change values available", ha="center", va="center", transform=change_ax.transAxes)
-            fig.savefig(image_path, dpi=dpi, format="png")
-            plt.close(fig)
-            plots.append({
-                "path": image_path, "relative_path": image_path.relative_to(root).as_posix(),
-                "energy_unit": unit, "segments": plotted,
-            })
-
-        payload = {
-            "schema_version": "1.0.0", "operation_id": "dft.scf.convergence.plot",
-            "operation_version": "1.0.0", "source_artifact_id": source_artifact_id,
-            "source_sha256": source_sha, "source_locator": {
-                "relative_path": source.get("stored_relative_path") or source.get("relative_path"),
-                "original_name": source.get("original_name"),
-            },
-            "parser": {"parser_id": parsed["reader_id"], "parser_version": parsed["reader_version"]},
-            "parameters": {"dpi": dpi}, "scf_segments": parsed["data"]["scf_segments"],
-            "force_eval_energies": parsed["data"]["force_eval_energies"],
-            "missing_fields": parsed["data"]["missing_fields"], "warnings": parsed["warnings"],
-            "limitations": parsed["data"]["limitations"],
-            "plots": [{k: v for k, v in item.items() if k != "path"} for item in plots],
+        if not journal_path.is_file() or journal_path.is_symlink():
+            return {
+                "status": "output_conflict",
+                "error": f"existing SCF output directory has no valid recovery journal: {target}",
+            }
+        try:
+            journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return {"status": "output_conflict", "error": f"invalid SCF recovery journal: {exc}"}
+        expected_identity = {
+            "schema_version": "1.0.0",
+            "operation_id": "dft.scf.convergence.plot",
+            "operation_version": "1.0.0",
+            "source_artifact_id": source_artifact_id,
+            "source_sha256": source_sha,
+            "dpi": dpi,
         }
-        records_path = target / "scf_records.json"
-        records_path.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        if any(journal.get(key) != value for key, value in expected_identity.items()):
+            return {"status": "output_conflict", "error": "existing SCF recovery journal belongs to a different operation identity"}
+        if journal.get("status") == "completed":
+            return {"status": "output_conflict", "error": f"SCF operation already completed at {target}"}
+        if journal.get("status") not in {"in_progress", "recovery_required"}:
+            return {"status": "output_conflict", "error": f"SCF recovery journal has unsupported state {journal.get('status')!r}"}
+    else:
+        target.mkdir(parents=True, exist_ok=False)
+        journal = {
+            "schema_version": "1.0.0",
+            "operation_id": "dft.scf.convergence.plot",
+            "operation_version": "1.0.0",
+            "source_artifact_id": source_artifact_id,
+            "source_sha256": source_sha,
+            "dpi": dpi,
+            "stage": "staging",
+            "status": "in_progress",
+            "output_files": [],
+            "registered_artifacts": [],
+            "analysis_run_id": None,
+            "analysis_run_path": None,
+            "last_error": None,
+        }
+        try:
+            _write_operation_journal(journal_path, journal)
+        except Exception as exc:
+            return {
+                "status": "artifact_recovery_required",
+                "error": f"could not initialize SCF operation journal: {type(exc).__name__}: {exc}",
+                "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+            }
+
+    plots: list[dict[str, Any]] = []
+    output_files: list[dict[str, str]] = []
+    records_path = target / "scf_records.json"
+    try:
+        if journal.get("stage") != "outputs_staged":
+            # No Artifact is registered until the complete output set is staged.
+            # Rewriting partial files here is safe because this stage has not
+            # published any registry references.
+            for unit, segment_entries in sorted(groups.items()):
+                slug = re.sub(r"[^a-z0-9]+", "_", unit.casefold()).strip("_") or "unit"
+                image_path = target / f"scf_convergence_{slug}.png"
+                fig, (energy_ax, change_ax) = plt.subplots(
+                    2, 1, figsize=(8.4, 7.2), constrained_layout=True
+                )
+                plotted = []
+                try:
+                    for segment, drawable in segment_entries:
+                        series_ids = sorted(drawable)
+                        for series_id in series_ids:
+                            rows = drawable[series_id]
+                            x = [int(item["iteration"]) for item in rows]
+                            y = [float(item["total_energy"]) for item in rows]
+                            label = segment["segment_id"] + (
+                                f" / series {series_id}" if len(series_ids) > 1 else ""
+                            )
+                            energy_ax.plot(x, y, marker="o", label=label)
+                            deltas = [
+                                item for item in rows
+                                if item.get("energy_change") is not None
+                            ]
+                            if deltas:
+                                change_ax.plot(
+                                    [int(item["iteration"]) for item in deltas],
+                                    [float(item["energy_change"]) for item in deltas],
+                                    marker="o", label=label,
+                                )
+                            plotted.append({
+                                "segment_id": segment["segment_id"],
+                                "series_index": series_id,
+                                "source_line_numbers": [
+                                    int(item["source_line_number"]) for item in rows
+                                ],
+                            })
+                    energy_ax.set(
+                        title="CP2K SCF total energy", xlabel="SCF iteration",
+                        ylabel=f"SCF table total energy [{unit}]",
+                    )
+                    energy_ax.grid(True, alpha=0.3)
+                    energy_ax.legend(loc="best", fontsize="small")
+                    change_ax.set(
+                        title="SCF energy change", xlabel="SCF iteration",
+                        ylabel=f"CP2K Change column [{unit}]",
+                    )
+                    change_ax.grid(True, alpha=0.3)
+                    if change_ax.lines:
+                        change_ax.legend(loc="best", fontsize="small")
+                    else:
+                        change_ax.text(
+                            0.5, 0.5, "No source Change-column values available",
+                            ha="center", va="center", transform=change_ax.transAxes,
+                        )
+                    fig.savefig(image_path, dpi=dpi, format="png")
+                finally:
+                    plt.close(fig)
+                plots.append({
+                    "path": image_path,
+                    "relative_path": image_path.relative_to(root).as_posix(),
+                    "energy_unit": unit,
+                    "segments": plotted,
+                })
+
+            payload = {
+                "schema_version": "1.0.0",
+                "operation_id": "dft.scf.convergence.plot",
+                "operation_version": "1.0.0",
+                "source_artifact_id": source_artifact_id,
+                "source_sha256": source_sha,
+                "source_locator": {
+                    "relative_path": source.get("stored_relative_path") or source.get("relative_path"),
+                    "original_name": source.get("original_name"),
+                },
+                "parser": {
+                    "parser_id": parsed["reader_id"],
+                    "parser_version": parsed["reader_version"],
+                },
+                "parameters": {"dpi": dpi},
+                "scf_segments": parsed["data"]["scf_segments"],
+                "force_eval_energies": parsed["data"]["force_eval_energies"],
+                "missing_fields": parsed["data"]["missing_fields"],
+                "warnings": parsed["warnings"],
+                "limitations": parsed["data"]["limitations"],
+                "plots": [
+                    {key: value for key, value in item.items() if key != "path"}
+                    for item in plots
+                ],
+            }
+            records_path.write_text(
+                json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+            output_paths = [(records_path, "json_records")] + [
+                (item["path"], "png_image") for item in plots
+            ]
+            output_files = [
+                {
+                    "relative_path": path.relative_to(root).as_posix(),
+                    "format_id": format_id,
+                    "sha256": _sha256_file(path),
+                }
+                for path, format_id in output_paths
+            ]
+            journal.update({
+                "stage": "outputs_staged",
+                "status": "in_progress",
+                "output_files": output_files,
+                "last_error": None,
+            })
+            _write_operation_journal(journal_path, journal)
+        else:
+            # A retry after publication must use the exact staged bytes. Never
+            # silently regenerate bytes under already-published Artifact IDs.
+            output_files = list(journal.get("output_files") or [])
+            expected_paths = {
+                records_path.relative_to(root).as_posix(): "json_records",
+                **{
+                    (target / f"scf_convergence_{re.sub(r'[^a-z0-9]+', '_', unit.casefold()).strip('_') or 'unit'}.png").relative_to(root).as_posix(): "png_image"
+                    for unit in groups
+                },
+            }
+            if (
+                len(output_files) != len(expected_paths)
+                or {item.get("relative_path"): item.get("format_id") for item in output_files} != expected_paths
+            ):
+                return {"status": "output_conflict", "error": "SCF recovery journal output manifest does not match the current operation"}
+            for item in output_files:
+                path = root / str(item["relative_path"])
+                if (
+                    not path.is_file()
+                    or path.is_symlink()
+                    or _sha256_file(path).lower() != str(item.get("sha256") or "").lower()
+                ):
+                    return {
+                        "status": "output_conflict",
+                        "error": f"staged SCF output is missing or has changed: {item.get('relative_path')}",
+                    }
+            # Reconstruct plot descriptors from the parser's same-SHA source.
+            for unit, segment_entries in sorted(groups.items()):
+                slug = re.sub(r"[^a-z0-9]+", "_", unit.casefold()).strip("_") or "unit"
+                image_path = target / f"scf_convergence_{slug}.png"
+                plotted = []
+                for segment, drawable in segment_entries:
+                    for series_id, rows in sorted(drawable.items()):
+                        plotted.append({
+                            "segment_id": segment["segment_id"],
+                            "series_index": series_id,
+                            "source_line_numbers": [
+                                int(item["source_line_number"]) for item in rows
+                            ],
+                        })
+                plots.append({
+                    "path": image_path,
+                    "relative_path": image_path.relative_to(root).as_posix(),
+                    "energy_unit": unit,
+                    "segments": plotted,
+                })
+
         provenance = {
-            "operation_id": "dft.scf.convergence.plot", "operation_version": "1.0.0",
-            "source_artifact_id": source_artifact_id, "source_sha256": source_sha,
-            "parser_id": parsed["reader_id"], "parser_version": parsed["reader_version"],
+            "operation_id": "dft.scf.convergence.plot",
+            "operation_version": "1.0.0",
+            "source_artifact_id": source_artifact_id,
+            "source_sha256": source_sha,
+            "parser_id": parsed["reader_id"],
+            "parser_version": parsed["reader_version"],
             "source_locators": [
                 {
                     "segment_id": segment["segment_id"],
-                    "iteration_line_numbers": [item["source_line_number"] for item in segment["iterations"]],
-                    "energy_line_numbers": [item["source_line_number"] for item in segment["force_eval_energies"]],
-                } for segment in parsed["data"]["scf_segments"]
+                    "iteration_line_numbers": [
+                        item["source_line_number"] for item in segment["iterations"]
+                    ],
+                    "energy_line_numbers": [
+                        item["source_line_number"] for item in segment["force_eval_energies"]
+                    ],
+                }
+                for segment in parsed["data"]["scf_segments"]
             ],
             "parameters": {"dpi": dpi},
         }
-        derived = [register_derived_artifact(
-            root, records_path, source_artifact_ids=[source_artifact_id], format_id="json_records",
-            parser_id="stdlib-cp2k-out", parser_version=PARSER_VERSION, parse_status="parsed",
-            parse_assurance="structurally_validated", quality_status="not_assessed",
-            analysis_eligibility="not_assessed", use_status="undecided",
-            provenance=provenance, warnings=parsed["warnings"], limitations=parsed["data"]["limitations"],
-        )]
-        for plot in plots:
-            derived.append(register_derived_artifact(
-                root, plot["path"], source_artifact_ids=[source_artifact_id], format_id="png_image",
-                parser_id="data_analysis.cp2k_scf_convergence", parser_version="1.0.0",
-                parse_status="not_attempted", parse_assurance="not_applicable",
-                quality_status="not_assessed", analysis_eligibility="not_assessed",
-                use_status="undecided", provenance={**provenance, "energy_unit": plot["energy_unit"]},
-                warnings=parsed["warnings"], limitations=["Diagnostic plot; scientific QC is not assessed."],
-            ))
+
+        derived: list[dict[str, Any]] = []
+        specs = [(records_path, "json_records")]
+        specs.extend((item["path"], "png_image") for item in plots)
+        output_by_path = {item["relative_path"]: item for item in output_files}
+        for output_path, format_id in specs:
+            relative = output_path.relative_to(root).as_posix()
+            output_spec = output_by_path[relative]
+            registered = _find_registered_output(
+                root, output_path,
+                expected_sha256=output_spec["sha256"],
+                source_artifact_id=source_artifact_id,
+                expected_format=format_id,
+            )
+            if registered is None:
+                if format_id == "json_records":
+                    registered = register_derived_artifact(
+                        root, output_path, source_artifact_ids=[source_artifact_id],
+                        format_id="json_records",
+                        parser_id="stdlib-cp2k-out", parser_version=PARSER_VERSION,
+                        parse_status="parsed", parse_assurance="structurally_validated",
+                        quality_status="not_assessed", analysis_eligibility="not_assessed",
+                        use_status="undecided",
+                        provenance=provenance, warnings=parsed["warnings"],
+                        limitations=parsed["data"]["limitations"],
+                    )
+                else:
+                    plot = next(item for item in plots if item["path"] == output_path)
+                    registered = register_derived_artifact(
+                        root, output_path, source_artifact_ids=[source_artifact_id],
+                        format_id="png_image",
+                        parser_id="data_analysis.cp2k_scf_convergence", parser_version="1.0.0",
+                        parse_status="not_attempted", parse_assurance="not_applicable",
+                        quality_status="not_assessed", analysis_eligibility="not_assessed",
+                        use_status="undecided",
+                        provenance={**provenance, "energy_unit": plot["energy_unit"]},
+                        warnings=parsed["warnings"],
+                        limitations=["Diagnostic plot; scientific QC is not assessed."],
+                    )
+            derived.append(registered)
+            journal["registered_artifacts"] = [item["artifact_id"] for item in derived]
+            journal["status"] = "in_progress"
+            journal["last_error"] = None
+            _write_operation_journal(journal_path, journal)
+
+        journal["status"] = "artifacts_registered"
+        _write_operation_journal(journal_path, journal)
+
         run = create_dft_analysis_run(
-            operation_id="dft.scf.convergence.plot", operation_version="1.0.0",
+            operation_id="dft.scf.convergence.plot",
+            operation_version="1.0.0",
             input_artifacts=[{
-                "artifact_id": source_artifact_id, "sha256": source_sha,
-                "role": source.get("role") or "input", "format_id": source.get("format_id"),
-                "source_locator": payload["source_locator"],
+                "artifact_id": source_artifact_id,
+                "sha256": source_sha,
+                "role": source.get("role") or "input",
+                "format_id": source.get("format_id"),
+                "source_locator": {
+                    "relative_path": source.get("stored_relative_path") or source.get("relative_path"),
+                    "original_name": source.get("original_name"),
+                },
             }],
             output_artifacts=[{
-                key: item[key] for key in ("artifact_id", "sha256", "role", "format_id", "source_locator")
+                key: item[key]
+                for key in ("artifact_id", "sha256", "role", "format_id", "source_locator")
             } for item in derived],
             parameters={"dpi": dpi, "source_artifact_id": source_artifact_id},
-            software={"Data_analysis": "0.3.0", "CP2K_output_parser": PARSER_VERSION, "matplotlib": matplotlib_version},
-            parser_id="stdlib-cp2k-out", parser_version=PARSER_VERSION,
+            software={
+                "Data_analysis": "0.3.0",
+                "CP2K_output_parser": PARSER_VERSION,
+                "matplotlib": matplotlib_version,
+            },
+            parser_id="stdlib-cp2k-out",
+            parser_version=PARSER_VERSION,
             units={"total_energy": ", ".join(sorted(groups))},
-            warnings=parsed["warnings"], qc_status="not_assessed", source_locators=provenance["source_locators"],
+            warnings=parsed["warnings"],
+            qc_status="not_assessed",
+            source_locators=provenance["source_locators"],
         )
+        # Analysis Run IDs are deterministic for this input/output identity;
+        # persist_dft_analysis_run reuses an identical prior record on retry.
         run_path = persist_dft_analysis_run(str(root), run)
+        journal.update({
+            "status": "analysis_run_persisted",
+            "analysis_run_id": run["analysis_run_id"],
+            "analysis_run_path": Path(run_path).resolve().relative_to(root).as_posix(),
+            "last_error": None,
+        })
+        _write_operation_journal(journal_path, journal)
+
+        journal["status"] = "completed"
+        _write_operation_journal(journal_path, journal)
         return {
-            "status": "completed", "operation_id": "dft.scf.convergence.plot",
-            "operation_version": "1.0.0", "source_artifact_id": source_artifact_id,
-            "source_sha256": source_sha, "scf_segment_count": len(parsed["data"]["scf_segments"]),
-            "skipped_segments": skipped, "derived_artifacts": derived,
-            "analysis_run_path": str(run_path), "warnings": parsed["warnings"],
-            "quality_status": "not_assessed", "limitations": parsed["data"]["limitations"],
+            "status": "completed",
+            "operation_id": "dft.scf.convergence.plot",
+            "operation_version": "1.0.0",
+            "source_artifact_id": source_artifact_id,
+            "source_sha256": source_sha,
+            "scf_segment_count": len(parsed["data"]["scf_segments"]),
+            "skipped_segments": skipped,
+            "derived_artifacts": derived,
+            "analysis_run_path": str(run_path),
+            "warnings": parsed["warnings"],
+            "quality_status": "not_assessed",
+            "limitations": parsed["data"]["limitations"],
         }
-    except Exception:
-        for item in target.iterdir():
-            if item.is_file():
-                item.unlink()
-        raise
+    except Exception as exc:
+        # Rollback never deletes output files or registry history. Any Artifact
+        # already registered therefore continues to resolve; a later invocation
+        # reuses its path/SHA identity and resumes the Analysis Run commit.
+        journal.update({
+            "status": "recovery_required",
+            "last_error": {"type": type(exc).__name__, "message": str(exc)},
+        })
+        try:
+            _write_operation_journal(journal_path, journal)
+        except Exception as journal_exc:
+            return {
+                "status": "artifact_recovery_required",
+                "error": f"{type(exc).__name__}: {exc}; additionally could not checkpoint recovery journal: {journal_exc}",
+                "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+            }
+        return {
+            "status": "artifact_recovery_required",
+            "error": f"{type(exc).__name__}: {exc}",
+            "recovery_journal_path": journal_path.relative_to(root).as_posix(),
+            "registered_artifact_ids": list(journal.get("registered_artifacts") or []),
+        }
