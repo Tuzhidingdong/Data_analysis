@@ -635,6 +635,10 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     metadata = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_metadata")
     assert source_id in volume["parent_artifact_ids"]
     assert source_id in metadata["parent_artifact_ids"]
+    read_replay = api.run_job_analysis(read_request, project_root=project)
+    assert read_replay["status"] == "completed"
+    assert read_replay.get("idempotent_reuse") is True
+    assert read_replay["analysis_run_id"] == read_response["analysis_run_id"]
     for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
         record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
         record = json.loads(record_path.read_text(encoding="utf-8"))

@@ -129,11 +129,11 @@ def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
 def test_pdos_reader_uses_registered_native_reader_and_preserves_source_columns(tmp_path: Path):
     source = _write(
         tmp_path / "ALPHA_k1-1_0.pdos",
-        "# Projected DOS for atomic kind H at iteration step i = 1\\n"
-        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\\n"
-        "#          MO Energy[a.u.]      Occupation      Total       s\\n"
-        "1 -0.500000 2.000000 1.00000000 1.00000000\\n"
-        "2 0.200000 0.000000 0.50000000 0.50000000\\n",
+        "# Projected DOS for atomic kind H at iteration step i = 1\n"
+        "# E(Fermi) = 0.100000 a.u. = 2.721139 eV\n"
+        "#          MO Energy[a.u.]      Occupation      Total       s\n"
+        "1 -0.500000 2.000000 1.00000000 1.00000000\n"
+        "2 0.200000 0.000000 0.50000000 0.50000000\n",
     )
     result = read_dft_file(source)
     assert result["status"] == "parsed"
@@ -197,7 +197,7 @@ class _FakeAtoms:
 def test_cube_generic_reader_requires_artifact_volume_operation(monkeypatch, tmp_path: Path):
     source = _write(
         tmp_path / "field.cube",
-        "cube fixture\\ncomment\\n1 0 0 0\\n2 1 0 0\\n2 0 1 0\\n2 0 0 1\\n1 1 0 0 0\\n0.1 0.2\\n",
+        "cube fixture\ncomment\n1 0 0 0\n2 1 0 0\n2 0 1 0\n2 0 0 1\n1 1 0 0 0\n0.1 0.2\n",
     )
     monkeypatch.setattr(dft_readers, "_module_available", lambda name: True)
     result = read_dft_file(source)
