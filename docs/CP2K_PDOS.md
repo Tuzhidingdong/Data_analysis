@@ -71,4 +71,4 @@ All derived files link to the original registered Artifact IDs as parents. The o
 
 ## Validation status
 
-The test suite covers both source layouts and the native Reader-to-Artifact-to-figure workflow with deterministic fixtures, plus malformed columns, non-finite values, descending curve grids, missing units and appended data blocks. Those fixtures validate parser contracts and code paths; they are not real-sample, CP2K-vendor or scientific-reference validation. Record real-sample acceptance separately with the exact CP2K version, raw source SHA-256 and an identified trusted reference.
+The test suite covers both source layouts and full Reader-to-Artifact-to-figure workflows for both state-resolved points and broadened curves, with deterministic fixtures, plus malformed columns, non-finite values, descending curve grids, missing units, filename/header scope conflicts and appended data blocks. Those fixtures validate parser contracts and code paths; they are not real-sample, CP2K-vendor or scientific-reference validation. Record real-sample acceptance separately with the exact CP2K version, raw source SHA-256 and an identified trusted reference.

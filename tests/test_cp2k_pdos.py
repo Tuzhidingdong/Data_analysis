@@ -219,6 +219,46 @@ def test_auto_alignment_preserves_identical_hoco_zero_when_it_cannot_be_converte
     assert reference == "source"
     assert "same source energy reference" in explanation
 
+
+def test_broadened_curve_artifact_runs_through_normalization_and_plotting(tmp_path: Path):
+    pytest.importorskip("matplotlib")
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = _write(incoming / "project-BETA_list1_curve-1_0.pdos", BROADENED_CURVE)
+    project = tmp_path / "project"
+    intake = register_inputs(project, source, source_class="computational_output")
+    artifact_id = intake["artifact_ids"][0]
+
+    result = run_dft_operation(
+        "dft.pdos.plot",
+        project_root=project,
+        artifact_ids=[artifact_id],
+        projection_selectors=["p"],
+        energy_reference="auto",
+        export_mode="draft",
+    )
+
+    assert result["status"] == "completed"
+    summary = result["result"]
+    normalized_path = project / summary["normalized_dataset_artifact"]["path"]
+    normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
+    assert normalized["energy"]["reference"] == "E_minus_Efermi"
+    assert normalized["projections"][0]["format_variant"] == "broadened_curve"
+    assert normalized["projections"][0]["energy_values_ev"] == pytest.approx([-5.0, 0.0, 5.0])
+    assert normalized["projections"][0]["values"] == pytest.approx([0.06, 0.6, 0.1])
+    assert normalized["projections"][0]["projection_unit"] == "states/eV"
+
+    manifest_path = project / summary["manifest_artifact"]["path"]
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["required_output_formats"] == ["png", "svg"]
+    assert {Path(item["path"]).suffix for item in manifest["outputs"].values()} == {".png", ".svg"}
+    assert manifest["preflight"]["fermi_lines"][0]["x"] == pytest.approx(0.0)
+
+    analysis = json.loads(Path(summary["analysis_run_path"]).read_text(encoding="utf-8"))
+    assert analysis["input_artifact_ids"] == [artifact_id]
+    assert len(analysis["output_artifact_ids"]) == 5
+    assert analysis["dft_provenance"]["qc_status"] == "not_assessed"
+
 def test_pdos_plot_operation_registers_figure_manifest_preflight_and_analysis_run(tmp_path: Path):
     pytest.importorskip("matplotlib")
     incoming = tmp_path / "incoming"
