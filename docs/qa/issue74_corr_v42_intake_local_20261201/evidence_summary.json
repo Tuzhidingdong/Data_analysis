@@ -1,0 +1,53 @@
+{
+  "boundaries": {
+    "approval_freeze": false,
+    "builder": false,
+    "cp2k_xtb_mace_dft_hpc": false,
+    "raw_upload": false,
+    "source_edit": false
+  },
+  "code_heads": {
+    "pr124_diverged_not_merged": "a30102de4d283ffddfa1e97c139a19ba31a4a540",
+    "pr125": "257d28c55405d08c494027bc9d1a98cf0376368f",
+    "pr127_closeout_used": "4737c364dbea5dfcd3344a900a8cf28ad895de2e"
+  },
+  "disposition": "STAGE_A_PASS_STAGE_B_BLOCKED_AT_INVENTORY",
+  "identity": {
+    "intake_schema_version": "1.0.0",
+    "plan_version": "v4.2",
+    "project_id": "corr_dft_v4_1",
+    "schema_pack_id": null
+  },
+  "input": {
+    "crlf": 0,
+    "field_count": 185,
+    "lf": 524,
+    "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+    "size_bytes": 66650,
+    "toml_parse": "PASS",
+    "utf8_bom": false
+  },
+  "local_hashes": {
+    "candidate_set_sidecar": "see local evidence.json",
+    "manifest": "39e48e344ca2b3572b1f4a13d7c659961c05068fabbf558ddfa4452be793f577"
+  },
+  "stage_a": {
+    "claims": 70,
+    "compile_exit": 0,
+    "compiler": "v4_1_intake_compiler",
+    "evidence": 70,
+    "exact_field_catalog_match": true,
+    "manifest_status": "NEEDS_REVIEW",
+    "unresolved_fields": 185
+  },
+  "stage_b": {
+    "blocker": "ValueError: Task 1 planning input does not preserve exact Project/Run/Manifest/DOCX identity (owner_intake source type)",
+    "candidate_set": "NOT_RUN",
+    "inventory": "BLOCKED",
+    "manifest_readback_equal": true,
+    "planner": "NOT_RUN",
+    "project_run_id": "project-9db8a87d64fc4888",
+    "selection": "NOT_RUN"
+  },
+  "task": "Issue #74 real corr_dft_v4_2 intake TOML acceptance"
+}
