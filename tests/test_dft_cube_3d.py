@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import multiprocessing
+import time
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +21,42 @@ from data_analysis.cp2k_cube import read_cube_artifact
 from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
 from data_analysis.register import register_inputs
 
+
+
+def _spawn_append_registry_event(event_path, event, identity_field, start_barrier, result_queue):
+    from data_analysis.artifact_store import append_registry_event_once
+
+    try:
+        start_barrier.wait(timeout=20)
+        appended = append_registry_event_once(
+            event_path, event, identity_field=identity_field,
+        )
+        result_queue.put(("ok", appended))
+    except BaseException as exc:
+        result_queue.put(("error", repr(exc)))
+        raise
+
+
+def _spawn_hold_registry_event_lock(event_path, acquired):
+    from data_analysis.artifact_store import registry_event_lock
+
+    with registry_event_lock(event_path):
+        acquired.set()
+        while True:
+            time.sleep(0.05)
+
+
+def _spawn_append_registry_event_after_lock(event_path, event, identity_field, result_queue):
+    from data_analysis.artifact_store import append_registry_event_once
+
+    try:
+        appended = append_registry_event_once(
+            event_path, event, identity_field=identity_field,
+        )
+        result_queue.put(("ok", appended))
+    except BaseException as exc:
+        result_queue.put(("error", repr(exc)))
+        raise
 
 def _cube_text(values, atoms, *, counts=(3, 3, 3), vectors=None, loop_order="XYZ"):
     if vectors is None:
@@ -738,3 +776,138 @@ def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_writ
         ) == 1
     assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
 
+
+
+
+@pytest.mark.parametrize(
+    ("event_type", "identity_field", "identity"),
+    [
+        ("artifact_registered", "artifact_id", "ART-SPAWN-LOCK-1"),
+        ("analysis_run_recorded", "analysis_run_id", "RUN-SPAWN-LOCK-1"),
+    ],
+)
+def test_windows_registry_event_lock_serializes_spawned_processes(
+    tmp_path, event_type, identity_field, identity,
+):
+    """Independent spawned processes must serialize via the OS lock, not the local RLock."""
+    ctx = multiprocessing.get_context("spawn")
+    event_path = tmp_path / "project" / "registry" / "events" / "events.jsonl"
+    event_path.parent.mkdir(parents=True)
+    unrelated_lines = [
+        b'{"event_id":"KEEP-1","event_type":"unrelated_event"}\n',
+        b'{"event_id":"KEEP-2","event_type":"another_unrelated_event"}\n',
+    ]
+    event_path.write_bytes(b"".join(unrelated_lines))
+    payload = {
+        "event_type": event_type,
+        identity_field: identity,
+        "event_id": f"{event_type}:{identity}",
+        "payload": {"stable": True},
+    }
+    barrier = ctx.Barrier(3)
+    result_queue = ctx.Queue()
+    workers = [
+        ctx.Process(
+            target=_spawn_append_registry_event,
+            args=(str(event_path), payload, identity_field, barrier, result_queue),
+        )
+        for _ in range(2)
+    ]
+    try:
+        for worker in workers:
+            worker.start()
+        barrier.wait(timeout=20)
+        results = [result_queue.get(timeout=20) for _ in workers]
+        for worker in workers:
+            worker.join(timeout=20)
+            assert not worker.is_alive(), "spawned event writer did not terminate"
+            assert worker.exitcode == 0
+    finally:
+        for worker in workers:
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(timeout=5)
+        result_queue.close()
+
+    assert all(status == "ok" for status, _value in results), results
+    assert sorted(value for _status, value in results) == [False, True]
+    final_bytes = event_path.read_bytes()
+    assert final_bytes.startswith(b"".join(unrelated_lines))
+    lines = final_bytes.splitlines(keepends=True)
+    assert lines[:2] == unrelated_lines
+    assert all(line.endswith(b"\n") for line in lines)
+    parsed = [json.loads(line) for line in lines]
+    assert sum(
+        item.get("event_type") == event_type and item.get(identity_field) == identity
+        for item in parsed
+    ) == 1
+    assert len(parsed) == 3
+
+
+def test_registry_event_lock_releases_after_process_termination_and_is_project_scoped(tmp_path):
+    ctx = multiprocessing.get_context("spawn")
+    first_path = tmp_path / "project-a" / "registry" / "events" / "events.jsonl"
+    second_path = tmp_path / "project-b" / "registry" / "events" / "events.jsonl"
+    first_path.parent.mkdir(parents=True)
+    second_path.parent.mkdir(parents=True)
+    first_path.write_bytes(b'{"event_type":"keep","id":"A"}\n')
+    second_path.write_bytes(b'{"event_type":"keep","id":"B"}\n')
+
+    acquired = ctx.Event()
+    holder = ctx.Process(target=_spawn_hold_registry_event_lock, args=(str(first_path), acquired))
+    result_queue = ctx.Queue()
+    second_event = {
+        "event_type": "artifact_registered",
+        "artifact_id": "ART-PROJECT-B",
+        "sha256": "b" * 64,
+    }
+    first_event = {
+        "event_type": "artifact_registered",
+        "artifact_id": "ART-PROJECT-A",
+        "sha256": "a" * 64,
+    }
+    other_project_writer = ctx.Process(
+        target=_spawn_append_registry_event_after_lock,
+        args=(str(second_path), second_event, "artifact_id", result_queue),
+    )
+    recovery_writer = None
+    try:
+        holder.start()
+        assert acquired.wait(timeout=20), "lock holder never acquired the OS event lock"
+
+        # An independent Project must proceed while project A's lock remains held.
+        other_project_writer.start()
+        status, appended = result_queue.get(timeout=10)
+        other_project_writer.join(timeout=10)
+        assert status == "ok" and appended is True
+        assert other_project_writer.exitcode == 0
+
+        # Abrupt process termination must release the OS-owned lock automatically.
+        holder.terminate()
+        holder.join(timeout=10)
+        assert not holder.is_alive()
+        assert holder.exitcode is not None
+
+        recovery_writer = ctx.Process(
+            target=_spawn_append_registry_event_after_lock,
+            args=(str(first_path), first_event, "artifact_id", result_queue),
+        )
+        recovery_writer.start()
+        status, appended = result_queue.get(timeout=15)
+        recovery_writer.join(timeout=15)
+        assert status == "ok" and appended is True
+        assert recovery_writer.exitcode == 0
+    finally:
+        for worker in (holder, other_project_writer, recovery_writer):
+            if worker is not None and worker.is_alive():
+                worker.terminate()
+                worker.join(timeout=5)
+        result_queue.close()
+
+    first_lines = first_path.read_bytes().splitlines()
+    second_lines = second_path.read_bytes().splitlines()
+    assert len(first_lines) == 2
+    assert len(second_lines) == 2
+    assert all(json.loads(line) for line in first_lines + second_lines)
+    assert sum(json.loads(line).get("artifact_id") == "ART-PROJECT-A" for line in first_lines) == 1
+    assert sum(json.loads(line).get("artifact_id") == "ART-PROJECT-B" for line in second_lines) == 1

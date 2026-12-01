@@ -104,7 +104,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install minimal Windows reader and plotting dependencies
-        run: python -m pip install -e ".[dev,plotting,md]"
+        run: python -m pip install -e ".[dev,plotting,md,dft-visualization]"
       - name: Validate CP2K output fixtures and registered Artifact plotting
         run: >-
           python -m pytest -q
@@ -112,5 +112,14 @@ jobs:
           tests/test_cp2k_cube.py
           tests/test_cp2k_pdos.py
           tests/test_dft_readers.py
+      - name: Validate Windows Cube Job directory isolation and spawned event locks
+        if: always()
+        run: >-
+          python -m pytest -q
+          tests/test_pipeline_job_analysis_api.py::test_job_cube_output_rejects_windows_junction_to_sibling_job_without_writes
+          tests/test_pipeline_job_analysis_api.py::test_job_cube_request_fails_closed_when_fingerprint_is_replaced_after_preflight
+          tests/test_pipeline_job_analysis_api.py::test_windows_job_cube_directory_handles_deny_write_and_rename_while_pinned
+          tests/test_dft_cube_3d.py::test_windows_registry_event_lock_serializes_spawned_processes
+          tests/test_dft_cube_3d.py::test_registry_event_lock_releases_after_process_termination_and_is_project_scoped
       - name: Compile all package modules on Windows Python 3.12
         run: python -m compileall -q src

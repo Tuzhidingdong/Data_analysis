@@ -1,11 +1,14 @@
 """Versioned, fail-closed Pipeline Job -> Data_analysis handoff."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
+import os
 import re
 import stat
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -486,14 +489,231 @@ def _is_reparse_point(path: Path) -> bool:
     return bool(getattr(metadata, "st_file_attributes", 0) & reparse_attribute)
 
 
-def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) -> str:
-    """Resolve a Cube output path beneath the trusted Job-analysis root."""
+def _after_job_cube_path_preflight(root: Path, fingerprint: str, operation_subdir: str) -> None:
+    """Race-injection seam: runs after lexical checks and before no-follow directory pinning."""
+
+
+def _extended_windows_path(path: Path) -> str:
+    value = os.path.abspath(os.fspath(path))
+    if value.startswith("\\\\?\\"):
+        return value
+    if value.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + value[2:]
+    return "\\\\?\\" + value
+
+
+def _windows_directory_file_info(handle, path: Path):
+    from ctypes import wintypes
+
+    class _ByHandleFileInformation(ctypes.Structure):
+        _fields_ = [
+            ("dwFileAttributes", wintypes.DWORD),
+            ("ftCreationTime", wintypes.FILETIME),
+            ("ftLastAccessTime", wintypes.FILETIME),
+            ("ftLastWriteTime", wintypes.FILETIME),
+            ("dwVolumeSerialNumber", wintypes.DWORD),
+            ("nFileSizeHigh", wintypes.DWORD),
+            ("nFileSizeLow", wintypes.DWORD),
+            ("nNumberOfLinks", wintypes.DWORD),
+            ("nFileIndexHigh", wintypes.DWORD),
+            ("nFileIndexLow", wintypes.DWORD),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_information = kernel32.GetFileInformationByHandle
+    get_information.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ByHandleFileInformation)]
+    get_information.restype = wintypes.BOOL
+    info = _ByHandleFileInformation()
+    if not get_information(handle, ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not (info.dwFileAttributes & 0x00000010) or (info.dwFileAttributes & 0x00000400):
+        raise OSError(f"directory component is not a plain directory: {path}")
+    return info
+
+
+def _close_windows_directory_handle(handle) -> None:
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.CloseHandle(handle)
+
+
+def _open_windows_directory_handle(path: Path):
+    """Open a trusted root without following reparse points, denying write/delete opens."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    create_file.restype = wintypes.HANDLE
+    handle = create_file(
+        _extended_windows_path(path),
+        0x00000001 | 0x00000002 | 0x00000004 | 0x00000020 | 0x00000080,  # LIST_DIRECTORY | ADD_FILE | ADD_SUBDIRECTORY | TRAVERSE | READ_ATTRIBUTES
+        0x00000001,  # FILE_SHARE_READ only; denies new write/delete handles
+        None,
+        3,  # OPEN_EXISTING
+        0x02000000 | 0x00200000,  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle is None or handle == invalid_handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        _windows_directory_file_info(handle, path)
+    except OSError:
+        _close_windows_directory_handle(handle)
+        raise
+    return handle
+
+
+def _open_or_create_windows_child_directory(parent_handle, name: str, path: Path):
+    """Atomically open/create one child relative to a pinned parent directory handle."""
+    from ctypes import wintypes
+
+    class _UnicodeString(ctypes.Structure):
+        _fields_ = [
+            ("Length", wintypes.USHORT),
+            ("MaximumLength", wintypes.USHORT),
+            ("Buffer", wintypes.LPWSTR),
+        ]
+
+    class _ObjectAttributes(ctypes.Structure):
+        _fields_ = [
+            ("Length", wintypes.ULONG),
+            ("RootDirectory", wintypes.HANDLE),
+            ("ObjectName", ctypes.POINTER(_UnicodeString)),
+            ("Attributes", wintypes.ULONG),
+            ("SecurityDescriptor", wintypes.LPVOID),
+            ("SecurityQualityOfService", wintypes.LPVOID),
+        ]
+
+    class _IoStatusBlock(ctypes.Structure):
+        _fields_ = [
+            ("Status", ctypes.c_void_p),
+            ("Information", ctypes.c_size_t),
+        ]
+
+    name_buffer = ctypes.create_unicode_buffer(name)
+    unicode_name = _UnicodeString(
+        len(name.encode("utf-16-le")),
+        len(name.encode("utf-16-le")) + ctypes.sizeof(wintypes.WCHAR),
+        ctypes.cast(name_buffer, wintypes.LPWSTR),
+    )
+    object_attributes = _ObjectAttributes(
+        ctypes.sizeof(_ObjectAttributes),
+        parent_handle,
+        ctypes.pointer(unicode_name),
+        0x00000040,  # OBJ_CASE_INSENSITIVE
+        None,
+        None,
+    )
+    io_status = _IoStatusBlock()
+    child_handle = wintypes.HANDLE()
+
+    ntdll = ctypes.WinDLL("ntdll")
+    nt_create_file = ntdll.NtCreateFile
+    nt_create_file.argtypes = [
+        ctypes.POINTER(wintypes.HANDLE),
+        wintypes.ULONG,
+        ctypes.POINTER(_ObjectAttributes),
+        ctypes.POINTER(_IoStatusBlock),
+        ctypes.c_void_p,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        ctypes.c_void_p,
+        wintypes.ULONG,
+    ]
+    nt_create_file.restype = ctypes.c_long
+
+    desired_access = (
+        0x00000001  # FILE_LIST_DIRECTORY
+        | 0x00000002  # FILE_ADD_FILE
+        | 0x00000004  # FILE_ADD_SUBDIRECTORY
+        | 0x00000020  # FILE_TRAVERSE
+        | 0x00000080  # FILE_READ_ATTRIBUTES
+        | 0x00100000  # SYNCHRONIZE
+    )
+    create_options = (
+        0x00000001  # FILE_DIRECTORY_FILE
+        | 0x00000020  # FILE_SYNCHRONOUS_IO_NONALERT
+        | 0x00200000  # FILE_OPEN_REPARSE_POINT
+    )
+    status = nt_create_file(
+        ctypes.byref(child_handle),
+        desired_access,
+        ctypes.byref(object_attributes),
+        ctypes.byref(io_status),
+        None,
+        0x00000010,  # FILE_ATTRIBUTE_DIRECTORY
+        0x00000001,  # FILE_SHARE_READ only
+        3,  # FILE_OPEN_IF: create if absent, otherwise open the existing object
+        create_options,
+        None,
+        0,
+    )
+    if status < 0:
+        status_to_error = ntdll.RtlNtStatusToDosError
+        status_to_error.argtypes = [wintypes.ULONG]
+        status_to_error.restype = wintypes.ULONG
+        error_code = status_to_error(ctypes.c_ulong(status).value)
+        raise ctypes.WinError(error_code)
+
+    try:
+        _windows_directory_file_info(child_handle, path)
+    except OSError:
+        _close_windows_directory_handle(child_handle)
+        raise
+    return child_handle
+
+
+@contextmanager
+def _windows_directory_chain_guard(root: Path, path_parts: Sequence[str]) -> Iterator[Path]:
+    """Pin every directory with no-follow handles until all Cube outputs are published."""
+    handles = []
+    current = root
+    try:
+        handles.append(_open_windows_directory_handle(current))
+        for part in path_parts:
+            current = current / part
+            # NtCreateFile resolves the leaf relative to the already-pinned parent,
+            # atomically creates/opens it without following reparse points, and returns
+            # a handle whose share mode denies later WRITE and DELETE opens.
+            handles.append(
+                _open_or_create_windows_child_directory(handles[-1], part, current)
+            )
+    except OSError as exc:
+        for handle in reversed(handles):
+            _close_windows_directory_handle(handle)
+        raise PipelineJobAnalysisError(
+            "CROSS_JOB_ARTIFACT",
+            f"cannot safely pin the Windows Cube Job output directory chain: {exc}",
+        ) from exc
+
+    try:
+        yield current
+    finally:
+        for handle in reversed(handles):
+            _close_windows_directory_handle(handle)
+
+
+@contextmanager
+def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) -> Iterator[str]:
+    """Pin the verified Job output directory through file publication and Artifact registration."""
     if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "invalid Job request fingerprint")
     if operation_subdir not in {"cube_isosurface", "cube_density_difference"}:
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "unsupported Job Cube output scope")
 
-    project_root = root.expanduser().resolve()
+    project_root = root.expanduser().resolve(strict=True)
+    if not project_root.is_dir():
+        raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "project root must be a directory")
     data_root = project_root / "data"
     derived_root = data_root / "derived"
     jobs_root_path = derived_root / "pipeline_job_analysis"
@@ -537,7 +757,38 @@ def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) ->
                 "CROSS_JOB_ARTIFACT",
                 f"Cube Job output path contains a symlink or reparse point: {component}",
             )
-    return str(resolved_target)
+
+    # The race window is closed by opening/pinning the chain immediately after preflight.
+    _after_job_cube_path_preflight(project_root, fingerprint, operation_subdir)
+    path_parts = ("data", "derived", "pipeline_job_analysis", fingerprint, operation_subdir)
+    if os.name == "nt":
+        with _windows_directory_chain_guard(project_root, path_parts) as pinned_target:
+            yield str(pinned_target)
+        return
+
+    # Non-Windows fallback retains fail-closed reparse checks; Windows uses the
+    # stronger handle/share-mode guard above for concurrent directory replacement.
+    current = project_root
+    for part in path_parts:
+        current = current / part
+        try:
+            current.mkdir()
+        except FileExistsError:
+            pass
+        if _is_reparse_point(current):
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                f"Cube Job output path contains a symlink or reparse point: {current}",
+            )
+        current = current.resolve(strict=True)
+        try:
+            current.relative_to(project_root)
+        except ValueError as exc:
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                "Cube output path escaped the project root during directory creation",
+            ) from exc
+    yield str(current)
 
 
 def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) -> dict[str, Any]:
@@ -881,49 +1132,48 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                     iso_params.pop(reserved, None)
                 # A request parameter must never redirect a Job-scoped operation.
                 iso_params.pop("output_dir", None)
-                iso_params["output_dir"] = _job_cube_output_dir(
-                    root, fingerprint, "cube_isosurface",
-                )
-                plotted = run_dft_operation(
-                    operation_id, project_root=str(root),
-                    volume_artifact_id=volume_inputs[0]["artifact_id"],
-                    metadata_artifact_id=metadata_inputs[0]["artifact_id"],
-                    **iso_params,
-                )
-                if plotted.get("status") != "completed":
-                    operation_status = str(plotted.get("status") or "unknown")
-                    blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
-                    raise PipelineJobAnalysisError(
-                        blocker_code,
-                        str(plotted.get("error") or f"Cube isosurface operation returned {operation_status}"),
-                        details={"operation_id": operation_id, "operation_status": operation_status,
-                                 "selected_input_artifact_ids": selected_ids},
+                with _job_cube_output_dir(root, fingerprint, "cube_isosurface") as job_output_dir:
+                    iso_params["output_dir"] = job_output_dir
+                    plotted = run_dft_operation(
+                        operation_id, project_root=str(root),
+                        volume_artifact_id=volume_inputs[0]["artifact_id"],
+                        metadata_artifact_id=metadata_inputs[0]["artifact_id"],
+                        **iso_params,
                     )
-                run_path = Path(str(plotted.get("analysis_run_path") or ""))
-                if not run_path.is_absolute():
-                    run_path = root / run_path
-                if not run_path.is_file():
-                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube isosurface operation did not persist its Analysis Run")
-                run = json.loads(run_path.read_text(encoding="utf-8"))
-                output_artifacts = [
-                    _registered_output_descriptor(root, aid)
-                    for aid in list(run.get("output_artifact_ids") or [])
-                ]
-                run["job_scoped_provenance"] = {
-                    **scope, "request_fingerprint": fingerprint,
-                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
-                }
-                _write_analysis_run(run_path, run)
-                for item in output_artifacts:
-                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
-                consumed = selected
-                package = build_evidence_package(
-                    dft_analysis_runs=[run_path],
-                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
-                )
-                software = dict(run.get("software") or {})
-                effective = dict(run.get("parameters") or {})
-                warnings = list(run.get("warnings") or [])
+                    if plotted.get("status") != "completed":
+                        operation_status = str(plotted.get("status") or "unknown")
+                        blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
+                        raise PipelineJobAnalysisError(
+                            blocker_code,
+                            str(plotted.get("error") or f"Cube isosurface operation returned {operation_status}"),
+                            details={"operation_id": operation_id, "operation_status": operation_status,
+                                     "selected_input_artifact_ids": selected_ids},
+                        )
+                    run_path = Path(str(plotted.get("analysis_run_path") or ""))
+                    if not run_path.is_absolute():
+                        run_path = root / run_path
+                    if not run_path.is_file():
+                        raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube isosurface operation did not persist its Analysis Run")
+                    run = json.loads(run_path.read_text(encoding="utf-8"))
+                    output_artifacts = [
+                        _registered_output_descriptor(root, aid)
+                        for aid in list(run.get("output_artifact_ids") or [])
+                    ]
+                    run["job_scoped_provenance"] = {
+                        **scope, "request_fingerprint": fingerprint,
+                        "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                    }
+                    _write_analysis_run(run_path, run)
+                    for item in output_artifacts:
+                        _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                    consumed = selected
+                    package = build_evidence_package(
+                        dft_analysis_runs=[run_path],
+                        question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                    )
+                    software = dict(run.get("software") or {})
+                    effective = dict(run.get("parameters") or {})
+                    warnings = list(run.get("warnings") or [])
 
             elif operation_id == "dft.cube.charge_density_difference":
                 volume_inputs = [item for item in selected if item["role"] == "volumetric_field" and item["format_id"] == "dft_cube_volume_npy"]
@@ -963,46 +1213,45 @@ def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) ->
                 diff_params.pop("operation_id", None)
                 # A request parameter must never redirect a Job-scoped operation.
                 diff_params.pop("output_dir", None)
-                diff_params["output_dir"] = _job_cube_output_dir(
-                    root, fingerprint, "cube_density_difference",
-                )
-                plotted = run_dft_operation(
-                    operation_id, project_root=str(root), **diff_params,
-                )
-                if plotted.get("status") != "completed":
-                    operation_status = str(plotted.get("status") or "unknown")
-                    blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
-                    raise PipelineJobAnalysisError(
-                        blocker_code,
-                        str(plotted.get("error") or f"Cube charge-density-difference operation returned {operation_status}"),
-                        details={"operation_id": operation_id, "operation_status": operation_status,
-                                 "selected_input_artifact_ids": selected_ids},
+                with _job_cube_output_dir(root, fingerprint, "cube_density_difference") as job_output_dir:
+                    diff_params["output_dir"] = job_output_dir
+                    plotted = run_dft_operation(
+                        operation_id, project_root=str(root), **diff_params,
                     )
-                run_path = Path(str(plotted.get("analysis_run_path") or ""))
-                if not run_path.is_absolute():
-                    run_path = root / run_path
-                if not run_path.is_file():
-                    raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube density-difference operation did not persist its Analysis Run")
-                run = json.loads(run_path.read_text(encoding="utf-8"))
-                output_artifacts = [
-                    _registered_output_descriptor(root, aid)
-                    for aid in list(run.get("output_artifact_ids") or [])
-                ]
-                run["job_scoped_provenance"] = {
-                    **scope, "request_fingerprint": fingerprint,
-                    "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
-                }
-                _write_analysis_run(run_path, run)
-                for item in output_artifacts:
-                    _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
-                consumed = selected
-                package = build_evidence_package(
-                    dft_analysis_runs=[run_path],
-                    question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
-                )
-                software = dict(run.get("software") or {})
-                effective = dict(run.get("parameters") or {})
-                warnings = list(run.get("warnings") or [])
+                    if plotted.get("status") != "completed":
+                        operation_status = str(plotted.get("status") or "unknown")
+                        blocker_code = "OPERATION_UNAVAILABLE" if operation_status == "operation_unavailable" else "OPERATION_FAILURE"
+                        raise PipelineJobAnalysisError(
+                            blocker_code,
+                            str(plotted.get("error") or f"Cube charge-density-difference operation returned {operation_status}"),
+                            details={"operation_id": operation_id, "operation_status": operation_status,
+                                     "selected_input_artifact_ids": selected_ids},
+                        )
+                    run_path = Path(str(plotted.get("analysis_run_path") or ""))
+                    if not run_path.is_absolute():
+                        run_path = root / run_path
+                    if not run_path.is_file():
+                        raise PipelineJobAnalysisError("MISSING_ARTIFACT", "Cube density-difference operation did not persist its Analysis Run")
+                    run = json.loads(run_path.read_text(encoding="utf-8"))
+                    output_artifacts = [
+                        _registered_output_descriptor(root, aid)
+                        for aid in list(run.get("output_artifact_ids") or [])
+                    ]
+                    run["job_scoped_provenance"] = {
+                        **scope, "request_fingerprint": fingerprint,
+                        "derived_artifact_ids": [item["artifact_id"] for item in output_artifacts],
+                    }
+                    _write_analysis_run(run_path, run)
+                    for item in output_artifacts:
+                        _attach_scope_to_artifact(root, item["artifact_id"], {**scope, "request_fingerprint": fingerprint})
+                    consumed = selected
+                    package = build_evidence_package(
+                        dft_analysis_runs=[run_path],
+                        question=f"Pipeline Job {identity['job_reference']['job_record_id']} / {operation_id}",
+                    )
+                    software = dict(run.get("software") or {})
+                    effective = dict(run.get("parameters") or {})
+                    warnings = list(run.get("warnings") or [])
 
             elif operation_id == "dft.scf.convergence.plot":
                 if len(selected) != 1:
