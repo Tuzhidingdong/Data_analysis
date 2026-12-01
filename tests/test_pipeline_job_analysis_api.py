@@ -1066,3 +1066,56 @@ def test_job_cube_request_fails_closed_when_fingerprint_is_replaced_after_prefli
     assert not list(sibling_job.rglob("*.html"))
     assert not list(sibling_job.rglob("*.metadata.json"))
     junction_path["value"].rmdir()
+
+
+
+def test_windows_job_cube_directory_handles_deny_write_and_rename_while_pinned(tmp_path):
+    import ctypes
+    import os
+
+    if os.name != "nt":
+        pytest.skip("Windows directory-handle sharing regression")
+
+    project = tmp_path / "project"
+    project.mkdir()
+    fingerprint = "c" * 64
+    moved = (
+        project / "data" / "derived" / "pipeline_job_analysis"
+        / fingerprint / "moved"
+    )
+    with api._job_cube_output_dir(project, fingerprint, "cube_isosurface") as output_dir:
+        target = Path(output_dir)
+        with pytest.raises(OSError):
+            target.rename(moved)
+        assert target.is_dir()
+        assert not getattr(target, "is_junction", lambda: False)()
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create_file = kernel32.CreateFileW
+        create_file.argtypes = [
+            ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+            ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+        ]
+        create_file.restype = ctypes.c_void_p
+        attempted = create_file(
+            str(target),
+            0x00000002 | 0x00000100,  # FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES
+            0x00000001 | 0x00000002 | 0x00000004,
+            None,
+            3,  # OPEN_EXISTING
+            0x02000000 | 0x00200000,  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+            None,
+        )
+        invalid_handle = ctypes.c_void_p(-1).value
+        if attempted is not None and attempted != invalid_handle:
+            close_handle = kernel32.CloseHandle
+            close_handle.argtypes = [ctypes.c_void_p]
+            close_handle.restype = ctypes.c_int
+            close_handle(attempted)
+            pytest.fail("a concurrent WRITE handle unexpectedly opened while the directory was pinned")
+        assert attempted is None or attempted == invalid_handle
+        assert ctypes.get_last_error() == 32  # ERROR_SHARING_VIOLATION
+
+    # The directory becomes movable again only after the context releases its handles.
+    target.rename(moved)
+    moved.rmdir()
