@@ -104,7 +104,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install minimal Windows reader and plotting dependencies
-        run: python -m pip install -e ".[dev,plotting,md]"
+        run: python -m pip install -e ".[dev,plotting,md,dft-visualization]"
       - name: Validate CP2K output fixtures and registered Artifact plotting
         run: >-
           python -m pytest -q
