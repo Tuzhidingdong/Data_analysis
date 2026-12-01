@@ -548,7 +548,6 @@ def test_cube_output_registration_failures_recover_same_fingerprint_without_dupl
 
 
 @pytest.mark.parametrize("operation", ["isosurface", "difference"])
-@pytest.mark.parametrize("operation", ["isosurface", "difference"])
 def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
     tmp_path, monkeypatch, operation,
 ):

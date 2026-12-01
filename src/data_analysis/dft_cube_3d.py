@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from .artifact_store import (
+    append_registry_event_once,
     load_artifact_record,
     register_derived_artifact,
     resolve_artifact_path,
-    append_registry_event_once,
 )
 from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
 
