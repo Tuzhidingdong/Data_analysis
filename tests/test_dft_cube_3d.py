@@ -412,21 +412,24 @@ def test_concurrent_retries_append_one_missing_registry_event(tmp_path, event_ki
 
         identity_field, identity, target_type = "artifact_id", record["artifact_id"], "artifact_registered"
     else:
-        run_path = project / "registry" / "analysis_runs" / "RUN-CONCURRENT-1.json"
-        run = {
+        run_template = {
             "analysis_run_id": "RUN-CONCURRENT-1",
-            "completed_at": timestamp,
             "operation_id": cube3d.ISOSURFACE_OPERATION,
+            "operation_version": "1.0.0",
             "input_artifact_ids": ["ART-SOURCE"],
             "output_artifact_ids": ["ART-OUTPUT"],
             "input_hashes": {"ART-SOURCE": "a" * 64},
             "output_hashes": {"ART-OUTPUT": "b" * 64},
+            "parameters": {"title": "same fingerprint"},
+            "software": {"Data_analysis": "1.0.0"},
+            "status": "completed",
         }
 
         def ensure():
-            cube3d._ensure_analysis_run_event(project, run_path, run)
+            run = {**run_template, "completed_at": datetime.now(timezone.utc).isoformat()}
+            dft_provenance_module.persist_dft_analysis_run(str(project), run)
 
-        identity_field, identity, target_type = "analysis_run_id", run["analysis_run_id"], "analysis_run_recorded"
+        identity_field, identity, target_type = "analysis_run_id", run_template["analysis_run_id"], "analysis_run_recorded"
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda _index: ensure(), range(24)))
@@ -436,6 +439,9 @@ def test_concurrent_retries_append_one_missing_registry_event(tmp_path, event_ki
         for item in events
     ) == 1
     assert unrelated in events
+    if event_kind == "analysis_run":
+        run_files = list((project / "registry" / "analysis_runs").glob("RUN-CONCURRENT-1.json"))
+        assert len(run_files) == 1
 
 
 def test_isosurface_title_change_changes_recovery_fingerprint(tmp_path):
