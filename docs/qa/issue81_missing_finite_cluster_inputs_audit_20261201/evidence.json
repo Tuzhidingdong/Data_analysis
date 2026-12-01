@@ -1,0 +1,747 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#81",
+  "audit_type": "read-only source evidence audit; no file modifications, no new Run, no Planner/Builder/calculation",
+  "target_run_context": "Data_analysis#80 new immutable Run project-dbd951668355435c (Planner BLOCKED)",
+  "sources_examined": [
+    {
+      "basename": "corr_dft_v4_2_intake_filled.toml",
+      "file_type": "toml",
+      "size_bytes": 66650,
+      "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+    },
+    {
+      "basename": "project_profile.json",
+      "file_type": "json",
+      "size_bytes": 4552,
+      "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+    },
+    {
+      "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+      "file_type": "docx",
+      "size_bytes": 330696,
+      "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+    },
+    {
+      "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+      "file_type": "docx",
+      "size_bytes": 330915,
+      "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+    },
+    {
+      "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+      "file_type": "docx",
+      "size_bytes": 331499,
+      "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+    }
+  ],
+  "fields_audited": [
+    "model_recipe.composition",
+    "model_recipe.construction_steps.parameters.shape",
+    "model_recipe.construction_steps.parameters.element",
+    "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+    "model_recipe.construction_steps.parameters.vacuum_angstrom",
+    "shape_specific_parameters"
+  ],
+  "systems": [
+    "Cu-20",
+    "SnCu-20"
+  ],
+  "summary": [
+    {
+      "field": "model_recipe.composition",
+      "system": "Cu-20",
+      "classification": "PRESENT"
+    },
+    {
+      "field": "model_recipe.composition",
+      "system": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.shape",
+      "system": "Cu-20",
+      "classification": "PRESENT"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.shape",
+      "system": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.element",
+      "system": "Cu-20",
+      "classification": "PRESENT"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.element",
+      "system": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+      "system": "Cu-20",
+      "classification": "MISSING"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+      "system": "SnCu-20",
+      "classification": "MISSING"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.vacuum_angstrom",
+      "system": "Cu-20",
+      "classification": "MISSING"
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.vacuum_angstrom",
+      "system": "SnCu-20",
+      "classification": "MISSING"
+    },
+    {
+      "field": "shape_specific_parameters",
+      "system": "Cu-20",
+      "classification": "INDIRECT_ONLY"
+    },
+    {
+      "field": "shape_specific_parameters",
+      "system": "SnCu-20",
+      "classification": "INDIRECT_ONLY"
+    }
+  ],
+  "records": [
+    {
+      "field": "model_recipe.composition",
+      "system_scope": "Cu-20",
+      "classification": "PRESENT",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "TOML canonical field path systems.Cu-20.cluster.formula; line 281; record line=281;field=systems.Cu-20.cluster.formula; manifest EvidenceRef intake-field-3848c59e4486b4e3599d",
+          "excerpt_sha256": "a61b829c1455ba220fc817e24a051a4bf2bf8154f4a4b49f5aa8cce2a166773a",
+          "value_summary": "cluster formula Cu13"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "TOML canonical field path systems.Cu-20.cluster.atom_count; line 261; record line=261;field=systems.Cu-20.cluster.atom_count; manifest EvidenceRef intake-field-8fe8eb58a13847b42ce8",
+          "excerpt_sha256": "cf9fb5a04d36f35d5e434643840efa490901ce4fd46f07965d8e272b3a10c8f5",
+          "value_summary": "cluster atom_count 13"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "JSON path systems.Cu-20.cluster.formula and systems.Cu-20.cluster.atom_count",
+          "excerpt_sha256": "f3faf5dddf821157090126f9f1a50a100339aa57fd4121b55cdca12f7f9f1087",
+          "value_summary": "profile cluster Cu13, atom_count 13"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "DOCX paragraph 17 (Normal) and Table 4 Row 1 (模型参数/对照组 Cu-20)",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "explicit icosahedral Cu13 cluster loaded above support"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+            "file_type": "docx",
+            "size_bytes": 330915,
+            "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+          },
+          "locator": "DOCX paragraph 17 (Normal) and Table 4 Row 1",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "same explicit Cu13 cluster statement"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+            "file_type": "docx",
+            "size_bytes": 331499,
+            "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+          },
+          "locator": "DOCX paragraph 17 (Normal) and Table 4 Row 1",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "same explicit Cu13 cluster statement"
+        }
+      ],
+      "field_mapping_reason": "Planner gap targets finite-cluster composition (not whole-system/support/complete-model composition). Cu-20 cluster formula Cu13 and atom_count 13 are explicitly given in TOML and profile and corroborated by DOCX model description.",
+      "units": "atom_count: count (unitless integer); formula: chemical formula string",
+      "conditions": "Cu-20 system, cluster object (not support/complete_model)",
+      "confidence_boundary": "PRESENT for the Cu-20 finite cluster identity as Cu13. This does not by itself specify coordinates, full topology, or construction recipe beyond composition; those remain separate fields.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.composition",
+      "system_scope": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "DOCX paragraph 17: \"同一二十面体 Cu13 团簇\"; Table 4 Row 1 SnCu-20 column: \"上方负载相同 Cu13 团簇\"",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "SnCu-20 uses the same icosahedral Cu13 cluster as Cu-20"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+            "file_type": "docx",
+            "size_bytes": 330915,
+            "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster explicitly stated"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+            "file_type": "docx",
+            "size_bytes": 331499,
+            "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster explicitly stated"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "TOML systems.SnCu-20.cluster.charge line 363 present; formula/atom_count fields are commented templates absent. Manifest EvidenceRef intake-field-0beca832306b62e101b6 (charge only).",
+          "excerpt_sha256": "41e590e0fe5419ec665eff6d9222861fa20d7a31c105e067d06ae67c636ef17d",
+          "value_summary": "SnCu-20 cluster charge present, but cluster formula/atom_count not explicitly filled in TOML"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "systems.SnCu-20 has support/complete_model fields but no cluster formula/atom_count block",
+          "excerpt_sha256": "4968dd3d09d6873e85e9fea183356f4810a33dc25b3e442a3323c7168f6e4e42",
+          "value_summary": "profile omits SnCu-20 cluster composition"
+        }
+      ],
+      "field_mapping_reason": "DOCX explicitly states SnCu-20 loads the same Cu13 cluster. This uniquely identifies finite-cluster composition as Cu13 for SnCu-20 in the cited construction context; it is not inferred from system name or from support composition.",
+      "units": "atom_count: count (unitless integer); formula: chemical formula string",
+      "conditions": "SnCu-20 system, cluster object; same Cu13 cluster as Cu-20 per DOCX construction description",
+      "confidence_boundary": "UNIQUELY_DERIVABLE only because the DOCX explicitly states \"same Cu13 cluster\" for SnCu-20. TOML/profile do not separately restate SnCu-20 cluster formula; if a stricter \"explicit field in TOML/profile\" rule is applied, this becomes INDIRECT_ONLY. No atom coordinates implied.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.shape",
+      "system_scope": "Cu-20",
+      "classification": "PRESENT",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "DOCX paragraph 17: \"同一二十面体 Cu13 团簇\"; Table 4 Row 1 Cu-20: \"上方负载二十面体 Cu13 团簇\"",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "explicit icosahedral Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+            "file_type": "docx",
+            "size_bytes": 330915,
+            "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 Cu-20 column",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "explicit icosahedral Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+            "file_type": "docx",
+            "size_bytes": 331499,
+            "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 Cu-20 column",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "explicit icosahedral Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.construction.shape line 324-325 is commented template, missing=stage_blocker; no actual value",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "TOML construction shape not filled"
+        }
+      ],
+      "field_mapping_reason": "DOCX states the Cu13 cluster is icosahedral (二十面体). This directly addresses finite-cluster shape. The exact planner enum/value token is not written in DOCX; mapping to planner schema value requires the schema-allowed token for icosahedron.",
+      "units": "n/a (categorical shape)",
+      "conditions": "Cu-20 finite Cu13 cluster",
+      "confidence_boundary": "PRESENT as natural-language shape \"icosahedral/二十面体\". Mapping to a specific schema enum (e.g. icosahedron) is a schema-mapping step, not a scientific guess; if strict token equality is required, classify as UNIQUELY_DERIVABLE.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.shape",
+      "system_scope": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "DOCX paragraph 17: \"同一二十面体 Cu13 团簇\"; Table 4 Row 1 SnCu-20: \"上方负载相同 Cu13 团簇\"",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "same icosahedral Cu13 cluster used for SnCu-20"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+            "file_type": "docx",
+            "size_bytes": 330915,
+            "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+            "file_type": "docx",
+            "size_bytes": 331499,
+            "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+          },
+          "locator": "DOCX paragraph 17 and Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.SnCu-20.construction.shape line 420-421 commented template, missing=stage_blocker",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "TOML construction shape not filled"
+        }
+      ],
+      "field_mapping_reason": "DOCX identifies the cluster as the same icosahedral Cu13 cluster, so SnCu-20 cluster shape is uniquely icosahedral.",
+      "units": "n/a (categorical shape)",
+      "conditions": "SnCu-20 finite Cu13 cluster",
+      "confidence_boundary": "UNIQUELY_DERIVABLE from explicit \"same icosahedral/same Cu13 cluster\" statements. Not guessed. Schema-token mapping still needed.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.element",
+      "system_scope": "Cu-20",
+      "classification": "PRESENT",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.cluster.formula = \"Cu13\" line 281; atom_count 13 line 261",
+          "excerpt_sha256": "a61b829c1455ba220fc817e24a051a4bf2bf8154f4a4b49f5aa8cce2a166773a",
+          "value_summary": "Cu13 cluster formula implies Cu element"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 17/Table 4 Row 1: icosahedral Cu13 cluster",
+          "excerpt_sha256": "9c0976dcb88ed44bcd79820ea07d3c9d2273d82c9e6a2a91342c0537d324ab2b",
+          "value_summary": "Cu13 cluster explicitly named"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "systems.Cu-20.cluster.formula Cu13",
+          "excerpt_sha256": "f3faf5dddf821157090126f9f1a50a100339aa57fd4121b55cdca12f7f9f1087",
+          "value_summary": "profile Cu13"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.construction.element line 318-319 commented template, missing=stage_blocker",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "construction.element not filled"
+        }
+      ],
+      "field_mapping_reason": "The finite cluster being constructed is Cu13; element is Cu. This is explicit in formula/name, not guessed from system name.",
+      "units": "n/a (element symbol)",
+      "conditions": "Cu-20 finite cluster Cu13",
+      "confidence_boundary": "PRESENT for cluster element Cu. Does not assign elements for support/complete model construction; scope is the finite cluster construction step.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.element",
+      "system_scope": "SnCu-20",
+      "classification": "UNIQUELY_DERIVABLE",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 17: \"同一二十面体 Cu13 团簇\"; Table 4 Row 1 SnCu-20: \"上方负载相同 Cu13 团簇\"",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "same Cu13 cluster, therefore Cu"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_WP1Count_Rev.docx",
+            "file_type": "docx",
+            "size_bytes": 330915,
+            "sha256": "d24ab56cbc8a411102b431858cbf47a8742b1fdf8727e8b0dc2cbc95b1c1f7ee"
+          },
+          "locator": "Paragraph 17/Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen_Rev1.docx",
+            "file_type": "docx",
+            "size_bytes": 331499,
+            "sha256": "39b9573f7c4a0e7acb5310546b8422fdad2059cbe14b1b8174ce46c1c0386315"
+          },
+          "locator": "Paragraph 17/Table 4 Row 1 SnCu-20 column",
+          "excerpt_sha256": "5a811266fb3ac4ed9eed8f39375afadbe454f299e813a8a58a34bfa2aeaf56d9",
+          "value_summary": "same Cu13 cluster"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.SnCu-20.construction.element lines 414-415 commented template, missing=stage_blocker",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "construction.element not filled"
+        }
+      ],
+      "field_mapping_reason": "SnCu-20 system contains Sn in the support, but the DOCX explicitly states the loaded cluster is the same Cu13 cluster. Therefore the finite-cluster construction element is Cu, not Sn or SnCu alloy, for that cluster object.",
+      "units": "n/a (element symbol)",
+      "conditions": "SnCu-20 finite cluster Cu13 (not the Sn-containing support)",
+      "confidence_boundary": "UNIQUELY_DERIVABLE from explicit same-Cu13 statement. Must not be generalized to support composition; support contains Cu and Sn by separate evidence.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+      "system_scope": "Cu-20",
+      "classification": "MISSING",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.construction.lattice_constant_angstrom is commented template (Cu-20 line 320-321; SnCu-20 equivalent construction block); no actual value",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "commented template, no value"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Searched paragraphs/tables for lattice constant / 3.615 / fcc lattice; no finite-cluster Cu lattice constant value found. Cell sizes 30.0/34.0 Å are periodic box dimensions, not lattice constants.",
+          "excerpt_sha256": "9a395e9704f1f4758aab22bff0247a743f649ced49ebfb056dd2ba8252721087",
+          "value_summary": "30/34 Å are cell/box sizes, not lattice constant"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "method.cell_sizes_angstrom [30,34] and no lattice constant field",
+          "excerpt_sha256": "4968dd3d09d6873e85e9fea183356f4810a33dc25b3e442a3323c7168f6e4e42",
+          "value_summary": "no lattice constant in profile"
+        }
+      ],
+      "field_mapping_reason": "No source provides an explicit lattice constant (Å) for the Cu-20 finite-cluster construction. Cell/box sizes in DOCX/profile are not lattice constants.",
+      "units": "Å (expected by field definition), but no value present",
+      "conditions": "Cu-20 finite cluster construction",
+      "confidence_boundary": "MISSING. Do not infer bulk Cu lattice constant from common knowledge or external databases; the issue forbids guessing.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+      "system_scope": "SnCu-20",
+      "classification": "MISSING",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.SnCu-20.construction.lattice_constant_angstrom is commented template (Cu-20 line 320-321; SnCu-20 equivalent construction block); no actual value",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "commented template, no value"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Searched paragraphs/tables for lattice constant / 3.615 / fcc lattice; no finite-cluster Cu lattice constant value found. Cell sizes 30.0/34.0 Å are periodic box dimensions, not lattice constants.",
+          "excerpt_sha256": "9a395e9704f1f4758aab22bff0247a743f649ced49ebfb056dd2ba8252721087",
+          "value_summary": "30/34 Å are cell/box sizes, not lattice constant"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "method.cell_sizes_angstrom [30,34] and no lattice constant field",
+          "excerpt_sha256": "4968dd3d09d6873e85e9fea183356f4810a33dc25b3e442a3323c7168f6e4e42",
+          "value_summary": "no lattice constant in profile"
+        }
+      ],
+      "field_mapping_reason": "No source provides an explicit lattice constant (Å) for the SnCu-20 finite-cluster construction. Cell/box sizes in DOCX/profile are not lattice constants.",
+      "units": "Å (expected by field definition), but no value present",
+      "conditions": "SnCu-20 finite cluster construction",
+      "confidence_boundary": "MISSING. Do not infer bulk Cu lattice constant from common knowledge or external databases; the issue forbids guessing.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.vacuum_angstrom",
+      "system_scope": "Cu-20",
+      "classification": "MISSING",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.construction.vacuum_angstrom commented template (Cu-20 line 328-329; SnCu-20 line 424-425); no actual value",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "commented template, no value"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 19/20/21 and Table 5 Row 1 give 30.0 Å cubic cell with PERIODIC NONE/MT and 34 Å check box. These are cell dimensions, not vacuum layer thickness.",
+          "excerpt_sha256": "9a395e9704f1f4758aab22bff0247a743f649ced49ebfb056dd2ba8252721087",
+          "value_summary": "30 Å cell box, not vacuum_angstrom"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "method.cell_sizes_angstrom [30,34]; periodicity NONE; no vacuum field",
+          "excerpt_sha256": "4968dd3d09d6873e85e9fea183356f4810a33dc25b3e442a3323c7168f6e4e42",
+          "value_summary": "no vacuum_angstrom in profile"
+        }
+      ],
+      "field_mapping_reason": "No source provides an explicit vacuum_angstrom for Cu-20 finite-cluster construction. 30/34 Å box sizes are explicitly cell dimensions in a non-periodic MT setup and cannot be equated to vacuum layer without an explicit source definition.",
+      "units": "Å (expected by field definition), but no value present",
+      "conditions": "Cu-20 finite cluster construction",
+      "confidence_boundary": "MISSING. The issue explicitly prohibits treating cell size/surface spacing/software default as vacuum.",
+      "conflicts": []
+    },
+    {
+      "field": "model_recipe.construction_steps.parameters.vacuum_angstrom",
+      "system_scope": "SnCu-20",
+      "classification": "MISSING",
+      "evidence": [
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.SnCu-20.construction.vacuum_angstrom commented template (Cu-20 line 328-329; SnCu-20 line 424-425); no actual value",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "commented template, no value"
+        },
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 19/20/21 and Table 5 Row 1 give 30.0 Å cubic cell with PERIODIC NONE/MT and 34 Å check box. These are cell dimensions, not vacuum layer thickness.",
+          "excerpt_sha256": "9a395e9704f1f4758aab22bff0247a743f649ced49ebfb056dd2ba8252721087",
+          "value_summary": "30 Å cell box, not vacuum_angstrom"
+        },
+        {
+          "source": {
+            "basename": "project_profile.json",
+            "file_type": "json",
+            "size_bytes": 4552,
+            "sha256": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b"
+          },
+          "locator": "method.cell_sizes_angstrom [30,34]; periodicity NONE; no vacuum field",
+          "excerpt_sha256": "4968dd3d09d6873e85e9fea183356f4810a33dc25b3e442a3323c7168f6e4e42",
+          "value_summary": "no vacuum_angstrom in profile"
+        }
+      ],
+      "field_mapping_reason": "No source provides an explicit vacuum_angstrom for SnCu-20 finite-cluster construction. 30/34 Å box sizes are explicitly cell dimensions in a non-periodic MT setup and cannot be equated to vacuum layer without an explicit source definition.",
+      "units": "Å (expected by field definition), but no value present",
+      "conditions": "SnCu-20 finite cluster construction",
+      "confidence_boundary": "MISSING. The issue explicitly prohibits treating cell size/surface spacing/software default as vacuum.",
+      "conflicts": []
+    },
+    {
+      "field": "shape_specific_parameters",
+      "system_scope": "Cu-20",
+      "classification": "INDIRECT_ONLY",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 17/Table 4 Row 1 identify icosahedral Cu13 cluster. No explicit shell count / noshells / shape_parameters object provided.",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "icosahedral Cu13 stated; no shape-specific parameter values stated"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.Cu-20.construction.shape_parameters commented template (Cu-20 line 326-327; SnCu-20 line 422-423); missing=stage_blocker",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "shape_parameters not filled"
+        }
+      ],
+      "field_mapping_reason": "If shape is icosahedron, builder-specific parameters (e.g., shell count) may be required. Cu13 is a known 1-shell Mackay icosahedron by common geometric knowledge, but no reviewed source in scope explicitly states \"1 shell\"/noshells/shape_parameters.",
+      "units": "depends on builder schema; not specified by sources",
+      "conditions": "Cu-20, contingent on icosahedral shape",
+      "confidence_boundary": "INDIRECT_ONLY. The shape is evidenced, but the specific parameter values are not explicitly stated in project sources. Common-knowledge conversion is not sufficient for UNIQUELY_DERIVABLE under this issue's rules.",
+      "conflicts": []
+    },
+    {
+      "field": "shape_specific_parameters",
+      "system_scope": "SnCu-20",
+      "classification": "INDIRECT_ONLY",
+      "evidence": [
+        {
+          "source": {
+            "basename": "CORR_DFT_Computational_Plan_v4.1_Frozen.docx",
+            "file_type": "docx",
+            "size_bytes": 330696,
+            "sha256": "eaa40442835c533833d5328745b07517237ed1df08b7f78fb2fd137b7cff3ef6"
+          },
+          "locator": "Paragraph 17/Table 4 Row 1 identify icosahedral Cu13 cluster. No explicit shell count / noshells / shape_parameters object provided.",
+          "excerpt_sha256": "7dea6d3fcf7a73e73e6c199ac15cc9a18cacc5d6c215ba7049b126050c42eaac",
+          "value_summary": "icosahedral Cu13 stated; no shape-specific parameter values stated"
+        },
+        {
+          "source": {
+            "basename": "corr_dft_v4_2_intake_filled.toml",
+            "file_type": "toml",
+            "size_bytes": 66650,
+            "sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48"
+          },
+          "locator": "systems.SnCu-20.construction.shape_parameters commented template (Cu-20 line 326-327; SnCu-20 line 422-423); missing=stage_blocker",
+          "excerpt_sha256": "fe835f14395375eba38bc002a5fd25604369985b51389a252d2ced8480d5d3dd",
+          "value_summary": "shape_parameters not filled"
+        }
+      ],
+      "field_mapping_reason": "If shape is icosahedron, builder-specific parameters (e.g., shell count) may be required. Cu13 is a known 1-shell Mackay icosahedron by common geometric knowledge, but no reviewed source in scope explicitly states \"1 shell\"/noshells/shape_parameters.",
+      "units": "depends on builder schema; not specified by sources",
+      "conditions": "SnCu-20, contingent on icosahedral shape",
+      "confidence_boundary": "INDIRECT_ONLY. The shape is evidenced, but the specific parameter values are not explicitly stated in project sources. Common-knowledge conversion is not sufficient for UNIQUELY_DERIVABLE under this issue's rules.",
+      "conflicts": []
+    }
+  ],
+  "owner_decisions_required": [
+    "Confirm SnCu-20 finite-cluster composition is Cu13 (same as Cu-20) as explicitly stated in DOCX, and record as project-approved input.",
+    "Confirm shape is icosahedral for both Cu13 clusters and provide schema-allowed shape token.",
+    "Confirm construction element is Cu for both finite clusters (including SnCu-20, where Sn is in support, not the Cu13 cluster).",
+    "Provide lattice_constant_angstrom for the Cu finite cluster construction if required by the selected builder path; no value found in project sources.",
+    "Provide vacuum_angstrom for the finite cluster construction if required; 30/34 Å are cell sizes, not vacuum.",
+    "If shape is icosahedral, provide shape-specific parameters (e.g. shell count) as explicit source-backed/owner-confirmed values; not stated in sources."
+  ],
+  "no_actions_taken": [
+    "no file edits",
+    "no TOML/Manifest/Profile/Run modification",
+    "no new Run",
+    "no Planner run",
+    "no Builder/geometry/calculation",
+    "no Approval/Freeze/Artifact registration",
+    "no guessing of scientific values"
+  ]
+}
