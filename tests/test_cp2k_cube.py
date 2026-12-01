@@ -9,6 +9,8 @@ import pytest
 
 ase = pytest.importorskip("ase")
 
+from ase.units import Bohr
+
 from data_analysis.cp2k_cube import (
     CubeReadError,
     parse_cube_file,
@@ -271,7 +273,7 @@ def test_non_numeric_and_non_finite_payloads_fail_closed(tmp_path: Path):
 
 def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
     original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
-    source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+    source = _write(tmp_path / "nul-byte-input.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
     before = hashlib.sha256(source.read_bytes()).hexdigest()
 
     with pytest.raises(CubeReadError) as caught:

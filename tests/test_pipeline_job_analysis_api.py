@@ -319,7 +319,6 @@ def test_idempotent_restore_response_uses_same_pipeline_caller_fields(tmp_path: 
     evidence_path.parent.mkdir(parents=True)
     evidence_payload = {"evidence_package_id": "EVID-1", "schema_version": "1.0.0", "contract_id": "evidence", "contract_version": "1.0.0"}
     evidence_path.write_text(json.dumps(evidence_payload), encoding="utf-8")
-    digest = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
     (artifact_root / "EVID-ART.json").write_text(json.dumps({
         "artifact_id": "EVID-ART", "format_id": "json_records", "stored_relative_path": "data/evidence.json",
         "parent_artifact_ids": ["IN-1"], "provenance": {"evidence_package_id": "EVID-1",
@@ -557,7 +556,14 @@ def _job_request_from_members(members, selected_ids, operation_id, parameters, *
         "task_id": f"TASK-{job_suffix}",
         "stage_id": f"STAGE-{job_suffix}",
     }
-    normalized = [{**member, "job_reference": reference} for member in members]
+    normalized = [
+        {
+            **member,
+            "parent_artifact_ids": sorted(member["parent_artifact_ids"]),
+            "job_reference": reference,
+        }
+        for member in members
+    ]
     manifest = {
         "schema_version": "1.0.0",
         "job_reference": reference,
@@ -655,6 +661,51 @@ def _assert_artifacts_confined_to_job_scope(project, response, expected_subdir):
         output_path = api.resolve_artifact_path(project, artifact_id)
         assert output_path.parent.resolve() == expected
         assert record["provenance"]["pipeline_job_analysis"]["request_fingerprint"] == fingerprint
+
+
+def test_job_cube_output_rejects_windows_junction_to_sibling_job_without_writes(tmp_path: Path):
+    import os
+    import subprocess
+
+    if os.name != "nt" or not hasattr(Path, "is_junction"):
+        pytest.skip("Windows Python 3.12 directory Junction regression")
+
+    project = tmp_path / "project"
+    jobs_root = project / "data" / "derived" / "pipeline_job_analysis"
+    fingerprint = "a" * 64
+    sibling_job = jobs_root / ("b" * 64)
+    sibling_output = sibling_job / "cube_isosurface"
+    sibling_output.mkdir(parents=True)
+    sentinel = sibling_output / "sentinel.txt"
+    sentinel.write_bytes(b"do-not-modify")
+    before = {
+        path.relative_to(sibling_job): path.read_bytes()
+        for path in sibling_job.rglob("*")
+        if path.is_file()
+    }
+
+    junction = jobs_root / fingerprint
+    created = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(junction), str(sibling_job)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert created.returncode == 0, created.stdout + created.stderr
+    try:
+        assert junction.is_junction()
+        with pytest.raises(api.PipelineJobAnalysisError) as caught:
+            api._job_cube_output_dir(project, fingerprint, "cube_isosurface")
+        assert caught.value.code == "CROSS_JOB_ARTIFACT"
+        after = {
+            path.relative_to(sibling_job): path.read_bytes()
+            for path in sibling_job.rglob("*")
+            if path.is_file()
+        }
+        assert after == before
+        assert sentinel.read_bytes() == b"do-not-modify"
+    finally:
+        junction.rmdir()
 
 
 def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
