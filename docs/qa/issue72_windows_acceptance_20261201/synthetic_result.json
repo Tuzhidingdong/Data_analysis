@@ -1,0 +1,167 @@
+{
+  "inputs": {
+    "ab": {
+      "name": "ab",
+      "source_sha256": "3d1a8ad2fdf13df546ea4d39b2b4bfbaab90038f173dc6c7433ec7e07cb3a266",
+      "source_id": "ART-0169BD26666345EF",
+      "volume_id": "ART-AAA7325237D64C6D",
+      "metadata_id": "ART-68549B83BD10460D",
+      "status": "parsed"
+    },
+    "a": {
+      "name": "a",
+      "source_sha256": "b2e26233ea63312609ea7d638f7c129b835273cbd1c5c7a19eb5d86215f7c509",
+      "source_id": "ART-3E3A9578ED0C4FAF",
+      "volume_id": "ART-6B5D3C4EB0CC4420",
+      "metadata_id": "ART-831C6ABA0E78497E",
+      "status": "parsed"
+    },
+    "b": {
+      "name": "b",
+      "source_sha256": "7a51240186cac57f3c104c00228b8c1c9bf00669d501fe22a40295153b7ecd63",
+      "source_id": "ART-1A75CB2A38034E90",
+      "volume_id": "ART-1BD1CEE92E204FF1",
+      "metadata_id": "ART-1BC1E6B3BE694DFE",
+      "status": "parsed"
+    }
+  },
+  "difference_status": "completed",
+  "difference_outputs": {
+    "volume": {
+      "artifact_id": "ART-D3-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4-VOLUME",
+      "sha256": "9fdbfbd06e478e8cf7fa7075835d8741f143f7cd53cbe2574dec15c943150e35",
+      "relative_path": "data/derived/cube_density_differences/delta-rho-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4.values.npy"
+    },
+    "cube": {
+      "artifact_id": "ART-D3-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4-CUBE",
+      "sha256": "0649e30a3a4821b38b2f49bcf590814dc141fb8eec93537f5692d39a0ea6bde3",
+      "relative_path": "data/derived/cube_density_differences/delta-rho-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4.cube"
+    },
+    "metadata": {
+      "artifact_id": "ART-D3-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4-METADATA",
+      "sha256": "79b8c9f8a49e3ebc95e2391cd33443938baec3307d7230259816f5650c00df15",
+      "relative_path": "data/derived/cube_density_differences/delta-rho-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4.metadata.json"
+    }
+  },
+  "difference_analysis_run": null,
+  "difference_error": null,
+  "difference_values": {
+    "shape": [
+      3,
+      3,
+      3
+    ],
+    "max_abs_error_vs_expected": 4.618527782440651e-13,
+    "cube_reload_max_abs_error": 4.615384630035635e-08,
+    "cube_reload_shape": [
+      3,
+      3,
+      3
+    ],
+    "formula": "delta_rho = rho_AB - rho_A - rho_B",
+    "field_role": "electron_density_difference",
+    "integrated_electron_count_difference": 0.0,
+    "attestation_basis": "caller_supplied_not_independently_verified",
+    "parent_ids": [
+      "ART-AAA7325237D64C6D",
+      "ART-68549B83BD10460D",
+      "ART-6B5D3C4EB0CC4420",
+      "ART-831C6ABA0E78497E",
+      "ART-1BD1CEE92E204FF1",
+      "ART-1BC1E6B3BE694DFE",
+      "ART-D3-60b54b019c15538bbf5b6cfc25ece1a81f7ec3e8da77f8edda55e676feae4ad4-VOLUME"
+    ]
+  },
+  "isosurfaces": {
+    "positive": {
+      "status": "completed",
+      "error": null,
+      "outputs": {
+        "html": {
+          "artifact_id": "ART-D3-f7b4fe22553977769d96349da576cb6d682603616867346cc034feca8f5e3c29-HTML",
+          "sha256": "e9fa75fe02a4b157de1afc7bc302ca3ff06674fe8e386aebafc33e326584e2e6",
+          "relative_path": "data/derived/iso_positive/cube-isosurface-f7b4fe22553977769d96349da576cb6d682603616867346cc034feca8f5e3c29.html"
+        },
+        "metadata": {
+          "artifact_id": "ART-D3-f7b4fe22553977769d96349da576cb6d682603616867346cc034feca8f5e3c29-METADATA",
+          "sha256": "ea30b43e287aea0917d3a9b226b129a054208e7e5748689e358bccea0a53c0c2",
+          "relative_path": "data/derived/iso_positive/cube-isosurface-f7b4fe22553977769d96349da576cb6d682603616867346cc034feca8f5e3c29.metadata.json"
+        }
+      },
+      "html": {
+        "bytes": 4831747,
+        "sha256": "e9fa75fe02a4b157de1afc7bc302ca3ff06674fe8e386aebafc33e326584e2e6",
+        "has_html_tag": true,
+        "has_inline_plotly": true,
+        "has_accumulation": true,
+        "has_depletion": true
+      },
+      "render_metadata": {
+        "source_shape": [
+          3,
+          3,
+          3
+        ],
+        "display_point_count": 27,
+        "field_identity_basis": "derived_from_explicit_density_metadata_and_caller_attestation",
+        "scientific_qc_status": "not_assessed"
+      }
+    },
+    "negative": {
+      "status": "completed",
+      "error": null,
+      "outputs": {
+        "html": {
+          "artifact_id": "ART-D3-23dfc1c949e4ab1f19e061e7ad9d13f7a1f326486097214e07897fa8d1e7dd7d-HTML",
+          "sha256": "6b56766eebbfb191df87f783b120c7de07a14089c7c35e26d02e6a4d5aa0ba33",
+          "relative_path": "data/derived/iso_negative/cube-isosurface-23dfc1c949e4ab1f19e061e7ad9d13f7a1f326486097214e07897fa8d1e7dd7d.html"
+        },
+        "metadata": {
+          "artifact_id": "ART-D3-23dfc1c949e4ab1f19e061e7ad9d13f7a1f326486097214e07897fa8d1e7dd7d-METADATA",
+          "sha256": "eebaea235198cb56d6339178aee666b1958755a977891e5e31d124be1cf4ce13",
+          "relative_path": "data/derived/iso_negative/cube-isosurface-23dfc1c949e4ab1f19e061e7ad9d13f7a1f326486097214e07897fa8d1e7dd7d.metadata.json"
+        }
+      },
+      "html": {
+        "bytes": 4831747,
+        "sha256": "6b56766eebbfb191df87f783b120c7de07a14089c7c35e26d02e6a4d5aa0ba33",
+        "has_html_tag": true,
+        "has_inline_plotly": true,
+        "has_accumulation": true,
+        "has_depletion": true
+      },
+      "render_metadata": {
+        "source_shape": [
+          3,
+          3,
+          3
+        ],
+        "display_point_count": 27,
+        "field_identity_basis": "derived_from_explicit_density_metadata_and_caller_attestation",
+        "scientific_qc_status": "not_assessed"
+      }
+    }
+  },
+  "skewed_unknown": {
+    "status": "completed",
+    "voxel_vectors_angstrom": [
+      [
+        0.5291772105638411,
+        0.0,
+        0.0
+      ],
+      [
+        0.10583544211276824,
+        0.5291772105638411,
+        0.0
+      ],
+      [
+        0.05291772105638412,
+        -0.07937658158457617,
+        0.5291772105638411
+      ]
+    ],
+    "identity_basis": "unknown",
+    "html_artifact_id": "ART-D3-4694ec5cbb91b7d77bec334bcc539e9520781b7dea126cc3f9ca784b6764fa7a-HTML"
+  }
+}

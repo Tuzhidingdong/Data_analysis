@@ -1,0 +1,8 @@
+﻿git_rev_parse_HEAD=1 (local git transport unavailable; API head cc7c8b4ae49ea2453b0e09c2b4feb3fa4f6ddd5e; local tree SHA 1e34d2d528ee6e1a7f75b41e4a5ac5e0ad4bf93f == remote commit tree)
+pytest_four_files=1 (23 failed, 71 passed)
+ruff_check=0
+compileall=0
+da-dft_operations=0
+da-dft_cube-3d_help=0
+da-dft_cube-diff_help=0
+specific_tests_subset_with_-s=1 (4 failed, 4 passed)
