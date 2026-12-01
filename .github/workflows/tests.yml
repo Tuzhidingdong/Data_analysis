@@ -113,6 +113,7 @@ jobs:
           tests/test_cp2k_pdos.py
           tests/test_dft_readers.py
       - name: Validate Windows Cube Job directory isolation and spawned event locks
+        if: always()
         run: >-
           python -m pytest -q
           tests/test_pipeline_job_analysis_api.py::test_job_cube_output_rejects_windows_junction_to_sibling_job_without_writes
