@@ -1,0 +1,10 @@
+Collecting plotly>=5.18
+  Using cached plotly-7.2.0-py3-none-any.whl.metadata (9.2 kB)
+Collecting narwhals>=1.15.1 (from plotly>=5.18)
+  Downloading narwhals-2.30.0-py3-none-any.whl.metadata (15 kB)
+Requirement already satisfied: packaging in .\outputs\da_issue69_cube3d_20261201\venv\Lib\site-packages (from plotly>=5.18) (26.4)
+Using cached plotly-7.2.0-py3-none-any.whl (9.7 MB)
+Downloading narwhals-2.30.0-py3-none-any.whl (510 kB)
+Installing collected packages: narwhals, plotly
+
+Successfully installed narwhals-2.30.0 plotly-7.2.0

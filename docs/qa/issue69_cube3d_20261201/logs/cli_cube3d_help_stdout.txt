@@ -1,0 +1,20 @@
+usage: dft_cli.py cube-3d [-h] --project-root PROJECT_ROOT
+                          --volume-artifact-id VOLUME_ARTIFACT_ID
+                          --metadata-artifact-id METADATA_ARTIFACT_ID
+                          --iso-value ISO_VALUE
+                          [--max-render-points MAX_RENDER_POINTS]
+                          [--surface-count SURFACE_COUNT]
+                          [--output-dir OUTPUT_DIR] [--title TITLE]
+
+options:
+  -h, --help            show this help message and exit
+  --project-root PROJECT_ROOT
+  --volume-artifact-id VOLUME_ARTIFACT_ID
+  --metadata-artifact-id METADATA_ARTIFACT_ID
+  --iso-value ISO_VALUE
+  --max-render-points MAX_RENDER_POINTS
+  --surface-count SURFACE_COUNT
+                        exact-isovalue mode only supports 1 surface; multiple
+                        levels require a separately defined range operation
+  --output-dir OUTPUT_DIR
+  --title TITLE

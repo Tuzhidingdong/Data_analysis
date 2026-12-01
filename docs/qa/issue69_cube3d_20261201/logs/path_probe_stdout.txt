@@ -1,0 +1,4 @@
+BASE_LEN 62 OWNER_PATH_LEN 158
+  WRITE OK
+BASE_LEN 151 OWNER_PATH_LEN 247
+  WRITE FAIL FileNotFoundError [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_3d_isosurface_writes0\\project\\data\\derived\\cube_density_differences\\.delta-rho-2d711642b726b04401627ca9fbac32f5c853

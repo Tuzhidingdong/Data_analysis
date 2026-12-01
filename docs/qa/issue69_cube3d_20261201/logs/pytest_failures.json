@@ -1,0 +1,559 @@
+{
+  "pytest_summary": [
+    "25 failed, 63 passed in 13.79s"
+  ],
+  "failed_count": 25,
+  "failed_node_ids": [
+    "tests/test_cp2k_cube.py::test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry",
+    "tests/test_cp2k_cube.py::test_negative_grid_vector_components_are_preserved",
+    "tests/test_cp2k_cube.py::test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz",
+    "tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged",
+    "tests/test_dft_cube_3d.py::test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata",
+    "tests/test_dft_cube_3d.py::test_cube_3d_preserves_skewed_voxel_geometry",
+    "tests/test_dft_cube_3d.py::test_charge_density_difference_persists_reusable_npy_and_vesta_cube",
+    "tests/test_dft_cube_3d.py::test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover",
+    "tests/test_dft_cube_3d.py::test_cube_3d_rejects_multiple_surfaces_in_exact_level_api",
+    "tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1]",
+    "tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2]",
+    "tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1]",
+    "tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2]",
+    "tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3]",
+    "tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface]",
+    "tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference]",
+    "tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html]",
+    "tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata]",
+    "tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy]",
+    "tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube]",
+    "tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata]",
+    "tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface]",
+    "tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference]",
+    "tests/test_pipeline_job_analysis_api.py::test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job",
+    "tests/test_pipeline_job_analysis_api.py::test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job"
+  ],
+  "first_tracebacks": {
+    "test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_ase_cube_reader_retains_a0')",
+        "def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_path: Path):",
+        "counts = (2, 3, 4)",
+        "vectors = ((1.0, 0.0, 0.0), (-0.2, 1.0, 0.0), (0.0, 0.3, -1.0))",
+        "values = np.arange(24, dtype=float).reshape(counts)",
+        "source = _write(",
+        "tmp_path / \"non-cubic-skew.cube\",",
+        "_cube_text(counts=counts, vectors=vectors, values=values),",
+        ")",
+        "before = hashlib.sha256(source.read_bytes()).hexdigest()",
+        "parsed = parse_cube_file(source)",
+        "assert parsed.values.shape == counts"
+      ],
+      "error_lines": [
+        "assert parsed.values.shape == counts",
+        "assert parsed.values.dtype == values.dtype",
+        "assert parsed.metadata[\"parser\"][\"id\"] == \"ase.io.cube.read_cube\"",
+        "assert parsed.metadata[\"parser\"][\"software_version\"] != \"unknown\"",
+        "E       NameError: name 'Bohr' is not defined"
+      ],
+      "chars": 1190
+    },
+    "test_negative_grid_vector_components_are_preserved": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_negative_grid_vector_comp0')",
+        "def test_negative_grid_vector_components_are_preserved(tmp_path: Path):",
+        "vectors = ((1.0, 0.0, 0.0), (-0.25, 1.0, 0.0), (0.1, -0.2, 1.0))",
+        "source = _write(",
+        "tmp_path / \"negative-vector-components.cube\",",
+        "_cube_text(counts=(2, 2, 2), vectors=vectors, values=np.arange(8, dtype=float)),",
+        ")",
+        "parsed = parse_cube_file(source)",
+        ">       assert parsed.metadata[\"voxel_vectors_angstrom\"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))",
+        "^^^^",
+        "E       NameError: name 'Bohr' is not defined",
+        "tests\\test_cp2k_cube.py:109: NameError"
+      ],
+      "error_lines": [
+        "E       NameError: name 'Bohr' is not defined"
+      ],
+      "chars": 823
+    },
+    "test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_equivalent_cube_loop_anno0')",
+        "def test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz(tmp_path: Path):",
+        "xyz_counts = (2, 3, 4)",
+        "xyz_vectors = (",
+        "(1.0, 0.0, 0.0),",
+        "(0.2, 1.0, 0.0),",
+        "(0.0, 0.3, 1.0),",
+        ")",
+        "xyz_values = np.arange(24, dtype=float).reshape(xyz_counts)",
+        "zyx_values = xyz_values.transpose((2, 1, 0))",
+        "zyx_vectors = tuple(reversed(xyz_vectors))",
+        "xyz_source = _write("
+      ],
+      "error_lines": [
+        "assert xyz.values.shape == zyx.values.shape == xyz_counts",
+        "assert xyz.metadata[\"data_axis_order\"] == [\"X\", \"Y\", \"Z\"]",
+        "assert zyx.metadata[\"data_axis_order\"] == [\"X\", \"Y\", \"Z\"]",
+        "assert xyz.metadata[\"source_loop_order\"] == [\"X\", \"Y\", \"Z\"]",
+        "assert zyx.metadata[\"source_loop_order\"] == [\"Z\", \"Y\", \"X\"]",
+        "E       NameError: name 'Bohr' is not defined"
+      ],
+      "chars": 2260
+    },
+    "test_nul_bytes_are_reported_before_ase_and_source_is_unchanged": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_nul_bytes_are_reported_be0')",
+        "def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):",
+        "original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode(\"ascii\")",
+        "source = _write(tmp_path / \"nul.cube\", original.replace(b\"0 1 2\", b\"0\\x001 2\", 1))",
+        "before = hashlib.sha256(source.read_bytes()).hexdigest()",
+        "with pytest.raises(CubeReadError) as caught:",
+        "parse_cube_file(source)",
+        ">       assert caught.value.status == \"corrupt_input\"",
+        "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+        "E",
+        "E         - corrupt_input",
+        "E         + source_unavailable"
+      ],
+      "error_lines": [
+        "E       AssertionError: assert 'source_unavailable' == 'corrupt_input'",
+        "E         - corrupt_input",
+        "E         + source_unavailable"
+      ],
+      "chars": 812
+    },
+    "test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_3d_isosurface_writes0')",
+        "def test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata(tmp_path):",
+        "pytest.importorskip(\"plotly\")",
+        "project, ab, a, b, _ = _inputs(tmp_path)",
+        ">       difference = _calculate(project, ab, a, b)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:137:",
+        "tests\\test_dft_cube_3d.py:131: in _calculate",
+        "return calculate_charge_density_difference(**kwargs)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "src\\data_analysis\\dft_cube_3d.py:1214: in calculate_charge_density_difference",
+        "staged = _stage_and_publish_outputs("
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"plotly\")",
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_3d_isosurface_writes0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-2b2ad69dd0b60181f37b291ad4afbc93d9d7ab0dea4af619851861679c5c0afb.staging\\\\..owner.json.mss5nk6p.tmp'"
+      ],
+      "chars": 2443
+    },
+    "test_cube_3d_preserves_skewed_voxel_geometry": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_3d_preserves_skewed_0')",
+        "def test_cube_3d_preserves_skewed_voxel_geometry(tmp_path):",
+        "pytest.importorskip(\"plotly\")",
+        "project = tmp_path / \"project\"",
+        "project.mkdir()",
+        "values = np.arange(27, dtype=float).reshape((3, 3, 3))",
+        "vectors = ((1.0, 0.0, 0.0), (0.2, 1.0, 0.0), (0.1, -0.15, 1.0))",
+        "source = _read_density(",
+        "project, tmp_path / \"incoming\", \"skewed\",",
+        "values, [(29, (0.5, 0.5, 0.5))],",
+        "vectors=vectors,",
+        "explicit=False,"
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"plotly\")",
+        "E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_3d_preserves_skewed_0\\\\project\\\\data\\\\derived\\\\cube_isosurfaces\\\\.cube-isosurface-69f532b6c338c7616e84bed37b4a277da470eecd192915577c07ebb96d0f6822.staging\\\\cube-isosurface-69f532b6c338c7616e84bed37b4a277da470eecd192915577c07ebb96d0f6822.html'"
+      ],
+      "chars": 2853
+    },
+    "test_charge_density_difference_persists_reusable_npy_and_vesta_cube": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_charge_density_difference0')",
+        "def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path):",
+        "project, ab, a, b, expected = _inputs(tmp_path)",
+        ">       result = _calculate(project, ab, a, b)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:187:",
+        "tests\\test_dft_cube_3d.py:131: in _calculate",
+        "return calculate_charge_density_difference(**kwargs)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "src\\data_analysis\\dft_cube_3d.py:1214: in calculate_charge_density_difference",
+        "staged = _stage_and_publish_outputs(",
+        "src\\data_analysis\\dft_cube_3d.py:358: in _stage_and_publish_outputs"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_charge_density_difference0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-08020aabc5d89e445e4ea87ff69eb56df0836dad8e7780962ebf781df057222b.staging\\\\..owner.json.1409o1wj.tmp'"
+      ],
+      "chars": 2406
+    },
+    "test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_plotly_traces_encode_exac0')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEC0EF0>",
+        "def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_path, monkeypatch):",
+        "pytest.importorskip(\"plotly\")",
+        "import plotly.graph_objects as go",
+        "project, ab, a, b, _ = _inputs(tmp_path)",
+        ">       difference = _calculate(project, ab, a, b)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:277:",
+        "tests\\test_dft_cube_3d.py:131: in _calculate",
+        "return calculate_charge_density_difference(**kwargs)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"plotly\")",
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_plotly_traces_encode_exac0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-778c5f3184fbe4af8351f0bc4be72c40f5405d45b3192f20a503218349916434.staging\\\\..owner.json.hysymfis.tmp'"
+      ],
+      "chars": 2585
+    },
+    "test_cube_3d_rejects_multiple_surfaces_in_exact_level_api": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_3d_rejects_multiple_0')",
+        "def test_cube_3d_rejects_multiple_surfaces_in_exact_level_api(tmp_path):",
+        "pytest.importorskip(\"plotly\")",
+        "project, ab, a, b, _ = _inputs(tmp_path)",
+        ">       difference = _calculate(project, ab, a, b)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:340:",
+        "tests\\test_dft_cube_3d.py:131: in _calculate",
+        "return calculate_charge_density_difference(**kwargs)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "src\\data_analysis\\dft_cube_3d.py:1214: in calculate_charge_density_difference",
+        "staged = _stage_and_publish_outputs("
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"plotly\")",
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_3d_rejects_multiple_0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-05e009b725ff3e173a0b37c64633f73eb4199fb2bd379dd68d572db533588287.staging\\\\..owner.json.z1igxisk.tmp'"
+      ],
+      "chars": 2435
+    },
+    "test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_output_registration_0')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CED6CC0>",
+        "operation = 'isosurface', fail_at = 1",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"fail_at\"),",
+        "[",
+        "(\"isosurface\", 1),",
+        "(\"isosurface\", 2),",
+        "(\"difference\", 1),",
+        "(\"difference\", 2),",
+        "(\"difference\", 3),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_output_registration_0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-cd4087ecd9313e970488aba48b850dc0519f3fe693d3a088f04451fca838dbfd.staging\\\\..owner.json.yu60_vti.tmp'"
+      ],
+      "chars": 3042
+    },
+    "test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_output_registration_1')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEB96A0>",
+        "operation = 'isosurface', fail_at = 2",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"fail_at\"),",
+        "[",
+        "(\"isosurface\", 1),",
+        "(\"isosurface\", 2),",
+        "(\"difference\", 1),",
+        "(\"difference\", 2),",
+        "(\"difference\", 3),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_output_registration_1\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-2ef9d45edbffae5bde21712af04fe429601185196547477d15bd4be4fc903949.staging\\\\..owner.json.ppitp3ks.tmp'"
+      ],
+      "chars": 3042
+    },
+    "test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_output_registration_2')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CED6630>",
+        "operation = 'difference', fail_at = 1",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"fail_at\"),",
+        "[",
+        "(\"isosurface\", 1),",
+        "(\"isosurface\", 2),",
+        "(\"difference\", 1),",
+        "(\"difference\", 2),",
+        "(\"difference\", 3),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_output_registration_2\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-cb29ee17f261e4e8b0db45130a0e6da4bfccaf8e1b217cb82479f4a376f4ddde.staging\\\\..owner.json.5p9p3byb.tmp'"
+      ],
+      "chars": 3327
+    },
+    "test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_output_registration_3')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEC1940>",
+        "operation = 'difference', fail_at = 2",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"fail_at\"),",
+        "[",
+        "(\"isosurface\", 1),",
+        "(\"isosurface\", 2),",
+        "(\"difference\", 1),",
+        "(\"difference\", 2),",
+        "(\"difference\", 3),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_output_registration_3\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-f782b4531c66f0b3a31dcf76d5614fa92e11ded27134b93c81ea31c8d71ee25e.staging\\\\..owner.json.2uuundug.tmp'"
+      ],
+      "chars": 3327
+    },
+    "test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_output_registration_4')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEBFB60>",
+        "operation = 'difference', fail_at = 3",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"fail_at\"),",
+        "[",
+        "(\"isosurface\", 1),",
+        "(\"isosurface\", 2),",
+        "(\"difference\", 1),",
+        "(\"difference\", 2),",
+        "(\"difference\", 3),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_output_registration_4\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-50f55d6edd4c193f9d97a6a612a533bf2e4bf6ecc94e69072cd4a6562435845c.staging\\\\..owner.json.3c9m1kod.tmp'"
+      ],
+      "chars": 3327
+    },
+    "test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_analysis_run_persist0')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEC3830>",
+        "operation = 'isosurface'",
+        "@pytest.mark.parametrize(\"operation\", [\"isosurface\", \"difference\"])",
+        "def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(",
+        "tmp_path, monkeypatch, operation,",
+        "):",
+        ">       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:437:",
+        "tests\\test_dft_cube_3d.py:354: in _prepare_recovery_operation",
+        "difference = _calculate(project, ab, a, b)"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_analysis_run_persist0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-7b288d6bae64b7efdf6442bbb211159ba3348bf0a233af21f7b359c27995055b.staging\\\\..owner.json.y_ftznyr.tmp'"
+      ],
+      "chars": 2839
+    },
+    "test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_analysis_run_persist1')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CED65A0>",
+        "operation = 'difference'",
+        "@pytest.mark.parametrize(\"operation\", [\"isosurface\", \"difference\"])",
+        "def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(",
+        "tmp_path, monkeypatch, operation,",
+        "):",
+        "project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)",
+        "original_persist = cube3d.persist_dft_analysis_run",
+        "raised = {\"value\": False}",
+        "def fail_after_persist(*args, **call_kwargs):",
+        "result = original_persist(*args, **call_kwargs)"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_analysis_run_persist1\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-3b975e879156684e1211d54102bd9c5698f1ed8494c502a5f9a3b716e635445e.staging\\\\..owner.json.pbnjk5r0.tmp'"
+      ],
+      "chars": 3136
+    },
+    "test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_staged_file_write_fa0')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEBB980>",
+        "operation = 'isosurface', writer_stage = 'html'",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"writer_stage\"),",
+        "[",
+        "(\"isosurface\", \"html\"),",
+        "(\"isosurface\", \"metadata\"),",
+        "(\"difference\", \"npy\"),",
+        "(\"difference\", \"cube\"),",
+        "(\"difference\", \"metadata\"),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_staged_file_write_fa0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-1be63177b78f201aa7a6cc72ff76b52fcf983d9c925e2c4f0c216c1454612858.staging\\\\..owner.json.z6759r1k.tmp'"
+      ],
+      "chars": 3067
+    },
+    "test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_staged_file_write_fa1')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEC1E80>",
+        "operation = 'isosurface', writer_stage = 'metadata'",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"writer_stage\"),",
+        "[",
+        "(\"isosurface\", \"html\"),",
+        "(\"isosurface\", \"metadata\"),",
+        "(\"difference\", \"npy\"),",
+        "(\"difference\", \"cube\"),",
+        "(\"difference\", \"metadata\"),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_staged_file_write_fa1\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-28d766c5690ef0c5f37522d15ace9eb12c9d636bf637872341b024b8501d0709.staging\\\\..owner.json.j4ak9sut.tmp'"
+      ],
+      "chars": 3071
+    },
+    "test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_staged_file_write_fa2')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CED5E50>",
+        "operation = 'difference', writer_stage = 'npy'",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"writer_stage\"),",
+        "[",
+        "(\"isosurface\", \"html\"),",
+        "(\"isosurface\", \"metadata\"),",
+        "(\"difference\", \"npy\"),",
+        "(\"difference\", \"cube\"),",
+        "(\"difference\", \"metadata\"),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_staged_file_write_fa2\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-44038bb46670ae2ba07d8c1e2a9a9414f324633a339d26c9d6fb7f40b8707ec6.staging\\\\..owner.json.a92v1kgt.tmp'"
+      ],
+      "chars": 5171
+    },
+    "test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_staged_file_write_fa3')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CF09430>",
+        "operation = 'difference', writer_stage = 'cube'",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"writer_stage\"),",
+        "[",
+        "(\"isosurface\", \"html\"),",
+        "(\"isosurface\", \"metadata\"),",
+        "(\"difference\", \"npy\"),",
+        "(\"difference\", \"cube\"),",
+        "(\"difference\", \"metadata\"),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_staged_file_write_fa3\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-2e8a87ac710eaf0569f74cd5655c3c9b8ab06d5a55609e054b0e1065a89edd00.staging\\\\..owner.json.c30ok4ga.tmp'"
+      ],
+      "chars": 5172
+    },
+    "test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_staged_file_write_fa4')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CED6000>",
+        "operation = 'difference', writer_stage = 'metadata'",
+        "@pytest.mark.parametrize(",
+        "(\"operation\", \"writer_stage\"),",
+        "[",
+        "(\"isosurface\", \"html\"),",
+        "(\"isosurface\", \"metadata\"),",
+        "(\"difference\", \"npy\"),",
+        "(\"difference\", \"cube\"),",
+        "(\"difference\", \"metadata\"),",
+        "],"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_staged_file_write_fa4\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-df2aa9ce8b8a9029a07f95b4bbf63250fcae56339c146a445e4b40b1b296f20b.staging\\\\..owner.json.l5tx06kr.tmp'"
+      ],
+      "chars": 5176
+    },
+    "test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_retry_repairs_missin0')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEBEFC0>",
+        "operation = 'isosurface'",
+        "@pytest.mark.parametrize(\"operation\", [\"isosurface\", \"difference\"])",
+        "def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(",
+        "tmp_path, monkeypatch, operation,",
+        "):",
+        ">       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)",
+        "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_dft_cube_3d.py:569:",
+        "tests\\test_dft_cube_3d.py:354: in _prepare_recovery_operation",
+        "difference = _calculate(project, ab, a, b)"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_retry_repairs_missin0\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-d5bda3be35d4de68cb49703ea4f2fb621d8a0ba283958a26cb0d0e180e09fe24.staging\\\\..owner.json.uf3i68ul.tmp'"
+      ],
+      "chars": 2841
+    },
+    "test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference]": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_cube_retry_repairs_missin1')",
+        "monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C78CEB8200>",
+        "operation = 'difference'",
+        "@pytest.mark.parametrize(\"operation\", [\"isosurface\", \"difference\"])",
+        "def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(",
+        "tmp_path, monkeypatch, operation,",
+        "):",
+        "project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)",
+        "original_write = artifact_store_module._write_json_new",
+        "failed = {\"value\": False}",
+        "def persist_record_then_interrupt(path, payload):",
+        "original_write(path, payload)"
+      ],
+      "error_lines": [
+        "E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-Wangchunli\\\\pytest-660\\\\test_cube_retry_repairs_missin1\\\\project\\\\data\\\\derived\\\\cube_density_differences\\\\.delta-rho-2802dcbea76f5c4c707ae7237b569c66fc9f47c1f7c3a8d56225cf9d6e8c5135.staging\\\\..owner.json.jcnclwvt.tmp'"
+      ],
+      "chars": 3267
+    },
+    "test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_job_cube_isosurface_ignor0')",
+        "def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):",
+        "pytest.importorskip(\"ase\")",
+        "pytest.importorskip(\"plotly\")",
+        "import numpy as np",
+        "project = tmp_path / \"project\"",
+        "project.mkdir()",
+        "pair = _register_job_cube_density_pair(",
+        "project, tmp_path / \"incoming-iso\", \"ab\",",
+        "np.linspace(1.0, 3.0, 8).reshape((2, 2, 2)),",
+        "[(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],",
+        "role=\"AB\","
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"ase\")",
+        "pytest.importorskip(\"plotly\")",
+        "E       AssertionError: [{'code': 'METADATA_AMBIGUITY', 'message': \"[Errno 2] No such file or directory: '<ABS_PATH>\\\\Users\\\\\\\\Administrator\\\\\\\\AppD...ce\\\\\\\\..cube-isosurface-951eea984cec6cd3f5c26fd4470eafa3232b0f715e63bad59f3c2358d83accbd.recovery.json.ktinsvrn.tmp'\"}]",
+        "E       assert 'blocked' == 'completed'",
+        "E         - completed",
+        "E         + blocked"
+      ],
+      "chars": 1593
+    },
+    "test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job": {
+      "first_lines": [
+        "tmp_path = WindowsPath('<USERPROFILE>/Administrator/AppData/Local/Temp/pytest-of-Wangchunli/pytest-660/test_job_cube_density_differen0')",
+        "def test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):",
+        "pytest.importorskip(\"ase\")",
+        "import numpy as np",
+        "project = tmp_path / \"project\"",
+        "project.mkdir()",
+        "delta = np.linspace(-0.5, 0.5, 8).reshape((2, 2, 2))",
+        "ab_pair = _register_job_cube_density_pair(",
+        "project, tmp_path / \"incoming-ab\", \"ab\", 2.0 + delta,",
+        "[(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],",
+        "role=\"AB\",",
+        ")"
+      ],
+      "error_lines": [
+        "pytest.importorskip(\"ase\")",
+        "E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...b177775b51d3a83ee0b85d001f99e4711ef', 'supplied': '44c6f222a8cddb129628269e18f73e01dd0de5e7d278bcccf64af8b6feea79cf'}}]",
+        "E       assert 'blocked' == 'completed'",
+        "E         - completed",
+        "E         + blocked"
+      ],
+      "chars": 3184
+    }
+  }
+}

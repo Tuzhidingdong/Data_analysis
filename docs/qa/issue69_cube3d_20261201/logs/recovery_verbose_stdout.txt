@@ -1,0 +1,22 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.4, pytest-9.2.0, pluggy-1.7.0 -- <WORKSPACE>\outputs\da_issue69_cube3d_20261201\venv\Scripts\python.exe
+rootdir: <WORKSPACE>\outputs\da_issue69_cube3d_20261201\da
+configfile: pyproject.toml
+collecting ... collected 14 items
+
+tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1] PASSED [  7%]
+tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2] PASSED [ 14%]
+tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1] PASSED [ 21%]
+tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2] PASSED [ 28%]
+tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3] PASSED [ 35%]
+tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface] PASSED [ 42%]
+tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference] PASSED [ 50%]
+tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html] PASSED [ 57%]
+tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata] PASSED [ 64%]
+tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy] PASSED [ 71%]
+tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube] PASSED [ 78%]
+tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata] PASSED [ 85%]
+tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface] PASSED [ 92%]
+tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference] PASSED [100%]
+
+============================= 14 passed in 3.39s ==============================

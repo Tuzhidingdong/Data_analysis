@@ -1,0 +1,477 @@
+UP035 [*] Import from `collections.abc` instead: `Iterator`, `Mapping`, `Sequence`
+  --> src\data_analysis\artifact_store.py:16:1
+   |
+14 | from datetime import datetime, timezone
+15 | from pathlib import Path, PurePosixPath, PureWindowsPath
+16 | from typing import Any, BinaryIO, Iterator, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+17 |
+18 | from .inventory import detect_format
+   |
+help: Import from `collections.abc`
+   |
+15 | from pathlib import Path, PurePosixPath, PureWindowsPath
+   - from typing import Any, BinaryIO, Iterator, Mapping, Sequence
+16 + from typing import Any, BinaryIO
+17 + from collections.abc import Iterator, Mapping, Sequence
+18 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\cp2k_cube.py:7:1
+   |
+ 5 |   convention and dataset routing; it does not implement a second data parser.
+ 6 |   """
+ 7 | / from __future__ import annotations
+ 8 | |
+ 9 | | from dataclasses import dataclass
+10 | | import hashlib
+11 | | import importlib.metadata
+12 | | import json
+13 | | import math
+14 | | import os
+15 | | from pathlib import Path
+16 | | import re
+17 | | import shutil
+18 | | import tempfile
+19 | | from typing import Any, Mapping
+20 | |
+21 | | from .artifact_store import (
+22 | |     load_artifact_record,
+23 | |     register_derived_artifact,
+24 | |     resolve_artifact_path,
+25 | | )
+26 | | from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
+   | |_____________________________________________________________________________^
+27 |
+28 |   PARSER_ID = "ase.io.cube.read_cube"
+   |
+help: Organize imports
+   |
+8  |
+   - from dataclasses import dataclass
+9  | import hashlib
+--------------------------------------------------------------------------------
+13 | import os
+   - from pathlib import Path
+14 | import re
+15 | import shutil
+16 | import tempfile
+17 + from dataclasses import dataclass
+18 + from pathlib import Path
+19 | from typing import Any, Mapping
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`
+  --> src\data_analysis\cp2k_cube.py:19:1
+   |
+17 | import shutil
+18 | import tempfile
+19 | from typing import Any, Mapping
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+20 |
+21 | from .artifact_store import (
+   |
+help: Import from `collections.abc`
+   |
+18 | import tempfile
+   - from typing import Any, Mapping
+19 + from typing import Any
+20 + from collections.abc import Mapping
+21 |
+   |
+
+SIM115 Use a context manager for opening files
+   --> src\data_analysis\cp2k_cube.py:441:12
+    |
+439 |     coordinates are converted to Bohr for parsing. Source bytes are untouched.
+440 |     """
+441 |     temp = tempfile.TemporaryFile(mode="w+t", encoding="utf-8", newline="")
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+442 |     lines = list(header["header_lines"])
+443 |     origin_tokens = lines[2].split()
+    |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\cp2k_cube.py:496:17
+    |
+494 |         for symbol, count in candidate.items():
+495 |             if isinstance(count, bool):
+496 |                 raise ValueError("boolean composition count")
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+497 |             integer_count = int(count)
+498 |             if float(count) != integer_count or integer_count < 0:
+    |
+
+F841 Local variable `operations` is assigned to but never used
+  --> src\data_analysis\dft_cli.py:34:5
+   |
+32 |     readers.add_argument("--format")
+33 |
+34 |     operations = sub.add_parser("operations", help="list registered DFT operations")
+   |     ^^^^^^^^^^
+35 |
+36 |     capabilities = sub.add_parser("capabilities", help="show DFT operations and reader availability")
+   |
+help: Remove assignment to unused variable `operations`
+   |
+33 |
+   -     operations = sub.add_parser("operations", help="list registered DFT operations")
+34 +     sub.add_parser("operations", help="list registered DFT operations")
+35 |
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\data_analysis\dft_cube_3d.py:2:1
+   |
+ 1 |   """Optional Plotly 3D Cube rendering and guarded electron-density differences."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import hashlib
+ 5 | | import json
+ 6 | | import math
+ 7 | | import os
+ 8 | | import re
+ 9 | | from pathlib import Path
+10 | | import tempfile
+11 | | from typing import Any, Mapping, Sequence
+12 | |
+13 | | from .artifact_store import (
+14 | |     load_artifact_record,
+15 | |     register_derived_artifact,
+16 | |     resolve_artifact_path,
+17 | | )
+18 | | from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
+   | |_____________________________________________________________________________^
+19 |
+20 |   ISOSURFACE_OPERATION = "dft.cube.isosurface.plot"
+   |
+help: Organize imports
+   |
+8  | import re
+9  + import tempfile
+10 | from pathlib import Path
+   - import tempfile
+11 | from typing import Any, Mapping, Sequence
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\dft_cube_3d.py:11:1
+   |
+ 9 | from pathlib import Path
+10 | import tempfile
+11 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12 |
+13 | from .artifact_store import (
+   |
+help: Import from `collections.abc`
+   |
+10 | import tempfile
+   - from typing import Any, Mapping, Sequence
+11 + from typing import Any
+12 + from collections.abc import Mapping, Sequence
+13 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+  --> src\data_analysis\dft_cube_3d.py:86:9
+   |
+84 |     storage = metadata.get("storage")
+85 |     if not isinstance(storage, Mapping):
+86 |         raise ValueError("Cube volume metadata is missing its storage descriptor")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+87 |     stored_volume_id = storage.get("volume_artifact_id", metadata.get("volume_artifact_id"))
+88 |     stored_volume_sha = storage.get(
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\dft_cube_3d.py:480:9
+    |
+479 |     if isinstance(maximum_points, bool) or not isinstance(maximum_points, int):
+480 |         raise ValueError("max_render_points must be an integer")
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+481 |     if maximum_points < 8 or maximum_points > 2_000_000:
+482 |         raise ValueError("max_render_points must be between 8 and 2,000,000")
+    |
+
+RUF046 Value being cast to `int` is already an integer
+   --> src\data_analysis\dft_cube_3d.py:489:32
+    |
+488 |     scale = (maximum_points / total) ** (1.0 / 3.0)
+489 |     counts = [max(2, min(size, int(math.floor(size * scale)))) for size in dimensions]
+    |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+490 |     while math.prod(counts) > maximum_points:
+491 |         axis = max(range(3), key=lambda index: counts[index])
+    |
+help: Remove unnecessary `int` call
+    |
+488 |     scale = (maximum_points / total) ** (1.0 / 3.0)
+    -     counts = [max(2, min(size, int(math.floor(size * scale)))) for size in dimensions]
+489 +     counts = [max(2, min(size, math.floor(size * scale))) for size in dimensions]
+490 |     while math.prod(counts) > maximum_points:
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\data_analysis\dft_cube_3d.py:530:9
+    |
+529 |     if isinstance(iso_value, bool) or not isinstance(iso_value, (int, float)):
+530 |         raise ValueError("iso_value must be a finite non-zero number")
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+531 |     threshold = float(iso_value)
+532 |     if not math.isfinite(threshold) or threshold == 0.0:
+    |
+
+RUF046 [*] Value being cast to `int` is already an integer
+   --> src\data_analysis\dft_cube_3d.py:716:31
+    |
+714 |             "voxel_vectors_angstrom": vectors.tolist(),
+715 |             "source_shape": [int(value) for value in values.shape],
+716 |             "display_shape": [int(len(item)) for item in sample_indices],
+    |                               ^^^^^^^^^^^^^^
+717 |             "display_indices": [item.tolist() for item in sample_indices],
+718 |             "display_point_count": int(sampled.size),
+    |
+help: Remove unnecessary `int` call
+    |
+715 |             "source_shape": [int(value) for value in values.shape],
+    -             "display_shape": [int(len(item)) for item in sample_indices],
+716 +             "display_shape": [len(item) for item in sample_indices],
+717 |             "display_indices": [item.tolist() for item in sample_indices],
+    |
+
+RUF046 [*] Value being cast to `int` is already an integer
+   --> src\data_analysis\dft_cube_3d.py:825:31
+    |
+823 |             "max_render_points": max_render_points,
+824 |             "surface_count": 1,
+825 |             "display_shape": [int(len(item)) for item in sample_indices],
+    |                               ^^^^^^^^^^^^^^
+826 |         },
+827 |         software={"plotly": str(plotly.__version__), "numpy": str(np.__version__)},
+    |
+help: Remove unnecessary `int` call
+    |
+824 |             "surface_count": 1,
+    -             "display_shape": [int(len(item)) for item in sample_indices],
+825 +             "display_shape": [len(item) for item in sample_indices],
+826 |         },
+    |
+
+RUF046 [*] Value being cast to `int` is already an integer
+   --> src\data_analysis\dft_cube_3d.py:844:27
+    |
+842 |         "output_artifacts": {"html": html_artifact, "metadata": metadata_artifact},
+843 |         "analysis_run_path": run_path,
+844 |         "display_shape": [int(len(item)) for item in sample_indices],
+    |                           ^^^^^^^^^^^^^^
+845 |         "scientific_qc_status": "not_assessed",
+846 |     }
+    |
+help: Remove unnecessary `int` call
+    |
+843 |         "analysis_run_path": run_path,
+    -         "display_shape": [int(len(item)) for item in sample_indices],
+844 +         "display_shape": [len(item) for item in sample_indices],
+845 |         "scientific_qc_status": "not_assessed",
+    |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\data_analysis\pipeline_api.py:8:1
+   |
+ 6 | import re
+ 7 | from pathlib import Path
+ 8 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 9 |
+10 | from . import __version__ as DATA_ANALYSIS_VERSION
+   |
+help: Import from `collections.abc`
+   |
+7  | from pathlib import Path
+   - from typing import Any, Mapping, Sequence
+8  + from typing import Any
+9  + from collections.abc import Mapping, Sequence
+10 |
+   |
+
+SIM102 Use a single `if` statement instead of nested `if` statements
+   --> src\data_analysis\pipeline_api.py:178:9
+    |
+176 |               raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "project_manifest must be an object when supplied")
+177 |           source_document = project_manifest.get("source_document")
+178 | /         if isinstance(source_document, Mapping) and source_document.get("sha256") is not None:
+179 | |             if str(source_document["sha256"]).lower() != result["source_document_sha256"]:
+    | |__________________________________________________________________________________________^
+180 |                   raise PipelineJobAnalysisError("METADATA_SOURCE_CONFLICT", "Project Manifest source_document.sha256 conflicts with …
+181 |       docx_ingest_sha = producer.get("docx_ingest_sha256")
+    |
+help: Combine `if` statements using `and`
+
+F821 Undefined name `Bohr`
+  --> tests\test_cp2k_cube.py:83:64
+   |
+81 |     assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
+82 |     assert parsed.metadata["parser"]["software_version"] != "unknown"
+83 |     assert parsed.metadata["parser"]["bohr_angstrom"] == float(Bohr)
+   |                                                                ^^^^
+84 |     assert parsed.metadata["voxel_count"] == 24
+85 |     assert parsed.metadata["finite_value_count"] == 24
+   |
+
+F821 Undefined name `Bohr`
+  --> tests\test_cp2k_cube.py:87:98
+   |
+85 |     assert parsed.metadata["finite_value_count"] == 24
+86 |     assert parsed.metadata["source_sha256"] == before
+87 |     assert parsed.metadata["origin_angstrom"] == pytest.approx(np.array([0.1, 0.2, 0.3]) * float(Bohr))
+   |                                                                                                  ^^^^
+88 |     np.testing.assert_allclose(
+89 |         parsed.metadata["voxel_vectors_angstrom"],
+   |
+
+F821 Undefined name `Bohr`
+  --> tests\test_cp2k_cube.py:90:37
+   |
+88 |     np.testing.assert_allclose(
+89 |         parsed.metadata["voxel_vectors_angstrom"],
+90 |         np.asarray(vectors) * float(Bohr),
+   |                                     ^^^^
+91 |         rtol=1e-8,
+92 |     )
+   |
+
+F821 Undefined name `Bohr`
+   --> tests\test_cp2k_cube.py:109:105
+    |
+107 |     )
+108 |     parsed = parse_cube_file(source)
+109 |     assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))
+    |                                                                                                         ^^^^
+110 |     assert parsed.metadata["voxel_vectors_angstrom"][2] == pytest.approx(np.asarray(vectors[2]) * float(Bohr))
+    |
+
+F821 Undefined name `Bohr`
+   --> tests\test_cp2k_cube.py:110:105
+    |
+108 |     parsed = parse_cube_file(source)
+109 |     assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))
+110 |     assert parsed.metadata["voxel_vectors_angstrom"][2] == pytest.approx(np.asarray(vectors[2]) * float(Bohr))
+    |                                                                                                         ^^^^
+111 |
+112 | def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):
+    |
+
+F821 Undefined name `Bohr`
+   --> tests\test_cp2k_cube.py:219:41
+    |
+217 |     np.testing.assert_allclose(
+218 |         xyz.metadata["voxel_vectors_angstrom"],
+219 |         np.asarray(xyz_vectors) * float(Bohr),
+    |                                         ^^^^
+220 |         rtol=0,
+221 |         atol=1e-12,
+    |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_dft_cube_3d.py:12:1
+   |
+10 |   pytest.importorskip("ase")
+11 |
+12 | / from ase.io.cube import read_cube
+13 | | from ase.units import Bohr
+14 | |
+15 | | from data_analysis.cp2k_cube import read_cube_artifact
+16 | | from data_analysis import artifact_store as artifact_store_module
+17 | | from data_analysis import dft_cube_3d as cube3d
+18 | | from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
+19 | | from data_analysis.register import register_inputs
+   | |__________________________________________________^
+help: Organize imports
+   |
+14 |
+   - from data_analysis.cp2k_cube import read_cube_artifact
+15 | from data_analysis import artifact_store as artifact_store_module
+16 | from data_analysis import dft_cube_3d as cube3d
+17 + from data_analysis.cp2k_cube import read_cube_artifact
+18 | from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
+   |
+
+RUF059 Unpacked variable `b` is never used
+   --> tests\test_dft_cube_3d.py:218:21
+    |
+217 | def test_charge_density_difference_rejects_shape_mismatch_without_resampling(tmp_path):
+218 |     project, ab, a, b, _ = _inputs(tmp_path)
+    |                     ^
+219 |     source = tmp_path / "different-grid" / "b-different-grid.cube"
+220 |     source.parent.mkdir(parents=True)
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+217 | def test_charge_density_difference_rejects_shape_mismatch_without_resampling(tmp_path):
+    -     project, ab, a, b, _ = _inputs(tmp_path)
+218 +     project, ab, a, _b, _ = _inputs(tmp_path)
+219 |     source = tmp_path / "different-grid" / "b-different-grid.cube"
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF059 Unpacked variable `output_directory` is never used
+   --> tests\test_dft_cube_3d.py:437:22
+    |
+435 |     tmp_path, monkeypatch, operation,
+436 | ):
+437 |     project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    |                      ^^^^^^^^^^^^^^^^
+438 |     original_persist = cube3d.persist_dft_analysis_run
+439 |     raised = {"value": False}
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+436 | ):
+    -     project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+437 +     project, kwargs, _output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+438 |     original_persist = cube3d.persist_dft_analysis_run
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+RUF059 Unpacked variable `output_directory` is never used
+   --> tests\test_dft_cube_3d.py:490:22
+    |
+488 |     tmp_path, monkeypatch, operation, writer_stage,
+489 | ):
+490 |     project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    |                      ^^^^^^^^^^^^^^^^
+491 |     raised = {"value": False}
+    |
+help: Prefix it with an underscore or any other dummy variable pattern
+    |
+489 | ):
+    -     project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+490 +     project, kwargs, _output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+491 |     raised = {"value": False}
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+F841 Local variable `digest` is assigned to but never used
+   --> tests\test_pipeline_job_analysis_api.py:322:5
+    |
+320 |     evidence_payload = {"evidence_package_id": "EVID-1", "schema_version": "1.0.0", "contract_id": "evidence", "contract_version": "1…
+321 |     evidence_path.write_text(json.dumps(evidence_payload), encoding="utf-8")
+322 |     digest = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+    |     ^^^^^^
+323 |     (artifact_root / "EVID-ART.json").write_text(json.dumps({
+324 |         "artifact_id": "EVID-ART", "format_id": "json_records", "stored_relative_path": "data/evidence.json",
+    |
+help: Remove assignment to unused variable `digest`
+    |
+321 |     evidence_path.write_text(json.dumps(evidence_payload), encoding="utf-8")
+    -     digest = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+322 +     hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+323 |     (artifact_root / "EVID-ART.json").write_text(json.dumps({
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 28 errors.
+[*] 10 fixable with `--fix` (6 unsafe fixes available with `--fix --unsafe-fixes`).

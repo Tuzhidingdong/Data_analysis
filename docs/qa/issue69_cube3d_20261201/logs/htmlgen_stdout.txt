@@ -1,0 +1,45 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+______ test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata ______
+
+tmp_path = WindowsPath('<ABS_PATH>t/htmlgen/test_cube_3d_isosurface_writes0')
+
+    def test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata(tmp_path):
+        pytest.importorskip("plotly")
+        project, ab, a, b, _ = _inputs(tmp_path)
+>       difference = _calculate(project, ab, a, b)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1124: in write_values
+    with path.open("xb") as stream:
+         ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/htmlgen/test_cube_3d_isosurface_writes0/project/data/derived/cube_density_differences/.delta-rho-370...6e9ccbaf65e2db01e5e3bce.staging/delta-rho-37096f55b4c60798ca0d5194d8509f1eeec17425c6e9ccbaf65e2db01e5e3bce.values.npy')
+mode = 'xb', buffering = -1, encoding = None, errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\htmlgen\\test_cube_3d_isosurface_writes0\\project\\data\\derived\\cube_density_differences\\.delta-rho-37096f55b4c60798ca0d5194d8509f1eeec17425c6e9ccbaf65e2db01e5e3bce.staging\\delta-rho-37096f55b4c60798ca0d5194d8509f1eeec17425c6e9ccbaf65e2db01e5e3bce.values.npy'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+=========================== short test summary info ===========================
+FAILED tests/test_dft_cube_3d.py::test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata
+1 failed in 0.66s

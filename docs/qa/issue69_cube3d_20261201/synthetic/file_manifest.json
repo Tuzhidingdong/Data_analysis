@@ -1,0 +1,26 @@
+{
+  "classification": "SYNTHETIC_FIXTURE_ONLY_NO_USER_DATA",
+  "files": [
+    {
+      "name": "cube-isosurface-719e038e5210b3f8f95cdc4cce617f56114cd76c0bf1b8120c1c53458af9c250.html",
+      "size_bytes": 4831747,
+      "sha256_original": "2060781ed0c2f3eaf30d076d963ca37c5851236f2953bf02ce3335ac704b34d9",
+      "sha256_published": "1e42c293e49e7ca5eca40f196c21f06a7c190fb7b7d883494bcf7301fed3c160",
+      "sanitized": true
+    },
+    {
+      "name": "cube-isosurface-719e038e5210b3f8f95cdc4cce617f56114cd76c0bf1b8120c1c53458af9c250.metadata.json",
+      "size_bytes": 2645,
+      "sha256_original": "301a152469b56bb090f5092edfa681e0698828883db5e583e87b91281a6cddf4",
+      "sha256_published": "83b48602f93033def0adc1f68ef9a214eedea7a1220b4bf3fc4d9619543bfb38",
+      "sanitized": true
+    },
+    {
+      "name": "delta-rho-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040.metadata.json",
+      "size_bytes": 4933,
+      "sha256_original": "538420bf8c78e82760cabaf39982b1e0f3d1b5a2f8b1d0017171c1f305803271",
+      "sha256_published": "9cb11f081b9ab97a9549d4c4dff16b3fe72e57391a72b8def48cf1303d8812cd",
+      "sanitized": true
+    }
+  ]
+}

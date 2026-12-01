@@ -1,0 +1,146 @@
+{
+  "bohr_angstrom": 0.5291772105638411,
+  "calculation_context": {
+    "attestation": "Synthetic fixture: the three densities use the same declared settings and shared grid.",
+    "attestation_basis": "caller_supplied_not_independently_verified",
+    "basis_set": "DZVP-MOLOPT-SR",
+    "charge_spin": "charge=0; multiplicity=1",
+    "density_definition": "TOTAL_DENSITY",
+    "density_type": "electron_density",
+    "engine": "CP2K",
+    "fragment_basis_policy": "ghost_basis_on_absent_fragment",
+    "functional": "PBE",
+    "geometry_policy": "frozen_AB_geometry",
+    "grid_policy": "same_grid",
+    "pseudopotential": "GTH-PBE"
+  },
+  "data_axis_order": [
+    "X",
+    "Y",
+    "Z"
+  ],
+  "dataset_type": "volumetric_electron_density_difference",
+  "dtype": "float64",
+  "field": {
+    "identity_basis": "derived_from_explicit_density_metadata_and_caller_attestation",
+    "name": "rho_AB - rho_A - rho_B",
+    "role": "electron_density_difference",
+    "unit": "e/bohr^3"
+  },
+  "finite_value_count": 27,
+  "formula": "delta_rho = rho_AB - rho_A - rho_B",
+  "fragment_geometry": {
+    "AB_real_atom_indices": [
+      0,
+      1
+    ],
+    "A_matched_AB_indices": [
+      0
+    ],
+    "B_matched_AB_indices": [
+      1
+    ],
+    "atom_tolerance_angstrom": 0.0001,
+    "matching_status": "exact_partition_within_tolerance"
+  },
+  "input_artifacts": [
+    {
+      "artifact_id": "ART-5A936C21D7944F41",
+      "sha256": "f85b0ad0bcdf0e63479bf412127fb64f916c050eebc2f44e9021a787d00edded"
+    },
+    {
+      "artifact_id": "ART-E832B73E0D594F8E",
+      "sha256": "9f63d102610648c3a9c532403f232ffad98cad518fd8a38402337081b435730f"
+    },
+    {
+      "artifact_id": "ART-1DF085C82C2A41CF",
+      "sha256": "63e6716b5d9762a3c9ee4e8e361d1ca10f854df36303e90f94a177081303d323"
+    },
+    {
+      "artifact_id": "ART-D8B4675556014A62",
+      "sha256": "a77207b0445c81ef496539df27d3aee71df5be99e4d2038466e855bea2f64058"
+    },
+    {
+      "artifact_id": "ART-93749EAB1D574E04",
+      "sha256": "63e6716b5d9762a3c9ee4e8e361d1ca10f854df36303e90f94a177081303d323"
+    },
+    {
+      "artifact_id": "ART-7CDD5C5855174D12",
+      "sha256": "2b773f1fdae58456c53a13c9979cc2c5b9c891d62a527d24ef2b9520a2894879"
+    }
+  ],
+  "integrated_electron_count_basis": "voxel_volume_angstrom3_converted_to_bohr3_using_recorded_ase_constant",
+  "integrated_electron_count_difference": 0.0,
+  "limitations": [
+    "A successful subtraction is not proof that the three CP2K calculations used identical basis, functional, pseudopotential, charge, spin and density settings.",
+    "The result is a difference of the supplied electron-density fields; it is not a Bader charge transfer or atomic charge population."
+  ],
+  "operation_id": "dft.cube.charge_density_difference",
+  "operation_version": "1.0.0",
+  "origin_angstrom": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "schema_version": "1.0.0",
+  "scientific_qc_status": "not_assessed",
+  "shape": [
+    3,
+    3,
+    3
+  ],
+  "sign_convention": {
+    "negative": "electron depletion relative to isolated fragments",
+    "positive": "electron accumulation relative to isolated fragments"
+  },
+  "storage": {
+    "cube_artifact_id": "ART-D3-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040-CUBE",
+    "cube_artifact_sha256": "0649e30a3a4821b38b2f49bcf590814dc141fb8eec93537f5692d39a0ea6bde3",
+    "cube_path": "data/derived/cube_density_differences/delta-rho-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040.cube",
+    "cube_sha256": "0649e30a3a4821b38b2f49bcf590814dc141fb8eec93537f5692d39a0ea6bde3",
+    "cube_size_bytes": 819,
+    "dtype": "float64",
+    "format": "NumPy NPY",
+    "memory_mappable": true,
+    "path": "data/derived/cube_density_differences/delta-rho-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040.values.npy",
+    "sha256": "9fdbfbd06e478e8cf7fa7075835d8741f143f7cd53cbe2574dec15c943150e35",
+    "shape": [
+      3,
+      3,
+      3
+    ],
+    "size_bytes": 344
+  },
+  "value_statistics": {
+    "absolute_maximum": 1.0,
+    "maximum": 1.0,
+    "mean": 0.0,
+    "minimum": -1.0
+  },
+  "volume_artifact_id": "ART-D3-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040-VOLUME",
+  "volume_artifact_sha256": "9fdbfbd06e478e8cf7fa7075835d8741f143f7cd53cbe2574dec15c943150e35",
+  "voxel_count": 27,
+  "voxel_vectors_angstrom": [
+    [
+      0.5291772105638411,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.5291772105638411,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.5291772105638411
+    ]
+  ],
+  "voxel_volume_angstrom3": 0.1481847111872404,
+  "warnings": [
+    "The calculation context and density-generation equivalence are caller-attested; they are not verified from Cube files.",
+    "No interpolation, regridding, geometry relaxation or unit conversion of the source densities was performed.",
+    "The integrated electron-count difference is omitted when the explicitly declared density unit is not recognized."
+  ]
+}

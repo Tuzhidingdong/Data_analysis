@@ -1,0 +1,1540 @@
+...............FF....F...F.....FFF.....FFFFFFFFFFFFFFFF................. [ 81%]
+............FFF.                                                         [100%]
+================================== FAILURES ===================================
+____ test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry ____
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_ase_cube_reader_retains_a0')
+
+    def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_path: Path):
+        counts = (2, 3, 4)
+        vectors = ((1.0, 0.0, 0.0), (-0.2, 1.0, 0.0), (0.0, 0.3, -1.0))
+        values = np.arange(24, dtype=float).reshape(counts)
+        source = _write(
+            tmp_path / "non-cubic-skew.cube",
+            _cube_text(counts=counts, vectors=vectors, values=values),
+        )
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        parsed = parse_cube_file(source)
+    
+        assert parsed.values.shape == counts
+        assert parsed.values.dtype == values.dtype
+        np.testing.assert_array_equal(parsed.values, values)
+        assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
+        assert parsed.metadata["parser"]["software_version"] != "unknown"
+>       assert parsed.metadata["parser"]["bohr_angstrom"] == float(Bohr)
+                                                                   ^^^^
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:83: NameError
+_____________ test_negative_grid_vector_components_are_preserved ______________
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_negative_grid_vector_comp0')
+
+    def test_negative_grid_vector_components_are_preserved(tmp_path: Path):
+        vectors = ((1.0, 0.0, 0.0), (-0.25, 1.0, 0.0), (0.1, -0.2, 1.0))
+        source = _write(
+            tmp_path / "negative-vector-components.cube",
+            _cube_text(counts=(2, 2, 2), vectors=vectors, values=np.arange(8, dtype=float)),
+        )
+        parsed = parse_cube_file(source)
+>       assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))
+                                                                                                            ^^^^
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:109: NameError
+__ test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz __
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_equivalent_cube_loop_anno0')
+
+    def test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz(tmp_path: Path):
+        xyz_counts = (2, 3, 4)
+        xyz_vectors = (
+            (1.0, 0.0, 0.0),
+            (0.2, 1.0, 0.0),
+            (0.0, 0.3, 1.0),
+        )
+        xyz_values = np.arange(24, dtype=float).reshape(xyz_counts)
+        zyx_values = xyz_values.transpose((2, 1, 0))
+        zyx_vectors = tuple(reversed(xyz_vectors))
+    
+        xyz_source = _write(
+            tmp_path / "loop-xyz.cube",
+            _cube_text(
+                counts=xyz_counts,
+                vectors=xyz_vectors,
+                values=xyz_values,
+                second_comment="OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+            ),
+        )
+        zyx_source = _write(
+            tmp_path / "loop-zyx.cube",
+            _cube_text(
+                counts=tuple(reversed(xyz_counts)),
+                vectors=zyx_vectors,
+                values=zyx_values,
+                second_comment="OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X",
+            ),
+        )
+    
+        xyz = parse_cube_file(xyz_source)
+        zyx = parse_cube_file(zyx_source)
+    
+        assert xyz.values.shape == zyx.values.shape == xyz_counts
+        np.testing.assert_array_equal(xyz.values, xyz_values)
+        np.testing.assert_array_equal(zyx.values, xyz_values)
+        assert xyz.metadata["data_axis_order"] == ["X", "Y", "Z"]
+        assert zyx.metadata["data_axis_order"] == ["X", "Y", "Z"]
+        assert xyz.metadata["source_loop_order"] == ["X", "Y", "Z"]
+        assert zyx.metadata["source_loop_order"] == ["Z", "Y", "X"]
+        np.testing.assert_allclose(
+            xyz.metadata["voxel_vectors_angstrom"],
+            zyx.metadata["voxel_vectors_angstrom"],
+            rtol=0,
+            atol=1e-12,
+        )
+        np.testing.assert_allclose(
+            xyz.metadata["voxel_vectors_angstrom"],
+>           np.asarray(xyz_vectors) * float(Bohr),
+                                            ^^^^
+            rtol=0,
+            atol=1e-12,
+        )
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:219: NameError
+_______ test_nul_bytes_are_reported_before_ase_and_source_is_unchanged ________
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_nul_bytes_are_reported_be0')
+
+    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
+        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
+        source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        with pytest.raises(CubeReadError) as caught:
+            parse_cube_file(source)
+    
+>       assert caught.value.status == "corrupt_input"
+E       AssertionError: assert 'source_unavailable' == 'corrupt_input'
+E         
+E         - corrupt_input
+E         + source_unavailable
+
+tests\test_cp2k_cube.py:280: AssertionError
+______ test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata ______
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_isosurface_writes0')
+
+    def test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata(tmp_path):
+        pytest.importorskip("plotly")
+        project, ab, a, b, _ = _inputs(tmp_path)
+>       difference = _calculate(project, ab, a, b)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_isosurface_writes0/project/data/derived/cube_density_differences/.delta-rho-bab981...07bd97fe0aa0d3acf15a.staging/delta-rho-bab981c1b3d2bd109668e25c39dc504a3f181f45dd4807bd97fe0aa0d3acf15a.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_3d_isosurface_writes0\\project\\data\\derived\\cube_density_differences\\.delta-rho-bab981c1b3d2bd109668e25c39dc504a3f181f45dd4807bd97fe0aa0d3acf15a.staging\\delta-rho-bab981c1b3d2bd109668e25c39dc504a3f181f45dd4807bd97fe0aa0d3acf15a.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+________________ test_cube_3d_preserves_skewed_voxel_geometry _________________
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_preserves_skewed_0')
+
+    def test_cube_3d_preserves_skewed_voxel_geometry(tmp_path):
+        pytest.importorskip("plotly")
+        project = tmp_path / "project"
+        project.mkdir()
+        values = np.arange(27, dtype=float).reshape((3, 3, 3))
+        vectors = ((1.0, 0.0, 0.0), (0.2, 1.0, 0.0), (0.1, -0.15, 1.0))
+        source = _read_density(
+            project, tmp_path / "incoming", "skewed",
+            values, [(29, (0.5, 0.5, 0.5))],
+            vectors=vectors,
+            explicit=False,
+        )
+>       plotted = plot_cube_isosurface(
+            project, source["volume_id"], source["metadata_id"],
+            iso_value=10.0, max_render_points=1000,
+        )
+
+tests\test_dft_cube_3d.py:169: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:759: in plot_cube_isosurface
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:757: in write_render_metadata
+    _write_json_new(path, render_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_preserves_skewed_0/project/data/derived/cube_isosurfaces/.cube-isosurface-53be74b4...5c71b31e928d39.staging/cube-isosurface-53be74b4d07ff02fba984e8494aa60520ad1edecd7ddf2b3085c71b31e928d39.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_3d_preserves_skewed_0\\project\\data\\derived\\cube_isosurfaces\\.cube-isosurface-53be74b4d07ff02fba984e8494aa60520ad1edecd7ddf2b3085c71b31e928d39.staging\\cube-isosurface-53be74b4d07ff02fba984e8494aa60520ad1edecd7ddf2b3085c71b31e928d39.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_____ test_charge_density_difference_persists_reusable_npy_and_vesta_cube _____
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_charge_density_difference0')
+
+    def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path):
+        project, ab, a, b, expected = _inputs(tmp_path)
+>       result = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:187: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_charge_density_difference0/project/data/derived/cube_density_differences/.delta-rho-94af27...5473000f36d58e1e1c13.staging/delta-rho-94af2725cbd6709170c109e5b784228f224d44bae3e05473000f36d58e1e1c13.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_charge_density_difference0\\project\\data\\derived\\cube_density_differences\\.delta-rho-94af2725cbd6709170c109e5b784228f224d44bae3e05473000f36d58e1e1c13.staging\\delta-rho-94af2725cbd6709170c109e5b784228f224d44bae3e05473000f36d58e1e1c13.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+___ test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover ____
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_plotly_traces_encode_exac0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D5893170>
+
+    def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_path, monkeypatch):
+        pytest.importorskip("plotly")
+        import plotly.graph_objects as go
+    
+        project, ab, a, b, _ = _inputs(tmp_path)
+>       difference = _calculate(project, ab, a, b)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_plotly_traces_encode_exac0/project/data/derived/cube_density_differences/.delta-rho-7e8c84...47774755ef64ac26b156.staging/delta-rho-7e8c848e15105b8fed9f73b1c808cb27c55c2ae1dab747774755ef64ac26b156.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_plotly_traces_encode_exac0\\project\\data\\derived\\cube_density_differences\\.delta-rho-7e8c848e15105b8fed9f73b1c808cb27c55c2ae1dab747774755ef64ac26b156.staging\\delta-rho-7e8c848e15105b8fed9f73b1c808cb27c55c2ae1dab747774755ef64ac26b156.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+__________ test_cube_3d_rejects_multiple_surfaces_in_exact_level_api __________
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_rejects_multiple_0')
+
+    def test_cube_3d_rejects_multiple_surfaces_in_exact_level_api(tmp_path):
+        pytest.importorskip("plotly")
+        project, ab, a, b, _ = _inputs(tmp_path)
+>       difference = _calculate(project, ab, a, b)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:340: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_3d_rejects_multiple_0/project/data/derived/cube_density_differences/.delta-rho-246470...e52939d4727ac8642cbc.staging/delta-rho-246470ad4824ea10592d31bcb8baee74538fcc8fbf06e52939d4727ac8642cbc.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_3d_rejects_multiple_0\\project\\data\\derived\\cube_density_differences\\.delta-rho-246470ad4824ea10592d31bcb8baee74538fcc8fbf06e52939d4727ac8642cbc.staging\\delta-rho-246470ad4824ea10592d31bcb8baee74538fcc8fbf06e52939d4727ac8642cbc.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D58D4440>
+operation = 'isosurface', fail_at = 1
+
+    @pytest.mark.parametrize(
+        ("operation", "fail_at"),
+        [
+            ("isosurface", 1),
+            ("isosurface", 2),
+            ("difference", 1),
+            ("difference", 2),
+            ("difference", 3),
+        ],
+    )
+    def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+        tmp_path, monkeypatch, operation, fail_at,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:393: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_0/project/data/derived/cube_density_differences/.delta-rho-786606...30e3f46eb1d2eb22593d.staging/delta-rho-786606b3e5a5a5fabc860e083df838f2de65ef1eaa5630e3f46eb1d2eb22593d.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_output_registration_0\\project\\data\\derived\\cube_density_differences\\.delta-rho-786606b3e5a5a5fabc860e083df838f2de65ef1eaa5630e3f46eb1d2eb22593d.staging\\delta-rho-786606b3e5a5a5fabc860e083df838f2de65ef1eaa5630e3f46eb1d2eb22593d.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D591D490>
+operation = 'isosurface', fail_at = 2
+
+    @pytest.mark.parametrize(
+        ("operation", "fail_at"),
+        [
+            ("isosurface", 1),
+            ("isosurface", 2),
+            ("difference", 1),
+            ("difference", 2),
+            ("difference", 3),
+        ],
+    )
+    def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+        tmp_path, monkeypatch, operation, fail_at,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:393: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_1/project/data/derived/cube_density_differences/.delta-rho-a32bc7...55aa0b737fcd36a1422b.staging/delta-rho-a32bc7d537101f0ac534eb527e9e6d69fb89c762355f55aa0b737fcd36a1422b.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_output_registration_1\\project\\data\\derived\\cube_density_differences\\.delta-rho-a32bc7d537101f0ac534eb527e9e6d69fb89c762355f55aa0b737fcd36a1422b.staging\\delta-rho-a32bc7d537101f0ac534eb527e9e6d69fb89c762355f55aa0b737fcd36a1422b.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D5964110>
+operation = 'difference', fail_at = 1
+
+    @pytest.mark.parametrize(
+        ("operation", "fail_at"),
+        [
+            ("isosurface", 1),
+            ("isosurface", 2),
+            ("difference", 1),
+            ("difference", 2),
+            ("difference", 3),
+        ],
+    )
+    def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+        tmp_path, monkeypatch, operation, fail_at,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        original_register = cube3d.register_derived_artifact
+        calls = {"count": 0}
+    
+        def fail_after_register(*args, **call_kwargs):
+            calls["count"] += 1
+            result = original_register(*args, **call_kwargs)
+            if calls["count"] == fail_at:
+                raise RuntimeError(f"injected registration failure {fail_at}")
+            return result
+    
+        monkeypatch.setattr(cube3d, "register_derived_artifact", fail_after_register)
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected registration failure"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:407: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_2/project/data/derived/cube_density_differences/.delta-rho-9233cd...eeaa455f07aac3e5ecfb.staging/delta-rho-9233cd9f4f639ccf6586387b34f1df2251b820dd9c56eeaa455f07aac3e5ecfb.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_output_registration_2\\project\\data\\derived\\cube_density_differences\\.delta-rho-9233cd9f4f639ccf6586387b34f1df2251b820dd9c56eeaa455f07aac3e5ecfb.staging\\delta-rho-9233cd9f4f639ccf6586387b34f1df2251b820dd9c56eeaa455f07aac3e5ecfb.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D59677A0>
+operation = 'difference', fail_at = 2
+
+    @pytest.mark.parametrize(
+        ("operation", "fail_at"),
+        [
+            ("isosurface", 1),
+            ("isosurface", 2),
+            ("difference", 1),
+            ("difference", 2),
+            ("difference", 3),
+        ],
+    )
+    def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+        tmp_path, monkeypatch, operation, fail_at,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        original_register = cube3d.register_derived_artifact
+        calls = {"count": 0}
+    
+        def fail_after_register(*args, **call_kwargs):
+            calls["count"] += 1
+            result = original_register(*args, **call_kwargs)
+            if calls["count"] == fail_at:
+                raise RuntimeError(f"injected registration failure {fail_at}")
+            return result
+    
+        monkeypatch.setattr(cube3d, "register_derived_artifact", fail_after_register)
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected registration failure"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:407: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_3/project/data/derived/cube_density_differences/.delta-rho-867d3e...a99012596b3f7498c49f.staging/delta-rho-867d3e0ea6fee1afc0059b3dc647bf1150d5eb5fdbaaa99012596b3f7498c49f.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_output_registration_3\\project\\data\\derived\\cube_density_differences\\.delta-rho-867d3e0ea6fee1afc0059b3dc647bf1150d5eb5fdbaaa99012596b3f7498c49f.staging\\delta-rho-867d3e0ea6fee1afc0059b3dc647bf1150d5eb5fdbaaa99012596b3f7498c49f.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_4')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D58D52B0>
+operation = 'difference', fail_at = 3
+
+    @pytest.mark.parametrize(
+        ("operation", "fail_at"),
+        [
+            ("isosurface", 1),
+            ("isosurface", 2),
+            ("difference", 1),
+            ("difference", 2),
+            ("difference", 3),
+        ],
+    )
+    def test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates(
+        tmp_path, monkeypatch, operation, fail_at,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        original_register = cube3d.register_derived_artifact
+        calls = {"count": 0}
+    
+        def fail_after_register(*args, **call_kwargs):
+            calls["count"] += 1
+            result = original_register(*args, **call_kwargs)
+            if calls["count"] == fail_at:
+                raise RuntimeError(f"injected registration failure {fail_at}")
+            return result
+    
+        monkeypatch.setattr(cube3d, "register_derived_artifact", fail_after_register)
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected registration failure"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:407: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_output_registration_4/project/data/derived/cube_density_differences/.delta-rho-a64b8b...a93650cf6ac9d3f7e8d2.staging/delta-rho-a64b8b49a391f2c3bb318cc55938cfab34d6f1b21163a93650cf6ac9d3f7e8d2.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_output_registration_4\\project\\data\\derived\\cube_density_differences\\.delta-rho-a64b8b49a391f2c3bb318cc55938cfab34d6f1b21163a93650cf6ac9d3f7e8d2.staging\\delta-rho-a64b8b49a391f2c3bb318cc55938cfab34d6f1b21163a93650cf6ac9d3f7e8d2.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_analysis_run_persist0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D58D7A40>
+operation = 'isosurface'
+
+    @pytest.mark.parametrize("operation", ["isosurface", "difference"])
+    def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
+        tmp_path, monkeypatch, operation,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:437: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_analysis_run_persist0/project/data/derived/cube_density_differences/.delta-rho-b81652...fd8f95c7eebe8e0991f0.staging/delta-rho-b81652a899b4dca91b5e51d83693a5499dbf4d0ce64bfd8f95c7eebe8e0991f0.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_analysis_run_persist0\\project\\data\\derived\\cube_density_differences\\.delta-rho-b81652a899b4dca91b5e51d83693a5499dbf4d0ce64bfd8f95c7eebe8e0991f0.staging\\delta-rho-b81652a899b4dca91b5e51d83693a5499dbf4d0ce64bfd8f95c7eebe8e0991f0.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_analysis_run_persist1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D591E6F0>
+operation = 'difference'
+
+    @pytest.mark.parametrize("operation", ["isosurface", "difference"])
+    def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
+        tmp_path, monkeypatch, operation,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        original_persist = cube3d.persist_dft_analysis_run
+        raised = {"value": False}
+    
+        def fail_after_persist(*args, **call_kwargs):
+            result = original_persist(*args, **call_kwargs)
+            if not raised["value"]:
+                raised["value"] = True
+                raise RuntimeError("injected AnalysisRun persistence boundary failure")
+            return result
+    
+        monkeypatch.setattr(cube3d, "persist_dft_analysis_run", fail_after_persist)
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="AnalysisRun persistence boundary"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:451: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_analysis_run_persist1/project/data/derived/cube_density_differences/.delta-rho-ce15d4...31a8bd1b1dfe8d69fc5b.staging/delta-rho-ce15d48917eda11e3eebceceb9d51e0d15664bf41e5c31a8bd1b1dfe8d69fc5b.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_analysis_run_persist1\\project\\data\\derived\\cube_density_differences\\.delta-rho-ce15d48917eda11e3eebceceb9d51e0d15664bf41e5c31a8bd1b1dfe8d69fc5b.staging\\delta-rho-ce15d48917eda11e3eebceceb9d51e0d15664bf41e5c31a8bd1b1dfe8d69fc5b.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+__ test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html] ___
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D59677D0>
+operation = 'isosurface', writer_stage = 'html'
+
+    @pytest.mark.parametrize(
+        ("operation", "writer_stage"),
+        [
+            ("isosurface", "html"),
+            ("isosurface", "metadata"),
+            ("difference", "npy"),
+            ("difference", "cube"),
+            ("difference", "metadata"),
+        ],
+    )
+    def test_cube_staged_file_write_failures_are_rebuilt_safely(
+        tmp_path, monkeypatch, operation, writer_stage,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:490: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa0/project/data/derived/cube_density_differences/.delta-rho-9f22aa...8f2588a09e5779bf2cc8.staging/delta-rho-9f22aa3ad2c742b404de65bad76c62ab6f1050bbc8d78f2588a09e5779bf2cc8.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_staged_file_write_fa0\\project\\data\\derived\\cube_density_differences\\.delta-rho-9f22aa3ad2c742b404de65bad76c62ab6f1050bbc8d78f2588a09e5779bf2cc8.staging\\delta-rho-9f22aa3ad2c742b404de65bad76c62ab6f1050bbc8d78f2588a09e5779bf2cc8.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D59291C0>
+operation = 'isosurface', writer_stage = 'metadata'
+
+    @pytest.mark.parametrize(
+        ("operation", "writer_stage"),
+        [
+            ("isosurface", "html"),
+            ("isosurface", "metadata"),
+            ("difference", "npy"),
+            ("difference", "cube"),
+            ("difference", "metadata"),
+        ],
+    )
+    def test_cube_staged_file_write_failures_are_rebuilt_safely(
+        tmp_path, monkeypatch, operation, writer_stage,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:490: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa1/project/data/derived/cube_density_differences/.delta-rho-ca86ac...2fd30e0712c64cbee116.staging/delta-rho-ca86ac36501457345d3f01fa090cad294545afcefcf82fd30e0712c64cbee116.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_staged_file_write_fa1\\project\\data\\derived\\cube_density_differences\\.delta-rho-ca86ac36501457345d3f01fa090cad294545afcefcf82fd30e0712c64cbee116.staging\\delta-rho-ca86ac36501457345d3f01fa090cad294545afcefcf82fd30e0712c64cbee116.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+___ test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy] ___
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217CEFDB0E0>
+operation = 'difference', writer_stage = 'npy'
+
+    @pytest.mark.parametrize(
+        ("operation", "writer_stage"),
+        [
+            ("isosurface", "html"),
+            ("isosurface", "metadata"),
+            ("difference", "npy"),
+            ("difference", "cube"),
+            ("difference", "metadata"),
+        ],
+    )
+    def test_cube_staged_file_write_failures_are_rebuilt_safely(
+        tmp_path, monkeypatch, operation, writer_stage,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        raised = {"value": False}
+    
+        if writer_stage == "html":
+            go = pytest.importorskip("plotly.graph_objects").Figure
+            original = go.write_html
+    
+            def fail_html_once(self, file, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    Path(file).write_text("partial html", encoding="utf-8")
+                    raise RuntimeError("injected staged HTML write failure")
+                return original(self, file, *args, **call_kwargs)
+    
+            monkeypatch.setattr(go, "write_html", fail_html_once)
+        elif writer_stage == "metadata":
+            original = cube3d._write_json_new
+    
+            def fail_metadata_once(path, payload):
+                if not raised["value"] and str(path).endswith(".metadata.json"):
+                    raised["value"] = True
+                    Path(path).write_text('{"partial":', encoding="utf-8")
+                    raise RuntimeError("injected staged metadata write failure")
+                return original(path, payload)
+    
+            monkeypatch.setattr(cube3d, "_write_json_new", fail_metadata_once)
+        elif writer_stage == "npy":
+            import numpy as np_module
+            original = np_module.save
+    
+            def fail_npy_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write(b"partial npy")
+                    raise RuntimeError("injected staged NPY write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(np_module, "save", fail_npy_once)
+        elif writer_stage == "cube":
+            ase_cube = pytest.importorskip("ase.io.cube")
+            original = ase_cube.write_cube
+    
+            def fail_cube_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write("partial cube")
+                    raise RuntimeError("injected staged Cube write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(ase_cube, "write_cube", fail_cube_once)
+        else:
+            raise AssertionError(writer_stage)
+    
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected staged"):
+            function(**kwargs)
+        assert raised["value"] is True
+    
+        if writer_stage == "html":
+            monkeypatch.setattr(go, "write_html", original)
+        elif writer_stage == "metadata":
+            monkeypatch.setattr(cube3d, "_write_json_new", original)
+        elif writer_stage == "npy":
+            monkeypatch.setattr(np_module, "save", original)
+        elif writer_stage == "cube":
+            monkeypatch.setattr(ase_cube, "write_cube", original)
+    
+>       recovered = function(**kwargs)
+                    ^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:557: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa2/project/data/derived/cube_density_differences/.delta-rho-2de11d...2e5bcbdb603ff817384f.staging/delta-rho-2de11d3c7ea42c75307061b4d11b60e7aa6fb8fa7f602e5bcbdb603ff817384f.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_staged_file_write_fa2\\project\\data\\derived\\cube_density_differences\\.delta-rho-2de11d3c7ea42c75307061b4d11b60e7aa6fb8fa7f602e5bcbdb603ff817384f.staging\\delta-rho-2de11d3c7ea42c75307061b4d11b60e7aa6fb8fa7f602e5bcbdb603ff817384f.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+__ test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube] ___
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D5904500>
+operation = 'difference', writer_stage = 'cube'
+
+    @pytest.mark.parametrize(
+        ("operation", "writer_stage"),
+        [
+            ("isosurface", "html"),
+            ("isosurface", "metadata"),
+            ("difference", "npy"),
+            ("difference", "cube"),
+            ("difference", "metadata"),
+        ],
+    )
+    def test_cube_staged_file_write_failures_are_rebuilt_safely(
+        tmp_path, monkeypatch, operation, writer_stage,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        raised = {"value": False}
+    
+        if writer_stage == "html":
+            go = pytest.importorskip("plotly.graph_objects").Figure
+            original = go.write_html
+    
+            def fail_html_once(self, file, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    Path(file).write_text("partial html", encoding="utf-8")
+                    raise RuntimeError("injected staged HTML write failure")
+                return original(self, file, *args, **call_kwargs)
+    
+            monkeypatch.setattr(go, "write_html", fail_html_once)
+        elif writer_stage == "metadata":
+            original = cube3d._write_json_new
+    
+            def fail_metadata_once(path, payload):
+                if not raised["value"] and str(path).endswith(".metadata.json"):
+                    raised["value"] = True
+                    Path(path).write_text('{"partial":', encoding="utf-8")
+                    raise RuntimeError("injected staged metadata write failure")
+                return original(path, payload)
+    
+            monkeypatch.setattr(cube3d, "_write_json_new", fail_metadata_once)
+        elif writer_stage == "npy":
+            import numpy as np_module
+            original = np_module.save
+    
+            def fail_npy_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write(b"partial npy")
+                    raise RuntimeError("injected staged NPY write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(np_module, "save", fail_npy_once)
+        elif writer_stage == "cube":
+            ase_cube = pytest.importorskip("ase.io.cube")
+            original = ase_cube.write_cube
+    
+            def fail_cube_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write("partial cube")
+                    raise RuntimeError("injected staged Cube write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(ase_cube, "write_cube", fail_cube_once)
+        else:
+            raise AssertionError(writer_stage)
+    
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected staged"):
+            function(**kwargs)
+        assert raised["value"] is True
+    
+        if writer_stage == "html":
+            monkeypatch.setattr(go, "write_html", original)
+        elif writer_stage == "metadata":
+            monkeypatch.setattr(cube3d, "_write_json_new", original)
+        elif writer_stage == "npy":
+            monkeypatch.setattr(np_module, "save", original)
+        elif writer_stage == "cube":
+            monkeypatch.setattr(ase_cube, "write_cube", original)
+    
+>       recovered = function(**kwargs)
+                    ^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:557: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa3/project/data/derived/cube_density_differences/.delta-rho-c31f8a...2bb2e2434511a857a571.staging/delta-rho-c31f8a5fe1059c43b50a591fe23cf2a617f130cece3e2bb2e2434511a857a571.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_staged_file_write_fa3\\project\\data\\derived\\cube_density_differences\\.delta-rho-c31f8a5fe1059c43b50a591fe23cf2a617f130cece3e2bb2e2434511a857a571.staging\\delta-rho-c31f8a5fe1059c43b50a591fe23cf2a617f130cece3e2bb2e2434511a857a571.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa4')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D5906D50>
+operation = 'difference', writer_stage = 'metadata'
+
+    @pytest.mark.parametrize(
+        ("operation", "writer_stage"),
+        [
+            ("isosurface", "html"),
+            ("isosurface", "metadata"),
+            ("difference", "npy"),
+            ("difference", "cube"),
+            ("difference", "metadata"),
+        ],
+    )
+    def test_cube_staged_file_write_failures_are_rebuilt_safely(
+        tmp_path, monkeypatch, operation, writer_stage,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        raised = {"value": False}
+    
+        if writer_stage == "html":
+            go = pytest.importorskip("plotly.graph_objects").Figure
+            original = go.write_html
+    
+            def fail_html_once(self, file, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    Path(file).write_text("partial html", encoding="utf-8")
+                    raise RuntimeError("injected staged HTML write failure")
+                return original(self, file, *args, **call_kwargs)
+    
+            monkeypatch.setattr(go, "write_html", fail_html_once)
+        elif writer_stage == "metadata":
+            original = cube3d._write_json_new
+    
+            def fail_metadata_once(path, payload):
+                if not raised["value"] and str(path).endswith(".metadata.json"):
+                    raised["value"] = True
+                    Path(path).write_text('{"partial":', encoding="utf-8")
+                    raise RuntimeError("injected staged metadata write failure")
+                return original(path, payload)
+    
+            monkeypatch.setattr(cube3d, "_write_json_new", fail_metadata_once)
+        elif writer_stage == "npy":
+            import numpy as np_module
+            original = np_module.save
+    
+            def fail_npy_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write(b"partial npy")
+                    raise RuntimeError("injected staged NPY write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(np_module, "save", fail_npy_once)
+        elif writer_stage == "cube":
+            ase_cube = pytest.importorskip("ase.io.cube")
+            original = ase_cube.write_cube
+    
+            def fail_cube_once(stream, *args, **call_kwargs):
+                if not raised["value"]:
+                    raised["value"] = True
+                    stream.write("partial cube")
+                    raise RuntimeError("injected staged Cube write failure")
+                return original(stream, *args, **call_kwargs)
+    
+            monkeypatch.setattr(ase_cube, "write_cube", fail_cube_once)
+        else:
+            raise AssertionError(writer_stage)
+    
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="injected staged"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:545: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+tests\test_dft_cube_3d.py:511: in fail_metadata_once
+    Path(path).write_text('{"partial":', encoding="utf-8")
+<PYTHON>\Lib\pathlib.py:1047: in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_staged_file_write_fa4/project/data/derived/cube_density_differences/.delta-rho-5e21ad...b05128a2c38ac90d16a2.staging/delta-rho-5e21ad2ca4477bc99b6e3bf9c06d08e65d700199c601b05128a2c38ac90d16a2.metadata.json')
+mode = 'w', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_staged_file_write_fa4\\project\\data\\derived\\cube_density_differences\\.delta-rho-5e21ad2ca4477bc99b6e3bf9c06d08e65d700199c601b05128a2c38ac90d16a2.staging\\delta-rho-5e21ad2ca4477bc99b6e3bf9c06d08e65d700199c601b05128a2c38ac90d16a2.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_retry_repairs_missin0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D5966C00>
+operation = 'isosurface'
+
+    @pytest.mark.parametrize("operation", ["isosurface", "difference"])
+    def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(
+        tmp_path, monkeypatch, operation,
+    ):
+>       project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_dft_cube_3d.py:569: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_dft_cube_3d.py:354: in _prepare_recovery_operation
+    difference = _calculate(project, ab, a, b)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_dft_cube_3d.py:131: in _calculate
+    return calculate_charge_density_difference(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_retry_repairs_missin0/project/data/derived/cube_density_differences/.delta-rho-b4cd6f...01d9668dfd2f779e8b5b.staging/delta-rho-b4cd6ff36826197198f457b4f13234b521ef39d4179801d9668dfd2f779e8b5b.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_retry_repairs_missin0\\project\\data\\derived\\cube_density_differences\\.delta-rho-b4cd6ff36826197198f457b4f13234b521ef39d4179801d9668dfd2f779e8b5b.staging\\delta-rho-b4cd6ff36826197198f457b4f13234b521ef39d4179801d9668dfd2f779e8b5b.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference] _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_retry_repairs_missin1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000217D59658E0>
+operation = 'difference'
+
+    @pytest.mark.parametrize("operation", ["isosurface", "difference"])
+    def test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write(
+        tmp_path, monkeypatch, operation,
+    ):
+        project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+        original_write = artifact_store_module._write_json_new
+        failed = {"value": False}
+    
+        def persist_record_then_interrupt(path, payload):
+            original_write(path, payload)
+            if (
+                not failed["value"]
+                and path.parent.name == "artifacts"
+                and path.name.startswith("ART-D3-")
+            ):
+                failed["value"] = True
+                raise RuntimeError("injected failure after Artifact record publication but before event append")
+    
+        monkeypatch.setattr(artifact_store_module, "_write_json_new", persist_record_then_interrupt)
+        function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
+        with pytest.raises(RuntimeError, match="before event append"):
+>           function(**kwargs)
+
+tests\test_dft_cube_3d.py:586: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\data_analysis\dft_cube_3d.py:1214: in calculate_charge_density_difference
+    staged = _stage_and_publish_outputs(
+src\data_analysis\dft_cube_3d.py:380: in _stage_and_publish_outputs
+    writers[role](stage_path, dict(available))
+src\data_analysis\dft_cube_3d.py:1212: in write_difference_metadata
+    _write_json_new(path, output_metadata)
+src\data_analysis\dft_cube_3d.py:33: in _write_json_new
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('<ABS_PATH>t/bt69/test_cube_retry_repairs_missin1/project/data/derived/cube_density_differences/.delta-rho-e40177...9cfcd3b580edcc3d4124.staging/delta-rho-e40177e3a9efa5298b00d6f44c951db9b71c24ffede19cfcd3b580edcc3d4124.metadata.json')
+mode = 'x', buffering = -1, encoding = 'utf-8', errors = None, newline = '\n'
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>t\\bt69\\test_cube_retry_repairs_missin1\\project\\data\\derived\\cube_density_differences\\.delta-rho-e40177e3a9efa5298b00d6f44c951db9b71c24ffede19cfcd3b580edcc3d4124.staging\\delta-rho-e40177e3a9efa5298b00d6f44c951db9b71c24ffede19cfcd3b580edcc3d4124.metadata.json'
+
+<PYTHON>\Lib\pathlib.py:1013: FileNotFoundError
+_ test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_job_cube_isosurface_ignor0')
+
+    def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("plotly")
+        import numpy as np
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-iso", "ab",
+            np.linspace(1.0, 3.0, 8).reshape((2, 2, 2)),
+            [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+            role="AB",
+        )
+        hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_isosurface"
+        request = _job_request_from_members(
+            pair, [item["artifact_id"] for item in pair],
+            "dft.cube.isosurface.plot",
+            {"iso_value": 1.5, "output_dir": str(hostile)},
+            job_suffix="CUBE-ISO-OUTPUT-ISOLATION",
+        )
+        response = api.run_job_analysis(request, project_root=project)
+>       assert response["status"] == "completed", response["blocking_reasons"]
+E       AssertionError: [{'code': 'METADATA_AMBIGUITY', 'message': "[Errno 2] No such file or directory: '<ABS_PATH>t\\\\bt69\\\\test_job_cube_iso...ce\\\\..cube-isosurface-752bd1650767a7907d7fcff6c1ae8c979da3710d501a6eec63eaeb33e6e5a430.recovery.json.x94q5_x3.tmp'"}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:681: AssertionError
+_ test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_job_cube_density_differen0')
+
+    def test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+        pytest.importorskip("ase")
+        import numpy as np
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        delta = np.linspace(-0.5, 0.5, 8).reshape((2, 2, 2))
+        ab_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-ab", "ab", 2.0 + delta,
+            [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+            role="AB",
+        )
+        a_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-a", "a", np.ones((2, 2, 2)),
+            [(1, (0.0, 0.0, 0.0))],
+            role="A",
+        )
+        b_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-b", "b", np.ones((2, 2, 2)),
+            [(8, (1.0, 0.0, 0.0))],
+            role="B",
+        )
+        pairs = [*ab_pair, *a_pair, *b_pair]
+        ids = [item["artifact_id"] for item in pairs]
+        hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_density_difference"
+        request = _job_request_from_members(
+            pairs,
+            ids,
+            "dft.cube.charge_density_difference",
+            {
+                "ab_volume_artifact_id": ab_pair[0]["artifact_id"],
+                "ab_metadata_artifact_id": ab_pair[1]["artifact_id"],
+                "a_volume_artifact_id": a_pair[0]["artifact_id"],
+                "a_metadata_artifact_id": a_pair[1]["artifact_id"],
+                "b_volume_artifact_id": b_pair[0]["artifact_id"],
+                "b_metadata_artifact_id": b_pair[1]["artifact_id"],
+                "calculation_context": {
+                    "engine": "CP2K",
+                    "functional": "PBE",
+                    "basis_set": "DZVP-MOLOPT-SR",
+                    "pseudopotential": "GTH-PBE",
+                    "charge_spin": "charge=0; multiplicity=1",
+                    "density_type": "electron_density",
+                    "density_definition": "TOTAL_DENSITY",
+                    "geometry_policy": "frozen_AB_geometry",
+                    "fragment_basis_policy": "ghost_basis_on_absent_fragment",
+                    "grid_policy": "same_grid",
+                    "attestation": "Synthetic fixtures; common grid and frozen AB geometry declared.",
+                },
+                "output_dir": str(hostile),
+            },
+            job_suffix="CUBE-DIFF-OUTPUT-ISOLATION",
+        )
+        response = api.run_job_analysis(request, project_root=project)
+>       assert response["status"] == "completed", response["blocking_reasons"]
+E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...7a598c624464eede89161ab7ca54e3e49f5', 'supplied': '7cbb71e38e896a4fcbb43cb41d009c3015cc049424680713846e3e204a4b919a'}}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:740: AssertionError
+_ test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays _
+
+tmp_path = WindowsPath('<ABS_PATH>t/bt69/test_cube_job_api_reads_file_b0')
+
+    def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("matplotlib")
+        pytest.importorskip("PIL")
+        from data_analysis.register import register_inputs
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "density.cube"
+        source.write_text(
+            "synthetic cube fixture\n"
+            "scalar field fixture\n"
+            "1 0.0 0.0 0.0\n"
+            "2 1.0 0.0 0.0\n"
+            "2 0.0 1.0 0.0\n"
+            "2 0.0 0.0 1.0\n"
+            "1 1.0 0.0 0.0 0.0\n"
+            "0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0\n",
+            encoding="utf-8",
+        )
+        registered = register_inputs(project, source, source_class="computational_output")
+        source_id = registered["artifact_ids"][0]
+        source_record_path = project / "registry" / "artifacts" / f"{source_id}.json"
+        source_record = json.loads(source_record_path.read_text(encoding="utf-8"))
+        source_record.update({"semantic_role": "volumetric_field", "direction": "input"})
+        source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        source_member = {
+            "artifact_id": source_id,
+            "sha256": source_record["sha256"],
+            "format_id": source_record["format_id"],
+            "role": "volumetric_field",
+            "size_bytes": source_record["size_bytes"],
+            "parent_artifact_ids": list(source_record.get("parent_artifact_ids") or []),
+            "direction": "input",
+        }
+        read_request = _job_request_from_members(
+            [source_member], [source_id], "dft.cube.read",
+            {"field_role": "unknown", "field_name": "synthetic scalar field", "field_unit": "unknown"},
+            job_suffix="CUBE-READ",
+        )
+        # The fixture is structurally recognized as Gaussian Cube, not merely by suffix.
+        assert source_member["format_id"] == "gaussian_cube"
+        read_response = api.run_job_analysis(read_request, project_root=project)
+        assert read_response["status"] == "completed", read_response["blocking_reasons"]
+        assert read_response["qc"]["status"] == "not_assessed"
+        assert read_response["evidence_package"]["artifact_id"]
+        volume = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_npy")
+        metadata = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_metadata")
+        assert source_id in volume["parent_artifact_ids"]
+        assert source_id in metadata["parent_artifact_ids"]
+        read_replay = api.run_job_analysis(read_request, project_root=project)
+        assert read_replay["status"] == "completed"
+        assert read_replay.get("idempotent_reuse") is True
+        assert read_replay["analysis_run_id"] == read_response["analysis_run_id"]
+        for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+            record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            record["semantic_role"] = role
+            record["direction"] = "input"
+            # The consumer Job supplies its own complete manifest reference. The
+            # producer Job lineage stays in pipeline_job_analysis provenance.
+            record.pop("job_reference", None)
+            record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        second_members = []
+        for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+            record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            artifact_path = api.resolve_artifact_path(project, item["artifact_id"])
+            second_members.append({
+                "artifact_id": item["artifact_id"],
+                "sha256": api.sha256_file(artifact_path),
+                "format_id": record["format_id"],
+                "role": role,
+                "size_bytes": artifact_path.stat().st_size,
+                "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+                "direction": "input",
+            })
+        slice_request = _job_request_from_members(
+            second_members, [item["artifact_id"] for item in second_members],
+            "dft.cube.slice.plot", {"axis": "z", "index": 1, "export_mode": "draft"},
+            job_suffix="CUBE-SLICE",
+        )
+        slice_response = api.run_job_analysis(slice_request, project_root=project)
+>       assert slice_response["status"] == "completed", slice_response["blocking_reasons"]
+E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...a37be343b943de85abdbd5cfb00f5020e58', 'supplied': 'e4b79a53589913a8156ab6dc57710f0291416e7e6babe2b8edb211773d769afb'}}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:830: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_cp2k_cube.py::test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry
+FAILED tests/test_cp2k_cube.py::test_negative_grid_vector_components_are_preserved
+FAILED tests/test_cp2k_cube.py::test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz
+FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+FAILED tests/test_dft_cube_3d.py::test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata
+FAILED tests/test_dft_cube_3d.py::test_cube_3d_preserves_skewed_voxel_geometry
+FAILED tests/test_dft_cube_3d.py::test_charge_density_difference_persists_reusable_npy_and_vesta_cube
+FAILED tests/test_dft_cube_3d.py::test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover
+FAILED tests/test_dft_cube_3d.py::test_cube_3d_rejects_multiple_surfaces_in_exact_level_api
+FAILED tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1]
+FAILED tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2]
+FAILED tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1]
+FAILED tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2]
+FAILED tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3]
+FAILED tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface]
+FAILED tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference]
+FAILED tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html]
+FAILED tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata]
+FAILED tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy]
+FAILED tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube]
+FAILED tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata]
+FAILED tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface]
+FAILED tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference]
+FAILED tests/test_pipeline_job_analysis_api.py::test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job
+FAILED tests/test_pipeline_job_analysis_api.py::test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job
+FAILED tests/test_pipeline_job_analysis_api.py::test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays
+26 failed, 62 passed in 5.99s

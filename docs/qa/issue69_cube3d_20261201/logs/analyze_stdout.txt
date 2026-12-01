@@ -1,0 +1,73 @@
+SUMMARY ['25 failed, 63 passed in 13.79s'] FAILED 25 BLOCKS 25
+== tests/test_cp2k_cube.py::test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry
+    assert parsed.values.shape == counts
+    assert parsed.values.dtype == values.dtype
+    assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
+    assert parsed.metadata["parser"]["software_version"] != "unknown"
+    E       NameError: name 'Bohr' is not defined
+== tests/test_cp2k_cube.py::test_negative_grid_vector_components_are_preserved
+    E       NameError: name 'Bohr' is not defined
+== tests/test_cp2k_cube.py::test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz
+    assert xyz.values.shape == zyx.values.shape == xyz_counts
+    assert xyz.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["data_axis_order"] == ["X", "Y", "Z"]
+    assert xyz.metadata["source_loop_order"] == ["X", "Y", "Z"]
+    assert zyx.metadata["source_loop_order"] == ["Z", "Y", "X"]
+== tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+    E       AssertionError: assert 'source_unavailable' == 'corrupt_input'
+    E         - corrupt_input
+    E         + source_unavailable
+== tests/test_dft_cube_3d.py::test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata
+    pytest.importorskip("plotly")
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_3d_isosurface_writes0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_3d_preserves_skewed_voxel_geometry
+    pytest.importorskip("plotly")
+    E       FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_3d_preserves_skewed_0\\project\\data\\derived\\cube_isosurfaces
+== tests/test_dft_cube_3d.py::test_charge_density_difference_persists_reusable_npy_and_vesta_cube
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_charge_density_difference0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover
+    pytest.importorskip("plotly")
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_plotly_traces_encode_exac0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_3d_rejects_multiple_surfaces_in_exact_level_api
+    pytest.importorskip("plotly")
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_3d_rejects_multiple_0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_output_registration_0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_output_registration_1\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_output_registration_2\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_output_registration_3\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_output_registration_4\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_analysis_run_persist0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_analysis_run_persist1\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_staged_file_write_fa0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_staged_file_write_fa1\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_staged_file_write_fa2\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_staged_file_write_fa3\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_staged_file_write_fa4\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_retry_repairs_missin0\\project\\data\\derived\\cube_den
+== tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference]
+    E               FileNotFoundError: [Errno 2] No such file or directory: '<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\pytest-of-Wangchunli\\pytest-660\\test_cube_retry_repairs_missin1\\project\\data\\derived\\cube_den
+== tests/test_pipeline_job_analysis_api.py::test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job
+    pytest.importorskip("ase")
+    pytest.importorskip("plotly")
+    E       AssertionError: [{'code': 'METADATA_AMBIGUITY', 'message': "[Errno 2] No such file or directory: '<ABS_PATH>Users\\\\Administrator\\\\AppD...ce\\\\..cube-isosurface-951eea984cec6cd3f5c26fd4470eafa3232b0f715e63bad59f3
+    E       assert 'blocked' == 'completed'
+    E         - completed
+== tests/test_pipeline_job_analysis_api.py::test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job
+    pytest.importorskip("ase")
+    E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...b177775b51d3a83ee0b85d001f99e4711ef', 'supplied': '44c6f222a8cddb129628269e
+    E       assert 'blocked' == 'completed'
+    E         - completed
+    E         + blocked

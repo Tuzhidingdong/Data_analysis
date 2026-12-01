@@ -1,0 +1,25 @@
+usage: dft_cli.py cube-diff [-h] --project-root PROJECT_ROOT
+                            --ab-volume-artifact-id AB_VOLUME_ARTIFACT_ID
+                            --ab-metadata-artifact-id AB_METADATA_ARTIFACT_ID
+                            --a-volume-artifact-id A_VOLUME_ARTIFACT_ID
+                            --a-metadata-artifact-id A_METADATA_ARTIFACT_ID
+                            --b-volume-artifact-id B_VOLUME_ARTIFACT_ID
+                            --b-metadata-artifact-id B_METADATA_ARTIFACT_ID
+                            --calculation-context CALCULATION_CONTEXT
+                            [--atom-tolerance-angstrom ATOM_TOLERANCE_ANGSTROM]
+                            [--output-dir OUTPUT_DIR]
+
+options:
+  -h, --help            show this help message and exit
+  --project-root PROJECT_ROOT
+  --ab-volume-artifact-id AB_VOLUME_ARTIFACT_ID
+  --ab-metadata-artifact-id AB_METADATA_ARTIFACT_ID
+  --a-volume-artifact-id A_VOLUME_ARTIFACT_ID
+  --a-metadata-artifact-id A_METADATA_ARTIFACT_ID
+  --b-volume-artifact-id B_VOLUME_ARTIFACT_ID
+  --b-metadata-artifact-id B_METADATA_ARTIFACT_ID
+  --calculation-context CALCULATION_CONTEXT
+                        JSON file containing caller attestations for the three
+                        calculations
+  --atom-tolerance-angstrom ATOM_TOLERANCE_ANGSTROM
+  --output-dir OUTPUT_DIR

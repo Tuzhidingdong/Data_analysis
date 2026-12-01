@@ -1,0 +1,419 @@
+...............FF....F...F.......F.....F................................ [ 81%]
+............FFF.                                                         [100%]
+================================== FAILURES ===================================
+____ test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry ____
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_ase_cube_reader_retains_a0')
+
+    def test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry(tmp_path: Path):
+        counts = (2, 3, 4)
+        vectors = ((1.0, 0.0, 0.0), (-0.2, 1.0, 0.0), (0.0, 0.3, -1.0))
+        values = np.arange(24, dtype=float).reshape(counts)
+        source = _write(
+            tmp_path / "non-cubic-skew.cube",
+            _cube_text(counts=counts, vectors=vectors, values=values),
+        )
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        parsed = parse_cube_file(source)
+    
+        assert parsed.values.shape == counts
+        assert parsed.values.dtype == values.dtype
+        np.testing.assert_array_equal(parsed.values, values)
+        assert parsed.metadata["parser"]["id"] == "ase.io.cube.read_cube"
+        assert parsed.metadata["parser"]["software_version"] != "unknown"
+>       assert parsed.metadata["parser"]["bohr_angstrom"] == float(Bohr)
+                                                                   ^^^^
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:83: NameError
+_____________ test_negative_grid_vector_components_are_preserved ______________
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_negative_grid_vector_comp0')
+
+    def test_negative_grid_vector_components_are_preserved(tmp_path: Path):
+        vectors = ((1.0, 0.0, 0.0), (-0.25, 1.0, 0.0), (0.1, -0.2, 1.0))
+        source = _write(
+            tmp_path / "negative-vector-components.cube",
+            _cube_text(counts=(2, 2, 2), vectors=vectors, values=np.arange(8, dtype=float)),
+        )
+        parsed = parse_cube_file(source)
+>       assert parsed.metadata["voxel_vectors_angstrom"][1] == pytest.approx(np.asarray(vectors[1]) * float(Bohr))
+                                                                                                            ^^^^
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:109: NameError
+__ test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz __
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_equivalent_cube_loop_anno0')
+
+    def test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz(tmp_path: Path):
+        xyz_counts = (2, 3, 4)
+        xyz_vectors = (
+            (1.0, 0.0, 0.0),
+            (0.2, 1.0, 0.0),
+            (0.0, 0.3, 1.0),
+        )
+        xyz_values = np.arange(24, dtype=float).reshape(xyz_counts)
+        zyx_values = xyz_values.transpose((2, 1, 0))
+        zyx_vectors = tuple(reversed(xyz_vectors))
+    
+        xyz_source = _write(
+            tmp_path / "loop-xyz.cube",
+            _cube_text(
+                counts=xyz_counts,
+                vectors=xyz_vectors,
+                values=xyz_values,
+                second_comment="OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z",
+            ),
+        )
+        zyx_source = _write(
+            tmp_path / "loop-zyx.cube",
+            _cube_text(
+                counts=tuple(reversed(xyz_counts)),
+                vectors=zyx_vectors,
+                values=zyx_values,
+                second_comment="OUTER LOOP: Z, MIDDLE LOOP: Y, INNER LOOP: X",
+            ),
+        )
+    
+        xyz = parse_cube_file(xyz_source)
+        zyx = parse_cube_file(zyx_source)
+    
+        assert xyz.values.shape == zyx.values.shape == xyz_counts
+        np.testing.assert_array_equal(xyz.values, xyz_values)
+        np.testing.assert_array_equal(zyx.values, xyz_values)
+        assert xyz.metadata["data_axis_order"] == ["X", "Y", "Z"]
+        assert zyx.metadata["data_axis_order"] == ["X", "Y", "Z"]
+        assert xyz.metadata["source_loop_order"] == ["X", "Y", "Z"]
+        assert zyx.metadata["source_loop_order"] == ["Z", "Y", "X"]
+        np.testing.assert_allclose(
+            xyz.metadata["voxel_vectors_angstrom"],
+            zyx.metadata["voxel_vectors_angstrom"],
+            rtol=0,
+            atol=1e-12,
+        )
+        np.testing.assert_allclose(
+            xyz.metadata["voxel_vectors_angstrom"],
+>           np.asarray(xyz_vectors) * float(Bohr),
+                                            ^^^^
+            rtol=0,
+            atol=1e-12,
+        )
+E       NameError: name 'Bohr' is not defined
+
+tests\test_cp2k_cube.py:219: NameError
+_______ test_nul_bytes_are_reported_before_ase_and_source_is_unchanged ________
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_nul_bytes_are_reported_be0')
+
+    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
+        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
+        source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        with pytest.raises(CubeReadError) as caught:
+            parse_cube_file(source)
+    
+>       assert caught.value.status == "corrupt_input"
+E       AssertionError: assert 'source_unavailable' == 'corrupt_input'
+E         
+E         - corrupt_input
+E         + source_unavailable
+
+tests\test_cp2k_cube.py:280: AssertionError
+_____ test_charge_density_difference_persists_reusable_npy_and_vesta_cube _____
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_charge_density_difference0')
+
+    def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path):
+        project, ab, a, b, expected = _inputs(tmp_path)
+        result = _calculate(project, ab, a, b)
+    
+        assert result["status"] == "completed"
+        outputs = result["output_artifacts"]
+        values_path = project / outputs["volume"]["relative_path"]
+        cube_path = project / outputs["cube"]["relative_path"]
+        metadata_path = project / outputs["metadata"]["relative_path"]
+        actual = np.load(values_path, allow_pickle=False)
+        np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
+        assert cube_path.is_file() and metadata_path.is_file()
+    
+        with cube_path.open("r", encoding="ascii") as stream:
+            cube_payload = read_cube(stream, read_data=True)
+        np.testing.assert_allclose(cube_payload["data"], expected, rtol=2e-6, atol=1e-8)
+        assert list(cube_payload["data"].shape) == [3, 3, 3]
+    
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        assert metadata["formula"] == "delta_rho = rho_AB - rho_A - rho_B"
+        assert metadata["field"]["role"] == "electron_density_difference"
+>       assert metadata["storage"]["volume_artifact_id"] == outputs["volume"]["artifact_id"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'volume_artifact_id'
+
+tests\test_dft_cube_3d.py:206: KeyError
+___ test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover ____
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_plotly_traces_encode_exac0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000018D4B2FE690>
+
+    def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_path, monkeypatch):
+        pytest.importorskip("plotly")
+        import plotly.graph_objects as go
+    
+        project, ab, a, b, _ = _inputs(tmp_path)
+        difference = _calculate(project, ab, a, b)
+        difference_volume = difference["output_artifacts"]["volume"]["artifact_id"]
+        difference_metadata = difference["output_artifacts"]["metadata"]["artifact_id"]
+        scalar = _read_density(
+            project,
+            tmp_path / "incoming-scalar",
+            "signed-scalar",
+            np.linspace(-1.0, 1.0, 27).reshape((3, 3, 3)),
+            [(1, (0.5, 0.5, 0.5))],
+            explicit=False,
+        )
+    
+        original_write_html = go.Figure.write_html
+        captured = []
+    
+        def capture_figure(self, *args, **kwargs):
+            captured.append(tuple(self.data))
+            return original_write_html(self, *args, **kwargs)
+    
+        monkeypatch.setattr(go.Figure, "write_html", capture_figure)
+    
+        plot_cube_isosurface(
+            project, scalar["volume_id"], scalar["metadata_id"], iso_value=0.5,
+        )
+        plot_cube_isosurface(
+            project, scalar["volume_id"], scalar["metadata_id"], iso_value=-0.5,
+        )
+        delta_plot = plot_cube_isosurface(
+            project, difference_volume, difference_metadata, iso_value=0.5,
+        )
+    
+        positive_scalar = captured[0][0]
+        negative_scalar = captured[1][0]
+        accumulation, depletion = captured[2]
+    
+        for trace, expected_level in (
+            (positive_scalar, 0.5),
+            (negative_scalar, 0.5),
+            (accumulation, 0.5),
+            (depletion, 0.5),
+        ):
+            assert trace.isomin == pytest.approx(expected_level)
+            assert trace.isomax == pytest.approx(expected_level)
+>           assert trace.surface_count == 1
+                   ^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'Isosurface' object has no attribute 'surface_count'
+
+tests\test_dft_cube_3d.py:320: AttributeError
+_ test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job _
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_job_cube_isosurface_ignor0')
+
+    def test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("plotly")
+        import numpy as np
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-iso", "ab",
+            np.linspace(1.0, 3.0, 8).reshape((2, 2, 2)),
+            [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+            role="AB",
+        )
+        hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_isosurface"
+        request = _job_request_from_members(
+            pair, [item["artifact_id"] for item in pair],
+            "dft.cube.isosurface.plot",
+            {"iso_value": 1.5, "output_dir": str(hostile)},
+            job_suffix="CUBE-ISO-OUTPUT-ISOLATION",
+        )
+        response = api.run_job_analysis(request, project_root=project)
+>       assert response["status"] == "completed", response["blocking_reasons"]
+E       AssertionError: [{'code': 'METADATA_AMBIGUITY', 'message': "[Errno 2] No such file or directory: '<ABS_PATH>t\\\\test_job_cube_isosurface_...ce\\\\..cube-isosurface-1e3b4c8b0b99a4bb44575822d1d8a09b087c8a6c6291cb8f0d89c6bc250948b3.recovery.json.wlxscdcr.tmp'"}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:681: AssertionError
+_ test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job _
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_job_cube_density_differen0')
+
+    def test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job(tmp_path: Path):
+        pytest.importorskip("ase")
+        import numpy as np
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        delta = np.linspace(-0.5, 0.5, 8).reshape((2, 2, 2))
+        ab_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-ab", "ab", 2.0 + delta,
+            [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+            role="AB",
+        )
+        a_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-a", "a", np.ones((2, 2, 2)),
+            [(1, (0.0, 0.0, 0.0))],
+            role="A",
+        )
+        b_pair = _register_job_cube_density_pair(
+            project, tmp_path / "incoming-b", "b", np.ones((2, 2, 2)),
+            [(8, (1.0, 0.0, 0.0))],
+            role="B",
+        )
+        pairs = [*ab_pair, *a_pair, *b_pair]
+        ids = [item["artifact_id"] for item in pairs]
+        hostile = project / "data" / "derived" / "pipeline_job_analysis" / "OTHER-JOB" / "cube_density_difference"
+        request = _job_request_from_members(
+            pairs,
+            ids,
+            "dft.cube.charge_density_difference",
+            {
+                "ab_volume_artifact_id": ab_pair[0]["artifact_id"],
+                "ab_metadata_artifact_id": ab_pair[1]["artifact_id"],
+                "a_volume_artifact_id": a_pair[0]["artifact_id"],
+                "a_metadata_artifact_id": a_pair[1]["artifact_id"],
+                "b_volume_artifact_id": b_pair[0]["artifact_id"],
+                "b_metadata_artifact_id": b_pair[1]["artifact_id"],
+                "calculation_context": {
+                    "engine": "CP2K",
+                    "functional": "PBE",
+                    "basis_set": "DZVP-MOLOPT-SR",
+                    "pseudopotential": "GTH-PBE",
+                    "charge_spin": "charge=0; multiplicity=1",
+                    "density_type": "electron_density",
+                    "density_definition": "TOTAL_DENSITY",
+                    "geometry_policy": "frozen_AB_geometry",
+                    "fragment_basis_policy": "ghost_basis_on_absent_fragment",
+                    "grid_policy": "same_grid",
+                    "attestation": "Synthetic fixtures; common grid and frozen AB geometry declared.",
+                },
+                "output_dir": str(hostile),
+            },
+            job_suffix="CUBE-DIFF-OUTPUT-ISOLATION",
+        )
+        response = api.run_job_analysis(request, project_root=project)
+>       assert response["status"] == "completed", response["blocking_reasons"]
+E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...0c16617fad4e54d1258280796a0cc7d075c', 'supplied': 'f8ec738000436113d9ea1a98d4b6d53ab1f558cae35d8a77363fdbb48d445acb'}}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:740: AssertionError
+_ test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays _
+
+tmp_path = WindowsPath('<ABS_PATH>t/test_cube_job_api_reads_file_b0')
+
+    def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays(tmp_path: Path):
+        pytest.importorskip("ase")
+        pytest.importorskip("matplotlib")
+        pytest.importorskip("PIL")
+        from data_analysis.register import register_inputs
+    
+        project = tmp_path / "project"
+        project.mkdir()
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "density.cube"
+        source.write_text(
+            "synthetic cube fixture\n"
+            "scalar field fixture\n"
+            "1 0.0 0.0 0.0\n"
+            "2 1.0 0.0 0.0\n"
+            "2 0.0 1.0 0.0\n"
+            "2 0.0 0.0 1.0\n"
+            "1 1.0 0.0 0.0 0.0\n"
+            "0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0\n",
+            encoding="utf-8",
+        )
+        registered = register_inputs(project, source, source_class="computational_output")
+        source_id = registered["artifact_ids"][0]
+        source_record_path = project / "registry" / "artifacts" / f"{source_id}.json"
+        source_record = json.loads(source_record_path.read_text(encoding="utf-8"))
+        source_record.update({"semantic_role": "volumetric_field", "direction": "input"})
+        source_record_path.write_text(json.dumps(source_record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        source_member = {
+            "artifact_id": source_id,
+            "sha256": source_record["sha256"],
+            "format_id": source_record["format_id"],
+            "role": "volumetric_field",
+            "size_bytes": source_record["size_bytes"],
+            "parent_artifact_ids": list(source_record.get("parent_artifact_ids") or []),
+            "direction": "input",
+        }
+        read_request = _job_request_from_members(
+            [source_member], [source_id], "dft.cube.read",
+            {"field_role": "unknown", "field_name": "synthetic scalar field", "field_unit": "unknown"},
+            job_suffix="CUBE-READ",
+        )
+        # The fixture is structurally recognized as Gaussian Cube, not merely by suffix.
+        assert source_member["format_id"] == "gaussian_cube"
+        read_response = api.run_job_analysis(read_request, project_root=project)
+        assert read_response["status"] == "completed", read_response["blocking_reasons"]
+        assert read_response["qc"]["status"] == "not_assessed"
+        assert read_response["evidence_package"]["artifact_id"]
+        volume = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_npy")
+        metadata = next(item for item in read_response["derived_artifacts"] if item["format_id"] == "dft_cube_volume_metadata")
+        assert source_id in volume["parent_artifact_ids"]
+        assert source_id in metadata["parent_artifact_ids"]
+        read_replay = api.run_job_analysis(read_request, project_root=project)
+        assert read_replay["status"] == "completed"
+        assert read_replay.get("idempotent_reuse") is True
+        assert read_replay["analysis_run_id"] == read_response["analysis_run_id"]
+        for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+            record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            record["semantic_role"] = role
+            record["direction"] = "input"
+            # The consumer Job supplies its own complete manifest reference. The
+            # producer Job lineage stays in pipeline_job_analysis provenance.
+            record.pop("job_reference", None)
+            record_path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+        second_members = []
+        for item, role in ((volume, "volumetric_field"), (metadata, "volumetric_metadata")):
+            record_path = project / "registry" / "artifacts" / f"{item['artifact_id']}.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            artifact_path = api.resolve_artifact_path(project, item["artifact_id"])
+            second_members.append({
+                "artifact_id": item["artifact_id"],
+                "sha256": api.sha256_file(artifact_path),
+                "format_id": record["format_id"],
+                "role": role,
+                "size_bytes": artifact_path.stat().st_size,
+                "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
+                "direction": "input",
+            })
+        slice_request = _job_request_from_members(
+            second_members, [item["artifact_id"] for item in second_members],
+            "dft.cube.slice.plot", {"axis": "z", "index": 1, "export_mode": "draft"},
+            job_suffix="CUBE-SLICE",
+        )
+        slice_response = api.run_job_analysis(slice_request, project_root=project)
+>       assert slice_response["status"] == "completed", slice_response["blocking_reasons"]
+E       AssertionError: [{'code': 'ARTIFACT_SHA_MISMATCH', 'message': 'job_artifact_manifest_sha256 does not match the canonical Pipeline 001 ...ab83b55034eedc3731cb770ad62b0d8cdcf', 'supplied': '46923c5fbc876db3426f552caa8e325f9323e54a2c26be6d28595e0bdac17934'}}]
+E       assert 'blocked' == 'completed'
+E         
+E         - completed
+E         + blocked
+
+tests\test_pipeline_job_analysis_api.py:830: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_cp2k_cube.py::test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry
+FAILED tests/test_cp2k_cube.py::test_negative_grid_vector_components_are_preserved
+FAILED tests/test_cp2k_cube.py::test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz
+FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+FAILED tests/test_dft_cube_3d.py::test_charge_density_difference_persists_reusable_npy_and_vesta_cube
+FAILED tests/test_dft_cube_3d.py::test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover
+FAILED tests/test_pipeline_job_analysis_api.py::test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job
+FAILED tests/test_pipeline_job_analysis_api.py::test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job
+FAILED tests/test_pipeline_job_analysis_api.py::test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays
+9 failed, 79 passed in 7.26s

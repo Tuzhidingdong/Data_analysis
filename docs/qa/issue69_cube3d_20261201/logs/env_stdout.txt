@@ -1,0 +1,20 @@
+{
+  "os": "Windows-10-10.0.19044-SP0",
+  "python": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+  "pytest": "9.2.0",
+  "ruff": "0.17.6",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "ase": "3.30.0",
+  "matplotlib": "3.11.2",
+  "plotly": "7.2.0",
+  "narwhals": "2.30.0",
+  "jsonschema": "4.26.0",
+  "pymatgen": "2026.10.24",
+  "pandas": "3.1.1",
+  "openpyxl": "3.1.5",
+  "Pillow": "13.0.0",
+  "networkx": "3.7",
+  "cp2k-output-tools": "NOT_INSTALLED",
+  "cp2k-input-tools": "NOT_INSTALLED"
+}

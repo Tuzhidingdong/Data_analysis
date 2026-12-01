@@ -1,0 +1,102 @@
+{
+  "field": {
+    "identity_basis": "derived_from_explicit_density_metadata_and_caller_attestation",
+    "name": "rho_AB - rho_A - rho_B",
+    "role": "electron_density_difference",
+    "unit": "e/bohr^3"
+  },
+  "geometry": {
+    "display_indices": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ],
+    "display_point_count": 27,
+    "display_shape": [
+      3,
+      3,
+      3
+    ],
+    "display_stride": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "origin_angstrom": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source_shape": [
+      3,
+      3,
+      3
+    ],
+    "voxel_vectors_angstrom": [
+      [
+        0.5291772105638411,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.5291772105638411,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.5291772105638411
+      ]
+    ]
+  },
+  "isosurface": {
+    "actual_levels": [
+      0.5,
+      -0.5
+    ],
+    "data_max": 1.0,
+    "data_min": -1.0,
+    "positive_negative_split": true,
+    "requested_iso_value": 0.5,
+    "surface_count": 1
+  },
+  "limitations": [
+    "A successful subtraction is not proof that the three CP2K calculations used identical basis, functional, pseudopotential, charge, spin and density settings.",
+    "The result is a difference of the supplied electron-density fields; it is not a Bader charge transfer or atomic charge population."
+  ],
+  "metadata_artifact_id": "ART-D3-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040-METADATA",
+  "metadata_sha256": "538420bf8c78e82760cabaf39982b1e0f3d1b5a2f8b1d0017171c1f305803271",
+  "operation_id": "dft.cube.isosurface.plot",
+  "operation_version": "1.0.0",
+  "output_artifact_ids": {
+    "html": "ART-D3-719e038e5210b3f8f95cdc4cce617f56114cd76c0bf1b8120c1c53458af9c250-HTML",
+    "metadata": "ART-D3-719e038e5210b3f8f95cdc4cce617f56114cd76c0bf1b8120c1c53458af9c250-METADATA"
+  },
+  "renderer": {
+    "html_self_contained": true,
+    "library": "plotly",
+    "version": "7.2.0"
+  },
+  "schema_version": "1.0.0",
+  "scientific_qc_status": "not_assessed",
+  "volume_artifact_id": "ART-D3-9129ff7e703fff96944a058e38eedb1194abe8f315ee93d3bc8cd8586157a040-VOLUME",
+  "volume_sha256": "9fdbfbd06e478e8cf7fa7075835d8741f143f7cd53cbe2574dec15c943150e35",
+  "warnings": [
+    "An isosurface is a visualization of sampled scalar values, not scientific quality control.",
+    "Unknown field identity and units remain unknown; no meaning is inferred from the source filename.",
+    "The display grid may be downsampled; metadata records the exact sampled index vectors."
+  ]
+}

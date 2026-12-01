@@ -1,0 +1,873 @@
+...........EEEEEEEEEEEEEEEEE.EEEEEEEEEEEEEEEEEEEEEEEEEE....EEE..EE.EE..E [ 81%]
+EEEEEEE.....EEEE                                                         [100%]
+=================================== ERRORS ====================================
+_ ERROR at setup of test_external_artifact_resolves_by_id_and_opens_exact_bytes_read_only _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_______ ERROR at setup of test_external_artifact_rejects_symlink_escape _______
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_local_copy_artifact_resolver_still_opens_registered_bytes _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_explicit_derived_artifact_id_never_overwrites_existing_registry_record _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+____ ERROR at setup of test_negative_grid_vector_components_are_preserved _____
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_negative_grid_counts_preserve_angstrom_coordinate_convention _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_missing_cube_source_is_classified_as_source_unavailable _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_negative_count_unit_is_not_guessed_without_explicit_override _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+______ ERROR at setup of test_positive_nval_greater_than_one_is_rejected ______
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_multi_dataset_cube_is_rejected_instead_of_selecting_one _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+______ ERROR at setup of test_truncated_voxel_payload_reports_ase_stage _______
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+___ ERROR at setup of test_non_numeric_and_non_finite_payloads_fail_closed ____
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_nul_bytes_are_reported_before_ase_and_source_is_unchanged _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_file_backed_npy_round_trip_and_separate_external_composition _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_artifact_read_then_slice_plot_creates_traceable_artifacts _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_invalid_utf8_header_reports_header_encoding_stage_and_source_sha _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+___ ERROR at setup of test_file_size_limit_fails_before_header_or_ase_parse ___
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_______ ERROR at setup of test_cube_3d_preserves_skewed_voxel_geometry ________
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_charge_density_difference_persists_reusable_npy_and_vesta_cube _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_charge_density_difference_rejects_shape_mismatch_without_resampling _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_charge_density_difference_rejects_unknown_field_identity _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+___ ERROR at setup of test_charge_density_difference_rejects_unit_mismatch ____
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_charge_density_difference_rejects_fragment_geometry_mismatch _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_charge_density_difference_requires_calculation_context_attestation _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_3d_rejects_multiple_surfaces_in_exact_level_api _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_all_members_are_re_resolved_and_registry_job_identity_is_checked _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_________ ERROR at setup of test_registered_size_and_sha_are_verified _________
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_idempotency_key_fingerprint_conflict_is_not_overwritten _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_request_and_response_json_schemas_accept_valid_contract_and_reject_missing_lineage _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_public_api_rejects_unregistered_operation_without_fallback _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_derived_json_writer_reuses_identical_output_but_never_overwrites _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_derived_artifact_registration_reuses_verified_prior_record _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_idempotent_restore_response_uses_same_pipeline_caller_fields _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_rejects_selected_artifact_outside_manifest _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_preserves_operation_status_and_diagnostics[insufficient_data-INSUFFICIENT_DATA] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_preserves_operation_status_and_diagnostics[operation_unavailable-OPERATION_UNAVAILABLE] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_preserves_operation_status_and_diagnostics[output_conflict-OUTPUT_CONFLICT] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_preserves_operation_status_and_diagnostics[unsupported_format-UNSUPPORTED_FORMAT] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_preserves_operation_status_and_diagnostics[parse_failed-PARSE_FAILURE] _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_scf_job_api_returns_scoped_derived_artifacts_and_evidence _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+_ ERROR at setup of test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay _
+
+self = WindowsPath('<ABS_PATH>t/bt69'), mode = 448, parents = False, exist_ok = False
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 绯荤粺鎵句笉鍒版寚瀹氱殑璺緞銆? '<ABS_PATH>t\\bt69'
+
+<PYTHON>\Lib\pathlib.py:1311: FileNotFoundError
+=========================== short test summary info ===========================
+ERROR tests/test_artifact_store_paths.py::test_external_artifact_resolves_by_id_and_opens_exact_bytes_read_only
+ERROR tests/test_artifact_store_paths.py::test_external_artifact_rejects_symlink_escape
+ERROR tests/test_artifact_store_paths.py::test_local_copy_artifact_resolver_still_opens_registered_bytes
+ERROR tests/test_artifact_store_paths.py::test_explicit_derived_artifact_id_never_overwrites_existing_registry_record
+ERROR tests/test_cp2k_cube.py::test_ase_cube_reader_retains_actual_non_cubic_field_and_skew_geometry
+ERROR tests/test_cp2k_cube.py::test_negative_grid_vector_components_are_preserved
+ERROR tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention
+ERROR tests/test_cp2k_cube.py::test_missing_cube_source_is_classified_as_source_unavailable
+ERROR tests/test_cp2k_cube.py::test_negative_count_unit_is_not_guessed_without_explicit_override
+ERROR tests/test_cp2k_cube.py::test_positive_nval_greater_than_one_is_rejected
+ERROR tests/test_cp2k_cube.py::test_equivalent_cube_loop_annotations_normalize_array_and_geometry_to_xyz
+ERROR tests/test_cp2k_cube.py::test_multi_dataset_cube_is_rejected_instead_of_selecting_one
+ERROR tests/test_cp2k_cube.py::test_truncated_voxel_payload_reports_ase_stage
+ERROR tests/test_cp2k_cube.py::test_non_numeric_and_non_finite_payloads_fail_closed
+ERROR tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+ERROR tests/test_cp2k_cube.py::test_file_backed_npy_round_trip_and_separate_external_composition
+ERROR tests/test_cp2k_cube.py::test_cube_artifact_read_then_slice_plot_creates_traceable_artifacts
+ERROR tests/test_cp2k_cube.py::test_invalid_utf8_header_reports_header_encoding_stage_and_source_sha
+ERROR tests/test_cp2k_cube.py::test_file_size_limit_fails_before_header_or_ase_parse
+ERROR tests/test_dft_cube_3d.py::test_cube_3d_isosurface_writes_offline_html_and_sampling_metadata
+ERROR tests/test_dft_cube_3d.py::test_cube_3d_preserves_skewed_voxel_geometry
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_persists_reusable_npy_and_vesta_cube
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_rejects_shape_mismatch_without_resampling
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_rejects_unknown_field_identity
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_rejects_unit_mismatch
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_rejects_fragment_geometry_mismatch
+ERROR tests/test_dft_cube_3d.py::test_charge_density_difference_requires_calculation_context_attestation
+ERROR tests/test_dft_cube_3d.py::test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover
+ERROR tests/test_dft_cube_3d.py::test_cube_3d_rejects_multiple_surfaces_in_exact_level_api
+ERROR tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-1]
+ERROR tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[isosurface-2]
+ERROR tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-1]
+ERROR tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-2]
+ERROR tests/test_dft_cube_3d.py::test_cube_output_registration_failures_recover_same_fingerprint_without_duplicates[difference-3]
+ERROR tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[isosurface]
+ERROR tests/test_dft_cube_3d.py::test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event[difference]
+ERROR tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-html]
+ERROR tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[isosurface-metadata]
+ERROR tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-npy]
+ERROR tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-cube]
+ERROR tests/test_dft_cube_3d.py::test_cube_staged_file_write_failures_are_rebuilt_safely[difference-metadata]
+ERROR tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[isosurface]
+ERROR tests/test_dft_cube_3d.py::test_cube_retry_repairs_missing_append_only_artifact_event_after_record_write[difference]
+ERROR tests/test_pipeline_job_analysis_api.py::test_all_members_are_re_resolved_and_registry_job_identity_is_checked
+ERROR tests/test_pipeline_job_analysis_api.py::test_registered_size_and_sha_are_verified
+ERROR tests/test_pipeline_job_analysis_api.py::test_idempotency_key_fingerprint_conflict_is_not_overwritten
+ERROR tests/test_pipeline_job_analysis_api.py::test_request_and_response_json_schemas_accept_valid_contract_and_reject_missing_lineage
+ERROR tests/test_pipeline_job_analysis_api.py::test_public_api_rejects_unregistered_operation_without_fallback
+ERROR tests/test_pipeline_job_analysis_api.py::test_derived_json_writer_reuses_identical_output_but_never_overwrites
+ERROR tests/test_pipeline_job_analysis_api.py::test_derived_artifact_registration_reuses_verified_prior_record
+ERROR tests/test_pipeline_job_analysis_api.py::test_idempotent_restore_response_uses_same_pipeline_caller_fields
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_rejects_selected_artifact_outside_manifest
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_preserves_operation_status_and_diagnostics[insufficient_data-INSUFFICIENT_DATA]
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_preserves_operation_status_and_diagnostics[operation_unavailable-OPERATION_UNAVAILABLE]
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_preserves_operation_status_and_diagnostics[output_conflict-OUTPUT_CONFLICT]
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_preserves_operation_status_and_diagnostics[unsupported_format-UNSUPPORTED_FORMAT]
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_preserves_operation_status_and_diagnostics[parse_failed-PARSE_FAILURE]
+ERROR tests/test_pipeline_job_analysis_api.py::test_scf_job_api_returns_scoped_derived_artifacts_and_evidence
+ERROR tests/test_pipeline_job_analysis_api.py::test_job_cube_isosurface_ignores_caller_output_dir_and_stays_in_current_job
+ERROR tests/test_pipeline_job_analysis_api.py::test_job_cube_density_difference_ignores_caller_output_dir_and_stays_in_current_job
+ERROR tests/test_pipeline_job_analysis_api.py::test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_replays
+ERROR tests/test_pipeline_job_analysis_api.py::test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay
+26 passed, 62 errors in 1.73s
