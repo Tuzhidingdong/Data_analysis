@@ -1,0 +1,11 @@
+{
+  "sys_executable": "<WORKSPACE>\\outputs\\da_issue74_20261201\\venv312\\Scripts\\python.exe",
+  "python_version": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+  "module_file": "<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\opencode\\cp148_wt\\pipeline_contracts\\project_pipeline.py",
+  "module_repo": "<ABS_PATH>Users\\Administrator\\AppData\\Local\\Temp\\opencode\\cp148_wt",
+  "repo_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+  "repo_branch": "HEAD",
+  "repo_status_short": "",
+  "module_from_expected_worktree": true,
+  "head_matches_required": true
+}

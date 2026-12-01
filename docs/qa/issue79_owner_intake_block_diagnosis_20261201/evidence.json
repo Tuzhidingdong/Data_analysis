@@ -1,0 +1,86 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#79",
+  "role": "local Windows tester-only read-only diagnostics; no rerun, no code/config/Run edits",
+  "verdict": "PR148_EXACT_CODE_LOADED_OLD_INVENTORY_ERROR_NOT_REPRODUCED_BLOCKER_MOVED_TO_PLANNER",
+  "code": {
+    "pr": "Tuzhidingdong/Computation--pipeline#148",
+    "required_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "github_rechecked_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "branch": "fix/corr-v41-owner-intake-handoff-20261201",
+    "worktree": "<TEMP>\\opencode\\cp148_wt",
+    "worktree_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "worktree_branch": "HEAD (detached)",
+    "worktree_status_short": "",
+    "sys_executable": "<QA_RUN>\\venv312\\Scripts\\python.exe (CPython 3.12.4)",
+    "module_file": "<TEMP>\\opencode\\cp148_wt\\pipeline_contracts\\project_pipeline.py",
+    "module_from_expected_worktree": true,
+    "head_matches_required": true
+  },
+  "error_classification": {
+    "pr148_run_exception": null,
+    "pr148_inventory": "INVENTORY_READY (no error)",
+    "pr148_selection": "SELECTION_RECORDED",
+    "pr148_planner_status": "BLOCKED",
+    "evidence_gaps": [
+      {
+        "code": "MODEL_FAMILY_UNRESOLVED",
+        "field_path": "model_recipe.model_type"
+      },
+      {
+        "code": "MODEL_SCIENTIFIC_ROLE_MISSING",
+        "field_path": "model_recipe.target_definition.scientific_role"
+      }
+    ],
+    "implementation_gaps": [],
+    "old_inventory_error_seen_only_in_pre_pr148_logs": "ValueError: Task 1 planning input does not preserve exact Project/Run/Manifest/DOCX identity",
+    "old_traceback": "run_stage_b.py:54 -> src127/pipeline_contracts/project_pipeline.py:950",
+    "pr148_new_guard_line": "cp148_wt/pipeline_contracts/project_pipeline.py:1027 (message ...Manifest/source identity, not triggered)",
+    "category": "PLANNER_EVIDENCE_GAPS_NOT_OLD_CHECKOUT_NOT_PROVENANCE_MISMATCH"
+  },
+  "old_run_provenance": {
+    "project_id": "corr_dft_v4_1",
+    "project_run_id": "project-9db8a87d64fc4888",
+    "manifest_file_sha256": "4e1508fae58885ebb0217a415073f4843581a45dca697eeed9291f218f5e10a9",
+    "stored_manifest_canonical_sha256": "877da585b063f9bd61c0dd2802c270db60e97abf720439fa1f1b39bbd692ed5f",
+    "canonical_match": true,
+    "intake_source_type": "owner_intake",
+    "intake_source_file_name": "corr_dft_v4_2_intake_filled.toml",
+    "basename_match": true,
+    "four_way_toml_sha256_equal": true,
+    "toml_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+    "docx_ingest_output_keys": [
+      "source_docx",
+      "source_sha256",
+      "source_size_bytes"
+    ],
+    "frozen_docx_sha256": null,
+    "profile_source": "projects/corr_dft_v4_1/project_profile.json",
+    "profile_overlay_values_canonical_sha256": "87df8bd348eb905a9ea6d042f6afca9135382a1cef437d20aadfbbab40be20d5",
+    "profile_file_sha256_in_pr148_worktree": "6be3875aeaf7b4c9a3440567974c8414330a11b2637f49cd21a22dc3ee5d728b",
+    "profile_values_match_overlay": true
+  },
+  "task1_identity": {
+    "schema_version": "manifest-planning-input/v1",
+    "project_id_match": true,
+    "project_run_id_match": true,
+    "manifest_sha_match": true,
+    "source_type": "owner_intake",
+    "source_document_sha_matches_toml": true,
+    "frozen_docx_sha_is_null": true,
+    "owner_evidence_ref_count": 70,
+    "total_evidence_ref_count": 70,
+    "all_owner_refs_have_locator": true,
+    "profile_not_relabelled_as_owner_claim": true
+  },
+  "not_rerun": true,
+  "boundary": [
+    "no user TOML upload",
+    "no Manifest/Evidence body upload",
+    "no raw paths",
+    "no Builder/Calculator/CP2K/xTB/MACE/DFT/HPC/Slurm",
+    "no Approval/Freeze",
+    "no code/config/dependency edits",
+    "sqlite mode=ro"
+  ],
+  "next_action": "owner supplies SHA-bound USER_CONFIRMED model_type and scientific_role on a new immutable Project Run; tester must not fabricate them or edit the historical Run"
+}

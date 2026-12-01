@@ -1,0 +1,182 @@
+{
+  "original": {
+    "store": {
+      "run_row": {
+        "project_run_id": "project-9db8a87d64fc4888",
+        "project_id": "corr_dft_v4_1",
+        "manifest_json": "<json>",
+        "status": "RUNNING",
+        "created_at": 1796087103.776509,
+        "updated_at": 1796087104.014126
+      },
+      "stored_manifest_canonical_sha": "877da585b063f9bd61c0dd2802c270db60e97abf720439fa1f1b39bbd692ed5f",
+      "stages": {
+        "CALCULATION_PLAN": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "DOCX_INGEST": {
+          "status": "COMPLETED",
+          "outputs": {
+            "source_docx": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\source\\corr_dft_v4_2_intake_filled.toml",
+            "source_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+            "source_size_bytes": 66650
+          }
+        },
+        "EVIDENCE_REVIEW": {
+          "status": "RUNNING",
+          "outputs": {
+            "review_required": true
+          }
+        },
+        "MODEL_APPROVAL": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_ARTIFACT_FREEZE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_GENERATE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_REVIEW": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_VALIDATE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "PLAN_COMPILE": {
+          "status": "COMPLETED",
+          "outputs": {
+            "manifest_path": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\manifest.json",
+            "manifest_sha256": "4e1508fae58885ebb0217a415073f4843581a45dca697eeed9291f218f5e10a9",
+            "diagnostics_path": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\compile_diagnostics.json"
+          }
+        },
+        "RESULT_DELIVERY": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "WORKFLOW_EXECUTION": {
+          "status": "PENDING",
+          "outputs": null
+        }
+      }
+    },
+    "manifest": {
+      "manifest_path": "project_runs\\project-9db8a87d64fc4888\\manifest.json",
+      "manifest_file_sha256": "4e1508fae58885ebb0217a415073f4843581a45dca697eeed9291f218f5e10a9",
+      "project_id": "corr_dft_v4_1",
+      "intake_source_type": "owner_intake",
+      "intake_source_file_name": "corr_dft_v4_2_intake_filled.toml",
+      "intake_source_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "source_document_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "preserved_file_basename": "corr_dft_v4_2_intake_filled.toml",
+      "preserved_file_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "basename_matches_intake": true,
+      "profile_overlay_keys": [],
+      "profile_overlay_sha": ""
+    }
+  },
+  "pr148_copy": {
+    "store": {
+      "run_row": {
+        "project_run_id": "project-9db8a87d64fc4888",
+        "project_id": "corr_dft_v4_1",
+        "manifest_json": "<json>",
+        "status": "RUNNING",
+        "created_at": 1796087103.776509,
+        "updated_at": 1796087104.014126
+      },
+      "stored_manifest_canonical_sha": "877da585b063f9bd61c0dd2802c270db60e97abf720439fa1f1b39bbd692ed5f",
+      "stages": {
+        "CALCULATION_PLAN": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "DOCX_INGEST": {
+          "status": "COMPLETED",
+          "outputs": {
+            "source_docx": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\source\\corr_dft_v4_2_intake_filled.toml",
+            "source_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+            "source_size_bytes": 66650
+          }
+        },
+        "EVIDENCE_REVIEW": {
+          "status": "RUNNING",
+          "outputs": {
+            "review_required": true
+          }
+        },
+        "MODEL_APPROVAL": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_ARTIFACT_FREEZE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_GENERATE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_REVIEW": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "MODEL_VALIDATE": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "PLAN_COMPILE": {
+          "status": "COMPLETED",
+          "outputs": {
+            "manifest_path": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\manifest.json",
+            "manifest_sha256": "4e1508fae58885ebb0217a415073f4843581a45dca697eeed9291f218f5e10a9",
+            "diagnostics_path": "<WORKSPACE>\\outputs\\da_issue74_20261201\\run\\project_runs\\project-9db8a87d64fc4888\\compile_diagnostics.json"
+          }
+        },
+        "RESULT_DELIVERY": {
+          "status": "PENDING",
+          "outputs": null
+        },
+        "WORKFLOW_EXECUTION": {
+          "status": "PENDING",
+          "outputs": null
+        }
+      }
+    },
+    "manifest": {
+      "manifest_path": "project_runs\\project-9db8a87d64fc4888\\manifest.json",
+      "manifest_file_sha256": "4e1508fae58885ebb0217a415073f4843581a45dca697eeed9291f218f5e10a9",
+      "project_id": "corr_dft_v4_1",
+      "intake_source_type": "owner_intake",
+      "intake_source_file_name": "corr_dft_v4_2_intake_filled.toml",
+      "intake_source_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "source_document_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "preserved_file_basename": "corr_dft_v4_2_intake_filled.toml",
+      "preserved_file_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+      "basename_matches_intake": true,
+      "profile_overlay_keys": [],
+      "profile_overlay_sha": ""
+    }
+  },
+  "comparisons": {
+    "toml_actual_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+    "toml_matches_orig_intake": true,
+    "toml_matches_orig_source_document": true,
+    "orig_ingest_source_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+    "orig_docx_stage_output_keys": [
+      "source_docx",
+      "source_sha256",
+      "source_size_bytes"
+    ],
+    "orig_stored_manifest_canonical_matches_file": false,
+    "frozen_docx_sha256_in_orig_manifest": null,
+    "frozen_docx_sha256_in_orig_stage_outputs": null
+  }
+}
