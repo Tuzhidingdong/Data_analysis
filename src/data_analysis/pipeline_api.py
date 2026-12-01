@@ -4,8 +4,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import stat
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from . import __version__ as DATA_ANALYSIS_VERSION
 from .artifact_store import (
@@ -175,9 +177,12 @@ def _validate_producer(request: Mapping[str, Any], ref: Mapping[str, Any], manif
         if not isinstance(project_manifest, Mapping):
             raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "project_manifest must be an object when supplied")
         source_document = project_manifest.get("source_document")
-        if isinstance(source_document, Mapping) and source_document.get("sha256") is not None:
-            if str(source_document["sha256"]).lower() != result["source_document_sha256"]:
-                raise PipelineJobAnalysisError("METADATA_SOURCE_CONFLICT", "Project Manifest source_document.sha256 conflicts with the DOCX ingest SHA")
+        if (
+            isinstance(source_document, Mapping)
+            and source_document.get("sha256") is not None
+            and str(source_document["sha256"]).lower() != result["source_document_sha256"]
+        ):
+            raise PipelineJobAnalysisError("METADATA_SOURCE_CONFLICT", "Project Manifest source_document.sha256 conflicts with the DOCX ingest SHA")
     docx_ingest_sha = producer.get("docx_ingest_sha256")
     if docx_ingest_sha is not None and str(docx_ingest_sha).lower() != result["source_document_sha256"]:
         raise PipelineJobAnalysisError("METADATA_SOURCE_CONFLICT", "DOCX ingest/source SHA conflicts with producer source_document_sha256")
@@ -466,43 +471,73 @@ def _registered_output_descriptor(project_root: Path, artifact_id: str) -> dict[
     }
 
 
+def _is_reparse_point(path: Path) -> bool:
+    """Return whether an existing component is a symlink or Windows reparse point."""
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError:
+        return False
+    if path.is_symlink():
+        return True
+    junction_check = getattr(path, "is_junction", None)
+    if callable(junction_check) and junction_check():
+        return True
+    reparse_attribute = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(metadata, "st_file_attributes", 0) & reparse_attribute)
+
+
 def _job_cube_output_dir(root: Path, fingerprint: str, operation_subdir: str) -> str:
-    """Resolve a fixed Cube output directory strictly inside one Job fingerprint."""
+    """Resolve a Cube output path beneath the trusted Job-analysis root."""
     if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "invalid Job request fingerprint")
     if operation_subdir not in {"cube_isosurface", "cube_density_difference"}:
         raise PipelineJobAnalysisError("METADATA_AMBIGUITY", "unsupported Job Cube output scope")
+
     project_root = root.expanduser().resolve()
-    lexical_paths = [
-        project_root / "data",
-        project_root / "data" / "derived",
-        project_root / "data" / "derived" / "pipeline_job_analysis",
-        project_root / "data" / "derived" / "pipeline_job_analysis" / fingerprint,
-        project_root / "data" / "derived" / "pipeline_job_analysis" / fingerprint / operation_subdir,
-    ]
-    # Inspect lexical components before resolving: resolve() would hide a symlinked parent.
-    cursor = project_root
-    for part in ("data", "derived", "pipeline_job_analysis", fingerprint, operation_subdir):
-        cursor = cursor / part
-        if cursor.is_symlink():
+    data_root = project_root / "data"
+    derived_root = data_root / "derived"
+    jobs_root_path = derived_root / "pipeline_job_analysis"
+    for component in (data_root, derived_root, jobs_root_path):
+        if _is_reparse_point(component):
             raise PipelineJobAnalysisError(
                 "CROSS_JOB_ARTIFACT",
-                f"Cube Job output path contains a symlink: {cursor}",
+                f"Cube Job output path contains a symlink or reparse point: {component}",
             )
-    derived_root = lexical_paths[1].resolve()
-    jobs_root = lexical_paths[2].resolve()
-    job_root = lexical_paths[3].resolve()
-    target = lexical_paths[4].resolve()
+
+    trusted_derived_root = derived_root.resolve(strict=False)
+    trusted_jobs_root = jobs_root_path.resolve(strict=False)
     try:
-        jobs_root.relative_to(derived_root)
-        job_root.relative_to(jobs_root)
-        target.relative_to(job_root)
+        trusted_jobs_root.relative_to(trusted_derived_root)
     except ValueError as exc:
         raise PipelineJobAnalysisError(
             "CROSS_JOB_ARTIFACT",
-            "Cube output path escapes the current Job fingerprint directory",
+            "trusted pipeline_job_analysis root escapes project data/derived",
         ) from exc
-    return str(target)
+
+    expected_job_root = trusted_jobs_root / fingerprint
+    target = expected_job_root / operation_subdir
+    for component in (expected_job_root, target):
+        if _is_reparse_point(component):
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                f"Cube Job output path contains a symlink or reparse point: {component}",
+            )
+
+    resolved_target = target.resolve(strict=False)
+    try:
+        resolved_target.relative_to(expected_job_root)
+    except ValueError as exc:
+        raise PipelineJobAnalysisError(
+            "CROSS_JOB_ARTIFACT",
+            "Cube output path escapes the expected request-fingerprint directory",
+        ) from exc
+    for component in (expected_job_root, target):
+        if _is_reparse_point(component):
+            raise PipelineJobAnalysisError(
+                "CROSS_JOB_ARTIFACT",
+                f"Cube Job output path contains a symlink or reparse point: {component}",
+            )
+    return str(resolved_target)
 
 
 def run_job_analysis(request: Mapping[str, Any], *, project_root: str | Path) -> dict[str, Any]:

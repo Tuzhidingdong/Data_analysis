@@ -12,9 +12,10 @@ pytest.importorskip("ase")
 from ase.io.cube import read_cube
 from ase.units import Bohr
 
-from data_analysis.cp2k_cube import read_cube_artifact
 from data_analysis import artifact_store as artifact_store_module
 from data_analysis import dft_cube_3d as cube3d
+from data_analysis import dft_provenance as dft_provenance_module
+from data_analysis.cp2k_cube import read_cube_artifact
 from data_analysis.dft_cube_3d import calculate_charge_density_difference, plot_cube_isosurface
 from data_analysis.register import register_inputs
 
@@ -215,7 +216,7 @@ def test_charge_density_difference_persists_reusable_npy_and_vesta_cube(tmp_path
 
 
 def test_charge_density_difference_rejects_shape_mismatch_without_resampling(tmp_path):
-    project, ab, a, b, _ = _inputs(tmp_path)
+    project, ab, a, _b, _ = _inputs(tmp_path)
     source = tmp_path / "different-grid" / "b-different-grid.cube"
     source.parent.mkdir(parents=True)
     source.write_text(
@@ -317,7 +318,7 @@ def test_plotly_traces_encode_exact_signed_levels_and_original_delta_hover(tmp_p
     ):
         assert trace.isomin == pytest.approx(expected_level)
         assert trace.isomax == pytest.approx(expected_level)
-        assert trace.surface_count == 1
+        assert trace.surface.count == 1
 
     assert "%{customdata:.6g}" in negative_scalar.hovertemplate
     assert np.min(np.asarray(negative_scalar.customdata, dtype=float)) < 0
@@ -346,6 +347,128 @@ def test_cube_3d_rejects_multiple_surfaces_in_exact_level_api(tmp_path):
             iso_value=0.5,
             surface_count=2,
         )
+
+
+def test_recovery_record_uses_short_temp_name_near_windows_max_path(tmp_path, monkeypatch):
+    directory = tmp_path
+    target_name = ".owner.json"
+    while True:
+        candidate = directory / target_name
+        current_length = len(str(candidate))
+        if current_length >= 247:
+            break
+        component_length = min(60, 247 - current_length - 1)
+        if component_length < 1:
+            break
+        directory = directory / ("d" * component_length)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / target_name
+    assert 240 <= len(str(path)) <= 247
+
+    cube3d._write_recovery_record(path, {"revision": 1})
+    cube3d._write_recovery_record(path, {"revision": 2})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"revision": 2}
+
+    original_dump = cube3d.json.dump
+
+    def fail_dump(*args, **kwargs):
+        raise RuntimeError("injected recovery-record staging failure")
+
+    monkeypatch.setattr(cube3d.json, "dump", fail_dump)
+    with pytest.raises(RuntimeError, match="staging failure"):
+        cube3d._write_recovery_record(path, {"revision": 3})
+    monkeypatch.setattr(cube3d.json, "dump", original_dump)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {"revision": 2}
+    assert not list(directory.glob(".r*.tmp"))
+    cube3d._write_recovery_record(path, {"revision": 4})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"revision": 4}
+    assert not list(directory.glob(".r*.tmp"))
+
+
+@pytest.mark.parametrize("event_kind", ["artifact", "analysis_run"])
+def test_concurrent_retries_append_one_missing_registry_event(tmp_path, event_kind):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+
+    project = tmp_path / "project"
+    project.mkdir()
+    event_path = project / "registry" / "events" / "events.jsonl"
+    event_path.parent.mkdir(parents=True)
+    unrelated = {"event_type": "unrelated_event", "event_id": "KEEP-ME"}
+    event_path.write_text(json.dumps(unrelated) + "\n", encoding="utf-8")
+    timestamp = datetime.now(timezone.utc).isoformat()
+
+    if event_kind == "artifact":
+        record = {
+            "artifact_id": "ART-CONCURRENT-1",
+            "receipt_time": timestamp,
+            "sha256": "a" * 64,
+            "parent_artifact_ids": ["ART-SOURCE"],
+        }
+
+        def ensure():
+            cube3d._ensure_artifact_registered_event(project, record)
+
+        identity_field, identity, target_type = "artifact_id", record["artifact_id"], "artifact_registered"
+    else:
+        run_template = {
+            "analysis_run_id": "RUN-CONCURRENT-1",
+            "operation_id": cube3d.ISOSURFACE_OPERATION,
+            "operation_version": "1.0.0",
+            "input_artifact_ids": ["ART-SOURCE"],
+            "output_artifact_ids": ["ART-OUTPUT"],
+            "input_hashes": {"ART-SOURCE": "a" * 64},
+            "output_hashes": {"ART-OUTPUT": "b" * 64},
+            "parameters": {"title": "same fingerprint"},
+            "software": {"Data_analysis": "1.0.0"},
+            "status": "completed",
+        }
+
+        def ensure():
+            run = {**run_template, "completed_at": datetime.now(timezone.utc).isoformat()}
+            dft_provenance_module.persist_dft_analysis_run(str(project), run)
+
+        identity_field, identity, target_type = "analysis_run_id", run_template["analysis_run_id"], "analysis_run_recorded"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda _index: ensure(), range(24)))
+    events = [json.loads(line) for line in event_path.read_text(encoding="utf-8").splitlines()]
+    assert sum(
+        item.get("event_type") == target_type and item.get(identity_field) == identity
+        for item in events
+    ) == 1
+    assert unrelated in events
+    if event_kind == "analysis_run":
+        run_files = list((project / "registry" / "analysis_runs").glob("RUN-CONCURRENT-1.json"))
+        assert len(run_files) == 1
+
+
+def test_isosurface_title_change_changes_recovery_fingerprint(tmp_path):
+    pytest.importorskip("plotly")
+    project, kwargs, _output_directory, _sentinel = _prepare_recovery_operation(tmp_path, "isosurface")
+    first = plot_cube_isosurface(**kwargs)
+    second = plot_cube_isosurface(**kwargs, title="Explicit retitled surface")
+    first_meta = first["output_artifacts"]["metadata"]
+    second_meta = second["output_artifacts"]["metadata"]
+    assert first_meta["artifact"]["provenance"]["request_fingerprint"] != second_meta["artifact"]["provenance"]["request_fingerprint"]
+    metadata = json.loads((project / second_meta["relative_path"]).read_text(encoding="utf-8"))
+    assert metadata["rendered_title"] == "Explicit retitled surface"
+    run = json.loads(Path(second["analysis_run_path"]).read_text(encoding="utf-8"))
+    assert run["parameters"]["title"] == "Explicit retitled surface"
+
+
+def test_atom_tolerance_change_changes_difference_fingerprint(tmp_path):
+    project, kwargs, _output_directory, _sentinel = _prepare_recovery_operation(tmp_path, "difference")
+    first = calculate_charge_density_difference(**kwargs)
+    second = calculate_charge_density_difference(**kwargs, atom_tolerance_angstrom=2.0e-4)
+    first_meta = first["output_artifacts"]["metadata"]
+    second_meta = second["output_artifacts"]["metadata"]
+    assert first_meta["artifact"]["provenance"]["request_fingerprint"] != second_meta["artifact"]["provenance"]["request_fingerprint"]
+    metadata = json.loads((project / second_meta["relative_path"]).read_text(encoding="utf-8"))
+    assert metadata["fragment_geometry"]["atom_tolerance_angstrom"] == pytest.approx(2.0e-4)
+    run = json.loads(Path(second["analysis_run_path"]).read_text(encoding="utf-8"))
+    assert run["parameters"]["atom_tolerance_angstrom"] == pytest.approx(2.0e-4)
 
 
 def _prepare_recovery_operation(tmp_path, operation):
@@ -434,42 +557,55 @@ def test_cube_output_registration_failures_recover_same_fingerprint_without_dupl
 def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
     tmp_path, monkeypatch, operation,
 ):
-    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
-    original_persist = cube3d.persist_dft_analysis_run
-    raised = {"value": False}
+    project, kwargs, _output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    original_append = dft_provenance_module.append_registry_event_once
+    failed = {"value": False}
 
-    def fail_after_persist(*args, **call_kwargs):
-        result = original_persist(*args, **call_kwargs)
-        if not raised["value"]:
-            raised["value"] = True
-            raise RuntimeError("injected AnalysisRun persistence boundary failure")
-        return result
+    def fail_before_event_append(event_path, event, *, identity_field):
+        if event.get("event_type") == "analysis_run_recorded" and not failed["value"]:
+            failed["value"] = True
+            raise RuntimeError("injected failure after AnalysisRun publication before event append")
+        return original_append(event_path, event, identity_field=identity_field)
 
-    monkeypatch.setattr(cube3d, "persist_dft_analysis_run", fail_after_persist)
+    monkeypatch.setattr(dft_provenance_module, "append_registry_event_once", fail_before_event_append)
     function = plot_cube_isosurface if operation == "isosurface" else calculate_charge_density_difference
-    with pytest.raises(RuntimeError, match="AnalysisRun persistence boundary"):
+    with pytest.raises(RuntimeError, match="before event append"):
         function(**kwargs)
+    assert failed["value"] is True
 
-    monkeypatch.setattr(cube3d, "persist_dft_analysis_run", original_persist)
-    recovered = function(**kwargs)
-    assert recovered["status"] == "completed"
-    run_files = list((project / "registry" / "analysis_runs").glob("*.json"))
+    operation_id = cube3d.ISOSURFACE_OPERATION if operation == "isosurface" else cube3d.DIFFERENCE_OPERATION
+    run_dir = project / "registry" / "analysis_runs"
+    run_files = list(run_dir.glob("*.json"))
     operation_runs = [
         json.loads(path.read_text(encoding="utf-8"))
         for path in run_files
-        if json.loads(path.read_text(encoding="utf-8")).get("operation_id")
-        == (cube3d.ISOSURFACE_OPERATION if operation == "isosurface" else cube3d.DIFFERENCE_OPERATION)
+        if json.loads(path.read_text(encoding="utf-8")).get("operation_id") == operation_id
     ]
     assert len(operation_runs) == 1
     run_id = operation_runs[0]["analysis_run_id"]
-    events = [
-        json.loads(line)
-        for line in (project / "registry" / "events" / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    events_path = project / "registry" / "events" / "events.jsonl"
+    events_before_retry = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
+    assert not any(
+        event.get("event_type") == "analysis_run_recorded"
+        and event.get("analysis_run_id") == run_id
+        for event in events_before_retry
+    )
+
+    monkeypatch.setattr(dft_provenance_module, "append_registry_event_once", original_append)
+    recovered = function(**kwargs)
+    assert recovered["status"] == "completed"
+    run_files_after = list(run_dir.glob("*.json"))
+    operation_runs_after = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in run_files_after
+        if json.loads(path.read_text(encoding="utf-8")).get("operation_id") == operation_id
     ]
+    assert len(operation_runs_after) == 1
+    events_after = [json.loads(line) for line in events_path.read_text(encoding="utf-8").splitlines()]
     assert sum(
         event.get("event_type") == "analysis_run_recorded"
         and event.get("analysis_run_id") == run_id
-        for event in events
+        for event in events_after
     ) == 1
     assert sentinel.read_text(encoding="utf-8") == "must remain byte-for-byte untouched"
 
@@ -487,7 +623,7 @@ def test_cube_analysis_run_persistence_failure_recovers_without_duplicate_event(
 def test_cube_staged_file_write_failures_are_rebuilt_safely(
     tmp_path, monkeypatch, operation, writer_stage,
 ):
-    project, kwargs, output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
+    project, kwargs, _output_directory, sentinel = _prepare_recovery_operation(tmp_path, operation)
     raised = {"value": False}
 
     if writer_stage == "html":

@@ -9,11 +9,14 @@ import hashlib
 import json
 import os
 import re
+import threading
+import time
 import uuid
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, BinaryIO, Iterator, Mapping, Sequence
+from typing import Any, BinaryIO
 
 from .inventory import detect_format
 
@@ -89,6 +92,93 @@ def _verify_file(path: Path, record: dict) -> None:
         raise ValueError(f"artifact SHA-256 mismatch: expected {expected_hash}, found {actual_hash}")
 
 
+
+
+_EVENT_LOCKS_GUARD = threading.Lock()
+_EVENT_LOCKS: dict[str, Any] = {}
+
+
+@contextmanager
+def registry_event_lock(event_path: str | Path) -> Iterator[None]:
+    """Serialize registry event publication across threads and processes."""
+    event_file = Path(event_path)
+    event_file.parent.mkdir(parents=True, exist_ok=True)
+    lock_file = event_file.with_name(f".{event_file.name}.lock")
+    lock_key = os.path.normcase(os.path.abspath(lock_file))
+    with _EVENT_LOCKS_GUARD:
+        local_lock = _EVENT_LOCKS.setdefault(lock_key, threading.RLock())
+
+    with local_lock, lock_file.open("a+b") as stream:
+            if os.name == "nt":
+                import msvcrt
+
+                stream.seek(0, os.SEEK_END)
+                if stream.tell() == 0:
+                    stream.write(b"\0")
+                    stream.flush()
+                while True:
+                    stream.seek(0)
+                    try:
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+                try:
+                    yield
+                finally:
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+
+
+def append_registry_event_once(
+    event_path: str | Path,
+    event: Mapping[str, Any],
+    *,
+    identity_field: str,
+) -> bool:
+    """Append one event per (event_type, identity_field), preserving unrelated lines."""
+    path = Path(event_path)
+    payload = dict(event)
+    event_type = payload.get("event_type")
+    identifier = payload.get(identity_field)
+    if not isinstance(event_type, str) or not event_type:
+        raise ValueError("registry event requires a non-empty event_type")
+    if not isinstance(identifier, str) or not identifier:
+        raise ValueError("registry event requires a non-empty stable identity")
+
+    with registry_event_lock(path):
+        matches: list[dict[str, Any]] = []
+        if path.is_file():
+            with path.open("r", encoding="utf-8") as stream:
+                for line in stream:
+                    try:
+                        existing = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if (
+                        isinstance(existing, Mapping)
+                        and existing.get("event_type") == event_type
+                        and existing.get(identity_field) == identifier
+                    ):
+                        matches.append(dict(existing))
+        if len(matches) > 1:
+            raise ValueError(f"duplicate {event_type} events exist for {identity_field}={identifier}")
+        if matches:
+            if any(matches[0].get(key) != value for key, value in payload.items()):
+                raise ValueError(f"existing {event_type} event conflicts for {identity_field}={identifier}")
+            return False
+        with path.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+            stream.flush()
+        return True
 
 
 def _project_root(project_root: str | Path) -> Path:
@@ -328,8 +418,7 @@ def register_derived_artifact(
         "parent_artifact_ids": parents,
         "record_relative_path": record_path.relative_to(root).as_posix(),
     }
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+    append_registry_event_once(event_path, event, identity_field="artifact_id")
 
     source_locator = {
         "stored_relative_path": relative,

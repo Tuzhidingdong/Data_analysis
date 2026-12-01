@@ -7,11 +7,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
-from pathlib import Path
-from .artifact_store import resolve_artifact_path
+import tempfile
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
-from typing import Any, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from .artifact_store import append_registry_event_once, registry_event_lock, resolve_artifact_path
 
 _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
 
@@ -226,7 +230,7 @@ def _registered_artifact(project_root: Path, artifact_id: str) -> dict[str, Any]
     }
 
 def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any]) -> str:
-    """Persist an Analysis Run JSON record and append its event in the existing registry."""
+    """Persist an Analysis Run and repair its append-only event on retry."""
     required = {
         "analysis_run_id", "operation_id", "operation_version", "input_artifact_ids",
         "input_hashes", "parameters", "software", "status", "output_artifact_ids",
@@ -243,36 +247,53 @@ def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any])
     run_dir = root / "registry" / "analysis_runs"
     run_dir.mkdir(parents=True, exist_ok=True)
     target = run_dir / f"{run_id}.json"
-    payload = dict(analysis_run)
-    if target.exists():
-        existing = json.loads(target.read_text(encoding="utf-8"))
-        identity_fields = (
-            "analysis_run_id", "operation_id", "operation_version",
-            "input_artifact_ids", "output_artifact_ids", "input_hashes", "output_hashes",
-            "parameters", "software", "environment", "status", "warnings", "assumptions",
-            "source_locators", "cache_key", "dft_provenance",
-        )
-        if all(existing.get(key) == payload.get(key) for key in identity_fields):
-            return str(target)
-        raise FileExistsError(f"Analysis Run ID already exists with different provenance: {run_id}")
-    temporary = target.with_name(target.name + ".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(target)
     event_path = root / "registry" / "events" / "events.jsonl"
-    event_path.parent.mkdir(parents=True, exist_ok=True)
-    event = {
-        "event_type": "analysis_run_recorded",
-        "timestamp": payload.get("completed_at") or datetime.now(timezone.utc).isoformat(),
-        "analysis_run_id": run_id,
-        "operation_id": payload["operation_id"],
-        "input_artifact_ids": list(payload["input_artifact_ids"]),
-        "output_artifact_ids": list(payload.get("output_artifact_ids", [])),
-        "input_hashes": dict(payload.get("input_hashes", {})),
-        "output_hashes": dict(payload.get("output_hashes", {})),
-        "record_relative_path": target.relative_to(root).as_posix(),
-    }
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+
+    # Serialize the record existence check, first publication, and event repair for
+    # this deterministic AnalysisRun ID. The event log has its own independent lock.
+    with registry_event_lock(target):
+        payload = dict(analysis_run)
+        if target.exists():
+            existing = json.loads(target.read_text(encoding="utf-8"))
+            identity_fields = (
+                "analysis_run_id", "operation_id", "operation_version",
+                "input_artifact_ids", "output_artifact_ids", "input_hashes", "output_hashes",
+                "parameters", "software", "environment", "status", "warnings", "assumptions",
+                "source_locators", "cache_key", "dft_provenance",
+            )
+            if not all(existing.get(key) == payload.get(key) for key in identity_fields):
+                raise FileExistsError(f"Analysis Run ID already exists with different provenance: {run_id}")
+            event_payload = existing
+        else:
+            if not payload.get("completed_at"):
+                payload["completed_at"] = datetime.now(timezone.utc).isoformat()
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=".run-", suffix=".tmp", dir=str(run_dir),
+            )
+            try:
+                with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+                    descriptor = -1
+                    json.dump(payload, stream, ensure_ascii=False, sort_keys=True, indent=2)
+                    stream.write("\n")
+                os.replace(temporary_name, target)
+            finally:
+                if descriptor >= 0:
+                    os.close(descriptor)
+                Path(temporary_name).unlink(missing_ok=True)
+            event_payload = payload
+
+        event = {
+            "event_type": "analysis_run_recorded",
+            "timestamp": event_payload.get("completed_at") or datetime.now(timezone.utc).isoformat(),
+            "analysis_run_id": run_id,
+            "operation_id": event_payload["operation_id"],
+            "input_artifact_ids": list(event_payload["input_artifact_ids"]),
+            "output_artifact_ids": list(event_payload.get("output_artifact_ids", [])),
+            "input_hashes": dict(event_payload.get("input_hashes", {})),
+            "output_hashes": dict(event_payload.get("output_hashes", {})),
+            "record_relative_path": target.relative_to(root).as_posix(),
+        }
+        append_registry_event_once(event_path, event, identity_field="analysis_run_id")
     return str(target)
 
 
