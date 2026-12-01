@@ -1,0 +1,207 @@
+{
+  "issue": "Tuzhidingdong/Data_analysis#80",
+  "role": "local Windows tester-only real-input acceptance; no code/config/run edits; no Builder/CP2K/HPC/Slurm; no Approval/Freeze",
+  "verdict": "ORIGINAL_TWO_GAPS_CLEARED_PLANNER_BLOCKED_ON_MISSING_MODELING_PARAMS",
+  "code": {
+    "head_matches_required": true,
+    "module_file": "<USERPROFILE>\\AppData\\Local\\Temp\\opencode\\cp148_wt\\pipeline_contracts\\project_pipeline.py",
+    "module_from_expected_worktree": true,
+    "module_head_matches_required": true,
+    "module_repo_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "python_version": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+    "required_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "sys_executable": "<ABS_PATH> practical\\outputs\\da_issue74_20261201\\venv312\\Scripts\\python.exe",
+    "worktree": "<TEMP>/opencode/cp148_wt",
+    "worktree_branch": "HEAD",
+    "worktree_head": "cec2b1317d56418fc7fc22c6ce7dd4b295169c67",
+    "worktree_status_short": ""
+  },
+  "input": {
+    "toml_file_name": "<OWNER_INTAKE_TOML>",
+    "toml_sha256": "ccfeb6ccf20df750b4a5b7c5ab735ecf6f8de7623947544eca2e137bdbfbad48",
+    "toml_sha_matches_expected": true,
+    "toml_size_bytes": 66650
+  },
+  "confirmations": {
+    "comment_body_sha256": "b03a72f232ee3b3b03fc02ff0f30a48e639ed0187b2a79c09e9ee6a4c0bfcc9d",
+    "comment_url": "http<ABS_PATH>",
+    "model_type": "FINITE_CLUSTER",
+    "model_type_sha256": "1bbfeec1fe9b3e525a2df5872886b2dfc1da6b817e6b86fd3b67f3ff9fce0c5a",
+    "scientific_role_sha256": "3c1f0b7e9bc9c70a36395140919e303e6664801029ea58810da802fccc2c77ab",
+    "source": "owner-confirmed Issue #99 comment; reused as-is, not inferred from TOML"
+  },
+  "run": {
+    "project_run_id": "project-dbd951668355435c",
+    "run_root": "<WORKSPACE>\\outputs\\da_issue80_20261201\\runs\\project_runs\\project-dbd951668355435c",
+    "status": "RUNNING"
+  },
+  "inventory": {
+    "error": null,
+    "inventory_sha256": "ca5f6a7ac5215c7c270812408303143d2163e45a3bc7d5dbef4c237ad0177f3c",
+    "status": "INVENTORY_READY",
+    "target_count": 12,
+    "task1_planning_input_sha256": null
+  },
+  "selection": {
+    "artifact_registered": false,
+    "builder_invoked": false,
+    "error": null,
+    "mode": "ALL",
+    "selected_count": 12,
+    "status": "SELECTION_RECORDED"
+  },
+  "fresh_planning_input": {
+    "canonical_sha256": "1b4b536b785ffa9246f0ed72b24c061e1129dd5b001ffc9c2cb12f2d33a296eb",
+    "evidence_ref_count": 70,
+    "manifest_sha256": "e20c963661e8803546115270fd56ad168808e588fe20d0460d18b53a325923c3",
+    "schema_version": "manifest-planning-input/v1"
+  },
+  "overlay": {
+    "confirmed_fields": [
+      {
+        "field_path": "model_recipe.model_type",
+        "value_sha256": "1bbfeec1fe9b3e525a2df5872886b2dfc1da6b817e6b86fd3b67f3ff9fce0c5a"
+      },
+      {
+        "field_path": "model_recipe.target_definition.scientific_role",
+        "value_sha256": "3c1f0b7e9bc9c70a36395140919e303e6664801029ea58810da802fccc2c77ab"
+      }
+    ],
+    "evidence_ref": {
+      "captured_at": "2026-12-01T02:39:51.459610+00:00",
+      "evidence_id": "USER-CONFIRM-ISSUE99-7281534207-ISSUE80",
+      "locator": {
+        "kind": "record",
+        "value": "issue-99#issuecomment-7281534207:model_recipe.target_definition.scientific_role+model_type"
+      },
+      "notes": "Owner confirmation in linked comment. SHA-256 binds exact published comment text; scientific_role_sha256=3c1f0b7e9bc9c70a36395140919e303e6664801029ea58810da802fccc2c77ab; model_type_sha256=1bbfeec1fe9b3e525a2df5872886b2dfc1da6b817e6b86fd3b67f3ff9fce0c5a.",
+      "scope": "Issue #80 new immutable Run; owner-confirmed values reused, not inferred from TOML",
+      "source_sha256": "b03a72f232ee3b3b03fc02ff0f30a48e639ed0187b2a79c09e9ee6a4c0bfcc9d",
+      "source_type": "user_statement",
+      "source_uri": "http<ABS_PATH>"
+    },
+    "overlay_canonical_sha256": "c1da8e9bc7a239b6f26cc87dc5bb7d74ef268a68cd629ab1d77f76b9a4ac1dd5"
+  },
+  "planner": {
+    "status": "BLOCKED",
+    "evidence_gap_codes": [
+      "FINITE_CLUSTER_COMPOSITION_MISSING",
+      "MODEL_CONSTRUCTION_INPUT_MISSING",
+      "MODEL_CONSTRUCTION_INPUT_MISSING",
+      "MODEL_CONSTRUCTION_INPUT_MISSING",
+      "MODEL_CONSTRUCTION_INPUT_MISSING"
+    ],
+    "evidence_gaps": [
+      {
+        "code": "FINITE_CLUSTER_COMPOSITION_MISSING",
+        "field_path": "model_recipe.composition",
+        "message": null,
+        "minimum_question": "Provide the actual cluster composition explicitly; a whole-system formula is not a substitute for cluster composition.",
+        "related_evidence_ref_count": 71,
+        "related_source_types": [
+          "owner_intake",
+          "user_statement"
+        ]
+      },
+      {
+        "code": "MODEL_CONSTRUCTION_INPUT_MISSING",
+        "field_path": "model_recipe.construction_steps.parameters.shape",
+        "message": null,
+        "minimum_question": "Provide a source-backed shape or select an evidenced alternative construction route.",
+        "related_evidence_ref_count": 71,
+        "related_source_types": [
+          "owner_intake",
+          "user_statement"
+        ]
+      },
+      {
+        "code": "MODEL_CONSTRUCTION_INPUT_MISSING",
+        "field_path": "model_recipe.construction_steps.parameters.element",
+        "message": null,
+        "minimum_question": "Provide a source-backed element or select an evidenced alternative construction route.",
+        "related_evidence_ref_count": 71,
+        "related_source_types": [
+          "owner_intake",
+          "user_statement"
+        ]
+      },
+      {
+        "code": "MODEL_CONSTRUCTION_INPUT_MISSING",
+        "field_path": "model_recipe.construction_steps.parameters.lattice_constant_angstrom",
+        "message": null,
+        "minimum_question": "Provide a source-backed lattice_constant_angstrom or select an evidenced alternative construction route.",
+        "related_evidence_ref_count": 71,
+        "related_source_types": [
+          "owner_intake",
+          "user_statement"
+        ]
+      },
+      {
+        "code": "MODEL_CONSTRUCTION_INPUT_MISSING",
+        "field_path": "model_recipe.construction_steps.parameters.vacuum_angstrom",
+        "message": null,
+        "minimum_question": "Provide a source-backed vacuum_angstrom or select an evidenced alternative construction route.",
+        "related_evidence_ref_count": 71,
+        "related_source_types": [
+          "owner_intake",
+          "user_statement"
+        ]
+      }
+    ],
+    "implementation_gaps": [],
+    "decision_proposals_count": 0,
+    "decision_records_count": 0,
+    "planner_result_canonical_sha256": "9d0d83a81d400f03a5da56e344aa436b8577d7096fc09cd8bc833afff6e44e2e",
+    "model_recipe_canonical_sha256": "9bd44feed6e9a5a2bc7849851514f939efaa70250bd30c23920f24b59e6c9b25",
+    "model_recipe_object_sha256": "d0e2b590f77d23489f2917c1a02251adf26b4f7bbf3af5d595b5997f22964cc7"
+  },
+  "plan_project_run": {
+    "diagnostics": [],
+    "model_recipe_sha256": null,
+    "planning_directory": "<WORKSPACE>\\outputs\\da_issue80_20261201\\runs\\project_runs\\project-dbd951668355435c\\scientific_planning\\bundle-a05db84966c742bcf35f",
+    "planning_status": "BLOCKED",
+    "readiness_gaps": [],
+    "recipe_status": null,
+    "status": null,
+    "workflow_created": false
+  },
+  "persisted": {
+    "manifest_planning_input.json": {
+      "canonical_sha256": "c1da8e9bc7a239b6f26cc87dc5bb7d74ef268a68cd629ab1d77f76b9a4ac1dd5",
+      "object_sha256": null,
+      "sha256_file": "f6f60e83d8295c28258b523d7b34b8abb9710275e3c73d38ec79ab9fe0fa6330",
+      "status": null
+    },
+    "model_recipe.json": {
+      "canonical_sha256": "9bd44feed6e9a5a2bc7849851514f939efaa70250bd30c23920f24b59e6c9b25",
+      "object_sha256": "d0e2b590f77d23489f2917c1a02251adf26b4f7bbf3af5d595b5997f22964cc7",
+      "sha256_file": "3d54c14228f47289378e2d0792414bdf0d10e65ce0f84aef74074d5c124a2c0b",
+      "status": "BLOCKED"
+    },
+    "model_recipe_planning_result.json": {
+      "canonical_sha256": "9d0d83a81d400f03a5da56e344aa436b8577d7096fc09cd8bc833afff6e44e2e",
+      "object_sha256": null,
+      "sha256_file": "06422f0f4c20fe23aa5cda9e2873f5c4124921dc60101cbaf6a9f74608783d05",
+      "status": "BLOCKED"
+    },
+    "planning_bundle.json": {
+      "canonical_sha256": "f5ee57a3872e17466f94d1f1668fb1c0fd600024eade319418be26e40f182380",
+      "object_sha256": "64a25bad0750c69aa4020f2be854c57becb854f77ed0e606a17a4ae7fa7540d2",
+      "sha256_file": "cc4b644dc31bc4c16b952043d63b0086c63494571408b07532c4a4ad008a21ef",
+      "status": "BLOCKED"
+    }
+  },
+  "original_gaps_cleared": {
+    "MODEL_FAMILY_UNRESOLVED": true,
+    "MODEL_SCIENTIFIC_ROLE_MISSING": true,
+    "all_cleared": true
+  },
+  "boundaries": [
+    "no raw TOML/Manifest/Evidence/coords uploaded",
+    "no absolute user paths in publish",
+    "no Builder/CP2K/HPC/Slurm",
+    "no Approval/Freeze/Artifact registration",
+    "historical Run untouched"
+  ],
+  "next_action": "Owner provides source-backed/user-confirmed composition, shape, element, lattice_constant_angstrom, vacuum_angstrom (and shape-specific params if applicable) as SHA-256 bound Run-scoped evidence/decision on a new immutable Run; tester re-runs Planner only after that."
+}
