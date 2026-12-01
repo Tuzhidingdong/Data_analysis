@@ -6,17 +6,19 @@ convention and dataset routing; it does not implement a second data parser.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import importlib.metadata
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import tempfile
-from typing import Any, Mapping
+from collections.abc import Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from .artifact_store import (
     load_artifact_record,
@@ -425,6 +427,7 @@ def _ase_reader() -> tuple[Any, float, str]:
     return read_cube, float(Bohr), version
 
 
+@contextmanager
 def _normalized_cube_stream(
     path: Path,
     header: dict[str, Any],
@@ -432,13 +435,7 @@ def _normalized_cube_stream(
     *,
     convert_angstrom_coordinates: bool,
 ):
-    """Build a temporary ASE-readable stream for Cube files whose counts declare Å.
-
-    ASE interprets header coordinates as Bohr and requires non-negative grid
-    dimensions. The temporary header is normalized for ASE; explicit Angstrom
-    coordinates are converted to Bohr for parsing. Source bytes are untouched.
-    """
-    temp = tempfile.TemporaryFile(mode="w+t", encoding="utf-8", newline="")
+    """Yield a normalized ASE-readable stream; close it on every exit path."""
     lines = list(header["header_lines"])
     origin_tokens = lines[2].split()
     if convert_angstrom_coordinates:
@@ -456,7 +453,8 @@ def _normalized_cube_stream(
         if convert_angstrom_coordinates:
             tokens[2:5] = [format(float(value) / bohr, ".16g") for value in tokens[2:5]]
         lines[line_index] = " ".join(tokens) + "\n"
-    try:
+
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", newline="") as temp:
         with path.open("r", encoding="utf-8", errors="strict", newline="") as source:
             for _ in header["header_lines"]:
                 if not source.readline():
@@ -468,10 +466,7 @@ def _normalized_cube_stream(
             temp.writelines(lines)
             shutil.copyfileobj(source, temp, length=1024 * 1024)
         temp.seek(0)
-        return temp
-    except Exception:
-        temp.close()
-        raise
+        yield temp
 
 
 def _composition(symbols: list[str]) -> dict[str, int]:
@@ -493,7 +488,7 @@ def _compare_external_composition(
     try:
         for symbol, count in candidate.items():
             if isinstance(count, bool):
-                raise ValueError("boolean composition count")
+                raise TypeError("boolean composition count")
             integer_count = int(count)
             if float(count) != integer_count or integer_count < 0:
                 raise ValueError("non-integral or negative composition count")

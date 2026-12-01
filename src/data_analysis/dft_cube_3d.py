@@ -6,20 +6,24 @@ import json
 import math
 import os
 import re
-from pathlib import Path
 import tempfile
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 from .artifact_store import (
     load_artifact_record,
     register_derived_artifact,
     resolve_artifact_path,
+    append_registry_event_once,
 )
 from .dft_provenance import create_dft_analysis_run, persist_dft_analysis_run
 
 ISOSURFACE_OPERATION = "dft.cube.isosurface.plot"
 DIFFERENCE_OPERATION = "dft.cube.charge_density_difference"
 OPERATION_VERSION = "1.0.0"
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -83,7 +87,7 @@ def _load_volume_pair(
 
     storage = metadata.get("storage")
     if not isinstance(storage, Mapping):
-        raise ValueError("Cube volume metadata is missing its storage descriptor")
+        raise TypeError("Cube volume metadata storage descriptor must be an object")
     stored_volume_id = storage.get("volume_artifact_id", metadata.get("volume_artifact_id"))
     stored_volume_sha = storage.get(
         "volume_artifact_sha256", metadata.get("volume_artifact_sha256"),
@@ -123,19 +127,19 @@ def _artifact_destination(root: Path, output_dir: str | Path | None, default_nam
 
 
 def _write_recovery_record(path: Path, payload: Mapping[str, Any]) -> None:
-    """Atomically update the operation-owned recovery record."""
+    """Atomically update a recovery record with a short, same-directory temp name."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent),
-    )
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".r", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            descriptor = -1
             json.dump(payload, stream, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
             stream.write("\n")
         os.replace(temporary_name, path)
     finally:
-        if os.path.exists(temporary_name):
-            os.unlink(temporary_name)
+        if descriptor >= 0:
+            os.close(descriptor)
+        Path(temporary_name).unlink(missing_ok=True)
 
 
 def _read_event_matches(event_path: Path, *, event_type: str, id_field: str, identifier: str) -> list[dict[str, Any]]:
@@ -166,18 +170,7 @@ def _ensure_artifact_registered_event(root: Path, record: Mapping[str, Any]) -> 
         "parent_artifact_ids": list(record.get("parent_artifact_ids") or []),
         "record_relative_path": record_path.relative_to(root).as_posix(),
     }
-    matches = _read_event_matches(
-        event_path, event_type="artifact_registered", id_field="artifact_id", identifier=artifact_id,
-    )
-    if len(matches) > 1:
-        raise ValueError(f"duplicate artifact_registered events exist for {artifact_id}")
-    if matches:
-        if any(matches[0].get(key) != value for key, value in expected.items()):
-            raise ValueError(f"artifact_registered event conflicts with the registered Artifact {artifact_id}")
-        return
-    event_path.parent.mkdir(parents=True, exist_ok=True)
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps(expected, ensure_ascii=False, sort_keys=True) + "\n")
+    append_registry_event_once(event_path, expected, identity_field="artifact_id")
 
 
 def _ensure_analysis_run_event(root: Path, run_path: Path, run: Mapping[str, Any]) -> None:
@@ -194,19 +187,7 @@ def _ensure_analysis_run_event(root: Path, run_path: Path, run: Mapping[str, Any
         "output_hashes": dict(run.get("output_hashes") or {}),
         "record_relative_path": run_path.relative_to(root).as_posix(),
     }
-    matches = _read_event_matches(
-        event_path, event_type="analysis_run_recorded",
-        id_field="analysis_run_id", identifier=run_id,
-    )
-    if len(matches) > 1:
-        raise ValueError(f"duplicate analysis_run_recorded events exist for {run_id}")
-    if matches:
-        if any(matches[0].get(key) != value for key, value in expected.items()):
-            raise ValueError(f"analysis_run_recorded event conflicts with AnalysisRun {run_id}")
-        return
-    event_path.parent.mkdir(parents=True, exist_ok=True)
-    with event_path.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps(expected, ensure_ascii=False, sort_keys=True) + "\n")
+    append_registry_event_once(event_path, expected, identity_field="analysis_run_id")
 
 
 def _persist_recovery_analysis_run(root: Path, analysis_run: Mapping[str, Any]) -> str:
@@ -477,7 +458,7 @@ def _sampling_indices(shape: Sequence[int], maximum_points: int) -> tuple[Any, A
     import numpy as np
 
     if isinstance(maximum_points, bool) or not isinstance(maximum_points, int):
-        raise ValueError("max_render_points must be an integer")
+        raise TypeError("max_render_points must be an integer")
     if maximum_points < 8 or maximum_points > 2_000_000:
         raise ValueError("max_render_points must be between 8 and 2,000,000")
     dimensions = [int(value) for value in shape]
@@ -486,7 +467,7 @@ def _sampling_indices(shape: Sequence[int], maximum_points: int) -> tuple[Any, A
         return tuple(np.arange(value, dtype=int) for value in dimensions)  # type: ignore[return-value]
 
     scale = (maximum_points / total) ** (1.0 / 3.0)
-    counts = [max(2, min(size, int(math.floor(size * scale)))) for size in dimensions]
+    counts = [max(2, min(size, math.floor(size * scale))) for size in dimensions]
     while math.prod(counts) > maximum_points:
         axis = max(range(3), key=lambda index: counts[index])
         if counts[axis] <= 2:
@@ -527,7 +508,7 @@ def plot_cube_isosurface(
         }
 
     if isinstance(iso_value, bool) or not isinstance(iso_value, (int, float)):
-        raise ValueError("iso_value must be a finite non-zero number")
+        raise TypeError("iso_value must be a number")
     threshold = float(iso_value)
     if not math.isfinite(threshold) or threshold == 0.0:
         raise ValueError("iso_value must be a finite non-zero number")
@@ -591,7 +572,7 @@ def plot_cube_isosurface(
             customdata=scalar_values,
             isomin=level,
             isomax=level,
-            surface_count=1,
+            surface={"count": 1},
             caps={"x_show": False, "y_show": False, "z_show": False},
             colorscale=colorscale,
             showscale=showscale,
@@ -671,10 +652,9 @@ def plot_cube_isosurface(
     label = field_name if field_name != "unknown" else "Scalar field"
     if field_unit != "unknown":
         label = f"{label} ({field_unit})"
-    if title is None:
-        title = f"3D Cube isosurface — {label}"
+    rendered_title = title if title is not None else f"3D Cube isosurface — {label}"
     figure.update_layout(
-        title=title,
+        title=rendered_title,
         scene={
             "xaxis_title": "X (Å)",
             "yaxis_title": "Y (Å)",
@@ -694,6 +674,7 @@ def plot_cube_isosurface(
         "iso_value": threshold,
         "max_render_points": max_render_points,
         "surface_count": 1,
+        "title": rendered_title,
     }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     stem = f"cube-isosurface-{fingerprint}"
     output_ids = {
@@ -709,11 +690,12 @@ def plot_cube_isosurface(
         "metadata_artifact_id": metadata_artifact_id,
         "metadata_sha256": metadata_record["sha256"],
         "field": dict(field),
+        "rendered_title": rendered_title,
         "geometry": {
             "origin_angstrom": origin.tolist(),
             "voxel_vectors_angstrom": vectors.tolist(),
             "source_shape": [int(value) for value in values.shape],
-            "display_shape": [int(len(item)) for item in sample_indices],
+            "display_shape": [len(item) for item in sample_indices],
             "display_indices": [item.tolist() for item in sample_indices],
             "display_point_count": int(sampled.size),
             "display_stride": [
@@ -822,7 +804,8 @@ def plot_cube_isosurface(
             "iso_value": threshold,
             "max_render_points": max_render_points,
             "surface_count": 1,
-            "display_shape": [int(len(item)) for item in sample_indices],
+            "display_shape": [len(item) for item in sample_indices],
+            "title": rendered_title,
         },
         software={"plotly": str(plotly.__version__), "numpy": str(np.__version__)},
         units={"coordinates": "angstrom", **({"field": field_unit} if field_unit != "unknown" else {})},
@@ -841,7 +824,7 @@ def plot_cube_isosurface(
         "operation_version": OPERATION_VERSION,
         "output_artifacts": {"html": html_artifact, "metadata": metadata_artifact},
         "analysis_run_path": run_path,
-        "display_shape": [int(len(item)) for item in sample_indices],
+        "display_shape": [len(item) for item in sample_indices],
         "scientific_qc_status": "not_assessed",
     }
 
@@ -945,7 +928,10 @@ def calculate_charge_density_difference(
     import numpy as np
 
     context = _validate_calculation_context(calculation_context)
-    if isinstance(atom_tolerance_angstrom, bool) or not math.isfinite(float(atom_tolerance_angstrom)) or float(atom_tolerance_angstrom) <= 0:
+    if isinstance(atom_tolerance_angstrom, bool) or not isinstance(atom_tolerance_angstrom, (int, float)):
+        raise TypeError("atom_tolerance_angstrom must be a number")
+    normalized_atom_tolerance = float(atom_tolerance_angstrom)
+    if not math.isfinite(normalized_atom_tolerance) or normalized_atom_tolerance <= 0:
         raise ValueError("atom_tolerance_angstrom must be finite and positive")
     root = Path(project_root).expanduser().resolve()
     requested = [
@@ -1009,8 +995,8 @@ def calculate_charge_density_difference(
         raise ValueError("one or more electron-density grids contain non-finite values")
 
     ab_real = {index for index, number in enumerate(meta_ab.get("atom_atomic_numbers", [])) if int(number) > 0}
-    a_indices = _atom_subset_indices(meta_a, meta_ab, tolerance_angstrom=float(atom_tolerance_angstrom))
-    b_indices = _atom_subset_indices(meta_b, meta_ab, tolerance_angstrom=float(atom_tolerance_angstrom))
+    a_indices = _atom_subset_indices(meta_a, meta_ab, tolerance_angstrom=normalized_atom_tolerance)
+    b_indices = _atom_subset_indices(meta_b, meta_ab, tolerance_angstrom=normalized_atom_tolerance)
     if a_indices.intersection(b_indices):
         raise ValueError("A and B fragment geometries overlap in the combined AB atom structure")
     if a_indices.union(b_indices) != ab_real:
@@ -1070,6 +1056,7 @@ def calculate_charge_density_difference(
             [b_volume_artifact_id, rec_b["sha256"], b_metadata_artifact_id, meta_rec_b["sha256"]],
         ],
         "calculation_context": context,
+        "atom_tolerance_angstrom": normalized_atom_tolerance,
     }, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     stem = f"delta-rho-{fingerprint}"
     values_path = destination / f"{stem}.values.npy"
@@ -1176,7 +1163,7 @@ def calculate_charge_density_difference(
                 for artifact_id in input_ids
             ],
             "fragment_geometry": {
-                "atom_tolerance_angstrom": float(atom_tolerance_angstrom),
+                "atom_tolerance_angstrom": normalized_atom_tolerance,
                 "A_matched_AB_indices": sorted(a_indices),
                 "B_matched_AB_indices": sorted(b_indices),
                 "AB_real_atom_indices": sorted(ab_real),
@@ -1192,6 +1179,8 @@ def calculate_charge_density_difference(
                 "dtype": str(delta.dtype),
                 "shape": list(reference_shape),
                 "memory_mappable": True,
+                "volume_artifact_id": output_ids["volume"],
+                "volume_artifact_sha256": volume_sha,
                 "cube_path": cube_path.relative_to(root).as_posix(),
                 "cube_sha256": cube_sha,
                 "cube_size_bytes": cube_stage.stat().st_size,
@@ -1295,7 +1284,7 @@ def calculate_charge_density_difference(
         parameters={
             "formula": output_metadata["formula"],
             "calculation_context": context,
-            "atom_tolerance_angstrom": float(atom_tolerance_angstrom),
+            "atom_tolerance_angstrom": normalized_atom_tolerance,
             "automatic_resampling": False,
         },
         software={"ase": __import__("ase").__version__, "numpy": str(np.__version__)},
