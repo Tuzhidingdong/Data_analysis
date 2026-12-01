@@ -271,10 +271,10 @@ def persist_dft_analysis_run(project_root: str, analysis_run: Mapping[str, Any])
                 prefix=".run-", suffix=".tmp", dir=str(run_dir),
             )
             try:
-                with os.fdopen(descriptor, "w", encoding="utf-8", newline="\\n") as stream:
+                with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
                     descriptor = -1
                     json.dump(payload, stream, ensure_ascii=False, sort_keys=True, indent=2)
-                    stream.write("\\n")
+                    stream.write("\n")
                 os.replace(temporary_name, target)
             finally:
                 if descriptor >= 0:
