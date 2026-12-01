@@ -108,8 +108,7 @@ def registry_event_lock(event_path: str | Path) -> Iterator[None]:
     with _EVENT_LOCKS_GUARD:
         local_lock = _EVENT_LOCKS.setdefault(lock_key, threading.RLock())
 
-    with local_lock:
-        with lock_file.open("a+b") as stream:
+    with local_lock, lock_file.open("a+b") as stream:
             if os.name == "nt":
                 import msvcrt
 
