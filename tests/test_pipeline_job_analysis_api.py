@@ -695,7 +695,8 @@ def test_job_cube_output_rejects_windows_junction_to_sibling_job_without_writes(
     try:
         assert junction.is_junction()
         with pytest.raises(api.PipelineJobAnalysisError) as caught:
-            api._job_cube_output_dir(project, fingerprint, "cube_isosurface")
+            with api._job_cube_output_dir(project, fingerprint, "cube_isosurface"):
+                pytest.fail("a pre-existing Junction must be rejected before yielding")
         assert caught.value.code == "CROSS_JOB_ARTIFACT"
         after = {
             path.relative_to(sibling_job): path.read_bytes()
@@ -986,3 +987,82 @@ def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp
     blocked = api.run_job_analysis(invalid_request, project_root=project)
     assert blocked["status"] == "blocked"
     assert blocked["blocking_reasons"][0]["code"] == "ROLE_MISMATCH"
+
+
+
+def test_job_cube_request_fails_closed_when_fingerprint_is_replaced_after_preflight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    import os
+    import subprocess
+
+    if os.name != "nt" or not hasattr(Path, "is_junction"):
+        pytest.skip("Windows Python 3.12 directory Junction race regression")
+    pytest.importorskip("ase")
+    pytest.importorskip("plotly")
+    import numpy as np
+
+    project = tmp_path / "project"
+    project.mkdir()
+    pair = _register_job_cube_density_pair(
+        project, tmp_path / "incoming-race", "race-ab",
+        np.linspace(1.0, 3.0, 8).reshape((2, 2, 2)),
+        [(1, (0.0, 0.0, 0.0)), (8, (1.0, 0.0, 0.0))],
+        role="AB",
+    )
+    request = _job_request_from_members(
+        pair, [item["artifact_id"] for item in pair],
+        "dft.cube.isosurface.plot",
+        {"iso_value": 1.5},
+        job_suffix="CUBE-TOCTOU-RACE",
+    )
+
+    jobs_root = project / "data" / "derived" / "pipeline_job_analysis"
+    jobs_root.mkdir(parents=True, exist_ok=True)
+    sibling_job = jobs_root / ("b" * 64)
+    sibling_output = sibling_job / "cube_isosurface"
+    sibling_output.mkdir(parents=True)
+    sentinel = sibling_output / "sentinel.bin"
+    sentinel.write_bytes(b"sibling-job-must-remain-byte-identical\x00\xff")
+    before = {
+        path.relative_to(sibling_job).as_posix(): path.read_bytes()
+        for path in sibling_job.rglob("*") if path.is_file()
+    }
+    race = {"inserted": False}
+    junction_path = {"value": None}
+
+    def replace_after_preflight(root, fingerprint, operation_subdir):
+        assert root == project
+        assert operation_subdir == "cube_isosurface"
+        assert not race["inserted"]
+        target = jobs_root / fingerprint
+        assert target != sibling_job
+        # Model a writer replacing the just-checked real directory with a Junction.
+        target.mkdir()
+        target.rmdir()
+        created = subprocess.run(
+            ["cmd.exe", "/c", "mklink", "/J", str(target), str(sibling_job)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert created.returncode == 0, created.stdout + created.stderr
+        assert target.is_junction()
+        race["inserted"] = True
+        junction_path["value"] = target
+
+    monkeypatch.setattr(api, "_after_job_cube_path_preflight", replace_after_preflight)
+    response = api.run_job_analysis(request, project_root=project)
+
+    assert race["inserted"] is True
+    assert response["status"] == "blocked"
+    assert response["blocking_reasons"][0]["code"] == "CROSS_JOB_ARTIFACT"
+    after = {
+        path.relative_to(sibling_job).as_posix(): path.read_bytes()
+        for path in sibling_job.rglob("*") if path.is_file()
+    }
+    assert after == before
+    assert sentinel.read_bytes() == b"sibling-job-must-remain-byte-identical\x00\xff"
+    assert not list(sibling_job.rglob("*.html"))
+    assert not list(sibling_job.rglob("*.metadata.json"))
+    junction_path["value"].rmdir()
