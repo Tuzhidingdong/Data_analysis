@@ -1,9 +1,9 @@
-# Paper_plan handoff: Scientific Evidence Export v1.0.0
+# Paper_plan handoff: Scientific Evidence Export v1.1.0
 
 ## Contract identity
 
 - \`contract_id\`: \`scientific-evidence-export\`
-- \`contract_version\`: \`1.0.0\`
+- \`contract_version\`: \`1.1.0\`
 - \`source_system\`: \`Data_analysis\`
 
 ## Authoritative production Schema
