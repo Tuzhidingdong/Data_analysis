@@ -502,7 +502,7 @@ def test_rdf_does_not_require_consistent_energy_or_md_time_axis(tmp_path: Path, 
         upstream_job_reference="JOB-172158", operation_id="md.rdf",
     )
     assert context["md_timestep_fs"] == pytest.approx(0.5)
-    assert context["energy_fs_per_md_step"] == pytest.approx(0.75)
+    assert context["energy_time_axis"]["time_per_md_step_fs"] == pytest.approx(0.75)
     assert context["warnings"]
     assert "time_basis" not in context["operation_metadata"]
 
@@ -593,9 +593,9 @@ def test_msd_resolver_requires_explicit_coordinate_wrapping(tmp_path: Path, monk
 def test_rdf_ignores_nonuniform_xyz_step_axis_but_msd_blocks_it(tmp_path: Path, monkeypatch):
     files = _write_fixture(tmp_path, with_energy=False)
     files["positions"].write_text(
-        "2\\ni = 0\\nH 0 0 0\\nO 1 0 0\\n"
-        "2\\ni = 2\\nH 0.1 0 0\\nO 1.1 0 0\\n"
-        "2\\ni = 5\\nH 0.2 0 0\\nO 1.2 0 0\\n",
+        "2\ni = 0\nH 0 0 0\nO 1 0 0\n"
+        "2\ni = 2\nH 0.1 0 0\nO 1.1 0 0\n"
+        "2\ni = 5\nH 0.2 0 0\nO 1.2 0 0\n",
         encoding="utf-8",
     )
     descriptors = _descriptors(files)
@@ -628,7 +628,7 @@ def test_rdf_does_not_divide_by_zero_for_invalid_energy_step_sequence(tmp_path: 
         tmp_path, _descriptors(files), trajectory_artifact_id=None,
         upstream_job_reference="JOB-172158", operation_id="md.rdf",
     )
-    assert context["energy_fs_per_md_step"] is None
+    assert context["energy_time_axis"]["time_per_md_step_fs"] is None
     assert any("non-increasing .ener" in item for item in context["warnings"])
 
 
@@ -725,8 +725,8 @@ def test_job_resolved_element_order_must_match_mdanalysis_atom_count(tmp_path: P
 def test_cp2k_kind_aliases_map_to_elements_for_topology(tmp_path: Path):
     path = tmp_path / "kind_aliases.xyz"
     path.write_text(
-        "2\\nframe 0\\nH1 0 0 0\\nO2 1 0 0\\n"
-        "2\\nframe 1\\nH1 0.1 0 0\\nO2 1.1 0 0\\n",
+        "2\nframe 0\nH1 0 0 0\nO2 1 0 0\n"
+        "2\nframe 1\nH1 0.1 0 0\nO2 1.1 0 0\n",
         encoding="utf-8",
     )
     result = _scan_xyz(path, kind_elements={"H1": "H", "O2": "O"})
