@@ -121,11 +121,15 @@ def _installed_chem_scitoolkit_source_sha() -> str:
         if isinstance(vcs_info, dict) and vcs_info.get("vcs") == "git"
         else ""
     )
+    if not installed_sha:
+        raise MDReaderUnavailable(
+            "chem-scitoolkit source revision is unverifiable: no verifiable Git vcs_info.commit_id "
+            "is present in PEP 610 direct_url.json"
+        )
     if installed_sha != CHEM_SCI_TOOLKIT_SOURCE_SHA:
-        found = installed_sha or "unknown"
         raise MDReaderUnavailable(
             "chem-scitoolkit source revision mismatch: "
-            f"expected {CHEM_SCI_TOOLKIT_SOURCE_SHA}, installed {found}"
+            f"expected {CHEM_SCI_TOOLKIT_SOURCE_SHA}, installed {installed_sha}"
         )
     return installed_sha
 
