@@ -38,7 +38,7 @@ def test_pdos_and_cube_headers_are_recognized_but_cube_role_is_not_guessed(tmp_p
 def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):
     header = "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
     assert _detect(tmp_path, "forces.csv", header)["format_id"] == "finite_displacement_force_table"
-    assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "unknown"
+    assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "delimited_text"
 
 
 def test_dft_analysis_run_links_all_artifacts_and_hashes():
