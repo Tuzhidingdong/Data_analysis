@@ -294,7 +294,8 @@ def test_capabilities_distinguish_trajectory_energy_and_unknown_formats(monkeypa
     assert trajectory["supported"] is True
     assert trajectory["available"] is True
     assert trajectory["reader_available"] is True
-    assert trajectory["required_metadata"] == ["pbc", "cell", "units", "topology"]
+    assert trajectory["required_metadata"] == []
+    assert trajectory["legacy_required_metadata"] == ["pbc", "cell", "units", "topology"]
 
     energy = md_operations.md_capabilities(format_id="cp2k_energy_trajectory")
     assert energy["supported"] is False
@@ -486,7 +487,8 @@ def test_operation_descriptors_keep_implemented_separate_from_availability(monke
     assert operations["md.rdf"]["status"] == "implemented"
     assert operations["md.msd"]["status"] == "implemented"
     assert operations["md.rdf"]["operation_version"] == "1.0.0"
-    assert operations["md.rdf"]["required_metadata"] == ["pbc", "cell", "units", "topology"]
+    assert operations["md.rdf"]["required_metadata"] == []
+    assert operations["md.rdf"]["legacy_required_metadata"] == ["pbc", "cell", "units", "topology"]
     assert operations["md.msd"]["availability_status"] == "unavailable"
 
 @pytest.mark.parametrize(
