@@ -99,7 +99,7 @@ def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
     stored.write_text("tampered", encoding="utf-8")
     try:
         run_dft_operation(
-        "dft.provenance.package",
+            "dft.provenance.package",
             project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
             operation_version="1.0.0",
             parameters={}, software={"cp2k":"2025.2"}, status="partial",
