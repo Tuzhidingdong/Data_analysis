@@ -166,7 +166,7 @@ def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(
             }],
         )
 
-    forged = {**derived, "sha256": _sha(b"forged output")}
+    forged = {**derived, "sha256": hashlib.sha256(b"forged output").hexdigest()}
     with pytest.raises(ValueError, match="output Artifact SHA-256 mismatch"):
         create_dft_analysis_run_from_project(**common, output_artifacts=[forged])
 
