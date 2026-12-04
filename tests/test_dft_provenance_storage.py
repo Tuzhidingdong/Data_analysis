@@ -70,7 +70,6 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
         project_root=str(project),
         input_artifact_ids=[artifact_id],
         output_artifacts=[output_descriptor],
-        operation_id="dft.provenance.package",
         operation_version="1.0.0",
         parameters={"run_type":"ENERGY"},
         software={"cp2k":"2025.2","data-analysis":"0.1.0"},
@@ -96,7 +95,7 @@ def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
     artifact_id = manifest["artifact_ids"][0]
     record = json.loads(next((project / "registry" / "artifacts").glob("*.json")).read_text(encoding="utf-8"))
     stored = project / record["stored_relative_path"]
-    stored.write_text("tampered", encoding="utf-8")
+    stored.write_bytes(b"x" * record["size_bytes"])
     try:
         run_dft_operation(
             "dft.provenance.package",
