@@ -473,9 +473,9 @@ def test_empty_evidence_package_is_rejected_by_builder_and_schema(tmp_path: Path
         build_evidence_package()
     schema = _production_evidence_schema()
     empty_package = {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "contract_id": "scientific-evidence-export",
-        "contract_version": "1.0.0",
+        "contract_version": "1.1.0",
         "source_system": "Data_analysis",
         "evidence_package_id": "EV-EMPTY",
         "dataset_count": 0,
@@ -552,7 +552,7 @@ def test_battery_only_example_has_a_real_schema_validated_generated_shape(tmp_pa
         build_evidence_package(battery_reports=[fixtures["battery"]])
     )
     assert package["contract_id"] == "scientific-evidence-export"
-    assert package["contract_version"] == "1.0.0"
+    assert package["contract_version"] == "1.1.0"
     assert package["source_system"] == "Data_analysis"
     assert package["datasets"] == []
     assert package["battery_report_count"] == 1
