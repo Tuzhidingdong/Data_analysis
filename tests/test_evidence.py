@@ -492,6 +492,10 @@ def test_empty_evidence_package_is_rejected_by_builder_and_schema(tmp_path: Path
         "eis_reports": [],
         "cross_modal_report_count": 0,
         "cross_modal_reports": [],
+        "dft_report_count": 0,
+        "dft_reports": [],
+        "md_analysis_run_count": 0,
+        "md_analysis_runs": [],
         "interpretation_rules": [],
         "omission_policy": "synthetic empty-package rejection fixture",
     }
