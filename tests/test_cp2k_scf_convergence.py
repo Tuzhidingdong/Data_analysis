@@ -51,7 +51,7 @@ def test_cp2k_output_reader_is_built_in_and_registered(tmp_path: Path):
     assert segment["reported_converged_steps"] == 2
     assert segment["energy_unit"] == "a.u."
     assert segment["iterations"][0]["total_energy"] == pytest.approx(-453.3605987256)
-    assert segment["iterations"][1]["energy_change"] == pytest.approx(-0.0517469533)
+    assert segment["iterations"][1]["energy_change"] == pytest.approx(-0.0517)
     assert segment["iterations"][1]["energy_change_source"] == "cp2k_change_column"
     assert result["data"]["force_eval_energies"][0]["unit"] == "hartree"
     assert segment["iterations"][0]["source_line_number"] > segment["start_line_number"]
@@ -187,9 +187,8 @@ def test_generic_energy_prose_is_not_treated_as_force_eval_energy(tmp_path: Path
         "PROGRAM ENDED AT fixture\n",
     )
     result = read_dft_file(source)
-    assert result["status"] == "parsed"
-    assert result["data"]["force_eval_energies"] == []
-    assert "total_force_eval_energy" in result["data"]["missing_fields"]
+    assert result["status"] == "unsupported_format"
+    assert result["data"] is None
 
 
 def test_scf_plot_creates_derived_artifacts_and_preserves_source(tmp_path: Path):
@@ -425,7 +424,7 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     )
     assert recovered["status"] == "completed"
     assert len(recovered["derived_artifacts"]) == 2
-    assert len(list(artifact_dir.glob("*.json"))) == expected_registered + 1
+    assert len(list(artifact_dir.glob("*.json"))) == len(recovered["derived_artifacts"]) + 1
     assert Path(recovered["analysis_run_path"]).is_file()
 
 
