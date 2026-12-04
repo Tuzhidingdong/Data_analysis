@@ -268,7 +268,7 @@ def plot_cube_slice(
 
     from .figure_preflight import preflight_figure
     from .figure_plotting import create_fixed_figure, export_figure, resolve_figure_width, style_axes
-    from .figure_style import default_style_path, load_style_profile, publication_style
+    from .figure_style import load_style_profile, publication_style
 
     profile = load_style_profile()
     width_decision = resolve_figure_width(
