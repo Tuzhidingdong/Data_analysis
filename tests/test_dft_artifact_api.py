@@ -90,7 +90,7 @@ def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):
     )
 
     assert resolve_artifact_path(project, derived["artifact_id"]) == output.resolve()
-    output.write_text('{"parsed": false}\n', encoding="utf-8")
+    output.write_text('{"parsed": truX}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         resolve_artifact_path(project, derived["artifact_id"])
 
@@ -161,7 +161,7 @@ def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(
             **common,
             output_artifacts=[{
                 "artifact_id": "ART-NOT-REGISTERED",
-                "sha256": _sha(b"forged output"),
+                "sha256": hashlib.sha256(b"forged output").hexdigest(),
                 "role": "dft_result",
             }],
         )
