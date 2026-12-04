@@ -134,7 +134,7 @@ def test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev():
     content = content.replace("  0.10000000  0.04000000  0.06000000", f"  {HARTREE_TO_EV:.8f}  {HARTREE_TO_EV * 0.4:.8f}  {HARTREE_TO_EV * 0.6:.8f}")
     content = content.replace("  1.00000000  0.40000000  0.60000000", f"  {HARTREE_TO_EV * 2:.8f}  {HARTREE_TO_EV * 0.8:.8f}  {HARTREE_TO_EV * 1.2:.8f}")
     content = content.replace("  0.20000000  0.10000000  0.10000000", f"  {HARTREE_TO_EV * 0.5:.8f}  {HARTREE_TO_EV * 0.25:.8f}  {HARTREE_TO_EV * 0.25:.8f}")
-    result = parse_cp2k_pdos_from_text("project-ALPHA_k1-1_0.pdos", content)
+    result = parse_cp2k_pdos_from_text("H.pdos", content)
 
     assert result["energy_unit_source"] == "Hartree"
     assert result["energy_values_ev"] == pytest.approx([-5.0, 0.0, 5.0], abs=2e-4)
@@ -484,7 +484,7 @@ def test_resource_byte_limit_is_checked_before_opening_or_materializing_file(tmp
         (STATE_RESOLVED, {"max_header_lines": 2}, "header exceeds"),
         (STATE_RESOLVED, {"max_columns": 3}, "columns"),
         (
-            STATE_RESOLVED + "       3   0.300000        0.000000  0.20000000  0.10000000\\n",
+            STATE_RESOLVED + "       3   0.300000        0.000000  0.20000000  0.10000000\n",
             {"max_rows": 2},
             "row safety limit",
         ),
