@@ -21,7 +21,11 @@
     "eis_report_count",
     "eis_reports",
     "cross_modal_report_count",
-    "cross_modal_reports"
+    "cross_modal_reports",
+    "dft_report_count",
+    "dft_reports",
+    "md_analysis_run_count",
+    "md_analysis_runs"
   ],
   "properties": {
     "schema_version": {
@@ -1444,6 +1448,7 @@
           }
         },
         {
+          "required": ["dft_report_count"],
           "properties": {
             "dft_report_count": {
               "minimum": 1
@@ -1451,6 +1456,7 @@
           }
         },
         {
+          "required": ["md_analysis_run_count"],
           "properties": {
             "md_analysis_run_count": {
               "minimum": 1
