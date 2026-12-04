@@ -31,7 +31,7 @@ def main() -> int:
     readers = sub.add_parser("readers", help="list DFT reader registration and availability")
     readers.add_argument("--format")
 
-    operations = sub.add_parser("operations", help="list registered DFT operations")
+    sub.add_parser("operations", help="list registered DFT operations")
 
     capabilities = sub.add_parser("capabilities", help="show DFT operations and reader availability")
     capabilities.add_argument("--format")
