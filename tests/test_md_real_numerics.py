@@ -240,7 +240,7 @@ def test_real_mdanalysis_einstein_msd_matches_time_origin_reference_and_stride_u
     assert result["analysis_run_record"]["md_provenance"]["source_frame_time_step_ps"] == pytest.approx(0.25)
     assert result["analysis_run_record"]["md_provenance"]["frame_stride"] == 2
     assert result["analysis_run_record"]["md_provenance"]["diffusion_fit_library"]["source_sha"] == (
-        "9fdc9d8010b854fd0a79daf912738150d4044f05"
+        "2f5a65d62529ba1477a185dd6d13c9a233fbdf06"
     )
     assert result["analysis_run_record"]["md_provenance"]["diffusion_fit_library"]["source_verified"] is True
     assert result["result"]["units"] == {
