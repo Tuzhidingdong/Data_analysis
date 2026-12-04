@@ -212,7 +212,7 @@ def preflight_figure(
                 ("y", ax.get_ylabel()),
             ):
                 axis_info = metadata.get(dimension, {})
-                if is_dimensionless_unit(axis_info.get("unit")):
+                if visible_label and is_dimensionless_unit(axis_info.get("unit")):
                     normalized_label = format_axis_label(visible_label, axis_info.get("unit"))
                     if normalized_label != visible_label.strip():
                         dimensionless_label_issues.append(
