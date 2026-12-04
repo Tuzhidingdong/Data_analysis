@@ -298,7 +298,7 @@ def test_evidence_exchange_contract_and_uniform_report_provenance(tmp_path: Path
         cross_modal_reports=[cross], question="Synthetic provenance contract check",
     )
     assert package["contract_id"] == "scientific-evidence-export"
-    assert package["contract_version"] == "1.0.0"
+    assert package["contract_version"] == "1.1.0"
     assert package["source_system"] == "Data_analysis"
     for section in ("datasets", "battery_reports", "statistics_reports", "xrd_reports",
                     "xanes_reports", "eis_reports", "cross_modal_reports"):
