@@ -1442,11 +1442,25 @@
               "minimum": 1
             }
           }
+        },
+        {
+          "properties": {
+            "dft_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "md_analysis_run_count": {
+              "minimum": 1
+            }
+          }
         }
       ]
     }
   ],
-  "$comment": "The seven report counts MUST equal the lengths of their corresponding arrays. JSON Schema Draft 2020-12 cannot compare sibling array lengths; producers and consumers must enforce this application-level invariant. The allOf/anyOf below enforces that at least one category count is greater than zero.",
+  "$comment": "The nine report counts MUST equal the lengths of their corresponding arrays. JSON Schema Draft 2020-12 cannot compare sibling array lengths; producers and consumers must enforce this application-level invariant. The allOf/anyOf below enforces that at least one category count (including DFT and MD) is greater than zero.",
   "description": "Unified Evidence Package: instrument, generic, managed-handoff, DFT and MD evidence. Structural validation does not establish scientific validity.",
   "$defs": {
     "pipelineJobAnalysis": {
