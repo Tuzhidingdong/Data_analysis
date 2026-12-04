@@ -296,8 +296,11 @@ def _merge_source_metadata(
         _set_metadata_parameter(effective, "cell_dimensions_angstrom", dimensions)
         effective["_cell_input_form"] = cell_input_form
     elif "cell_dimensions_angstrom" in effective:
-        # Six dimensions declare that the caller's Cartesian coordinates already
-        # use the MDAnalysis canonical cell frame; no implicit rotation is attempted.
+        # Legacy callers may explicitly provide canonical six cell dimensions
+        # without the newer cell_mode field. The declared dimensions themselves
+        # establish a constant cell; no geometry is inferred or rotated.
+        if "cell_mode" not in effective:
+            _set_metadata_parameter(effective, "cell_mode", "constant")
         effective["_cell_input_form"] = "six_dimensions_canonical_frame"
 
     units = metadata.get("units")
