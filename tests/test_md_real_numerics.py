@@ -130,9 +130,11 @@ def test_real_mdanalysis_interrdf_identical_selection_excludes_self_pairs(tmp_pa
     pytest.importorskip("MDAnalysis")
     import numpy as np
 
+    # Keep all pair distances away from histogram edges to make the
+    # independent NumPy/ASE reference stable across float formatting in XYZ readers.
     frames = [
-        [[1.0, 1.0, 1.0], [3.0, 1.0, 1.0], [6.0, 1.0, 1.0]],
-        [[1.1, 1.0, 1.0], [3.1, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        [[1.0, 1.0, 1.0], [3.2, 1.0, 1.0], [6.1, 1.0, 1.0]],
+        [[1.1, 1.0, 1.0], [3.3, 1.0, 1.0], [6.2, 1.0, 1.0]],
     ]
     project, artifact_id, _ = _write_registered_extxyz(tmp_path, frames)
 
