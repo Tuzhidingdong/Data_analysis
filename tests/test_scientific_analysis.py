@@ -192,7 +192,7 @@ def test_p1_generates_condition_plots_sample_trajectories_and_traceable_evidence
     assert all("\\" not in key for key in analysis_run["output_hashes"])
     package = json.loads((output / "evidence_package.json").read_text(encoding="utf-8"))
     assert package["contract_id"] == "scientific-evidence-export"
-    assert package["contract_version"] == "1.0.0"
+    assert package["contract_version"] == "1.1.0"
     assert package["statistics_report_count"] == 1
     assert package["statistics_reports"][0]["operation_id"] == "statistics.inference"
     package_schema = json.loads((ROOT / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8"))
