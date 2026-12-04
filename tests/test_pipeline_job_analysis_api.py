@@ -564,7 +564,16 @@ def _job_request_from_members(members, selected_ids, operation_id, parameters, *
     manifest = {
         "schema_version": "1.0.0",
         "job_reference": reference,
-        "artifacts": sorted(normalized, key=lambda item: (item["direction"], item["role"], item["artifact_id"])),
+        "artifacts": [
+            {
+                **item,
+                "parent_artifact_ids": sorted(item.get("parent_artifact_ids") or []),
+            }
+            for item in sorted(
+                normalized,
+                key=lambda item: (item["direction"], item["role"], item["artifact_id"]),
+            )
+        ],
     }
     canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     request = _request()
