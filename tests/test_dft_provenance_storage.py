@@ -43,7 +43,6 @@ def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(t
         project_root=str(project),
         input_artifact_ids=[artifact_id],
         output_artifacts=[output_descriptor],
-        operation_id="dft.provenance.package",
         operation_version="1.0.0",
         parameters={"run_type":"ENERGY"},
         software={"cp2k":"2025.2","data-analysis":"0.1.0"},
@@ -102,7 +101,7 @@ def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
         run_dft_operation(
         "dft.provenance.package",
             project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
-            operation_id="dft.provenance.package", operation_version="1.0.0",
+            operation_version="1.0.0",
             parameters={}, software={"cp2k":"2025.2"}, status="partial",
         )
     except ValueError as exc:
