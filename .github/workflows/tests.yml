@@ -1,5 +1,9 @@
 name: tests
 
+# Use a headless backend on Linux and native Windows; no Tk GUI is required.
+env:
+  MPLBACKEND: Agg
+
 on:
   push:
   pull_request:
