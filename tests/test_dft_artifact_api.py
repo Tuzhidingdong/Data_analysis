@@ -183,6 +183,6 @@ def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(
     assert "Output ended before a normal-termination marker." in stored_artifact["limitations"]
     assert json.loads(Path(created["record_path"]).read_text(encoding="utf-8"))["output_hashes"] == run["output_hashes"]
 
-    output.write_text('{"energy_hartree": -9.99}\n', encoding="utf-8")
+    output.write_text('{"status": "changed"}\\n', encoding="utf-8")
     with pytest.raises(ValueError, match="registered Artifact SHA-256 mismatch"):
         create_dft_analysis_run_from_project(**common, output_artifacts=[derived])
