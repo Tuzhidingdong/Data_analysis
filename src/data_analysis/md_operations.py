@@ -955,7 +955,8 @@ def _universe(
         universe = mda.Universe(str(trajectory_path), format="XYZ", dt=time_step_ps)
         if element_order is not None:
             labels = [str(value) for value in element_order]
-            atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+            raw_atom_count = getattr(universe.atoms, "n_atoms", None)
+            atom_count = int(raw_atom_count if raw_atom_count is not None else len(universe.atoms))
             if len(labels) != atom_count:
                 raise MDBlocker(
                     "ELEMENT_TOPOLOGY_MISMATCH",
@@ -1134,7 +1135,8 @@ def _run_operation(
     except Exception as exc:
         raise MDBlocker("TOPOLOGY_OR_TRAJECTORY_UNREADABLE", f"MDAnalysis could not create a Universe: {exc}") from exc
     n_frames = len(universe.trajectory)
-    topology_atom_count = int(getattr(universe.atoms, "n_atoms", len(universe.atoms)))
+    raw_topology_atom_count = getattr(universe.atoms, "n_atoms", None)
+    topology_atom_count = int(raw_topology_atom_count if raw_topology_atom_count is not None else len(universe.atoms))
     expected_atom_count = parameters.get("_expected_topology_atom_count")
     if expected_atom_count is not None and topology_atom_count != int(expected_atom_count):
         raise MDBlocker(
