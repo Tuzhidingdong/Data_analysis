@@ -1,18 +1,73 @@
 from __future__ import annotations
 
+import argparse
 import csv
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from data_analysis.battery import analyze_battery_steps
+from data_analysis.battery import (
+    CAPACITY_TO_MAH,
+    ENERGY_TO_MWH,
+    _build_parser,
+    analyze_battery_steps,
+)
 
 def _write(path: Path, rows: list[dict]):
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+def test_cli_help_and_unit_errors_are_gbk_encodable():
+    parser = _build_parser()
+    help_text = parser.format_help()
+
+    # argparse must not inject the Unicode micro-sign aliases into --help.
+    help_text.encode("gbk")
+    assert "CAPACITY_UNIT" in help_text
+    assert "ENERGY_UNIT" in help_text
+    assert "uAh" in help_text
+    assert "uWh" in help_text
+
+    actions = {action.dest: action for action in parser._actions}
+    # Keep accepting the canonical Unicode aliases and preserve the exact input.
+    assert actions["capacity_unit"].type("µAh") == "µAh"
+    assert actions["energy_unit"].type("µWh") == "µWh"
+
+    # Invalid-unit diagnostics must also remain safe for GBK terminals.
+    with pytest.raises(argparse.ArgumentTypeError) as capacity_error:
+        actions["capacity_unit"].type("kAh")
+    str(capacity_error.value).encode("gbk")
+    with pytest.raises(argparse.ArgumentTypeError) as energy_error:
+        actions["energy_unit"].type("kWh")
+    str(energy_error.value).encode("gbk")
+
+    assert "µAh" in CAPACITY_TO_MAH
+    assert "µWh" in ENERGY_TO_MWH
+
+    # Exercise the real CLI process with GBK stdio, as on redirected Windows output.
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "gbk"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from data_analysis.battery import main; "
+            "sys.argv = ['da-battery-metrics', '--help']; main()",
+        ],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr.decode("gbk", errors="replace")
+    result.stdout.decode("gbk")
+
 
 def test_cycle_metrics_from_cumulative_step_time_series(tmp_path: Path):
     source = tmp_path / "cycling.csv"

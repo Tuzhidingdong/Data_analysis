@@ -1,7 +1,663 @@
 {
   "registry_version": "1.0.0",
-  "policy": "A reader listed here is only a routing candidate. Check local availability, exact format variant and validation state before use. No optional tool is installed automatically.",
+  "policy": "A reader listed here is only a routing candidate. Check local availability, exact format variant and validation state before use. No optional tool is installed automatically. Registry entries describe reader adapters; availability must be derived from the capability registry and verified runtime dependencies, not registration presence alone.",
   "readers": [
+    {
+      "reader_id": "aicsimageio",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "czi",
+        "lif",
+        "nd2",
+        "ome_tiff"
+      ],
+      "capabilities": [
+        "multidimensional microscopy image reading"
+      ]
+    },
+    {
+      "reader_id": "application-specific",
+      "kind": "application_specific",
+      "status": "candidate",
+      "formats": [
+        "generic_log"
+      ],
+      "capabilities": [
+        "application-identified log parsing"
+      ],
+      "notes": "Select parser by content markers, never suffix alone."
+    },
+    {
+      "reader_id": "ase",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "cif",
+        "xyz",
+        "vasp_structure",
+        "vasp_output",
+        "qe_output",
+        "lammps_output",
+        "xyz_trajectory",
+        "gaussian_cube"
+      ],
+      "capabilities": [
+        "atomic structures and calculation I/O",
+        "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
+      ],
+      "license": "LGPL-2.1-or-later"
+    },
+    {
+      "reader_id": "ase-xyz",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "ase",
+      "license": "LGPL-2.1-or-later",
+      "formats": [
+        "xyz_trajectory"
+      ],
+      "capabilities": [
+        "Streaming XYZ/extxyz frame and optional force-property reading"
+      ],
+      "limits": [
+        "Caller must declare whether vectors mean positions or forces and supply units.",
+        "Does not infer cell or PBC."
+      ]
+    },
+    {
+      "reader_id": "bio-formats",
+      "kind": "optional_external",
+      "status": "planned",
+      "formats": [
+        "czi",
+        "lif",
+        "nd2"
+      ],
+      "capabilities": [
+        "microscopy container decoding"
+      ],
+      "notes": "External tooling; requires installation and format/version validation."
+    },
+    {
+      "reader_id": "biopython",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdb"
+      ],
+      "capabilities": [
+        "PDB/structure parsing"
+      ],
+      "notes": "Validate record handling for target use case."
+    },
+    {
+      "reader_id": "cclib",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "orca_output",
+        "gaussian_output"
+      ],
+      "capabilities": [
+        "computational chemistry output parsing"
+      ]
+    },
+    {
+      "reader_id": "chem-scitoolkit-cp2k-energy",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "chem-scitoolkit",
+      "package_version": "0.1.0",
+      "source_sha": "2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
+      "license": "MIT",
+      "formats": [
+        "cp2k_energy_trajectory"
+      ],
+      "capabilities": [
+        "CP2K .ener seven-column structured extraction: step, time, kinetic energy, temperature, potential energy, conserved quantity and used time"
+      ],
+      "limits": [
+        "Uses pinned upstream read_cp2k_energy_file; pandas-backed reader is capped at 16 MiB input size.",
+        "Runtime Git source commit is verified from PEP 610 direct_url.json; unknown or mismatched source is unavailable.",
+        "The conserved quantity is ensemble-dependent and is not a universal physical-system total energy."
+      ],
+      "validation": "synthetic_Data_analysis_adapter_tests; real Data_analysis reader sample validation pending"
+    },
+    {
+      "reader_id": "cp2k-input-tools",
+      "kind": "optional_python_cli",
+      "status": "candidate",
+      "package": "cp2k-input-tools",
+      "package_version": "0.9.3",
+      "license": "MIT",
+      "formats": [
+        "cp2k_input"
+      ],
+      "capabilities": [
+        "CP2K input parsing",
+        "CP2K input syntax/data-file lint"
+      ],
+      "limits": [
+        "Target CP2K 2025.2 compatibility not yet executed in this repository's runner"
+      ]
+    },
+    {
+      "reader_id": "cp2k-output-tools",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "cp2k-output-tools",
+      "package_version": "0.5.0",
+      "license": "MIT",
+      "formats": [
+        "cp2k_output",
+        "cp2k_pdos"
+      ],
+      "capabilities": [
+        "CP2K output field extraction",
+        "CP2K PDOS broadening/export"
+      ],
+      "limits": [
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+        "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+      ]
+    },
+    {
+      "reader_id": "cp2k-parser",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "cp2k_output"
+      ],
+      "capabilities": [
+        "CP2K output parsing"
+      ],
+      "notes": "Identify by content markers; validate termination/convergence."
+    },
+    {
+      "reader_id": "cp2k-pdos-native",
+      "kind": "builtin_python",
+      "status": "candidate",
+      "formats": [
+        "cp2k_pdos"
+      ],
+      "capabilities": [
+        "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
+        "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
+        "Explicit filename ALPHA/BETA and kN/listN scope extraction",
+        "Hartree-to-eV energy and reciprocal-density unit normalization"
+      ],
+      "limits": [
+        "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
+        "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
+        "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
+      ],
+      "validation": "synthetic CP2K-layout tests authored; execution on the current branch is pending"
+    },
+    {
+      "reader_id": "deepmd-kit",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "deepmd_data"
+      ],
+      "capabilities": [
+        "DeepMD data/model handling"
+      ],
+      "notes": "Requires explicit metadata/version validation."
+    },
+    {
+      "reader_id": "eclabfiles",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "biologic_mpt"
+      ],
+      "capabilities": [
+        "BioLogic MPT parsing"
+      ],
+      "notes": "Validate software/version-specific headers."
+    },
+    {
+      "reader_id": "fairmat-readers-xrd",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "bruker_xrd_raw",
+        "bruker_brml"
+      ],
+      "notes": "Validate exact versions and output against trusted exports."
+    },
+    {
+      "reader_id": "galvani",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "gamry_dta"
+      ],
+      "capabilities": [
+        "electrochemistry file parsing"
+      ],
+      "notes": "Candidate route; validate on real instrument exports."
+    },
+    {
+      "reader_id": "gemmi",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "cif"
+      ],
+      "capabilities": [
+        "crystallographic and macromolecular structure I/O"
+      ]
+    },
+    {
+      "reader_id": "h5py",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "hdf5",
+        "nexus"
+      ],
+      "capabilities": [
+        "HDF5 hierarchy, datasets and attributes"
+      ]
+    },
+    {
+      "reader_id": "hyperspy",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "dm3_dm4"
+      ],
+      "capabilities": [
+        "multidimensional microscopy and spectroscopy"
+      ],
+      "notes": " Only registered input format IDs are listed; broader microscopy-map capability remains descriptive and is not a generic format registration."
+    },
+    {
+      "reader_id": "jcamp-dx",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "jcamp_dx"
+      ],
+      "capabilities": [
+        "JCAMP-DX parsing"
+      ],
+      "notes": "Validate units, scaling and multi-block files."
+    },
+    {
+      "reader_id": "lmfit",
+      "kind": "optional_python",
+      "status": "candidate",
+      "capabilities": [
+        "peak/profile/model fitting"
+      ],
+      "notes": "Model choice and constraints require scientific justification."
+    },
+    {
+      "reader_id": "lxml",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "xml_records"
+      ],
+      "capabilities": [
+        "XML parsing and schema-aware processing"
+      ],
+      "notes": "Use hardened parsing settings for untrusted XML."
+    },
+    {
+      "reader_id": "mace",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "mace_output"
+      ],
+      "capabilities": [
+        "MACE model/output handling"
+      ],
+      "notes": "Requires explicit metadata/version validation."
+    },
+    {
+      "reader_id": "MDAnalysis",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdb",
+        "xyz",
+        "gromacs_trajectory",
+        "lammps_output",
+        "xyz_trajectory"
+      ],
+      "capabilities": [
+        "trajectory analysis and molecular selections"
+      ],
+      "license": "LGPL-3.0-or-later"
+    },
+    {
+      "reader_id": "MDAnalysis-xyz",
+      "kind": "optional_python",
+      "status": "candidate",
+      "package": "MDAnalysis",
+      "license": "LGPL-3.0-or-later",
+      "package_version": "2.9+ (Python 3.10); 2.11+ (Python 3.11+)",
+      "formats": [
+        "xyz_trajectory"
+      ],
+      "capabilities": [
+        "Streaming XYZ trajectory coordinates",
+        "InterRDF",
+        "EinsteinMSD"
+      ],
+      "limits": [
+        "MDAnalysis XYZReader does not provide reliable unit-cell/PBC metadata; the adapter checks embedded extended-XYZ cell/PBC with ASE or requires the caller to supply explicit cell/PBC.",
+        "MSD requires explicit timestep and coordinate wrapping convention; NoJump is only run over sequential frames from the first frame."
+      ]
+    },
+    {
+      "reader_id": "MDTraj",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "gromacs_trajectory"
+      ],
+      "capabilities": [
+        "trajectory loading and analysis"
+      ]
+    },
+    {
+      "reader_id": "mrcfile",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "mrc"
+      ],
+      "capabilities": [
+        "MRC microscopy volume reading"
+      ]
+    },
+    {
+      "reader_id": "nd2",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "nd2"
+      ],
+      "capabilities": [
+        "Nikon ND2 reading"
+      ],
+      "notes": "Validate dimensions and calibration metadata."
+    },
+    {
+      "reader_id": "netcdf4",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "netcdf"
+      ],
+      "capabilities": [
+        "NetCDF variables and dimensions"
+      ]
+    },
+    {
+      "reader_id": "nmrglue",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "nmr_bruker"
+      ],
+      "capabilities": [
+        "NMR vendor data and metadata"
+      ]
+    },
+    {
+      "reader_id": "numpy",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "deepmd_data",
+        "mace_output"
+      ],
+      "capabilities": [
+        "numeric arrays and efficient calculations"
+      ]
+    },
+    {
+      "reader_id": "OpenMS",
+      "kind": "optional_external",
+      "status": "planned",
+      "formats": [
+        "mzml"
+      ],
+      "capabilities": [
+        "mass spectrometry workflows"
+      ],
+      "notes": "External tooling; validate mzML features used."
+    },
+    {
+      "reader_id": "openpyxl",
+      "kind": "optional_python",
+      "status": "implemented",
+      "formats": [
+        "excel_workbook"
+      ],
+      "capabilities": [
+        "XLSX/XLSM OOXML workbook structure reading with bounded resources",
+        "complete non-empty cell inventory across sheets with values, formulas, available caches, unit text and coordinates",
+        "heuristic candidate detection for table regions, alternative multi-level headers and unit text",
+        "persistent source-hash-bound researcher-confirmed semantic mapping",
+        "Dataset/Observation construction with cell-level provenance",
+        "QC reporting and handoff to existing general descriptive statistics",
+        "one-command parse-to-Evidence workflow",
+        "XLSX/XLSM sheets and cell metadata"
+      ],
+      "validation": "synthetic-tests-authored-not-executed",
+      "optional_dependency": "tabular",
+      "notes": "Workbook structure reader is implemented, but region detection remains heuristic/candidate-only. Semantic mapping requires explicit user confirmation. Scientific analysis runs only after mapping. Synthetic tests are authored but not executed; no real workbook/sample/vendor acceptance. .xls, formula evaluation, macros and external links are not supported. Preflight explicitly flags charts, drawings/media, pivot objects, comments/threaded comments, slicers, data-model/connections/query tables, embedded objects and controls as unsupported; scientific parse is blocked for those workbooks."
+    },
+    {
+      "reader_id": "openreadout",
+      "kind": "optional_python",
+      "status": "candidate",
+      "capabilities": [
+        "instrument-file inspection",
+        "batch JSON/JSONL output"
+      ],
+      "formats": [
+        "bruker_opus",
+        "thermo_omnic",
+        "jcamp_dx",
+        "galactic_spc",
+        "renishaw_wdf",
+        "witec_project",
+        "panalytical_xrdml",
+        "bruker_xrd_raw",
+        "bruker_brml",
+        "rigaku_ras",
+        "rigaku_rasx"
+      ],
+      "notes": "Optional Python package installed with pip (no separate CLI executable required for XRD). The XRD adapter uses openreadout.info(view='full'), File.traces, File.read_trace and trace-axis metadata; vendor-format sample validation is still required.",
+      "wrapper_status": "implemented_optional_python_binding",
+      "wrapper_path": "src/data_analysis/xrd.py",
+      "validation_status": "Python API adapter mock tests; real vendor sample validation pending"
+    },
+    {
+      "reader_id": "openreadout-cli",
+      "kind": "optional_cli",
+      "status": "candidate",
+      "capabilities": [
+        "instrument-file inspection",
+        "batch JSON/JSONL output"
+      ],
+      "formats": [
+        "bruker_opus",
+        "thermo_omnic",
+        "jcamp_dx",
+        "galactic_spc",
+        "renishaw_wdf",
+        "witec_project",
+        "panalytical_xrdml",
+        "bruker_xrd_raw",
+        "bruker_brml",
+        "rigaku_ras",
+        "rigaku_rasx"
+      ],
+      "notes": "Optional external executable. Wrapper tests validate process integration only. XRD adapter uses info + complete trace reads for supported variants; vendor-format decoding still requires representative sample validation.",
+      "wrapper_status": "implemented_optional_cli_wrapper",
+      "wrapper_path": "src/data_analysis/openreadout.py",
+      "validation_status": "wrapper_unit_tests_only; XRD CLI route tested with synthetic mock; vendor format sample validation pending"
+    },
+    {
+      "reader_id": "openreadout-python",
+      "kind": "optional_python",
+      "status": "available_after_optional_install",
+      "capabilities": [
+        "Neware NDAX parsing",
+        "NDC page CRC and structure validation",
+        "battery cycling traces",
+        "executed-step tables",
+        "trace/table export with provenance"
+      ],
+      "formats": [
+        "neware_ndax_archive"
+      ],
+      "dependency": "openreadout==0.4.0",
+      "wrapper_status": "implemented_neware_adapter",
+      "wrapper_path": "src/data_analysis/neware.py",
+      "validation_status": "upstream_corpus_validated_for_ndc_versions_5_11_14_16_17; adapter_unit_tests; local_real_ndc17_validation: 20/20 NDAX parsed, integrity_check 20/20 pass with openreadout==0.4.0 (BTS Server 8.0.4.546 batch, 2026-11-13); BTSDA independent numeric comparison pending; other NDC versions not locally validated on real device data",
+      "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records. Local validation is scoped to the NDC 17 batch above."
+    },
+    {
+      "reader_id": "orca-parser",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "orca_output"
+      ],
+      "capabilities": [
+        "ORCA output parsing"
+      ],
+      "notes": "Candidate/alternative to cclib; validate markers."
+    },
+    {
+      "reader_id": "pandas",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "delimited_text",
+        "excel_workbook"
+      ],
+      "capabilities": [
+        "tabular transformations"
+      ],
+      "notes": "Do not use where streaming standard-library code is sufficient."
+    },
+    {
+      "reader_id": "Pillow",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "tiff_image"
+      ],
+      "capabilities": [
+        "general image decoding"
+      ],
+      "notes": "May not preserve scientific metadata/calibration."
+    },
+    {
+      "reader_id": "pybaselines",
+      "kind": "optional_python",
+      "status": "candidate",
+      "capabilities": [
+        "baseline estimation"
+      ],
+      "notes": "Never auto-apply without a declared method."
+    },
+    {
+      "reader_id": "pyFAI",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [],
+      "capabilities": [
+        "2D diffraction integration"
+      ],
+      "notes": "Requires calibration and geometry metadata. Handles candidate 2D diffraction image arrays after a format-specific reader; no generic 'xrd image data' format ID is claimed. Calibration and geometry metadata are required."
+    },
+    {
+      "reader_id": "pymatgen",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "cif",
+        "vasp_structure",
+        "vasp_output"
+      ],
+      "capabilities": [
+        "materials structures and VASP outputs"
+      ]
+    },
+    {
+      "reader_id": "pymupdf",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdf_document"
+      ],
+      "capabilities": [
+        "PDF text/image extraction"
+      ],
+      "notes": "Page rendering/OCR is opt-in when text extraction is insufficient."
+    },
+    {
+      "reader_id": "pymzml",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "mzml"
+      ],
+      "capabilities": [
+        "streaming mzML spectra"
+      ]
+    },
+    {
+      "reader_id": "pynxtools",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "nexus",
+        "hdf5"
+      ],
+      "capabilities": [
+        "NeXus application definitions and metadata normalization"
+      ]
+    },
+    {
+      "reader_id": "pypdf",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "pdf_document"
+      ],
+      "capabilities": [
+        "PDF text extraction"
+      ],
+      "notes": "May not recover layout/tables reliably."
+    },
+    {
+      "reader_id": "pyteomics",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "mzml",
+        "mzxml",
+        "mgf"
+      ],
+      "capabilities": [
+        "mass spectrometry data and metadata"
+      ]
+    },
     {
       "reader_id": "python-csv",
       "kind": "stdlib",
@@ -40,30 +696,28 @@
       ]
     },
     {
-      "reader_id": "openreadout",
-      "kind": "optional_cli",
+      "reader_id": "pytorch",
+      "kind": "optional_python",
       "status": "candidate",
-      "capabilities": [
-        "instrument-file inspection",
-        "batch JSON/JSONL output"
-      ],
       "formats": [
-        "bruker_opus",
-        "thermo_omnic",
-        "jcamp_dx",
-        "galactic_spc",
-        "renishaw_wdf",
-        "witec_project",
-        "panalytical_xrdml",
-        "bruker_xrd_raw",
-        "bruker_brml",
-        "rigaku_ras",
-        "rigaku_rasx"
+        "mace_output"
       ],
-      "notes": "Optional external executable. Wrapper tests validate process integration only. XRD adapter uses info + complete trace reads for supported variants; vendor-format decoding still requires representative sample validation.",
-      "wrapper_status": "implemented_optional_cli_wrapper",
-      "wrapper_path": "src/data_analysis/openreadout.py",
-      "validation_status": "wrapper_unit_tests_only; XRD CLI route tested with synthetic mock; vendor format sample validation pending"
+      "capabilities": [
+        "tensor/model checkpoint loading"
+      ],
+      "notes": "Load trusted checkpoints only; preserve version metadata."
+    },
+    {
+      "reader_id": "qe-tools",
+      "kind": "optional_python",
+      "status": "planned",
+      "formats": [
+        "qe_output"
+      ],
+      "capabilities": [
+        "Quantum ESPRESSO parsing utilities"
+      ],
+      "notes": "Validate program/version-specific output."
     },
     {
       "reader_id": "quantized",
@@ -74,28 +728,6 @@
         "origin_opju"
       ],
       "notes": "Candidate clean-room route. Do not require Origin or claim complete graph restoration."
-    },
-    {
-      "reader_id": "fairmat-readers-xrd",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "bruker_xrd_raw",
-        "bruker_brml"
-      ],
-      "notes": "Validate exact versions and output against trusted exports."
-    },
-    {
-      "reader_id": "xraylarch",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "xdi",
-        "athena_project"
-      ],
-      "capabilities": [
-        "XAS/XAFS data handling"
-      ]
     },
     {
       "reader_id": "ramanspy",
@@ -111,87 +743,39 @@
       ]
     },
     {
-      "reader_id": "pynxtools",
+      "reader_id": "readlif",
       "kind": "optional_python",
-      "status": "candidate",
+      "status": "planned",
       "formats": [
-        "nexus",
-        "hdf5"
+        "lif"
       ],
       "capabilities": [
-        "NeXus application definitions and metadata normalization"
-      ]
+        "Leica LIF reading"
+      ],
+      "notes": "Validate metadata and series mapping."
     },
     {
-      "reader_id": "openpyxl",
+      "reader_id": "rosettasciio",
       "kind": "optional_python",
       "status": "candidate",
       "formats": [
-        "excel_workbook"
+        "dm3_dm4"
       ],
       "capabilities": [
-        "XLSX/XLSM sheets and cell metadata"
-      ]
+        "microscopy instrument format readers"
+      ],
+      "notes": " Only registered input format IDs are listed; broader microscopy-map capability remains descriptive and is not a generic format registration."
     },
     {
-      "reader_id": "h5py",
+      "reader_id": "scikit-image",
       "kind": "optional_python",
       "status": "candidate",
-      "formats": [
-        "hdf5",
-        "nexus"
-      ],
       "capabilities": [
-        "HDF5 hierarchy, datasets and attributes"
-      ]
-    },
-    {
-      "reader_id": "xarray",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "netcdf",
-        "hdf5"
+        "image calibration and measurement",
+        "segmentation",
+        "morphometry"
       ],
-      "capabilities": [
-        "labelled dimensions and scientific arrays"
-      ]
-    },
-    {
-      "reader_id": "netcdf4",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "netcdf"
-      ],
-      "capabilities": [
-        "NetCDF variables and dimensions"
-      ]
-    },
-    {
-      "reader_id": "pandas",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "delimited_text",
-        "excel_workbook"
-      ],
-      "capabilities": [
-        "tabular transformations"
-      ],
-      "notes": "Do not use where streaming standard-library code is sufficient."
-    },
-    {
-      "reader_id": "numpy",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "deepmd_data",
-        "mace_output"
-      ],
-      "capabilities": [
-        "numeric arrays and efficient calculations"
-      ]
+      "notes": "Only use when calibration and image provenance are known."
     },
     {
       "reader_id": "scipy",
@@ -206,264 +790,29 @@
       "notes": "Pin method/parameters and version."
     },
     {
-      "reader_id": "lmfit",
-      "kind": "optional_python",
-      "status": "candidate",
-      "capabilities": [
-        "peak/profile/model fitting"
-      ],
-      "notes": "Model choice and constraints require scientific justification."
-    },
-    {
-      "reader_id": "pybaselines",
-      "kind": "optional_python",
-      "status": "candidate",
-      "capabilities": [
-        "baseline estimation"
-      ],
-      "notes": "Never auto-apply without a declared method."
-    },
-    {
-      "reader_id": "pyFAI",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "xrd image data"
-      ],
-      "capabilities": [
-        "2D diffraction integration"
-      ],
-      "notes": "Requires calibration and geometry metadata."
-    },
-    {
-      "reader_id": "tifffile",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "ome_tiff",
-        "tiff_image"
-      ],
-      "capabilities": [
-        "TIFF/OME-TIFF image and metadata"
-      ]
-    },
-    {
-      "reader_id": "aicsimageio",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "czi",
-        "lif",
-        "nd2",
-        "ome_tiff"
-      ],
-      "capabilities": [
-        "multidimensional microscopy image reading"
-      ]
-    },
-    {
-      "reader_id": "hyperspy",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "dm3_dm4",
-        "microscopy maps"
-      ],
-      "capabilities": [
-        "multidimensional microscopy and spectroscopy"
-      ]
-    },
-    {
-      "reader_id": "rosettasciio",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "dm3_dm4",
-        "microscopy maps"
-      ],
-      "capabilities": [
-        "microscopy instrument format readers"
-      ]
-    },
-    {
-      "reader_id": "nmrglue",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "nmr_bruker"
-      ],
-      "capabilities": [
-        "NMR vendor data and metadata"
-      ]
-    },
-    {
-      "reader_id": "pyteomics",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "mzml",
-        "mzxml",
-        "mgf"
-      ],
-      "capabilities": [
-        "mass spectrometry data and metadata"
-      ]
-    },
-    {
-      "reader_id": "pymzml",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "mzml"
-      ],
-      "capabilities": [
-        "streaming mzML spectra"
-      ]
-    },
-    {
-      "reader_id": "ase",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "cif",
-        "xyz",
-        "vasp_structure",
-        "vasp_output",
-        "qe_output",
-        "lammps_output"
-      ],
-      "capabilities": [
-        "atomic structures and calculation I/O"
-      ]
-    },
-    {
-      "reader_id": "pymatgen",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "cif",
-        "vasp_structure",
-        "vasp_output"
-      ],
-      "capabilities": [
-        "materials structures and VASP outputs"
-      ]
-    },
-    {
-      "reader_id": "cclib",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "orca_output",
-        "gaussian_output"
-      ],
-      "capabilities": [
-        "computational chemistry output parsing"
-      ]
-    },
-    {
-      "reader_id": "MDAnalysis",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "pdb",
-        "xyz",
-        "gromacs_trajectory",
-        "lammps_output"
-      ],
-      "capabilities": [
-        "trajectory analysis and molecular selections"
-      ]
-    },
-    {
-      "reader_id": "MDTraj",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "gromacs_trajectory"
-      ],
-      "capabilities": [
-        "trajectory loading and analysis"
-      ]
-    },
-    {
-      "reader_id": "gemmi",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "cif"
-      ],
-      "capabilities": [
-        "crystallographic and macromolecular structure I/O"
-      ]
-    },
-    {
-      "reader_id": "mrcfile",
-      "kind": "optional_python",
-      "status": "candidate",
-      "formats": [
-        "mrc"
-      ],
-      "capabilities": [
-        "MRC microscopy volume reading"
-      ]
-    },
-    {
-      "reader_id": "scikit-image",
-      "kind": "optional_python",
-      "status": "candidate",
-      "capabilities": [
-        "image calibration and measurement",
-        "segmentation",
-        "morphometry"
-      ],
-      "notes": "Only use when calibration and image provenance are known."
-    },
-    {
-      "reader_id": "stdlib-xrdml",
+      "reader_id": "stdlib-cp2k-out",
       "kind": "python_standard_library",
       "status": "implemented",
       "formats": [
-        "panalytical_xrdml"
+        "cp2k_output"
       ],
       "capabilities": [
-        "XRDML XML 1D scan axis and intensity/count extraction"
+        "CP2K program version, run type and termination state extraction",
+        "SCF optimization table rows with iteration, convergence residual, total energy and energy change",
+        "Total FORCE_EVAL energy values with explicit printed units",
+        "restart/run and multiple SCF block segmentation",
+        "warnings, errors, missing-field states and source line locators"
       ],
+      "package": "Data_analysis",
+      "package_version": "0.3.0",
+      "license": "MIT",
+      "wrapper_status": "implemented",
+      "wrapper_path": "src/data_analysis/cp2k_scf.py",
+      "validation": "synthetic fixtures; real CP2K output and Windows Python 3.12 validation pending",
       "limits": [
-        "No 2D area-detector frames",
-        "Counts with divergence correction are refused",
-        "Synthetic fixtures only"
-      ]
-    },
-    {
-      "reader_id": "stdlib-xrd-xy",
-      "kind": "python_standard_library",
-      "status": "implemented",
-      "formats": [
-        "generic_xrd_xy"
-      ],
-      "capabilities": [
-        "Generic XY text parsing",
-        "Conservative local peak screening"
-      ],
-      "limits": [
-        "No automatic background subtraction, smoothing, phase identification or Rietveld fitting"
-      ]
-    },
-    {
-      "reader_id": "stdlib-xdi",
-      "kind": "python_standard_library",
-      "status": "implemented",
-      "formats": [
-        "xdi"
-      ],
-      "capabilities": [
-        "XDI metadata/header/column parsing",
-        "Linear pre/post-edge XANES normalization"
-      ],
-      "limits": [
-        "No Athena project parsing or EXAFS background removal/Fourier analysis",
-        "Synthetic fixtures only"
+        "The SCF table is parsed only when CP2K prints the labelled SCF optimization table; variants that omit it yield no iteration curve.",
+        "SCF iteration energies use CP2K's documented atomic-unit output convention; ENERGY_UNIT on the separate Total FORCE_EVAL summary is retained independently.",
+        "No convergence threshold assessment or scientific QC approval is performed."
       ]
     },
     {
@@ -483,6 +832,125 @@
         "No proprietary binary decoding",
         "No area normalization or Kramers-Kronig validation",
         "Actual instrument sample validation pending"
+      ]
+    },
+    {
+      "reader_id": "stdlib-xdi",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "xdi"
+      ],
+      "capabilities": [
+        "XDI metadata/header/column parsing",
+        "Linear pre/post-edge XANES normalization"
+      ],
+      "limits": [
+        "No Athena project parsing or EXAFS background removal/Fourier analysis",
+        "Synthetic fixtures only"
+      ]
+    },
+    {
+      "reader_id": "stdlib-xrd-xy",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "generic_xrd_xy"
+      ],
+      "capabilities": [
+        "Generic XY text parsing",
+        "Conservative local peak screening"
+      ],
+      "limits": [
+        "No automatic background subtraction, smoothing, phase identification or Rietveld fitting"
+      ]
+    },
+    {
+      "reader_id": "stdlib-xrdml",
+      "kind": "python_standard_library",
+      "status": "implemented",
+      "formats": [
+        "panalytical_xrdml"
+      ],
+      "capabilities": [
+        "XRDML XML 1D scan axis and intensity/count extraction"
+      ],
+      "limits": [
+        "No 2D area-detector frames",
+        "Counts with divergence correction are refused",
+        "Synthetic fixtures only"
+      ]
+    },
+    {
+      "reader_id": "tifffile",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "ome_tiff",
+        "tiff_image"
+      ],
+      "capabilities": [
+        "TIFF/OME-TIFF image and metadata"
+      ]
+    },
+    {
+      "reader_id": "vamas-reader",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "vamas_xps"
+      ],
+      "capabilities": [
+        "VAMAS/XPS parsing"
+      ],
+      "notes": "Planned; verify blocks and calibration metadata."
+    },
+    {
+      "reader_id": "vendor-export",
+      "kind": "vendor_export",
+      "status": "planned",
+      "formats": [
+        "autolab_export"
+      ],
+      "capabilities": [
+        "vendor-neutral export workflow"
+      ],
+      "notes": "Use instrument/vendor export when no validated direct reader is available."
+    },
+    {
+      "reader_id": "xarray",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "netcdf",
+        "hdf5"
+      ],
+      "capabilities": [
+        "labelled dimensions and scientific arrays"
+      ]
+    },
+    {
+      "reader_id": "xlrd",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "legacy_excel"
+      ],
+      "capabilities": [
+        "legacy XLS reading"
+      ],
+      "notes": "Optional; validate version/encoding behavior on real files."
+    },
+    {
+      "reader_id": "xraylarch",
+      "kind": "optional_python",
+      "status": "candidate",
+      "formats": [
+        "xdi",
+        "athena_project"
+      ],
+      "capabilities": [
+        "XAS/XAFS data handling"
       ]
     }
   ]

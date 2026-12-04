@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/plot_presets.schema.json",
+  "title": "Registered domain plotting presets",
+  "type": "object",
+  "required": ["schema_version", "presets"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "presets": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["operation_id", "figure_kind", "required_columns", "default_legend_mode", "internal_title"],
+        "properties": {
+          "operation_id": {"type": "string"},
+          "figure_kind": {"enum": ["nyquist", "bode", "generic"]},
+          "required_columns": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "x_axis": {"type": "object", "required": ["quantity", "label", "unit"]},
+          "y_axis": {"type": "object", "required": ["quantity", "label", "unit"]},
+          "y_axes": {"type": "array", "items": {"type": "object", "required": ["quantity", "label", "unit"]}},
+          "default_legend_mode": {"enum": ["inside", "none", "standalone"]},
+          "internal_title": {"type": "boolean"}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": false
+}

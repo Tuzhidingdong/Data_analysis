@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/analysis_result.schema.json",
+  "title": "Condition-aware scientific analysis result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_run_id",
+    "operation_id",
+    "status",
+    "input_sha256",
+    "study_design_sha256",
+    "analysis_plan_sha256",
+    "exploratory_status",
+    "inference_status",
+    "causal_status",
+    "figure_annotation_status",
+    "figure_qc_status",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "analysis_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "const": "scientific_analysis.condition_response"
+    },
+    "status": {
+      "enum": [
+        "COMPLETED",
+        "PARTIAL",
+        "COMPLETED_WITH_FIGURE_QC_BLOCK",
+        "FAILED"
+      ]
+    },
+    "input_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "study_design_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "analysis_plan_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "exploratory_status": {
+      "type": "string"
+    },
+    "inference_status": {
+      "type": "string"
+    },
+    "causal_status": {
+      "type": "string"
+    },
+    "figure_annotation_status": {
+      "type": "string"
+    },
+    "figure_qc_status": {
+      "enum": [
+        "PASS",
+        "BLOCKED"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hypothesis_discovery_status": {
+      "type": ["string", "null"]
+    },
+    "hypothesis_candidate_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hypothesis_synthesis_status": {
+      "enum": ["REQUIRES_SCIENTIFIC_REASONING", "COMPLETED", "PARTIAL", "BLOCKED"]
+    }
+  },
+  "additionalProperties": true
+}

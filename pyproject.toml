@@ -4,31 +4,47 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scientific-data-analysis"
-version = "0.1.0"
+version = "0.3.0"
 description = "Script-first scientific data ingestion and analysis Skill"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0", "ruff>=0.6", "jsonschema>=4.20"]
 tabular = ["pandas>=2.0", "openpyxl>=3.1"]
 spectroscopy = ["numpy>=1.26", "scipy>=1.11", "lmfit>=1.2", "pybaselines>=1.1", "ramanspy>=0.2"]
 materials = ["ase>=3.22", "pymatgen>=2024.1"]
 microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
-eis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
+eis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8", "Pillow>=10"]
+plotting = ["matplotlib>=3.8", "Pillow>=10"]
+neware = ["openreadout==0.4.0"]
+xrd-vendor = ["openreadout==0.4.0"]
+science-analysis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
+dft = ["cp2k-input-tools==0.9.3", "cp2k-output-tools==0.5.0"]
+md = [
+  "MDAnalysis>=2.9,<3",
+  "ase>=3.22",
+  "chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
+]
 
 [project.scripts]
 da-inventory = "data_analysis.inventory:main"
 da-register = "data_analysis.register:main"
+da-import-managed = "data_analysis.managed_handoff:main"
 da-tabular = "data_analysis.tabular:main"
+da-excel = "data_analysis.excel:main"
 da-evidence = "data_analysis.evidence:main"
 da-battery-metrics = "data_analysis.battery:main"
 da-describe = "data_analysis.statistics:main"
+da-science = "data_analysis.scientific_analysis:main"
 da-xrd = "data_analysis.xrd:main"
 da-xas = "data_analysis.xas:main"
 da-eis = "data_analysis.eis:main"
+da-figure = "data_analysis.figure_preflight:main"
+da-neware-ndax = "data_analysis.neware:main"
 da-crossmodal = "data_analysis.crossmodal:main"
+da-dft = "data_analysis.dft_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -40,3 +56,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.lint]
+# Keep CI on Ruff stable default error and Pyflakes rules; extended families require explicit adoption.
+select = ["E4", "E7", "E9", "F"]

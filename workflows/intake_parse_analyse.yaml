@@ -44,6 +44,13 @@ steps:
     registry: registries/operations.json
     model_required: false
     policy: explicit_operations_only_no_silent_transforms
+  - id: neware_ndax_parse
+    implementation: script
+    command: da-neware-ndax
+    model_required: false
+    trigger: detected_neware_ndax_archive_or_complete_extracted_ndc_family
+    outputs: [neware_parse_report, record_trace_csv, executed_step_table_csv]
+    requirements: [preserve_source_bytes, require_supported_version, require_split_companions, verify_integrity, preserve_logged_only_gaps]
   - id: battery_cycle_metrics
     implementation: script
     command: da-battery-metrics
@@ -74,6 +81,28 @@ steps:
     model_required: false
     trigger: detected_eis_table_with_explicit_column_units_and_sign_convention
     outputs: [canonical_eis_spectrum, eis_parse_report, eis_metrics, optional_user_selected_circuit_fit]
+  - id: eis_figure_pipeline
+    implementation: script
+    command: da-eis plot
+    model_required: false
+    trigger: canonical_eis_spectrum_and_user_requested_figure
+    requirements:
+      - select_domain_preset_before_custom_plot_plan
+      - fail_on_unknown_axis_units_or_ambiguous_column_mapping
+      - warn_and_plot_raw_points_when_error_bar_semantics_are_missing
+      - use_analysis_run_palette_registry_by_sample_id
+      - persist_full_manifest_and_preflight_json
+      - return_compact_summary_with_non_pass_deltas_only
+    outputs: [figure_assets, figure_manifests, figure_preflight_reports]
+  - id: figure_visual_review
+    implementation: agent
+    model_required: conditional
+    trigger: publication_export_or_figure_preflight_warning
+    inputs: [png_previews, compact_non_pass_deltas]
+    requirements:
+      - do_not_read_full_manifest_into_conversation_unless_needed
+      - do_not_modify_science_or_data_to_fix_visual_collisions
+      - request_author_review_for_material_scientific_ambiguity
   - id: cross_modal_link
     implementation: script
     command: da-crossmodal

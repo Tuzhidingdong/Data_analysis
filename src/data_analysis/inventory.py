@@ -6,6 +6,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -21,6 +22,7 @@ SIGNATURES = (
     (b"RAW4.00", "bruker_xrd_raw"),
     (b"II*\x00", "tiff_image"),
     (b"MM\x00*", "tiff_image"),
+    (b"\x89PNG\r\n\x1a\n", "png_image"),
 )
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -39,6 +41,190 @@ def _load_registry(path: Path | None) -> dict[str, Any]:
         raise ValueError(f"invalid format registry: {path}")
     return payload
 
+def _looks_like_cube(text: str) -> bool:
+    """Conservatively recognize the fixed header layout of a Gaussian cube file."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 6:
+        return False
+    try:
+        atom_fields = lines[2].split()
+        atom_count = int(atom_fields[0])
+        if len(atom_fields) < 4:
+            return False
+        for line in lines[3:6]:
+            fields = line.split()
+            if len(fields) < 4:
+                return False
+            int(fields[0])
+            float(fields[1]); float(fields[2]); float(fields[3])
+        if abs(atom_count) > 100000:
+            return False
+        return True
+    except (ValueError, IndexError):
+        return False
+
+
+def _looks_like_cp2k_input(text: str) -> bool:
+    upper = text.upper()
+    return bool(re.search(r"(?m)^\s*&GLOBAL\b", upper) and
+                re.search(r"(?m)^\s*&FORCE_EVAL\b", upper))
+
+
+def _cp2k_task_family_evidence(path: Path, *, max_bytes: int = 1024 * 1024) -> dict[str, Any]:
+    """Classify only an explicit, bounded CP2K input; never infer from a PDOS filename.
+
+    XAS_TDP is a DFT subsection rather than a RUN_TYPE, so ENERGY alone is not
+    sufficient evidence of ground-state Kohn-Sham semantics.
+    """
+    locator = {"source_file_name": path.name, "evidence_type": "cp2k_input"}
+    try:
+        before = path.stat()
+        if before.st_size > max_bytes:
+            return {**locator, "calculation_family": "unknown",
+                    "reason": "cp2k_input_exceeds_evidence_byte_limit", "source_size_bytes": before.st_size}
+        with path.open("rb") as stream:
+            payload = stream.read(max_bytes + 1)
+        after = path.stat()
+        if len(payload) > max_bytes:
+            return {**locator, "calculation_family": "unknown",
+                    "reason": "cp2k_input_exceeds_evidence_byte_limit", "source_size_bytes": len(payload)}
+        if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+            return {**locator, "calculation_family": "unknown", "reason": "cp2k_input_changed_during_evidence_read"}
+        text = payload.decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        return {**locator, "calculation_family": "unknown",
+                "reason": f"cp2k_input_unreadable:{type(exc).__name__}"}
+
+    clean_lines = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        clean = raw.split("!", 1)[0].split("#", 1)[0].rstrip()
+        clean_lines.append((number, clean))
+    include_lines = [
+        (number, line.strip()) for number, line in clean_lines
+        if re.match(r"^\s*@INCLUDE\b", line, re.IGNORECASE)
+    ]
+    xas_lines = [
+        (number, re.search(r"^\s*&\s*(XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE).group(1).upper())
+        for number, line in clean_lines
+        if re.match(r"^\s*&\s*(?:XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE)
+    ]
+    dft_lines = [number for number, line in clean_lines
+                 if re.match(r"^\s*&\s*DFT\b", line, re.IGNORECASE)]
+    run_types = [
+        (number, match.group(1).upper())
+        for number, line in clean_lines
+        if (match := re.match(r"^\s*RUN_TYPE\s+([A-Za-z_]+)\b", line, re.IGNORECASE))
+    ]
+    project_names = [
+        match.group(1).strip().strip("\"'")
+        for _, line in clean_lines
+        if (match := re.match(r"^\s*PROJECT\s+(.+?)\s*$", line, re.IGNORECASE))
+    ]
+    source_sha = hashlib.sha256(payload).hexdigest()
+    project_name = project_names[0] if project_names else path.stem
+    base = {
+        **locator,
+        "source_sha256": source_sha,
+        "source_size_bytes": len(payload),
+        "project_name": project_name,
+    }
+    if xas_lines:
+        line_number, section = xas_lines[0]
+        return {
+            **base,
+            "calculation_family": "xas_tdp",
+            "classification": "identified",
+            "method": "explicit_xas_tdp_input_section",
+            "source_locator": {"line_number": line_number, "section": section},
+        }
+    if include_lines:
+        return {
+            **base,
+            "calculation_family": "unknown",
+            "classification": "inconclusive",
+            "reason": "cp2k_input_contains_unresolved_include",
+            "source_locator": {"line_number": include_lines[0][0]},
+        }
+    unsupported_response_sections = [
+        (number, line.strip()) for number, line in clean_lines
+        if re.match(r"^\s*&\s*(?:TDDFPT|LR|RT_PROPAGATION|TDP)\b", line, re.IGNORECASE)
+    ]
+    if len(run_types) == 1 and run_types[0][1] in {"ENERGY", "ENERGY_FORCE"} and dft_lines and not unsupported_response_sections:
+        return {
+            **base,
+            "calculation_family": "ground_state_dft",
+            "classification": "identified",
+            "method": "explicit_energy_run_type_and_dft_section_without_response_section",
+            "source_locator": {"line_number": run_types[0][0], "keyword": "RUN_TYPE",
+                               "value": run_types[0][1], "dft_section_line": dft_lines[0]},
+        }
+    return {
+        **base,
+        "calculation_family": "unknown",
+        "classification": "inconclusive",
+        "reason": "ground_state_dft_not_explicitly_established",
+        "source_locator": {"run_type_lines": [item[0] for item in run_types],
+                           "dft_section_lines": dft_lines},
+    }
+
+
+def _looks_like_cp2k_output(text: str) -> bool:
+    upper = text.upper()
+    return ("CP2K|" in upper or "CP2K VERSION" in upper) and (
+        "PROGRAM STARTED" in upper or "GLOBAL| RUN_TYPE" in upper or "ENERGY|" in upper
+    )
+
+
+def _looks_like_pdos(text: str) -> bool:
+    upper = text.upper()
+    return "PROJECTED DOS" in upper or "PROJECTED DENSITY OF STATES" in upper
+
+
+def _looks_like_force_table(text: str) -> bool:
+    first = next((line.strip().lower() for line in text.splitlines()
+                  if line.strip() and not line.lstrip().startswith("#")), "")
+    normalized = re.sub(r"[\s;]+", ",", first)
+    required = ("displacement_id", "atom_index", "force_x", "force_y", "force_z")
+    return all(token in normalized for token in required)
+
+
+
+def _looks_like_cp2k_ener(text: str) -> bool:
+    """Recognize CP2K energy-trajectory candidates from the column header only.
+
+    Numeric-row parsing and data validation belong to the pinned
+    chem-scitoolkit CP2K energy reader, not inventory candidate detection.
+    """
+    header = " ".join(
+        line.lstrip().lower() for line in text.splitlines()
+        if line.lstrip().startswith("#")
+    )
+    required = ("step", "time[fs]", "temp[k]", "kin.", "pot.")
+    return all(token in header for token in required)
+
+
+def _looks_like_xyz_trajectory(path: Path) -> bool:
+    """Use ASE's reader to identify two consecutive fixed-atom-count XYZ frames."""
+    try:
+        from ase.io import iread
+
+        frames = iter(iread(str(path), index=slice(0, 2)))
+        first = next(frames, None)
+        if first is None:
+            return False
+        atom_count = len(first)
+        if not 0 < atom_count <= 2_000_000:
+            return False
+        del first
+        second = next(frames, None)
+        return second is not None and atom_count == len(second)
+    except MemoryError:
+        raise
+    except Exception:
+        # ASE is optional; malformed or unsupported files remain ordinary XYZ candidates.
+        return False
+
+
 def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return a candidate format and confidence; never infer from an ambiguous suffix."""
     registry = registry or {}
@@ -51,6 +237,33 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
             return {"format_id": format_id, "confidence": "content_signature", "method": "magic_bytes", "notes": []}
 
     text_head = header.decode("utf-8-sig", errors="replace").lstrip()
+    # Content-aware computational formats must be checked before ambiguous suffixes
+    # such as .out and .cube are considered.
+    if _looks_like_cp2k_input(text_head):
+        return {
+            "format_id": "cp2k_input",
+            "confidence": "content_signature",
+            "method": "cp2k_keywords",
+            "notes": [],
+            "calculation_family_evidence": _cp2k_task_family_evidence(path),
+        }
+    if _looks_like_cp2k_output(text_head):
+        return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
+    if _looks_like_cp2k_ener(text_head):
+        return {"format_id": "cp2k_energy_trajectory", "confidence": "content_signature",
+                "method": "cp2k_energy_column_header", "notes": []}
+    if suffix in {".xyz", ".extxyz"} and _looks_like_xyz_trajectory(path):
+        return {"format_id": "xyz_trajectory", "confidence": "content_signature",
+                "method": "multi_frame_xyz_records",
+                "notes": ["XYZ does not encode PBC/cell reliably; topology role, values, units and cell must be declared explicitly."]}
+    if _looks_like_pdos(text_head):
+        return {"format_id": "cp2k_pdos", "confidence": "content_signature", "method": "pdos_header", "notes": []}
+    if _looks_like_cube(text_head):
+        return {"format_id": "gaussian_cube", "confidence": "content_signature", "method": "cube_header",
+                "notes": ["Density versus potential role requires explicit source metadata; it is not inferred from cube syntax."]}
+    if _looks_like_force_table(text_head):
+        return {"format_id": "finite_displacement_force_table", "confidence": "content_signature",
+                "method": "force_table_header", "notes": []}
     if text_head.startswith("# XDI/"):
         return {"format_id": "xdi", "confidence": "content_signature", "method": "text_header", "notes": []}
     if "##JCAMP-DX=" in text_head or text_head.startswith("##TITLE="):

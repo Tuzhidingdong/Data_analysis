@@ -21,11 +21,16 @@
     "eis_report_count",
     "eis_reports",
     "cross_modal_report_count",
-    "cross_modal_reports"
+    "cross_modal_reports",
+    "dft_report_count",
+    "dft_reports",
+    "md_analysis_run_count",
+    "md_analysis_runs"
   ],
   "properties": {
     "schema_version": {
-      "type": "string"
+      "type": "string",
+      "description": "Evidence Package schema contract version; additive DFT/MD sections are available from 1.1.0."
     },
     "evidence_package_id": {
       "type": "string"
@@ -42,11 +47,12 @@
     },
     "dataset_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in datasets."
     },
     "datasets": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "items": {
         "type": "object",
         "required": [
@@ -55,16 +61,27 @@
           "summary_sha256",
           "columns",
           "row_count",
-          "warnings"
+          "warnings",
+          "source_artifact_ids",
+          "analysis_run_id",
+          "operation_id",
+          "source_hashes",
+          "analysis_parameters",
+          "limitations"
         ],
         "properties": {
           "dataset_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -140,13 +157,52 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
           },
           "notes": {
             "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "analysis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "operation_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -166,7 +222,8 @@
     },
     "battery_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in battery_reports."
     },
     "battery_reports": {
       "type": "array",
@@ -179,19 +236,34 @@
           "summary_sha256",
           "cycle_count",
           "selected_cycles",
-          "capacity_retention_percent_last_vs_first"
+          "capacity_retention_percent_last_vs_first",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           },
           "operation_id": {
-            "const": "battery.cycle_metrics"
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -242,16 +314,42 @@
             }
           },
           "warnings": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
           },
           "limitations": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "additionalProperties": true
@@ -259,7 +357,8 @@
     },
     "statistics_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in statistics_reports."
     },
     "statistics_reports": {
       "type": "array",
@@ -271,19 +370,34 @@
           "source_sha256",
           "summary_sha256",
           "group_count",
-          "groups"
+          "groups",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           },
           "operation_id": {
-            "const": "statistics.descriptive"
+            "type": "string",
+            "minLength": 1
           },
           "source_artifact_ids": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "source_sha256": {
@@ -316,7 +430,39 @@
             }
           },
           "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
             "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -327,11 +473,13 @@
     },
     "xrd_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in xrd_reports."
     },
     "xanes_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in xanes_reports."
     },
     "xrd_reports": {
       "type": "array",
@@ -343,14 +491,25 @@
           "source_sha256",
           "summary_sha256",
           "peak_count",
-          "selected_peaks"
+          "selected_peaks",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           },
           "operation_id": {
-            "const": "xrd.profile"
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -381,7 +540,49 @@
             }
           },
           "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_artifact_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
             "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -400,14 +601,25 @@
           "source_sha256",
           "summary_sha256",
           "edge_energy_eV",
-          "edge_step"
+          "edge_step",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           },
           "operation_id": {
-            "const": "xas.xanes_normalization"
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -430,7 +642,49 @@
             "type": "array"
           },
           "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_artifact_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
             "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -441,7 +695,8 @@
     },
     "eis_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in eis_reports."
     },
     "eis_reports": {
       "type": "array",
@@ -451,17 +706,25 @@
           "analysis_run_id",
           "operation_id",
           "source_sha256",
-          "summary_sha256"
+          "summary_sha256",
+          "source_artifact_ids",
+          "dataset_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations"
         ],
         "properties": {
           "analysis_run_id": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           },
           "operation_id": {
-            "enum": [
-              "eis.screening_metrics",
-              "eis.equivalent_circuit_fit"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_sha256": {
             "type": "string",
@@ -491,7 +754,49 @@
             "type": "number"
           },
           "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_artifact_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "source_hashes": {
             "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             }
@@ -502,7 +807,8 @@
     },
     "cross_modal_report_count": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "MUST equal the number of items in cross_modal_reports."
     },
     "cross_modal_reports": {
       "type": "array",
@@ -517,14 +823,23 @@
           "record_count",
           "group_count",
           "matched_group_count",
-          "groups"
+          "groups",
+          "source_artifact_ids",
+          "dataset_id",
+          "analysis_run_id",
+          "source_hashes",
+          "analysis_parameters",
+          "warnings",
+          "limitations",
+          "source_sha256"
         ],
         "properties": {
           "cross_modal_evidence_id": {
             "type": "string"
           },
           "operation_id": {
-            "const": "evidence.cross_modal_link"
+            "type": "string",
+            "minLength": 1
           },
           "study_id": {
             "type": "string"
@@ -578,10 +893,505 @@
             "items": {
               "type": "string"
             }
+          },
+          "source_artifact_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "dataset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "analysis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "analysis_parameters": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
           }
         },
         "additionalProperties": true
       }
+    },
+    "contract_id": {
+      "const": "scientific-evidence-export"
+    },
+    "contract_version": {
+      "const": "1.1.0"
+    },
+    "source_system": {
+      "const": "Data_analysis"
+    },
+    "dft_report_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of compact DFT Analysis Run provenance records included."
+    },
+    "dft_reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "operation_version",
+          "status",
+          "input_artifact_ids",
+          "input_hashes",
+          "output_artifact_ids",
+          "output_hashes",
+          "software",
+          "parameters",
+          "units",
+          "qc_status",
+          "summary_sha256"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "operation_version": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "input_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "output_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "software": {
+            "type": "object"
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "parser_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parser_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "units": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "qc_status": {
+            "enum": [
+              "not_assessed",
+              "passed",
+              "passed_with_warnings",
+              "failed",
+              "blocked"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "structure_artifact_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "structure_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "approved_model_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "upstream_job_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque job reference only."
+          },
+          "source_locators": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "md_analysis_run_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of compact molecular-dynamics Analysis Run provenance records included."
+    },
+    "md_analysis_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "analysis_run_id",
+          "operation_id",
+          "operation_version",
+          "status",
+          "input_artifact_ids",
+          "input_hashes",
+          "output_artifact_ids",
+          "output_hashes",
+          "parameters",
+          "software",
+          "source_metadata",
+          "qc_status",
+          "summary_sha256"
+        ],
+        "properties": {
+          "analysis_run_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "operation_version": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "input_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "output_artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_hashes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "source_metadata": {
+            "type": "object"
+          },
+          "software": {
+            "type": "object"
+          },
+          "md_provenance": {
+            "type": "object"
+          },
+          "pipeline_task_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upstream_job_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "units": {
+            "type": "object"
+          },
+          "time_step_ps": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "frame_stride": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cell_dimensions_angstrom": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "cell_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pbc": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "boolean"
+            }
+          },
+          "topology_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topology_artifact_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selections_and_atom_mapping": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "qc_status": {
+            "const": "not_assessed"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "pipeline_job_analysis": {
+      "type": "object",
+      "description": "Pipeline Job-scoped producer provenance. project_manifest_sha256 and job_artifact_manifest_sha256 are distinct content hashes.",
+      "required": [
+        "contract_id",
+        "contract_version",
+        "request_id",
+        "project_run_id",
+        "workflow_run_id",
+        "task_id",
+        "stage_id",
+        "job_record_id",
+        "job_reference",
+        "job_artifact_manifest_sha256",
+        "project_manifest_sha256",
+        "job_artifacts",
+        "selected_input_artifact_ids",
+        "producer_provenance",
+        "idempotency_key",
+        "request_fingerprint"
+      ],
+      "properties": {
+        "contract_id": {
+          "const": "pipeline-job-analysis"
+        },
+        "contract_version": {
+          "const": "1.0.0"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "project_run_id": {
+          "type": "string"
+        },
+        "workflow_run_id": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "job_record_id": {
+          "type": "string"
+        },
+        "job_reference": {
+          "type": "object"
+        },
+        "scheduler_job_id": {
+          "type": "string"
+        },
+        "backend_id": {
+          "type": "string"
+        },
+        "job_artifact_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "project_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "job_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "selected_input_artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "producer_provenance": {
+          "type": "object"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "request_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    },
+    "job_scoped_provenance": {
+      "type": "object",
+      "description": "Job-scoped AnalysisRun/Evidence provenance. See pipeline_job_analysis for the complete v1.0.0 shape.",
+      "additionalProperties": true
     }
   },
   "additionalProperties": true,
@@ -636,8 +1446,116 @@
               "minimum": 1
             }
           }
+        },
+        {
+          "required": ["dft_report_count"],
+          "properties": {
+            "dft_report_count": {
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "required": ["md_analysis_run_count"],
+          "properties": {
+            "md_analysis_run_count": {
+              "minimum": 1
+            }
+          }
         }
       ]
     }
-  ]
+  ],
+  "$comment": "The nine report counts MUST equal the lengths of their corresponding arrays. JSON Schema Draft 2020-12 cannot compare sibling array lengths; producers and consumers must enforce this application-level invariant. The allOf/anyOf below enforces that at least one category count (including DFT and MD) is greater than zero.",
+  "description": "Unified Evidence Package: instrument, generic, managed-handoff, DFT and MD evidence. Structural validation does not establish scientific validity.",
+  "$defs": {
+    "pipelineJobAnalysis": {
+      "type": "object",
+      "description": "Pipeline Job-scoped producer provenance. project_manifest_sha256 and job_artifact_manifest_sha256 are distinct content hashes.",
+      "required": [
+        "contract_id",
+        "contract_version",
+        "request_id",
+        "project_run_id",
+        "workflow_run_id",
+        "task_id",
+        "stage_id",
+        "job_record_id",
+        "job_reference",
+        "job_artifact_manifest_sha256",
+        "project_manifest_sha256",
+        "job_artifacts",
+        "selected_input_artifact_ids",
+        "producer_provenance",
+        "idempotency_key",
+        "request_fingerprint"
+      ],
+      "properties": {
+        "contract_id": {
+          "const": "pipeline-job-analysis"
+        },
+        "contract_version": {
+          "const": "1.0.0"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "project_run_id": {
+          "type": "string"
+        },
+        "workflow_run_id": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "job_record_id": {
+          "type": "string"
+        },
+        "job_reference": {
+          "type": "object"
+        },
+        "scheduler_job_id": {
+          "type": "string"
+        },
+        "backend_id": {
+          "type": "string"
+        },
+        "job_artifact_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "project_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "job_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "selected_input_artifact_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "producer_provenance": {
+          "type": "object"
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "request_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
 }
