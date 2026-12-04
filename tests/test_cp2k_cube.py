@@ -7,8 +7,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ase = pytest.importorskip("ase")
-
 from data_analysis.cp2k_cube import (
     CubeReadError,
     parse_cube_file,
@@ -17,6 +15,8 @@ from data_analysis.cp2k_cube import (
 )
 from data_analysis.dft_cube_slice import extract_cube_slice, plot_cube_slice
 from data_analysis.register import register_inputs
+
+ase = pytest.importorskip("ase")
 
 
 def _cube_text(
