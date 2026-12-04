@@ -73,6 +73,7 @@ def test_unknown_content_is_unsupported_not_guessed(tmp_path: Path):
 def test_cp2k_input_reader_missing_tool_is_distinct_from_parse_failure(monkeypatch, tmp_path: Path):
     source = _write(tmp_path / "cp2k.inp", "&GLOBAL\n PROJECT synthetic\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n")
     monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda _: None)
+    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: False)
     availability = list_dft_readers("cp2k_input")
     assert availability[0]["registered_status"] == "candidate"
     assert availability[0]["available"] is False
@@ -115,6 +116,7 @@ def test_cp2k_input_cli_success_is_shell_free(monkeypatch, tmp_path: Path):
         captured["kwargs"] = kwargs
         return subprocess.CompletedProcess(command, 0, "All done! Happy calculating!\n", "")
 
+    monkeypatch.setattr("data_analysis.dft_readers._module_available", lambda _: False)
     monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2klint" if name == "cp2klint" else None)
     monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
     result = read_dft_file(source)
