@@ -178,7 +178,7 @@ def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path
 
     monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2k_pdos" if name == "cp2k_pdos" else None)
     monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
-    result = read_dft_file(source, pdos_sigma_hartree=0.03)
+    result = read_dft_file(source, reader_id="cp2k-output-tools", pdos_sigma_hartree=0.03)
     assert result["status"] == "parsed"
     assert result["reader_id"] == "cp2k-output-tools"
     assert result["data"]["energy_unit"] == "eV"
@@ -211,8 +211,17 @@ def test_registered_dft_operations_are_discoverable_and_callable(tmp_path: Path)
         "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
         "d0,0,1,2,3,eV/angstrom\n",
     )
-    ids = {item["operation_id"] for item in list_dft_operations()}
-    assert {"dft.artifact.read", "dft.provenance.package", "dft.normalized_result.package", "dft.analysis_run.persist", "dft.pdos.plot", "dft.scf.convergence.plot", "dft.cube.read", "dft.cube.slice.plot"} <= ids
+    operations = {item["operation_id"]: item for item in list_dft_operations()}
+    required_visualizations = {
+        "dft.cube.read",
+        "dft.cube.slice.plot",
+        "dft.pdos.plot",
+        "dft.scf.convergence.plot",
+    }
+    assert required_visualizations <= operations.keys()
+    assert all(operations[item]["status"] == "implemented" for item in required_visualizations)
+    assert {"dft.artifact.read", "dft.provenance.package", "dft.normalized_result.package",
+            "dft.analysis_run.persist"} <= operations.keys()
     result = run_dft_operation("dft.artifact.read", path=source)
     assert result["status"] == "parsed"
     assert result["operation_id"] == "dft.artifact.read"
@@ -247,7 +256,7 @@ def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path
         builtin_matchers=[match_program_info],
     )
 
-    def fake_import(name):
+    def fake_import(name, package=None):
         return {
             "cp2k_output_tools": fake_package,
             "cp2k_output_tools.parser": fake_parser,
