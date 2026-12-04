@@ -128,7 +128,7 @@ def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: 
     assert parsed.metadata["coordinate_unit_basis"] == "explicit_caller_override"
     assert parsed.metadata["origin_angstrom"] == pytest.approx([1.2, -0.5, 2.0])
     np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], vectors)
-    assert parsed.metadata["atom_positions_angstrom"] == pytest.approx([[0.4, 0.5, 0.6]])
+    np.testing.assert_allclose(parsed.metadata["atom_positions_angstrom"], [[0.4, 0.5, 0.6]])
 
 
 
@@ -223,7 +223,7 @@ def test_non_numeric_and_non_finite_payloads_fail_closed(tmp_path: Path):
 
 def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
     original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
-    source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+    source = _write(tmp_path / "cube_with_nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
     before = hashlib.sha256(source.read_bytes()).hexdigest()
 
     with pytest.raises(CubeReadError) as caught:
