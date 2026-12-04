@@ -256,12 +256,17 @@ def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path
         builtin_matchers=[match_program_info],
     )
 
+    real_import_module = dft_readers.importlib.import_module
+
     def fake_import(name, package=None):
-        return {
+        fake_modules = {
             "cp2k_output_tools": fake_package,
             "cp2k_output_tools.parser": fake_parser,
             "cp2k_output_tools.blocks": fake_blocks,
-        }[name]
+        }
+        if name in fake_modules:
+            return fake_modules[name]
+        return real_import_module(name, package=package)
 
     monkeypatch.setattr(dft_readers, "_module_available", lambda name: name == "cp2k_output_tools")
     monkeypatch.setattr(dft_readers.importlib, "import_module", fake_import)
