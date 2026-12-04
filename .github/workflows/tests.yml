@@ -73,10 +73,10 @@ jobs:
           tests/test_pipeline_job_analysis_api.py
           tests/test_cp2k_trajectory_format_contract.py
           tests/test_chem_scitoolkit_unified_pin.py
+      - name: Compile all package modules after focused acceptance
+        run: python -m compileall -q src
       - name: Full test suite
         run: python -m pytest -q
-      - name: Compile all package modules
-        run: python -m compileall -q src
 
   artifact-store-windows:
     runs-on: windows-latest
