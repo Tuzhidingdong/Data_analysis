@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "contract_id": "scientific-evidence-export",
-  "contract_version": "1.0.0",
+  "contract_version": "1.1.0",
   "source_system": "Data_analysis",
   "evidence_package_id": "EV-0dd0cfc1c07efb1f",
   "created_at": "2026-11-22T00:00:00+00:00",
