@@ -1053,7 +1053,7 @@ def attach_cube_slice_source_data(
         index=parameters.get("index"),
         coordinate_angstrom=parameters.get("coordinate_angstrom"),
     )
-        xx = np.asarray(extracted["x_coordinates_angstrom"], dtype=float)
+    xx = np.asarray(extracted["x_coordinates_angstrom"], dtype=float)
     yy = np.asarray(extracted["y_coordinates_angstrom"], dtype=float)
     zz = np.asarray(extracted["values"], dtype=float)
     if xx.shape != zz.shape or yy.shape != zz.shape:
