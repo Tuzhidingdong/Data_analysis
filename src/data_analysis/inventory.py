@@ -6,6 +6,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 from collections import defaultdict
@@ -98,9 +99,13 @@ def registered_batch_files(
     if not isinstance(batch_id, str) or not batch_id or "/" in batch_id or "\\" in batch_id:
         raise ValueError("invalid registered batch identifier")
     batch_root = root / "data" / "original_received" / batch_id
-    if batch_root.is_symlink() or not batch_root.is_dir():
+    if _has_symlink_component(batch_root, root) or not batch_root.is_dir():
         raise ValueError("registered batch directory is missing or unsafe")
     resolved_batch_root = batch_root.resolve(strict=True)
+    try:
+        resolved_batch_root.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("registered batch directory escapes the project root") from exc
     registry_dir = root / "registry" / "artifacts"
     files: dict[str, dict[str, str]] = {}
     if not registry_dir.is_dir() or registry_dir.is_symlink():
