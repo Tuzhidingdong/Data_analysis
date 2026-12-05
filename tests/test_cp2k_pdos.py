@@ -530,7 +530,7 @@ def test_modular_set_include_cp2k_input_with_format_overrides_unlocks_pdos_gate(
     )
     (incoming / "test_project.inp").write_text(
         "@SET project_name test_project\n"
-        "&GLOBAL\n  PROJECT \${project_name}\n  RUN_TYPE ENERGY\n&END GLOBAL\n"
+        "&GLOBAL\n  PROJECT ${project_name}\n  RUN_TYPE ENERGY\n&END GLOBAL\n"
         "@INCLUDE 'settings/force_eval.inc'\n",
         encoding="utf-8",
     )
@@ -595,7 +595,7 @@ def test_modular_cp2k_include_refuses_unregistered_files_and_path_escape(tmp_pat
     deck = batch_root / "project.inp"
     deck.write_text(
         "@SET project_name project\n"
-        "&GLOBAL\n PROJECT \${project_name}\n RUN_TYPE ENERGY\n&END GLOBAL\n"
+        "&GLOBAL\n PROJECT ${project_name}\n RUN_TYPE ENERGY\n&END GLOBAL\n"
         "@INCLUDE '../outside.inc'\n",
         encoding="utf-8",
     )

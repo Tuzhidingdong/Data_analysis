@@ -193,7 +193,7 @@ def test_register_fails_closed_for_unknown_explicit_formats_before_copy(tmp_path
 def test_explicit_cp2k_format_selectors_preserve_content_evidence(tmp_path: Path):
     cp2k_input = """@SET project_name explicit_project
 &GLOBAL
-  PROJECT \${project_name}
+  PROJECT ${project_name}
   RUN_TYPE ENERGY
 &END GLOBAL
 &FORCE_EVAL
