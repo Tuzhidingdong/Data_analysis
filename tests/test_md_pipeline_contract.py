@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -848,3 +849,40 @@ def test_partially_overlapping_rdf_selections_are_typed_blocked(tmp_path: Path, 
     assert _artifact_records(project) == before
     assert not list((project / "registry" / "analysis_runs").glob("*.json"))
 
+
+
+def test_generated_md_rdf_plot_registers_exact_source_data(tmp_path: Path, monkeypatch):
+    project, artifact_id = _project(tmp_path)
+    _install_fake_rdf(monkeypatch)
+    captured = {}
+
+    def save_plot(x, y, *, xlabel, ylabel, title, path):
+        captured["x"] = list(x)
+        captured["y"] = list(y)
+        captured["xlabel"] = xlabel
+        captured["ylabel"] = ylabel
+        Path(path).write_bytes(b"mock 600 dpi publication image")
+    monkeypatch.setattr(md_operations, "_save_publication_plot", save_plot)
+    monkeypatch.setattr(
+        md_operations, "_chem_scitoolkit_source_state",
+        lambda: (True, md_readers.CHEM_SCI_TOOLKIT_SOURCE_SHA, "", {}),
+    )
+    parameters = _parameters(artifact_id)
+    parameters["generate_plot"] = True
+    result = _run_pipeline(project, artifact_id, parameters=parameters)
+
+    assert result["status"] == "completed"
+    assert result["evidence"]["source_data_artifact_id"]
+    assert result["evidence"]["source_data_sha256"]
+    source = next(
+        item for item in result["output_artifacts"]
+        if item["artifact_id"] == result["evidence"]["source_data_artifact_id"]
+    )
+    source_path = resolve_artifact_path(project, source["artifact_id"])
+    assert sha256_file(source_path) == result["evidence"]["source_data_sha256"]
+    with source_path.open("r", encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [float(row["distance_angstrom [angstrom]"]) for row in rows] == captured["x"]
+    assert [float(row["radial_distribution_function [1]"]) for row in rows] == captured["y"]
+    run = json.loads(Path(result["analysis_run_record_path"]).read_text(encoding="utf-8"))
+    assert source["artifact_id"] in run["output_artifact_ids"]
