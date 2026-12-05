@@ -709,9 +709,19 @@ def plot_eis(
                 }.get(extension)
                 if format_id is None:
                     continue
+                # Artifact Store only registers files already persisted under
+                # project data/derived. Keep the user-facing publication export
+                # in its requested directory and register a byte-identical copy.
+                from shutil import copy2
+                figure_artifact_path = (
+                    root / "data" / "derived" / "eis_figures"
+                    / f"{run_id}_{spec['name']}_{uuid.uuid4().hex[:8]}{figure_path.suffix}"
+                )
+                figure_artifact_path.parent.mkdir(parents=True, exist_ok=True)
+                copy2(figure_path, figure_artifact_path)
                 figure_descriptor = register_derived_artifact(
                     root,
-                    figure_path,
+                    figure_artifact_path,
                     source_artifact_ids=[source_artifact_id],
                     format_id=format_id,
                     source_class="manuscript_asset",

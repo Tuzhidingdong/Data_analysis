@@ -1,7 +1,7 @@
 from __future__ import annotations
 import csv
+import hashlib
 import json
-import math
 import math
 from pathlib import Path
 import pytest
@@ -166,6 +166,9 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
             )
             assert record["provenance"]["source_data_artifact_id"] == figure["source_data_artifact_id"]
             assert record["provenance"]["source_data_sha256"] == figure["source_data_sha256"]
+            stored_figure = tmp_path / record["stored_relative_path"]
+            assert stored_figure.is_file()
+            assert hashlib.sha256(stored_figure.read_bytes()).hexdigest() == record["sha256"]
     assert report["evidence"]["source_artifact_id"]
     assert len(report["evidence"]["source_data_artifact_ids"]) == 2
     assert all(item["source_data_artifact_id"] for item in report["figure_summaries"])
