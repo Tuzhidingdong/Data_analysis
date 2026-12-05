@@ -215,7 +215,8 @@ def test_scf_plot_creates_derived_artifacts_and_preserves_source(tmp_path: Path)
 
     assert result["status"] == "completed"
     assert result["source_sha256"] == source_hash
-    assert len(result["derived_artifacts"]) == 2
+    assert len(result["derived_artifacts"]) == 3
+    assert sum(item["format_id"] == "csv_table" for item in result["derived_artifacts"]) == 1
     assert result["quality_status"] == "not_assessed"
     assert source.read_bytes() == source_bytes
     image_record = next(item for item in result["derived_artifacts"] if item["format_id"] == "png_image")

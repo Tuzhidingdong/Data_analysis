@@ -163,7 +163,7 @@ def test_scf_source_data_contains_exact_energy_and_delta_series(tmp_path: Path):
     assert [float(row[headers[6]]) for row in rows[1:]] == [
         -0.1111110111111111, -0.1111101111111111
     ]
-    assert result["evidence"]["source_data_sha256"] == [summary["sha256"]]
+    assert result["evidence"]["source_data_sha256"] == summary["sha256"]
     assert result["evidence"]["source_data_artifact_id"] == summary["artifact_id"]
     assert result["evidence"]["source_data_sha256"] == summary["sha256"]
     assert result["evidence"]["source_data_artifact_links"] == [{

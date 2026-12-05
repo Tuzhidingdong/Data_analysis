@@ -466,7 +466,11 @@ def test_scf_job_api_returns_scoped_derived_artifacts_and_evidence(tmp_path: Pat
     assert response["analysis_run_id"]
     assert response["evidence_package"]["artifact_id"]
     derived = response["derived_artifacts"]
-    assert {item["format_id"] for item in derived} == {"json_records", "png_image"}
+    assert {item["format_id"] for item in derived} == {"json_records", "png_image", "csv_table"}
+    source_data = next(item for item in derived if item["format_id"] == "csv_table")
+    assert source_data["artifact_id"]
+    assert source_data["sha256"]
+    assert source_id in source_data["parent_artifact_ids"]
     assert any(item["role"] == "evidence_package" for item in derived)
     assert all(source_id in item["parent_artifact_ids"] for item in derived)
 
