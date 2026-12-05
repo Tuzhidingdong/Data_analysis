@@ -1,7 +1,7 @@
 from __future__ import annotations
 import csv
+import hashlib
 import json
-import math
 import math
 from pathlib import Path
 import pytest
@@ -152,6 +152,23 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
         assert set(manifest["outputs"]) == {"tiff", "svg"}
         assert preflight["status"] != "FAIL"
     assert len(report["source_data_artifacts"]) == 2
+    assert len(report["figure_artifacts"]) == 4
+    assert len(report["outputs"]) == 6
+    assert len(report["outputs"]) == 6
+    assert len(report["figure_artifacts"]) == 4
+    assert all(len(item["figure_artifacts"]) == 2 for item in report["figure_summaries"])
+    artifact_root = tmp_path / "registry" / "artifacts"
+    for figure in report["figure_summaries"]:
+        assert len(figure["figure_artifacts"]) == 2
+        for artifact in figure["figure_artifacts"]:
+            record = json.loads(
+                (artifact_root / f"{artifact['artifact_id']}.json").read_text(encoding="utf-8")
+            )
+            assert record["provenance"]["source_data_artifact_id"] == figure["source_data_artifact_id"]
+            assert record["provenance"]["source_data_sha256"] == figure["source_data_sha256"]
+            stored_figure = tmp_path / record["stored_relative_path"]
+            assert stored_figure.is_file()
+            assert hashlib.sha256(stored_figure.read_bytes()).hexdigest() == record["sha256"]
     assert report["evidence"]["source_artifact_id"]
     assert len(report["evidence"]["source_data_artifact_ids"]) == 2
     assert all(item["source_data_artifact_id"] for item in report["figure_summaries"])

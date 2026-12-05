@@ -1375,6 +1375,7 @@ def _run_operation(
     chem_source_verified = False
     chem_source_sha = None
     chem_source_reason = "publication plot was not requested"
+    source_data_descriptor = None
     if parameters.get("generate_plot", True):
         chem_source_verified, chem_source_sha, chem_source_reason, _ = _chem_scitoolkit_source_state()
         candidate_plot = output_dir / f"{operation_id.replace('.', '-')}-{token}.png"
@@ -1447,6 +1448,46 @@ def _run_operation(
                 },
             )
         )
+        # The Source Data is built from the exact unmodified X/Y sequences supplied
+        # to _save_publication_plot above; no recomputation or data-windowing occurs.
+        from .figure_source_data import artifact_summary, write_source_data_csv
+
+        if operation_id == "md.rdf":
+            source_columns = {
+                "distance_angstrom": list(plot_x),
+                "radial_distribution_function": list(plot_y),
+            }
+            source_units = {
+                "distance_angstrom": "angstrom",
+                "radial_distribution_function": "1",
+            }
+        else:
+            source_columns = {
+                "time_ps": list(plot_x),
+                "msd_angstrom2": list(plot_y),
+            }
+            source_units = {"time_ps": "ps", "msd_angstrom2": "angstrom^2"}
+        source_data_path = plot_path.with_name(f"{plot_path.stem}_source_data.csv")
+        source_data_descriptor = write_source_data_csv(
+            project_root,
+            source_data_path,
+            columns=source_columns,
+            units=source_units,
+            source_artifact_ids=list(input_artifact_ids),
+            operation_id=operation_id,
+            operation_version=_OPERATION_VERSION,
+            provenance={
+                "figure_path": plot_path.relative_to(project_root).as_posix(),
+                "plot_x_label": plot_x_label,
+                "plot_y_label": plot_y_label,
+                "plot_title": plot_title,
+                "plot_api": "chem-scitoolkit.my_sci_toolkit.io.export.save_publication_figure",
+                "chem_scitoolkit_source_sha": chem_source_sha if chem_source_verified else None,
+            },
+        )
+        output_artifacts.append(source_data_descriptor)
+        output_data["source_data_artifact_id"] = source_data_descriptor["artifact_id"]
+        output_data["source_data_sha256"] = source_data_descriptor["sha256"]
 
     mda_version = _distribution_version("MDAnalysis")
     ase_version = _distribution_version("ase")
@@ -1555,6 +1596,19 @@ def _run_operation(
         "operation_version": _OPERATION_VERSION,
         "result": output_data,
         "output_artifacts": output_artifacts,
+        "outputs": [
+            artifact_summary(item) if plot_path is not None and item.get("artifact_id") == source_data_descriptor.get("artifact_id")
+            else {"artifact_id": item.get("artifact_id"), "sha256": item.get("sha256"), "path": item.get("relative_path") or item.get("stored_relative_path")}
+            for item in output_artifacts
+        ],
+        "evidence": (
+            {
+                "source_data_artifact_id": source_data_descriptor["artifact_id"],
+                "source_data_sha256": source_data_descriptor["sha256"],
+                "figure_artifact_id": next(item["artifact_id"] for item in output_artifacts if item.get("format_id") == "png_image"),
+            }
+            if plot_path is not None and source_data_descriptor is not None else {}
+        ),
         "plot_path": str(plot_path) if plot_path else None,
         "analysis_run_id": analysis_run["analysis_run_id"],
         "analysis_run_record": analysis_run,

@@ -432,7 +432,7 @@ def plot_eis(
     root = Path(project_root).expanduser().resolve() if project_root else output.parent.resolve()
     root.mkdir(parents=True, exist_ok=True)
     from .register import register_inputs
-    from .artifact_store import load_artifact_record, resolve_artifact_path
+    from .artifact_store import load_artifact_record, register_derived_artifact, resolve_artifact_path
     from .figure_source_data import artifact_summary, write_source_data_csv
     from .dft_provenance import create_dft_analysis_run_from_project
 
@@ -455,6 +455,7 @@ def plot_eis(
     ):
         raise ValueError("EIS plot source Artifact does not match the canonical input file SHA-256")
     source_data_descriptors: list[dict[str, Any]] = []
+    figure_artifact_descriptors: list[dict[str, Any]] = []
     style_profile_path = Path(style_path).expanduser().resolve() if style_path else default_style_path()
     profile = load_style_profile(style_profile_path)
     heights = profile["canvas"]["default_heights_cm"]
@@ -698,6 +699,51 @@ def plot_eis(
                 "source_data_sha256": source_descriptor["sha256"],
                 "source_data_path": source_descriptor["relative_path"],
             }
+            figure_artifact_summaries = []
+            for extension, output_record in outputs.items():
+                figure_path = Path(output_record["path"]).resolve()
+                format_id = {
+                    "png": "png_image",
+                    "tiff": "tiff_image",
+                    "svg": "svg_document",
+                }.get(extension)
+                if format_id is None:
+                    continue
+                # Artifact Store only registers files already persisted under
+                # project data/derived. Keep the user-facing publication export
+                # in its requested directory and register a byte-identical copy.
+                from shutil import copy2
+                figure_artifact_path = (
+                    root / "data" / "derived" / "eis_figures"
+                    / f"{run_id}_{spec['name']}_{uuid.uuid4().hex[:8]}{figure_path.suffix}"
+                )
+                figure_artifact_path.parent.mkdir(parents=True, exist_ok=True)
+                copy2(figure_path, figure_artifact_path)
+                figure_descriptor = register_derived_artifact(
+                    root,
+                    figure_artifact_path,
+                    source_artifact_ids=[source_artifact_id],
+                    format_id=format_id,
+                    source_class="manuscript_asset",
+                    parser_id="data_analysis.eis.plot",
+                    parser_version="1.0.0",
+                    provenance={
+                        "operation_id": "eis.plot",
+                        "figure_id": spec["figure_id"],
+                        "figure_name": spec["name"],
+                        "source_data_artifact_id": source_descriptor["artifact_id"],
+                        "source_data_sha256": source_descriptor["sha256"],
+                        "export_dpi": output_record.get("dpi"),
+                    },
+                    parse_status="not_attempted",
+                    parse_assurance="not_applicable",
+                    quality_status="not_assessed",
+                    analysis_eligibility="not_assessed",
+                    use_status="undecided",
+                )
+                figure_artifact_descriptors.append(figure_descriptor)
+                figure_artifact_summaries.append(artifact_summary(figure_descriptor))
+            source_data_link["figure_artifacts"] = figure_artifact_summaries
             manifest["source_data"] = source_data_link
             manifest["source_data_contract"] = "plot_input_arrays_v1"
             manifest_path = write_json_atomic(
@@ -755,7 +801,7 @@ def plot_eis(
     analysis = create_dft_analysis_run_from_project(
         project_root=str(root),
         input_artifact_ids=[source_artifact_id],
-        output_artifacts=source_data_descriptors,
+        output_artifacts=[*figure_artifact_descriptors, *source_data_descriptors],
         operation_id="eis.plot",
         operation_version="1.0.0",
         parameters={
@@ -769,6 +815,7 @@ def plot_eis(
         status="completed",
         qc_status="not_assessed",
     )
+    report["figure_artifacts"] = [artifact_summary(item) for item in figure_artifact_descriptors]
     report["source_data_artifacts"] = [artifact_summary(item) for item in source_data_descriptors]
     report["source_artifact_id"] = source_artifact_id
     report["provenance_analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
@@ -783,13 +830,27 @@ def plot_eis(
         "figure_summaries": figure_summaries,
         "report_path": str(output / "eis_plot_report.json"),
         "status": overall_status,
+        "outputs": [
+            artifact_summary(item) for item in [*figure_artifact_descriptors, *source_data_descriptors]
+        ],
+        "figure_artifacts": [artifact_summary(item) for item in figure_artifact_descriptors],
         "source_data_artifacts": [artifact_summary(item) for item in source_data_descriptors],
         "source_artifact_id": source_artifact_id,
         "provenance_analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
         "analysis_run_path": analysis["record_path"],
         "evidence": {
+            "figure_artifact_ids": [item["artifact_id"] for item in figure_artifact_descriptors],
             "source_data_artifact_ids": [item["artifact_id"] for item in source_data_descriptors],
             "source_data_sha256": [item["sha256"] for item in source_data_descriptors],
+            "figure_source_data_links": [
+                {
+                    "figure_id": item["figure_id"],
+                    "figure_artifacts": item["figure_artifacts"],
+                    "source_data_artifact_id": item["source_data_artifact_id"],
+                    "source_data_sha256": item["source_data_sha256"],
+                }
+                for item in figure_summaries
+            ],
             "source_artifact_id": source_artifact_id,
             "analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
         },

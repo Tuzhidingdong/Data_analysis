@@ -12,8 +12,10 @@ Each Source Data file is registered with `register_derived_artifact`; its Artifa
 - `dft.scf.convergence.plot`: one Source Data CSV accompanies each generated SCF figure. The table includes `scf_step`, `total_energy_ha` (when the source energy unit is Hartree), and `delta_energy_ha`; blank delta cells mark iterations not passed to the delta-energy plotting call.
 - `dft.cube.slice.plot`: the Source Data contains the actual `pcolormesh` X/Y mesh coordinates and the corresponding flattened scalar plane values, with the field unit from Cube metadata.
 - `md.cp2k.ener` when `plot=true`: the exported X array is the time in ps and the Y array is the selected seven-column reader field exactly as passed to Matplotlib.
+- `md.rdf`: the Source Data CSV stores the exact distance (angstrom) and radial-distribution-function values passed to the publication plot.
+- `md.msd`: the Source Data CSV stores the exact time (ps) and MSD (angstrom²) arrays passed to the publication plot, with the Source Data Artifact in the same MD AnalysisRun as the figure.
 - `viz.panel.collage`: the Source Data table preserves input panel order, labels, Artifact IDs, hashes, and row/column placement.
-- `eis.plot`: Nyquist Source Data contains the exact source-order `Z_real_ohm` and plotted `-Im(Z)` arrays; Bode Source Data contains the exact increasing-frequency, modulus, and phase arrays. Both CSVs are registered and linked from their figure manifests.
+- `eis.plot`: Nyquist Source Data contains the exact source-order `Z_real_ohm` and plotted `-Im(Z)` arrays; Bode Source Data contains the exact increasing-frequency, modulus, and phase arrays. Both CSVs and the corresponding TIFF/SVG figure copies are registered derived Artifacts and linked from the figure manifests.
 
 ## Integrity
 
