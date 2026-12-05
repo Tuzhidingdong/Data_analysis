@@ -188,3 +188,41 @@ def test_register_fails_closed_for_unknown_explicit_formats_before_copy(tmp_path
             format_overrides={"valid.dat": "cp2k_input", "invalid.dat": "not_registered"},
         )
     assert not (project / "registry" / "artifacts").exists()
+
+
+def test_explicit_cp2k_format_selectors_preserve_content_evidence(tmp_path: Path):
+    cp2k_input = """@SET project_name explicit_project
+&GLOBAL
+  PROJECT \${project_name}
+  RUN_TYPE ENERGY
+&END GLOBAL
+&FORCE_EVAL
+  METHOD QS
+  &DFT
+  &END DFT
+&END FORCE_EVAL
+"""
+    source = tmp_path / "input.deck"
+    source.write_text(cp2k_input, encoding="utf-8")
+
+    for index, selector in enumerate(("format_id", "format_overrides")):
+        project = tmp_path / f"project-{index}"
+        if selector == "format_id":
+            result = register_inputs(project, source, format_id="cp2k_input")
+        else:
+            incoming = tmp_path / "incoming"
+            incoming.mkdir()
+            (incoming / "input.deck").write_text(cp2k_input, encoding="utf-8")
+            result = register_inputs(
+                project,
+                incoming,
+                format_overrides={"input.deck": "cp2k_input"},
+            )
+        assert result["registered_count"] == 1
+        record_path = next((project / "registry" / "artifacts").glob("*.json"))
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        evidence = record["format"]["calculation_family_evidence"]
+        assert record["format_id"] == "cp2k_input"
+        assert evidence["project_name"] == "explicit_project"
+        assert evidence["calculation_family"] == "ground_state_dft"
+        assert evidence["source_sha256"] == record["sha256"]

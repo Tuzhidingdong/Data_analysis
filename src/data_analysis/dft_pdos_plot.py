@@ -25,6 +25,7 @@ from .figure_plotting import (
 )
 from .figure_preflight import preflight_figure, write_preflight_report
 from .figure_style import default_style_path, load_style_profile, publication_style
+from .inventory import _cp2k_task_family_evidence, registered_batch_files
 
 
 def _sha256(path: Path) -> str:
@@ -207,7 +208,52 @@ def _resolve_calculation_family(
                     "reason": "linked_cp2k_input_sha256_mismatch",
                 })
                 continue
-            matched.append((candidate, evidence))
+            try:
+                if not batch_id:
+                    raise ValueError("linked_cp2k_input_batch_id_missing")
+                batch_root, batch_files = registered_batch_files(root, str(batch_id))
+                verified_evidence = _cp2k_task_family_evidence(
+                    input_path,
+                    batch_root=batch_root,
+                    batch_files=batch_files,
+                )
+                if str(verified_evidence.get("source_sha256") or "").lower() != verified_sha.lower():
+                    raise ValueError("linked_cp2k_input_evidence_sha256_mismatch")
+                stored_evidence_sha = str(evidence.get("source_sha256") or "").lower()
+                if stored_evidence_sha and stored_evidence_sha != verified_sha.lower():
+                    raise ValueError("registered_cp2k_input_evidence_sha256_mismatch")
+                if verified_evidence.get("reason") == "cp2k_input_contains_unresolved_include":
+                    blocked_inputs.append({
+                        "input_artifact_id": candidate_id,
+                        "reason": "cp2k_input_contains_unresolved_include",
+                    })
+                    continue
+                if verified_evidence.get("reason") in {
+                    "cp2k_input_include_path_untrusted",
+                    "cp2k_input_include_symlink_refused",
+                    "cp2k_input_include_not_registered_in_batch",
+                    "cp2k_input_registered_batch_sha256_mismatch",
+                    "cp2k_input_include_cycle",
+                    "cp2k_input_include_depth_exceeded",
+                    "cp2k_input_unresolved_preprocessor_variable",
+                }:
+                    blocked_inputs.append({
+                        "input_artifact_id": candidate_id,
+                        "reason": str(verified_evidence["reason"]),
+                    })
+                    continue
+                if (
+                    evidence.get("calculation_family") not in {None, "unknown"}
+                    and verified_evidence.get("calculation_family") != evidence.get("calculation_family")
+                ):
+                    raise ValueError("registered_cp2k_input_family_evidence_changed")
+            except (OSError, ValueError, KeyError) as exc:
+                blocked_inputs.append({
+                    "input_artifact_id": candidate_id,
+                    "reason": f"linked_cp2k_input_unreadable:{type(exc).__name__}:{exc}",
+                })
+                continue
+            matched.append((candidate, verified_evidence))
 
     if blocked_inputs:
         details = "; ".join(
@@ -253,6 +299,8 @@ def _resolve_calculation_family(
             "source_file_name": evidence.get("source_file_name"),
             "source_sha256": evidence.get("source_sha256"),
             "project_name": evidence.get("project_name"),
+            "included_source_files": evidence.get("included_source_files", []),
+            "preprocessor_variables": evidence.get("preprocessor_variables", []),
             "reason": evidence.get("reason"),
         }
         if detected_family == "xas_tdp" and requested_family == "ground_state_dft":

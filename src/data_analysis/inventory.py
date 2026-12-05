@@ -7,8 +7,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "1.0.0"
@@ -70,11 +71,256 @@ def _looks_like_cp2k_input(text: str) -> bool:
                 re.search(r"(?m)^\s*&FORCE_EVAL\b", upper))
 
 
-def _cp2k_task_family_evidence(path: Path, *, max_bytes: int = 1024 * 1024) -> dict[str, Any]:
-    """Classify only an explicit, bounded CP2K input; never infer from a PDOS filename.
 
-    XAS_TDP is a DFT subsection rather than a RUN_TYPE, so ENERGY alone is not
-    sufficient evidence of ground-state Kohn-Sham semantics.
+
+def _has_symlink_component(path: Path, root: Path) -> bool:
+    """Return True when the path or any component below root is a symlink."""
+    try:
+        relative = path.absolute().relative_to(root.absolute())
+    except ValueError:
+        return True
+    current = root
+    if current.is_symlink():
+        return True
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def registered_batch_files(
+    project_root: str | Path,
+    batch_id: str,
+) -> tuple[Path, dict[str, dict[str, str]]]:
+    """Return only same-batch files whose registered paths and SHA-256 still verify."""
+    root = Path(project_root).expanduser().resolve(strict=True)
+    if not isinstance(batch_id, str) or not batch_id or "/" in batch_id or "\\" in batch_id:
+        raise ValueError("invalid registered batch identifier")
+    batch_root = root / "data" / "original_received" / batch_id
+    if batch_root.is_symlink() or not batch_root.is_dir():
+        raise ValueError("registered batch directory is missing or unsafe")
+    resolved_batch_root = batch_root.resolve(strict=True)
+    registry_dir = root / "registry" / "artifacts"
+    files: dict[str, dict[str, str]] = {}
+    if not registry_dir.is_dir() or registry_dir.is_symlink():
+        return resolved_batch_root, files
+
+    for record_path in sorted(registry_dir.glob("*.json")):
+        if record_path.is_symlink():
+            continue
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        if record.get("batch_id") != batch_id:
+            continue
+        relative = record.get("received_relative_path")
+        stored = record.get("stored_relative_path") or record.get("relative_path")
+        artifact_id = record.get("artifact_id")
+        expected_sha = str(record.get("sha256") or "").lower()
+        if not all(isinstance(item, str) and item for item in (relative, stored, artifact_id, expected_sha)):
+            continue
+        relative_posix = PurePosixPath(relative.replace("\\", "/"))
+        stored_posix = PurePosixPath(stored.replace("\\", "/"))
+        if relative_posix.is_absolute() or ".." in relative_posix.parts:
+            continue
+        if stored_posix.is_absolute() or ".." in stored_posix.parts:
+            continue
+        candidate = root.joinpath(*stored_posix.parts)
+        if _has_symlink_component(candidate, root):
+            continue
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved_relative = resolved.relative_to(resolved_batch_root).as_posix()
+        except (OSError, ValueError):
+            continue
+        if resolved_relative != relative_posix.as_posix() or not resolved.is_file():
+            continue
+        try:
+            actual_sha = sha256_file(resolved).lower()
+        except OSError:
+            continue
+        if actual_sha != expected_sha:
+            continue
+        files[relative_posix.as_posix()] = {
+            "path": str(resolved),
+            "sha256": expected_sha,
+            "artifact_id": artifact_id,
+        }
+    return resolved_batch_root, files
+
+
+def _cp2k_expanded_lines(
+    path: Path,
+    *,
+    batch_root: Path | None,
+    batch_files: dict[str, dict[str, str]] | None,
+    max_bytes: int,
+) -> tuple[list[tuple[str, int, str]], list[dict[str, str]], dict[str, str], str | None]:
+    """Read CP2K text and expand only verified, same-batch @SET/@INCLUDE inputs."""
+    variables: dict[str, str] = {}
+    included: dict[str, dict[str, str]] = {}
+    expanded_lines: list[tuple[str, int, str]] = []
+    total_bytes = 0
+    active: set[str] = set()
+    root_resolved = batch_root.resolve(strict=True) if batch_root is not None else None
+    verified_files = batch_files or {}
+
+    def expand_variables(value: str) -> str | None:
+        result = value
+        for _ in range(16):
+            unresolved = False
+
+            def replace_variable(match: re.Match[str]) -> str:
+                nonlocal unresolved
+                variable = variables.get(match.group(1).casefold())
+                if variable is None:
+                    unresolved = True
+                    return match.group(0)
+                return variable
+
+            updated = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", replace_variable, result)
+            if unresolved:
+                return None
+            if updated == result:
+                return result
+            result = updated
+        return None
+
+    def verified_path(relative: str) -> tuple[Path | None, dict[str, str] | None, str | None]:
+        if root_resolved is None:
+            return None, None, "cp2k_input_contains_unresolved_include"
+        normalized = PurePosixPath(relative.replace("\\", "/"))
+        if normalized.is_absolute() or not normalized.parts or re.match(r"^[A-Za-z]:", relative):
+            return None, None, "cp2k_input_include_path_untrusted"
+        candidate = root_resolved.joinpath(*normalized.parts)
+        if _has_symlink_component(candidate, root_resolved):
+            return None, None, "cp2k_input_include_symlink_refused"
+        try:
+            resolved = candidate.resolve(strict=True)
+            key = resolved.relative_to(root_resolved).as_posix()
+        except (OSError, ValueError):
+            return None, None, "cp2k_input_include_path_untrusted"
+        entry = verified_files.get(key)
+        if not isinstance(entry, dict):
+            return None, None, "cp2k_input_contains_unresolved_include"
+        expected = str(entry.get("sha256") or "").lower()
+        artifact_id = str(entry.get("artifact_id") or "")
+        if not expected or not artifact_id or not resolved.is_file():
+            return None, None, "cp2k_input_include_not_registered_in_batch"
+        return resolved, {"relative_path": key, "artifact_id": artifact_id, "sha256": expected}, None
+
+    def visit(file_path: Path, relative: str, root_file: bool, depth: int) -> str | None:
+        nonlocal total_bytes
+        if depth > 16:
+            return "cp2k_input_include_depth_exceeded"
+        if relative in active:
+            return "cp2k_input_include_cycle"
+        entry: dict[str, str] | None = None
+        if root_resolved is not None:
+            file_path, entry, error = verified_path(relative)
+            if error:
+                return error
+        elif not root_file:
+            return "cp2k_input_contains_unresolved_include"
+
+        try:
+            before = file_path.stat()
+            if before.st_size > max_bytes:
+                return "cp2k_input_exceeds_evidence_byte_limit"
+            with file_path.open("rb") as stream:
+                payload = stream.read(max_bytes + 1)
+            after = file_path.stat()
+        except OSError as exc:
+            return f"cp2k_input_unreadable:{type(exc).__name__}"
+        if len(payload) > max_bytes or total_bytes + len(payload) > max_bytes * 4:
+            return "cp2k_input_exceeds_evidence_byte_limit"
+        if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+            return "cp2k_input_changed_during_evidence_read"
+        actual_sha = hashlib.sha256(payload).hexdigest()
+        if entry and actual_sha.lower() != entry["sha256"].lower():
+            return "cp2k_input_registered_batch_sha256_mismatch"
+        total_bytes += len(payload)
+        try:
+            text = payload.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return "cp2k_input_unreadable:UnicodeDecodeError"
+
+        if entry and not root_file:
+            included[entry["artifact_id"]] = entry
+        active.add(relative)
+        try:
+            for number, raw in enumerate(text.splitlines(), start=1):
+                clean = raw.split("!", 1)[0].split("#", 1)[0].rstrip()
+                if not clean.strip():
+                    continue
+                set_match = re.match(r"^\s*@SET\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.+?)\s*$", clean, re.IGNORECASE)
+                if set_match:
+                    value = expand_variables(set_match.group(2))
+                    if value is None:
+                        return "cp2k_input_unresolved_preprocessor_variable"
+                    variables[set_match.group(1).casefold()] = value.strip().strip("\"'")
+                    continue
+                include_match = re.match(r"^\s*@INCLUDE\s+(.+?)\s*$", clean, re.IGNORECASE)
+                if include_match:
+                    include_value = expand_variables(include_match.group(1))
+                    if include_value is None:
+                        return "cp2k_input_unresolved_preprocessor_variable"
+                    try:
+                        include_tokens = shlex.split(include_value, posix=True)
+                    except ValueError:
+                        return "cp2k_input_include_syntax_invalid"
+                    if len(include_tokens) != 1 or not include_tokens[0]:
+                        return "cp2k_input_include_syntax_invalid"
+                    include_name = include_tokens[0].replace("\\", "/")
+                    if root_resolved is None:
+                        return "cp2k_input_contains_unresolved_include"
+                    include_relative = posixpath.normpath(posixpath.join(posixpath.dirname(relative), include_name))
+                    if include_relative in {".", ""}:
+                        return "cp2k_input_include_path_untrusted"
+                    child_path, child_entry, error = verified_path(include_relative)
+                    if error:
+                        return error
+                    error = visit(child_path, child_entry["relative_path"], False, depth + 1)
+                    if error:
+                        return error
+                    continue
+                expanded = expand_variables(clean)
+                if expanded is None:
+                    return "cp2k_input_unresolved_preprocessor_variable"
+                expanded_lines.append((relative, number, expanded))
+        finally:
+            active.discard(relative)
+        return None
+
+    if root_resolved is not None:
+        try:
+            root_relative = path.resolve(strict=True).relative_to(root_resolved).as_posix()
+        except (OSError, ValueError):
+            return [], [], {}, "cp2k_input_source_not_in_verified_batch"
+        error = visit(path, root_relative, True, 0)
+    else:
+        error = visit(path, path.name, True, 0)
+    return (
+        expanded_lines,
+        sorted(included.values(), key=lambda item: item["relative_path"]),
+        variables,
+        error,
+    )
+
+
+def _cp2k_task_family_evidence(
+    path: Path,
+    *,
+    batch_root: Path | None = None,
+    batch_files: dict[str, dict[str, str]] | None = None,
+    max_bytes: int = 1024 * 1024,
+) -> dict[str, Any]:
+    """Classify bounded CP2K input after safe, read-only same-batch preprocessing.
+
+    Includes are accepted only when every referenced file is already registered
+    in the same intake batch and its stored bytes still match its recorded hash.
     """
     locator = {"source_file_name": path.name, "evidence_type": "cp2k_input"}
     try:
@@ -90,83 +336,106 @@ def _cp2k_task_family_evidence(path: Path, *, max_bytes: int = 1024 * 1024) -> d
                     "reason": "cp2k_input_exceeds_evidence_byte_limit", "source_size_bytes": len(payload)}
         if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
             return {**locator, "calculation_family": "unknown", "reason": "cp2k_input_changed_during_evidence_read"}
-        text = payload.decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError) as exc:
+        source_sha = hashlib.sha256(payload).hexdigest()
+        source_size = len(payload)
+    except (OSError, UnicodeError) as exc:
         return {**locator, "calculation_family": "unknown",
                 "reason": f"cp2k_input_unreadable:{type(exc).__name__}"}
 
-    clean_lines = []
-    for number, raw in enumerate(text.splitlines(), start=1):
-        clean = raw.split("!", 1)[0].split("#", 1)[0].rstrip()
-        clean_lines.append((number, clean))
-    include_lines = [
-        (number, line.strip()) for number, line in clean_lines
-        if re.match(r"^\s*@INCLUDE\b", line, re.IGNORECASE)
-    ]
+    expanded, included_files, variables, expansion_error = _cp2k_expanded_lines(
+        path,
+        batch_root=batch_root,
+        batch_files=batch_files,
+        max_bytes=max_bytes,
+    )
+    base = {
+        **locator,
+        "source_sha256": source_sha,
+        "source_size_bytes": source_size,
+        "project_name": path.stem,
+        "included_source_files": included_files,
+        "preprocessor_variables": sorted(variables),
+    }
+    if expansion_error:
+        reason = (
+            "cp2k_input_contains_unresolved_include"
+            if expansion_error == "cp2k_input_contains_unresolved_include"
+            else expansion_error
+        )
+        return {
+            **base,
+            "calculation_family": "unknown",
+            "classification": "inconclusive",
+            "reason": reason,
+        }
+
+    clean_lines = expanded
     xas_lines = [
-        (number, re.search(r"^\s*&\s*(XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE).group(1).upper())
-        for number, line in clean_lines
+        (source_file, number, re.search(r"^\s*&\s*(XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE).group(1).upper())
+        for source_file, number, line in clean_lines
         if re.match(r"^\s*&\s*(?:XAS_TDP|TDP_XAS)\b", line, re.IGNORECASE)
     ]
-    dft_lines = [number for number, line in clean_lines
-                 if re.match(r"^\s*&\s*DFT\b", line, re.IGNORECASE)]
+    dft_lines = [
+        (source_file, number) for source_file, number, line in clean_lines
+        if re.match(r"^\s*&\s*DFT\b", line, re.IGNORECASE)
+    ]
     run_types = [
-        (number, match.group(1).upper())
-        for number, line in clean_lines
+        (source_file, number, match.group(1).upper())
+        for source_file, number, line in clean_lines
         if (match := re.match(r"^\s*RUN_TYPE\s+([A-Za-z_]+)\b", line, re.IGNORECASE))
     ]
     project_names = [
         match.group(1).strip().strip("\"'")
-        for _, line in clean_lines
+        for _, _, line in clean_lines
         if (match := re.match(r"^\s*PROJECT\s+(.+?)\s*$", line, re.IGNORECASE))
     ]
-    source_sha = hashlib.sha256(payload).hexdigest()
     project_name = project_names[0] if project_names else path.stem
-    base = {
-        **locator,
-        "source_sha256": source_sha,
-        "source_size_bytes": len(payload),
-        "project_name": project_name,
-    }
+    base["project_name"] = project_name
+
     if xas_lines:
-        line_number, section = xas_lines[0]
+        source_file, line_number, section = xas_lines[0]
         return {
             **base,
             "calculation_family": "xas_tdp",
             "classification": "identified",
             "method": "explicit_xas_tdp_input_section",
-            "source_locator": {"line_number": line_number, "section": section},
-        }
-    if include_lines:
-        return {
-            **base,
-            "calculation_family": "unknown",
-            "classification": "inconclusive",
-            "reason": "cp2k_input_contains_unresolved_include",
-            "source_locator": {"line_number": include_lines[0][0]},
+            "source_locator": {
+                "source_file_name": Path(source_file).name,
+                "line_number": line_number,
+                "section": section,
+            },
         }
     unsupported_response_sections = [
-        (number, line.strip()) for number, line in clean_lines
+        (source_file, number, line.strip()) for source_file, number, line in clean_lines
         if re.match(r"^\s*&\s*(?:TDDFPT|LR|RT_PROPAGATION|TDP)\b", line, re.IGNORECASE)
     ]
-    if len(run_types) == 1 and run_types[0][1] in {"ENERGY", "ENERGY_FORCE"} and dft_lines and not unsupported_response_sections:
+    if len(run_types) == 1 and run_types[0][2] in {"ENERGY", "ENERGY_FORCE"} and dft_lines and not unsupported_response_sections:
+        run_file, run_line, run_type = run_types[0]
+        dft_file, dft_line = dft_lines[0]
         return {
             **base,
             "calculation_family": "ground_state_dft",
             "classification": "identified",
             "method": "explicit_energy_run_type_and_dft_section_without_response_section",
-            "source_locator": {"line_number": run_types[0][0], "keyword": "RUN_TYPE",
-                               "value": run_types[0][1], "dft_section_line": dft_lines[0]},
+            "source_locator": {
+                "source_file_name": Path(run_file).name,
+                "line_number": run_line,
+                "keyword": "RUN_TYPE",
+                "value": run_type,
+                "dft_section_line": dft_line,
+                "dft_source_file_name": Path(dft_file).name,
+            },
         }
     return {
         **base,
         "calculation_family": "unknown",
         "classification": "inconclusive",
         "reason": "ground_state_dft_not_explicitly_established",
-        "source_locator": {"run_type_lines": [item[0] for item in run_types],
-                           "dft_section_lines": dft_lines},
+        "source_locator": {
+            "run_type_lines": [item[1] for item in run_types],
+            "dft_section_lines": [item[1] for item in dft_lines],
+        },
     }
-
 
 def _looks_like_cp2k_output(text: str) -> bool:
     upper = text.upper()
@@ -225,7 +494,14 @@ def _looks_like_xyz_trajectory(path: Path) -> bool:
         return False
 
 
-def detect_format(path: Path, header: bytes | None = None, registry: dict[str, Any] | None = None) -> dict[str, Any]:
+def detect_format(
+    path: Path,
+    header: bytes | None = None,
+    registry: dict[str, Any] | None = None,
+    *,
+    batch_root: Path | None = None,
+    batch_files: dict[str, dict[str, str]] | None = None,
+) -> dict[str, Any]:
     """Return a candidate format and confidence; never infer from an ambiguous suffix."""
     registry = registry or {}
     if header is None:
@@ -245,7 +521,7 @@ def detect_format(path: Path, header: bytes | None = None, registry: dict[str, A
             "confidence": "content_signature",
             "method": "cp2k_keywords",
             "notes": [],
-            "calculation_family_evidence": _cp2k_task_family_evidence(path),
+            "calculation_family_evidence": _cp2k_task_family_evidence(path, batch_root=batch_root, batch_files=batch_files),
         }
     if _looks_like_cp2k_output(text_head):
         return {"format_id": "cp2k_output", "confidence": "content_signature", "method": "cp2k_output_markers", "notes": []}
@@ -342,6 +618,20 @@ def inventory_directory(
     ignored = set(ignored_dirs)
     patterns = tuple(exclude_globs)
     excluded = {Path(p).expanduser().resolve() for p in exclude_paths}
+    registered_by_path: dict[str, dict[str, Any]] = {}
+    artifact_dir = base / "registry" / "artifacts"
+    if artifact_dir.is_dir() and not artifact_dir.is_symlink():
+        for record_path in sorted(artifact_dir.glob("*.json")):
+            if record_path.is_symlink():
+                continue
+            try:
+                artifact_record = json.loads(record_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                continue
+            stored = artifact_record.get("stored_relative_path") or artifact_record.get("relative_path")
+            if isinstance(stored, str) and stored:
+                registered_by_path[PurePosixPath(stored.replace("\\", "/")).as_posix()] = artifact_record
+    batch_cache: dict[str, tuple[Path, dict[str, dict[str, str]]]] = {}
     records: list[dict[str, Any]] = []
 
     for current, dirnames, filenames in os.walk(base, topdown=True, followlinks=False):
@@ -364,7 +654,26 @@ def inventory_directory(
                     continue
                 with path.open("rb") as stream:
                     header = stream.read(8192)
-                fmt = detect_format(path, header, registry)
+                registered = registered_by_path.get(relative)
+                if registered and registered.get("format_id") == "cp2k_input" and registered.get("batch_id"):
+                    batch_key = str(registered["batch_id"])
+                    if batch_key not in batch_cache:
+                        try:
+                            batch_cache[batch_key] = registered_batch_files(base, batch_key)
+                        except (OSError, ValueError):
+                            batch_cache[batch_key] = (base, {})
+                    batch_root, batch_files = batch_cache[batch_key]
+                    fmt = {
+                        "format_id": "cp2k_input",
+                        "confidence": "registered_artifact",
+                        "method": "registered_artifact_format",
+                        "notes": [],
+                        "calculation_family_evidence": _cp2k_task_family_evidence(
+                            path, batch_root=batch_root, batch_files=batch_files
+                        ),
+                    }
+                else:
+                    fmt = detect_format(path, header, registry)
                 digest = sha256_file(path) if hash_files else None
                 records.append({"schema_version": SCHEMA_VERSION,
                                 "artifact_id": f"ART-{digest[:16]}" if digest else None,
