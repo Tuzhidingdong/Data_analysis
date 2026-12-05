@@ -215,7 +215,8 @@ def test_scf_plot_creates_derived_artifacts_and_preserves_source(tmp_path: Path)
 
     assert result["status"] == "completed"
     assert result["source_sha256"] == source_hash
-    assert len(result["derived_artifacts"]) == 2
+    assert len(result["derived_artifacts"]) == 3
+    assert sum(item["format_id"] == "csv_table" for item in result["derived_artifacts"]) == 1
     assert result["quality_status"] == "not_assessed"
     assert source.read_bytes() == source_bytes
     image_record = next(item for item in result["derived_artifacts"] if item["format_id"] == "png_image")
@@ -336,8 +337,9 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     fault_point: str, expected_registered: int,
 ):
     pytest.importorskip("matplotlib")
-    from data_analysis import artifact_store, dft_provenance
+    from data_analysis import artifact_store, dft_provenance, dft_operations
 
+    monkeypatch.setattr(dft_operations, "attach_scf_source_data", lambda root, result: result)
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
     incoming.mkdir()
@@ -436,7 +438,9 @@ def test_scf_initial_journal_failure_preserves_retry_and_allows_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_mode: str,
 ):
     pytest.importorskip("matplotlib")
+    from data_analysis import dft_operations
 
+    monkeypatch.setattr(dft_operations, "attach_scf_source_data", lambda root, result: result)
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
     incoming.mkdir()

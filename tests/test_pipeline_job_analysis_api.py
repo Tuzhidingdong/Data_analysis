@@ -466,7 +466,11 @@ def test_scf_job_api_returns_scoped_derived_artifacts_and_evidence(tmp_path: Pat
     assert response["analysis_run_id"]
     assert response["evidence_package"]["artifact_id"]
     derived = response["derived_artifacts"]
-    assert {item["format_id"] for item in derived} == {"json_records", "png_image"}
+    assert {item["format_id"] for item in derived} == {"json_records", "png_image", "csv_table"}
+    source_data = next(item for item in derived if item["format_id"] == "csv_table")
+    assert source_data["artifact_id"]
+    assert source_data["sha256"]
+    assert source_id in source_data["parent_artifact_ids"]
     assert any(item["role"] == "evidence_package" for item in derived)
     assert all(source_id in item["parent_artifact_ids"] for item in derived)
 
@@ -689,10 +693,28 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     assert replay["status"] == "completed"
     assert replay.get("idempotent_reuse") is True
     assert replay["analysis_run_id"] == slice_response["analysis_run_id"]
-def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp_path: Path):
+def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     pytest.importorskip("matplotlib")
     pytest.importorskip("PIL")
+    import pandas as pd
+    import data_analysis.chem_scitoolkit_operations as toolkit_adapter
     from data_analysis.register import register_inputs
+
+    toolkit_modules = toolkit_adapter._toolkit_modules()
+    def normalize_fixture(paths, **kwargs):
+        assert len(paths) == 1
+        assert kwargs["energy_alignment"] == "fermi"
+        return {
+            "data": pd.DataFrame({
+                "Energy_[eV]": [-5.0, 0.0, 5.0],
+                "p": [0.1, 0.6, 0.1],
+            }),
+            "metadata": {"parser": "pipeline_test_fixture"},
+        }
+    monkeypatch.setattr(toolkit_modules["cp2k"], "normalize_cp2k_pdos", normalize_fixture)
+    monkeypatch.setattr(toolkit_adapter, "_toolkit_modules", lambda: toolkit_modules)
 
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
@@ -762,7 +784,7 @@ def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp
     assert response["evidence_package"]["artifact_id"]
     assert {item["artifact_id"] for item in response["consumed_input_artifacts"]} == {pdos_id, cp2k_input_id}
     formats = {item["format_id"] for item in response["derived_artifacts"]}
-    assert {"png_image", "svg_document", "json_records"} <= formats
+    assert {"png_image", "svg_document", "json_records", "csv_table"} <= formats
 
     analysis_path = project / response["analysis_run_locator"]
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))

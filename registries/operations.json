@@ -84,6 +84,69 @@
       "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
     },
     {
+      "operation_id": "dft.charge.bader",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_cube_artifact",
+        "expected_atom_mapping",
+        "valence_electron_map",
+        "project_root"
+      ],
+      "outputs": [
+        "validated_true_bader_charge_table",
+        "validation_report",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Run Multiwfn density-basin integration, parse/load native output, then validate populations against explicit atom mapping and electron-count semantics."
+    },
+    {
+      "operation_id": "dft.charge.hirshfeld",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_output_artifact",
+        "optional_explicit_valence_electron_and_scaling_maps",
+        "project_root"
+      ],
+      "outputs": [
+        "hirshfeld_charge_table",
+        "optional_approximate_calibrated_estimates",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Parse CP2K Hirshfeld records and optionally apply an explicitly calibrated approximate estimate; never labels it Bader."
+    },
+    {
+      "operation_id": "dft.cube.diff",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "two_registered_cube_artifact_ids",
+        "project_root"
+      ],
+      "outputs": [
+        "difference_cube_field_artifact",
+        "compatibility_report",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Read two Cube fields, validate grid and atom compatibility, and subtract without interpolation."
+    },
+    {
       "operation_id": "dft.cube.read",
       "family": "computational_chemistry_io",
       "status": "implemented",
@@ -115,6 +178,7 @@
         "cube_slice_png",
         "cube_slice_tiff",
         "cube_slice_svg",
+        "exact_pcolormesh_X_Y_and_scalar_source_data_CSV",
         "slice_metadata",
         "figure_preflight_report",
         "dft_analysis_run"
@@ -122,7 +186,85 @@
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
-      "description": "Validate file-backed volume and metadata identity, memory-map the 3D field and extract a physical slice using the voxel-plane normal. Unknown field role/unit remain unknown; scientific QC is not assessed."
+      "description": "Validate file-backed volume and metadata identity, memory-map the 3D field and extract a physical slice using the voxel-plane normal. The Source Data CSV contains the actual plotting mesh coordinates and scalar plane values. Unknown field role/unit remain unknown; scientific QC is not assessed."
+    },
+    {
+      "operation_id": "dft.multiwfn.cohp",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_wavefunction_artifact",
+        "explicit_fragment_definitions",
+        "project_root"
+      ],
+      "outputs": [
+        "multiwfn_cohp_fragment_outputs",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Calculate COHP for explicitly defined fragments with Multiwfn."
+    },
+    {
+      "operation_id": "dft.multiwfn.elf",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_fchk_artifact",
+        "project_root"
+      ],
+      "outputs": [
+        "multiwfn_elf_grid_outputs",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Generate ELF grid via the pinned chem-scitoolkit Multiwfn interface."
+    },
+    {
+      "operation_id": "dft.multiwfn.esp",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_wavefunction_artifact",
+        "project_root"
+      ],
+      "outputs": [
+        "multiwfn_esp_surface_outputs",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Run Multiwfn ESP surface analysis through the pinned chem-scitoolkit interface."
+    },
+    {
+      "operation_id": "dft.multiwfn.ldos",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_molden_artifact",
+        "explicit_atom_index",
+        "project_root"
+      ],
+      "outputs": [
+        "multiwfn_local_density_of_states_outputs",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Calculate atom-resolved LDOS for an explicitly selected center with Multiwfn."
     },
     {
       "operation_id": "dft.normalized_result.package",
@@ -146,22 +288,25 @@
       "status": "implemented",
       "inputs": [
         "one_to_twelve_registered_cp2k_pdos_artifact_ids",
-        "optional_exact_projection_column_selectors",
-        "energy_reference_auto_absolute_or_fermi_relative",
+        "optional_s_p_d_f_projection_selectors",
+        "optional_ALPHA_BETA_spin_channels",
+        "sigma_hartree_default_0.02",
+        "grid_step_hartree_default_0.001",
+        "fermi_aligned_energy_window_default_minus10_to_plus5_eV",
         "project_root"
       ],
       "outputs": [
-        "normalized_cp2k_pdos_dataset_artifact",
-        "PNG_and_editable_SVG_figure_artifacts",
-        "figure_manifest_artifact",
-        "figure_preflight_report_artifact",
-        "DFT_Analysis_Run_with_input_output_artifact_hashes"
+        "Gaussian_broadened_Fermi_aligned_PDOS_dataset",
+        "publication_PNG_600_DPI",
+        "vector_SVG",
+        "exact_plot_input_source_data_CSV_with_artifact_id_and_SHA256",
+        "DFT_Analysis_Run"
       ],
       "deterministic": false,
       "model_required": false,
       "operation_version": "1.0.0",
       "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
-      "description": "Read hash-verified registered CP2K PDOS Artifacts, preserve projection/spin/scope provenance, normalize compatible energy axes to eV, and export through the existing academic Figure Engine. Incompatible layouts, projection units or energy references fail closed; parse/preflight success does not imply scientific QC."
+      "description": "Validate CP2K PDOS Artifact hashes and ground-state task-family evidence, Gaussian-broaden each state-resolved file using the exact pinned chem-scitoolkit normalize_cp2k_pdos API, merge s/p/d/f projections and signed ALPHA/BETA channels on a common energy grid, then export white-background PNG/SVG and exact plot-array Source Data. Missing cp2k_pdos fails closed as unavailable; no scatter fallback."
     },
     {
       "operation_id": "dft.provenance.package",
@@ -192,6 +337,7 @@
       "outputs": [
         "scf_normalized_records_json",
         "scf_energy_convergence_plot_png",
+        "one_exact_plot_input_source_data_CSV_per_figure",
         "analysis_run_record",
         "derived_artifacts"
       ],
@@ -199,7 +345,73 @@
       "model_required": false,
       "operation_version": "1.0.0",
       "validation_status": "synthetic_fixture_tests_added; real_artifact_acceptance_pending",
-      "description": "Parse a registered CP2K .out Artifact into source-line-linked SCF segments and separately labelled Total FORCE_EVAL energies; plot iteration energy and available energy change only for segments with sufficient records and explicit SCF table unit semantics. Registers derived records, figures and an Analysis Run without changing source bytes."
+      "description": "Parse a registered CP2K .out Artifact into source-line-linked SCF segments and separately labelled Total FORCE_EVAL energies; plot iteration energy and available energy change. Each figure is accompanied by a UTF-8 Source Data CSV containing the exact plotted step/energy/delta arrays and linked Artifact ID/SHA-256 evidence."
+    },
+    {
+      "operation_id": "dft.thermochemistry.harmonic",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_frequency_artifact_or_explicit_frequency_array",
+        "temperature",
+        "explicit_mode_scope",
+        "project_root"
+      ],
+      "outputs": [
+        "zero_point_energy",
+        "internal_energy",
+        "entropy",
+        "helmholtz_free_energy",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Calculate ASE harmonic thermochemistry with explicit temperature, mode scope and imaginary-mode policy."
+    },
+    {
+      "operation_id": "dft.vacuum.reference",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_electrostatic_potential_cube",
+        "explicit_vacuum_interval",
+        "explicit_method_metadata",
+        "project_root"
+      ],
+      "outputs": [
+        "validated_vacuum_energy_reference_report",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Measure a user-selected vacuum plateau and validate whether vacuum-minus-Fermi reference is defensible."
+    },
+    {
+      "operation_id": "dft.vibrations.ase",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_ase_structure_with_attached_calculator",
+        "explicit_mode_scope",
+        "project_root"
+      ],
+      "outputs": [
+        "ase_vibrational_frequencies",
+        "mode_metadata",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Run ASE finite-difference vibration analysis; requires an attached calculator and explicit mode scope."
     },
     {
       "operation_id": "eis.equivalent_circuit_fit",
@@ -279,8 +491,9 @@
         "figure_manifests",
         "preflight_reports",
         "compact_figure_summaries",
-        "nyquist_png",
-        "bode_png",
+        "exact_nyquist_and_bode_source_data_csv_artifacts",
+        "source_data_artifact_ids_and_sha256",
+        "analysis_run_with_source_data_artifact_lineage",
         "plot_report"
       ],
       "deterministic": true,
@@ -293,7 +506,8 @@
         "Full Manifest and Preflight JSON are persisted to disk; tool response contains only status, preview paths and non-PASS deltas",
         "Figure width is selected from content-aware one-third/half/full presets and recorded with its reason; simple plots must not default to full width",
         "Dimensionless units remain in axis metadata but are omitted from visible labels",
-        "Sample colours are persisted by sample_id in the Analysis Run palette registry"
+        "Sample colours are persisted by sample_id in the Analysis Run palette registry",
+        "Each Nyquist and Bode figure has a UTF-8 Source Data CSV containing the exact X/Y arrays passed to Matplotlib; the files are registered derived Artifacts and included in an AnalysisRun."
       ]
     },
     {
@@ -560,6 +774,65 @@
       ],
       "deterministic": true,
       "model_required": false
+    },
+    {
+      "operation_id": "md.cp2k.colvar",
+      "family": "molecular_dynamics",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_colvar_artifact",
+        "project_root"
+      ],
+      "outputs": [
+        "collective_variable_table",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Read a CP2K COLVAR trajectory to a named tabular dataset."
+    },
+    {
+      "operation_id": "md.cp2k.ener",
+      "family": "molecular_dynamics",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_ener_artifact",
+        "project_root"
+      ],
+      "outputs": [
+        "seven_column_named_energy_table",
+        "optional_publication_curve_and_source_data",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Read all seven named CP2K MD energy columns; optionally export publication curve and exact plotting arrays."
+    },
+    {
+      "operation_id": "md.diffusion.fit",
+      "family": "molecular_dynamics",
+      "status": "implemented",
+      "inputs": [
+        "registered_msd_artifact_or_explicit_time_and_msd_arrays",
+        "project_root"
+      ],
+      "outputs": [
+        "diffusion_coefficient",
+        "fit_diagnostics",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Fit MSD diffusion coefficient using the exact pinned chem-scitoolkit Einstein-relation fitter."
     },
     {
       "operation_id": "md.msd",
@@ -834,6 +1107,28 @@
         "Initial plots include categorical strip/box and size-eligible violin, continuous scatter, two-categorical-factor interaction means and explicitly declared time series.",
         "Figure Annotation is delegated to the existing external Skill; publication QC remains blocked until that Skill is invoked and returns per-figure QC PASS."
       ]
+    },
+    {
+      "operation_id": "viz.panel.collage",
+      "family": "figure_production",
+      "status": "implemented",
+      "inputs": [
+        "registered_image_artifact_ids",
+        "explicit_panel_grid",
+        "project_root"
+      ],
+      "outputs": [
+        "publication_png",
+        "publication_svg",
+        "panel_source_data",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
+      "description": "Compose registered figure assets into a white-background publication collage with source-linked panel layout."
     },
     {
       "operation_id": "xas.parse_xdi",
