@@ -336,8 +336,9 @@ def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
     fault_point: str, expected_registered: int,
 ):
     pytest.importorskip("matplotlib")
-    from data_analysis import artifact_store, dft_provenance
+    from data_analysis import artifact_store, dft_provenance, dft_operations
 
+    monkeypatch.setattr(dft_operations, "attach_scf_source_data", lambda root, result: result)
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
     incoming.mkdir()
@@ -436,7 +437,9 @@ def test_scf_initial_journal_failure_preserves_retry_and_allows_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_mode: str,
 ):
     pytest.importorskip("matplotlib")
+    from data_analysis import dft_operations
 
+    monkeypatch.setattr(dft_operations, "attach_scf_source_data", lambda root, result: result)
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
     incoming.mkdir()

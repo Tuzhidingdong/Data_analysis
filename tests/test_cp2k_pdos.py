@@ -493,8 +493,9 @@ def test_caller_task_family_assertion_remains_distinct_from_input_evidence(tmp_p
     from data_analysis.dft_pdos_plot import _resolve_calculation_family
 
     unknown_input = GROUND_STATE_INPUT.replace("RUN_TYPE ENERGY", "RUN_TYPE MD")
+    project_root = tmp_path / "project"
     project, pdos_ids = _register_file_set(
-        tmp_path / "project",
+        project_root,
         tmp_path / "incoming",
         {
             "test_project.inp": unknown_input,
@@ -502,10 +503,10 @@ def test_caller_task_family_assertion_remains_distinct_from_input_evidence(tmp_p
         },
     )
     assert len(pdos_ids) == 1
-    record = load_artifact_record(project, pdos_ids[0])
-    source_path = resolve_artifact_path(project, pdos_ids[0])
+    record = load_artifact_record(project_root, pdos_ids[0])
+    source_path = resolve_artifact_path(project_root, pdos_ids[0])
     family, evidence, input_id = _resolve_calculation_family(
-        project, record, source_path, "ground_state_dft"
+        project_root, record, source_path, "ground_state_dft"
     )
     assert family == "ground_state_dft"
     assert evidence["evidence_type"] == "caller_assertion_over_inconclusive_input"

@@ -907,7 +907,7 @@ def _run_chem_scitoolkit_operation_impl(operation_id: str, **parameters: Any) ->
         output_artifacts=descriptors,
         operation_id=operation_id,
         operation_version=OPERATION_VERSION,
-        parameters=dict(parameters),
+        parameters=_safe(dict(parameters)),
         software={
             "data-analysis": "0.3.0",
             "chem-scitoolkit": modules["version"],
@@ -1053,10 +1053,8 @@ def attach_cube_slice_source_data(
         index=parameters.get("index"),
         coordinate_angstrom=parameters.get("coordinate_angstrom"),
     )
-    xx, yy = np.meshgrid(
-        np.asarray(extracted["x_coordinates_angstrom"], dtype=float),
-        np.asarray(extracted["y_coordinates_angstrom"], dtype=float),
-    )
+        xx = np.asarray(extracted["x_coordinates_angstrom"], dtype=float)
+    yy = np.asarray(extracted["y_coordinates_angstrom"], dtype=float)
     zz = np.asarray(extracted["values"], dtype=float)
     if xx.shape != zz.shape or yy.shape != zz.shape:
         raise ValueError("slice plotting grid and extracted scalar data have inconsistent shapes")

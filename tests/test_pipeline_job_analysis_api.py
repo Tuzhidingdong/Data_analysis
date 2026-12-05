@@ -689,10 +689,28 @@ def test_cube_job_api_reads_file_backed_volume_then_plots_scoped_slice_and_repla
     assert replay["status"] == "completed"
     assert replay.get("idempotent_reuse") is True
     assert replay["analysis_run_id"] == slice_response["analysis_run_id"]
-def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp_path: Path):
+def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     pytest.importorskip("matplotlib")
     pytest.importorskip("PIL")
+    import pandas as pd
+    import data_analysis.chem_scitoolkit_operations as toolkit_adapter
     from data_analysis.register import register_inputs
+
+    toolkit_modules = toolkit_adapter._toolkit_modules()
+    def normalize_fixture(paths, **kwargs):
+        assert len(paths) == 1
+        assert kwargs["energy_alignment"] == "fermi"
+        return {
+            "data": pd.DataFrame({
+                "Energy_[eV]": [-5.0, 0.0, 5.0],
+                "p": [0.1, 0.6, 0.1],
+            }),
+            "metadata": {"parser": "pipeline_test_fixture"},
+        }
+    monkeypatch.setattr(toolkit_modules["cp2k"], "normalize_cp2k_pdos", normalize_fixture)
+    monkeypatch.setattr(toolkit_adapter, "_toolkit_modules", lambda: toolkit_modules)
 
     project = tmp_path / "project"
     incoming = tmp_path / "incoming"
@@ -762,7 +780,7 @@ def test_pdos_job_api_plots_selected_pdos_with_job_scope_evidence_and_replay(tmp
     assert response["evidence_package"]["artifact_id"]
     assert {item["artifact_id"] for item in response["consumed_input_artifacts"]} == {pdos_id, cp2k_input_id}
     formats = {item["format_id"] for item in response["derived_artifacts"]}
-    assert {"png_image", "svg_document", "json_records"} <= formats
+    assert {"png_image", "svg_document", "json_records", "csv_table"} <= formats
 
     analysis_path = project / response["analysis_run_locator"]
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
