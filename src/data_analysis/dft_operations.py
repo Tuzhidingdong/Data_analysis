@@ -12,7 +12,11 @@ from .dft_provenance import (
     package_normalized_dft_result,
 )
 from .dft_readers import read_dft_file, list_dft_readers
-from .dft_pdos_plot import run_cp2k_pdos_plot
+from .chem_scitoolkit_operations import (
+    attach_cube_slice_source_data,
+    attach_scf_source_data,
+    run_chem_scitoolkit_operation,
+)
 
 _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
 
@@ -20,7 +24,8 @@ _REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registries"
 def list_dft_operations() -> list[dict[str, Any]]:
     """Return DFT operations declared in operations.json."""
     payload = json.loads((_REGISTRY_DIR / "operations.json").read_text(encoding="utf-8"))
-    return [item for item in payload.get("operations", []) if str(item.get("operation_id", "")).startswith("dft.")]
+    prefixes = ("dft.", "md.cp2k.", "md.diffusion.", "viz.panel.")
+    return [item for item in payload.get("operations", []) if str(item.get("operation_id", "")).startswith(prefixes)]
 
 
 def get_dft_operation(operation_id: str) -> dict[str, Any] | None:
@@ -38,15 +43,26 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
                 "error": f"operation is registered with status {descriptor.get('status')!r}"}
     if operation_id == "dft.scf.convergence.plot":
         from .cp2k_scf import plot_scf_convergence
-        return plot_scf_convergence(**parameters)
+        result = plot_scf_convergence(**parameters)
+        if result.get("status") == "completed":
+            result = attach_scf_source_data(parameters["project_root"], result)
+        return result
     if operation_id == "dft.cube.read":
         from .cp2k_cube import read_cube_artifact
         return read_cube_artifact(**parameters)
     if operation_id == "dft.cube.slice.plot":
         from .dft_cube_slice import plot_cube_slice
-        return plot_cube_slice(**parameters)
+        result = plot_cube_slice(**parameters)
+        if result.get("status") in {"completed", "completed_with_warnings"}:
+            result = attach_cube_slice_source_data(parameters["project_root"], result, parameters)
+        return result
     if operation_id == "dft.pdos.plot":
-        return run_cp2k_pdos_plot(**parameters)
+        return run_chem_scitoolkit_operation(operation_id, **parameters)
+    if operation_id.startswith((
+        "dft.charge.", "dft.cube.diff", "dft.vacuum.", "dft.vibrations.",
+        "dft.thermochemistry.", "dft.multiwfn.", "md.cp2k.", "md.diffusion.", "viz.panel.",
+    )):
+        return run_chem_scitoolkit_operation(operation_id, **parameters)
     if operation_id == "dft.artifact.read":
         result = read_dft_file(**parameters)
         return {**result, "operation_id": operation_id, "operation_version": "1.0.0"}

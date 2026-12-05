@@ -45,6 +45,9 @@ jobs:
           src/data_analysis/dft_pdos_plot.py
           src/data_analysis/dft_readers.py
           src/data_analysis/dft_operations.py
+          src/data_analysis/chem_scitoolkit_operations.py
+          src/data_analysis/figure_source_data.py
+          src/data_analysis/eis.py
           src/data_analysis/dft_cli.py
           src/data_analysis/evidence.py
           src/data_analysis/capabilities.py
@@ -65,6 +68,8 @@ jobs:
           tests/test_neware.py
           tests/test_dft_artifact_api.py
           tests/test_cp2k_pdos.py
+          tests/test_figure_source_data_contract.py
+          tests/test_eis.py
           tests/test_cp2k_scf_convergence.py
           tests/test_cp2k_cube.py
           tests/test_dft_readers.py
@@ -88,7 +93,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install Windows Artifact Store and PDOS test dependencies
-        run: python -m pip install -e ".[dev,plotting]"
+        run: python -m pip install -e ".[dev,plotting,dft,md,eis]"
       - name: Run Windows Artifact Store resolver regressions
         run: >-
           python -m pytest -q
@@ -96,6 +101,8 @@ jobs:
           tests/test_register.py
           tests/test_managed_handoff.py
           tests/test_cp2k_pdos.py
+          tests/test_figure_source_data_contract.py
+          tests/test_eis.py
       - name: Compile all package modules
         run: python -m compileall -q src
 

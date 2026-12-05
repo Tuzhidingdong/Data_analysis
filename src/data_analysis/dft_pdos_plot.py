@@ -783,21 +783,12 @@ def _run_cp2k_pdos_plot_impl(
             )
             try:
                 for series in plot_series:
-                    if series["format_variant"] == "state_resolved":
-                        ax.scatter(
-                            series["energy_values_ev"],
-                            series["values"],
-                            s=9,
-                            linewidths=0,
-                            label=series["label"],
-                        )
-                    else:
-                        ax.plot(
-                            series["energy_values_ev"],
-                            series["values"],
-                            linewidth=0.8,
-                            label=series["label"],
-                        )
+                    ax.plot(
+                        series["energy_values_ev"],
+                        series["values"],
+                        linewidth=0.8,
+                        label=series["label"],
+                    )
 
                 fermi_lines: list[dict[str, Any]] = []
                 if energy_axis_reference == "E_minus_Efermi":
@@ -1156,33 +1147,12 @@ def _safe_package_version(package: str) -> str:
 
 
 def run_cp2k_pdos_plot(**parameters: Any) -> dict[str, Any]:
-    """Execute PDOS plotting with a unique staging directory and recovery journal."""
-    if "project_root" not in parameters:
-        raise TypeError("project_root is required")
-    root = Path(parameters["project_root"]).expanduser().resolve()
-    if not root.is_dir():
-        raise NotADirectoryError(root)
-    output_dir = root / "data" / "derived" / "dft" / "cp2k_pdos" / (
-        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
-    )
-    journal = _PdosOperationJournal(root, output_dir)
-    journal.start()
-    journal_relative = journal.path.relative_to(root).as_posix()
-    try:
-        result = _run_cp2k_pdos_plot_impl(
-            **parameters,
-            _output_dir=output_dir,
-            _journal_path=journal_relative,
-        )
-        result.setdefault("result", {})["operation_journal_path"] = journal_relative
-        journal.commit(result)
-        result["result"]["operation_journal_status"] = "committed"
-        return result
-    except BaseException as exc:
-        try:
-            journal.fail(exc)
-        except Exception:
-            # Preserve the original operation exception; the primary outputs and
-            # Artifact records are not removed by this fallback.
-            pass
-        raise
+    """Run CP2K PDOS broadening through the pinned chem-scitoolkit API.
+
+    State-resolved PDOS is never rendered as discrete scatter points. The
+    toolkit performs Gaussian broadening, and the adapter exports the exact
+    post-broadening, Fermi-aligned arrays used for the publication figure.
+    """
+    from .chem_scitoolkit_operations import run_chem_scitoolkit_operation
+
+    return run_chem_scitoolkit_operation("dft.pdos.plot", **parameters)

@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import uuid
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -371,6 +372,8 @@ def plot_eis(
     analysis_run_id: str | None = None,
     analysis_run_dir: str | Path | None = None,
     legend_mode: str | None = None,
+    project_root: str | Path | None = None,
+    source_artifact_id: str | None = None,
 ) -> dict[str, Any]:
     """Create traceable Nyquist and Bode figures through the shared Figure Engine."""
     try:
@@ -426,6 +429,32 @@ def plot_eis(
         raise ValueError("at least three EIS points are required for plotting")
 
     output = _safe_output(output_dir, path)
+    root = Path(project_root).expanduser().resolve() if project_root else output.parent.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    from .register import register_inputs
+    from .artifact_store import load_artifact_record, resolve_artifact_path
+    from .figure_source_data import artifact_summary, write_source_data_csv
+    from .dft_provenance import create_dft_analysis_run_from_project
+
+    if source_artifact_id is None:
+        intake = register_inputs(root, path, source_class="computational_output")
+        candidate_ids = list(intake.get("artifact_ids") or [])
+        matching_ids = []
+        for candidate_id in candidate_ids:
+            candidate_record = load_artifact_record(root, str(candidate_id))
+            if str(candidate_record.get("sha256", "")).lower() == source_hash.lower():
+                matching_ids.append(str(candidate_id))
+        if len(matching_ids) != 1:
+            raise ValueError("EIS plot input could not be resolved to one newly registered source Artifact")
+        source_artifact_id = matching_ids[0]
+    source_record = load_artifact_record(root, source_artifact_id)
+    source_verified_path = resolve_artifact_path(root, source_artifact_id)
+    if (
+        str(source_record.get("sha256", "")).lower() != source_hash.lower()
+        or _sha256(source_verified_path).lower() != source_hash.lower()
+    ):
+        raise ValueError("EIS plot source Artifact does not match the canonical input file SHA-256")
+    source_data_descriptors: list[dict[str, Any]] = []
     style_profile_path = Path(style_path).expanduser().resolve() if style_path else default_style_path()
     profile = load_style_profile(style_profile_path)
     heights = profile["canvas"]["default_heights_cm"]
@@ -623,6 +652,54 @@ def plot_eis(
                 ],
                 assumptions=assumptions,
             )
+            if spec["name"] == "nyquist":
+                source_columns = {
+                    "Z_real_ohm": list(z_real),
+                    "minus_Z_imag_ohm": [-value for value in z_imag],
+                }
+                source_units = {"Z_real_ohm": "ohm", "minus_Z_imag_ohm": "ohm"}
+            else:
+                source_columns = {
+                    "frequency_hz": list(sorted_frequency),
+                    "impedance_modulus_ohm": list(sorted_modulus),
+                    "phase_degree": list(sorted_phase),
+                }
+                source_units = {
+                    "frequency_hz": "Hz",
+                    "impedance_modulus_ohm": "ohm",
+                    "phase_degree": "degree",
+                }
+            source_data_path = (
+                root / "data" / "derived" / "eis_source_data"
+                / f"{run_id}_{spec['name']}_{uuid.uuid4().hex[:8]}_source_data.csv"
+            )
+            source_descriptor = write_source_data_csv(
+                root,
+                source_data_path,
+                columns=source_columns,
+                units=source_units,
+                source_artifact_ids=[source_artifact_id],
+                operation_id="eis.plot",
+                operation_version="1.0.0",
+                provenance={
+                    "figure_id": spec["figure_id"],
+                    "figure_name": spec["name"],
+                    "plot_arrays": "exact_arrays_passed_to_matplotlib",
+                    "display_transform": (
+                        "Y = -Im(Z); source acquisition order retained"
+                        if spec["name"] == "nyquist"
+                        else "frequency sorted ascending; modulus and phase from canonical source values"
+                    ),
+                },
+            )
+            source_data_descriptors.append(source_descriptor)
+            source_data_link = {
+                "source_data_artifact_id": source_descriptor["artifact_id"],
+                "source_data_sha256": source_descriptor["sha256"],
+                "source_data_path": source_descriptor["relative_path"],
+            }
+            manifest["source_data"] = source_data_link
+            manifest["source_data_contract"] = "plot_input_arrays_v1"
             manifest_path = write_json_atomic(
                 figure_directory / "figure_manifest.json", manifest
             )
@@ -633,7 +710,7 @@ def plot_eis(
                 preflight_path,
                 dynamic_preflight,
             )
-            figure_summaries.append(summary)
+            figure_summaries.append({**summary, **source_data_link})
             for extension, record in outputs.items():
                 relative = str(Path(record["path"]).relative_to(output))
                 all_plot_files.append(Path(relative).as_posix())
@@ -675,6 +752,27 @@ def plot_eis(
         "warnings": issue_messages,
         "status": overall_status,
     }
+    analysis = create_dft_analysis_run_from_project(
+        project_root=str(root),
+        input_artifact_ids=[source_artifact_id],
+        output_artifacts=source_data_descriptors,
+        operation_id="eis.plot",
+        operation_version="1.0.0",
+        parameters={
+            "analysis_run_id": run_id,
+            "source_sha256": source_hash,
+            "source_data_artifact_ids": [item["artifact_id"] for item in source_data_descriptors],
+        },
+        software={"data-analysis": "0.3.0", "matplotlib": matplotlib.__version__},
+        parser_id="data_analysis.figure_source_data",
+        parser_version="1.0.0",
+        status="completed",
+        qc_status="not_assessed",
+    )
+    report["source_data_artifacts"] = [artifact_summary(item) for item in source_data_descriptors]
+    report["source_artifact_id"] = source_artifact_id
+    report["provenance_analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
+    report["analysis_run_path"] = analysis["record_path"]
     write_json_atomic(output / "eis_plot_report.json", report)
     return {
         "schema_version": report["schema_version"],
@@ -685,6 +783,16 @@ def plot_eis(
         "figure_summaries": figure_summaries,
         "report_path": str(output / "eis_plot_report.json"),
         "status": overall_status,
+        "source_data_artifacts": [artifact_summary(item) for item in source_data_descriptors],
+        "source_artifact_id": source_artifact_id,
+        "provenance_analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
+        "analysis_run_path": analysis["record_path"],
+        "evidence": {
+            "source_data_artifact_ids": [item["artifact_id"] for item in source_data_descriptors],
+            "source_data_sha256": [item["sha256"] for item in source_data_descriptors],
+            "source_artifact_id": source_artifact_id,
+            "analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
+        },
     }
 
 
@@ -880,6 +988,9 @@ def main() -> int:
             "analysis_run_id": result["analysis_run_id"],
             "status": result["status"],
             "figures": result["figure_summaries"],
+            "source_data_artifacts": result["source_data_artifacts"],
+            "evidence": result["evidence"],
+            "analysis_run_path": result["analysis_run_path"],
             "report_path": result["report_path"],
         }
         print(json.dumps(response, ensure_ascii=False))

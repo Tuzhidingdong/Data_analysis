@@ -2,6 +2,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import math
 from pathlib import Path
 import pytest
 from data_analysis.eis import analyze_eis, fit_randles, parse_eis
@@ -150,6 +151,33 @@ def test_eis_plot_outputs_nyquist_and_bode_files(tmp_path: Path):
         preflight = json.loads((figure_dir / "preflight_report.json").read_text(encoding="utf-8"))
         assert set(manifest["outputs"]) == {"tiff", "svg"}
         assert preflight["status"] != "FAIL"
+    assert len(report["source_data_artifacts"]) == 2
+    assert report["evidence"]["source_artifact_id"]
+    assert len(report["evidence"]["source_data_artifact_ids"]) == 2
+    assert all(item["source_data_artifact_id"] for item in report["figure_summaries"])
+    nyquist_summary = next(
+        item for item in report["source_data_artifacts"]
+        if "nyquist" in Path(item["path"]).name
+    )
+    bode_summary = next(
+        item for item in report["source_data_artifacts"]
+        if "bode" in Path(item["path"]).name
+    )
+    nyquist_path = tmp_path / nyquist_summary["path"]
+    with nyquist_path.open("r", encoding="utf-8", newline="") as stream:
+        nyquist = list(csv.DictReader(stream))
+    assert [float(row["Z_real_ohm [ohm]"]) for row in nyquist] == [5.0, 8.0, 12.0]
+    assert [float(row["minus_Z_imag_ohm [ohm]"]) for row in nyquist] == [1.0, 5.0, 2.0]
+    bode_path = tmp_path / bode_summary["path"]
+    with bode_path.open("r", encoding="utf-8", newline="") as stream:
+        bode = list(csv.DictReader(stream))
+    assert [float(row["frequency_hz [Hz]"]) for row in bode] == [10.0, 100.0, 1000.0]
+    assert [float(row["impedance_modulus_ohm [ohm]"]) for row in bode] == pytest.approx([
+        math.hypot(12, -2), math.hypot(8, -5), math.hypot(5, -1)
+    ])
+    assert [float(row["phase_degree [degree]"]) for row in bode] == pytest.approx([
+        math.degrees(math.atan2(-2, 12)), math.degrees(math.atan2(-5, 8)), math.degrees(math.atan2(-1, 5))
+    ])
 
 def test_frequency_unit_is_detected_or_explicitly_declared_and_converted(tmp_path: Path):
     source = tmp_path / "kilohertz.csv"
