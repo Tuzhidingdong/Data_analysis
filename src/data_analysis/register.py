@@ -9,6 +9,7 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Mapping
 
 from .inventory import _load_registry, detect_format
 
@@ -103,6 +104,14 @@ def register_inputs(
     *,
     source_class: str = "unknown",
     received_from: str | None = None,
+    format_id: str | None = None,
+    format_overrides: Mapping[str, str] | None = None,
+    project_id: str | None = None,
+    project_run_id: str | None = None,
+    task_id: str | None = None,
+    calculation_family: str | None = None,
+    metadata: Mapping[str, object] | None = None,
+    provenance: Mapping[str, object] | None = None,
 ) -> dict:
     if source_class not in SOURCE_CLASSES:
         raise ValueError(f"unsupported source_class: {source_class}")
@@ -128,6 +137,93 @@ def register_inputs(
     existing_hashes = _load_existing_hashes(artifact_dir)
     registry_path = Path(__file__).resolve().parents[2] / "registries" / "formats.json"
     format_registry = _load_registry(registry_path) if registry_path.is_file() else {}
+    definitions = format_registry.get("formats")
+    if not isinstance(definitions, list):
+        definitions = []
+    format_definitions: dict[str, dict] = {}
+    for definition in definitions:
+        if isinstance(definition, Mapping) and isinstance(definition.get("format_id"), str):
+            format_definitions.setdefault(str(definition["format_id"]), dict(definition))
+
+    if format_overrides is not None and not isinstance(format_overrides, Mapping):
+        raise TypeError("format_overrides must map exact intake-relative file paths to registered format IDs")
+    overrides = dict(format_overrides or {})
+    relative_paths = {relative for _, relative in files}
+    invalid_override_paths = sorted(
+        str(key) for key in overrides
+        if not isinstance(key, str) or key not in relative_paths
+    )
+    if invalid_override_paths:
+        raise ValueError(
+            "format_overrides contains paths outside the collected intake scope: "
+            + ", ".join(invalid_override_paths)
+        )
+    for key, value in overrides.items():
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"format override for {key!r} must be a non-empty registered format_id")
+    requested_format_ids = [value for value in [format_id, *overrides.values()] if value is not None]
+    for requested_format_id in requested_format_ids:
+        if not isinstance(requested_format_id, str) or requested_format_id not in format_definitions:
+            raise ValueError(
+                f"unsupported format_id {requested_format_id!r}; explicit formats must exist in registries/formats.json"
+            )
+
+    if metadata is not None and not isinstance(metadata, Mapping):
+        raise TypeError("metadata must be a mapping")
+    if provenance is not None and not isinstance(provenance, Mapping):
+        raise TypeError("provenance must be a mapping")
+    metadata_record = dict(metadata or {})
+    provenance_record = dict(provenance or {})
+    explicit_context = {
+        "project_id": project_id,
+        "project_run_id": project_run_id,
+        "task_id": task_id,
+        "calculation_family": calculation_family,
+    }
+    lineage_context: dict[str, object] = {}
+    for field, explicit_value in explicit_context.items():
+        candidates = [
+            value for value in (provenance_record.get(field), metadata_record.get(field))
+            if value is not None
+        ]
+        if explicit_value is not None:
+            if any(value != explicit_value for value in candidates):
+                raise ValueError(f"conflicting {field} values were supplied in arguments, metadata or provenance")
+            value = explicit_value
+        else:
+            if candidates and any(candidate != candidates[0] for candidate in candidates[1:]):
+                raise ValueError(f"conflicting {field} values were supplied in metadata and provenance")
+            value = candidates[0] if candidates else None
+        if value is not None:
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be a non-empty string when supplied")
+            lineage_context[field] = value
+            provenance_record.setdefault(field, value)
+            metadata_record.setdefault(field, value)
+
+    evidence_values = [
+        value for value in (
+            provenance_record.get("calculation_family_evidence"),
+            metadata_record.get("calculation_family_evidence"),
+        ) if value is not None
+    ]
+    if len(evidence_values) > 1 and any(value != evidence_values[0] for value in evidence_values[1:]):
+        raise ValueError("conflicting calculation_family_evidence values were supplied")
+    if evidence_values:
+        evidence = evidence_values[0]
+        if not isinstance(evidence, Mapping):
+            raise ValueError("calculation_family_evidence must be a mapping")
+        evidence_record = dict(evidence)
+        provenance_record.setdefault("calculation_family_evidence", evidence_record)
+        metadata_record.setdefault("calculation_family_evidence", evidence_record)
+        lineage_context["calculation_family_evidence"] = evidence_record
+
+    try:
+        json.dumps(metadata_record, ensure_ascii=False, allow_nan=False)
+        json.dumps(provenance_record, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("metadata and provenance must contain JSON-safe values") from exc
+
     records = []
     failures = []
 
@@ -150,7 +246,18 @@ def register_inputs(
                 raise FileExistsError(destination)
             temporary.replace(destination)
             duplicate_of = existing_hashes.get(copied_hash)
-            detected = detect_format(original, registry=format_registry)
+            selected_format_id = overrides.get(relative, format_id)
+            if selected_format_id is None:
+                detected = detect_format(original, registry=format_registry)
+            else:
+                definition = format_definitions[selected_format_id]
+                detected = {
+                    "format_id": selected_format_id,
+                    "confidence": "explicit",
+                    "method": "caller_format_override",
+                    "format_family": definition.get("family"),
+                    "notes": [],
+                }
             record = {
                 "schema_version": "1.0.0",
                 "artifact_id": artifact_id,
@@ -165,6 +272,9 @@ def register_inputs(
                 "sha256": copied_hash,
                 "format": detected,
                 "format_id": detected.get("format_id"),
+                "metadata": dict(metadata_record),
+                "provenance": dict(provenance_record),
+                **lineage_context,
                 "receipt_time": now.isoformat(),
                 "received_from": received_from,
                 "exact_duplicate_of": duplicate_of,
@@ -197,6 +307,9 @@ def register_inputs(
         "input_name": source.name,
         "source_class": source_class,
         "received_from": received_from,
+        "metadata": dict(metadata_record),
+        "provenance": dict(provenance_record),
+        **lineage_context,
         "registered_count": len(records),
         "skipped_symlinks_or_dirs": skipped,
         "failures": failures,

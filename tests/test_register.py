@@ -87,3 +87,104 @@ def test_legacy_artifact_record_shape_remains_readable(tmp_path: Path):
     registry.mkdir(parents=True)
     (registry / f"{artifact_id}.json").write_text(json.dumps(record), encoding="utf-8")
     assert resolve_artifact_path(project, artifact_id) == stored
+
+
+def test_register_accepts_a_single_explicit_format_id(tmp_path: Path):
+    project = tmp_path / "project"
+    source = tmp_path / "opaque-result.bin"
+    source.write_bytes(b"caller-selected format, not filename inference")
+
+    result = register_inputs(project, source, format_id="cp2k_output")
+
+    assert result["registered_count"] == 1
+    record_path = next((project / "registry" / "artifacts").glob("*.json"))
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["format_id"] == "cp2k_output"
+    assert record["format"]["confidence"] == "explicit"
+    assert record["format"]["method"] == "caller_format_override"
+
+
+def test_register_applies_exact_per_file_format_overrides_in_a_batch(tmp_path: Path):
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    for name in ("calculation.log", "deck.log", "density.log"):
+        (incoming / name).write_text("same ambiguous suffix; caller declares the role", encoding="utf-8")
+
+    result = register_inputs(
+        project,
+        incoming,
+        format_overrides={
+            "calculation.log": "cp2k_output",
+            "deck.log": "cp2k_input",
+            "density.log": "cp2k_pdos",
+        },
+    )
+
+    assert result["registered_count"] == 3
+    records = {
+        record["original_name"]: record
+        for path in (project / "registry" / "artifacts").glob("*.json")
+        for record in [json.loads(path.read_text(encoding="utf-8"))]
+    }
+    assert {name: record["format_id"] for name, record in records.items()} == {
+        "calculation.log": "cp2k_output",
+        "deck.log": "cp2k_input",
+        "density.log": "cp2k_pdos",
+    }
+
+
+def test_register_preserves_explicit_project_and_calculation_lineage(tmp_path: Path):
+    project = tmp_path / "project"
+    source = tmp_path / "result.dat"
+    source.write_text("opaque result payload", encoding="utf-8")
+    family_evidence = {
+        "evidence_type": "owner_supplied_calculation_context",
+        "calculation_family": "ground_state_dft",
+        "source_artifact_id": "ART-SOURCE-001",
+    }
+
+    register_inputs(
+        project,
+        source,
+        project_id="project-123",
+        project_run_id="run-456",
+        task_id="task-789",
+        calculation_family="ground_state_dft",
+        metadata={"instrument": "CP2K workflow"},
+        provenance={"calculation_family_evidence": family_evidence, "campaign_id": "campaign-01"},
+    )
+
+    record_path = next((project / "registry" / "artifacts").glob("*.json"))
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["project_id"] == "project-123"
+    assert record["project_run_id"] == "run-456"
+    assert record["task_id"] == "task-789"
+    assert record["calculation_family"] == "ground_state_dft"
+    assert record["provenance"]["calculation_family_evidence"] == family_evidence
+    assert record["metadata"]["calculation_family_evidence"] == family_evidence
+    assert record["provenance"]["campaign_id"] == "campaign-01"
+    assert record["metadata"]["instrument"] == "CP2K workflow"
+
+
+def test_register_fails_closed_for_unknown_explicit_formats_before_copy(tmp_path: Path):
+    import pytest
+
+    project = tmp_path / "project"
+    source = tmp_path / "unknown.dat"
+    source.write_text("not format inferred", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsupported format_id"):
+        register_inputs(project, source, format_id="cp2k_typo")
+
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    (incoming / "valid.dat").write_text("payload", encoding="utf-8")
+    (incoming / "invalid.dat").write_text("payload", encoding="utf-8")
+    with pytest.raises(ValueError, match="unsupported format_id"):
+        register_inputs(
+            project,
+            incoming,
+            format_overrides={"valid.dat": "cp2k_input", "invalid.dat": "not_registered"},
+        )
+    assert not (project / "registry" / "artifacts").exists()
