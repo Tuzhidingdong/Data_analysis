@@ -244,7 +244,6 @@ def _run_cp2k_pdos_toolkit(
     if len(requested) != len(set(requested)):
         raise ValueError("projection_selectors contains duplicate labels")
     normalized_frames = []
-    spin_by_file = []
     for dataset, path in zip(datasets, source_paths):
         channel = dataset["spin_channel"]
         normalized = modules["cp2k"].normalize_cp2k_pdos(
