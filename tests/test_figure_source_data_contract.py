@@ -164,6 +164,14 @@ def test_scf_source_data_contains_exact_energy_and_delta_series(tmp_path: Path):
         -0.1111110111111111, -0.1111101111111111
     ]
     assert result["evidence"]["source_data_sha256"] == [summary["sha256"]]
+    assert result["evidence"]["source_data_artifact_id"] == summary["artifact_id"]
+    assert result["evidence"]["source_data_sha256"] == summary["sha256"]
+    assert result["evidence"]["source_data_artifact_links"] == [{
+        "figure_path": "data/derived/scf/scf_convergence_hartree.png",
+        "source_data_artifact_id": summary["artifact_id"],
+        "source_data_sha256": summary["sha256"],
+        "source_data_path": summary["path"],
+    }]
 
 
 def test_cube_slice_source_data_matches_meshgrid_coordinates_and_scalar_plane(tmp_path: Path):

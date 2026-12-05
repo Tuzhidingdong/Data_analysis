@@ -44,7 +44,7 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
     if operation_id == "dft.scf.convergence.plot":
         from .cp2k_scf import plot_scf_convergence
         result = plot_scf_convergence(**parameters)
-        if result.get("status") == "completed":
+        if result.get("status") in {"completed", "completed_with_warnings"}:
             result = attach_scf_source_data(parameters["project_root"], result)
         return result
     if operation_id == "dft.cube.read":

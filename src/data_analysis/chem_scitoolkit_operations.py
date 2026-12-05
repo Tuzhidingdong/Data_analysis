@@ -974,6 +974,7 @@ def attach_scf_source_data(project_root: str | Path, result: dict[str, Any]) -> 
     records_path = resolve_artifact_path(root, records_artifact["artifact_id"])
     payload = json.loads(records_path.read_text(encoding="utf-8"))
     source_descriptors = []
+    source_data_links = []
     for plot in payload.get("plots", []):
         raw_unit = str(plot["energy_unit"])
         unit_key = "ha" if raw_unit.casefold() in {"hartree", "a.u.", "au", "atomic_unit"} else re.sub(r"[^a-z0-9]+", "_", raw_unit.casefold()).strip("_")
@@ -1003,7 +1004,9 @@ def attach_scf_source_data(project_root: str | Path, result: dict[str, Any]) -> 
                 columns["delta_scf_step"].append(None if delta is None else int(row["iteration"]))
                 columns[f"delta_energy_{unit_key}"].append(None if delta is None else float(delta))
         stem = Path(str(plot["relative_path"])).stem
-        target = root / Path(str(plot["relative_path"])).with_name(f"{stem}_source_data.csv")
+        target = root / Path(str(plot["relative_path"])).with_name(
+            f"{stem}-{uuid.uuid4().hex[:8]}_source_data.csv"
+        )
         descriptor = write_source_data_csv(
             root, target,
             columns=columns,
@@ -1017,6 +1020,12 @@ def attach_scf_source_data(project_root: str | Path, result: dict[str, Any]) -> 
             provenance={"figure_path": plot["relative_path"], "source_records_artifact_id": records_artifact["artifact_id"]},
         )
         source_descriptors.append(descriptor)
+        source_data_links.append({
+            "figure_path": plot["relative_path"],
+            "source_data_artifact_id": descriptor["artifact_id"],
+            "source_data_sha256": descriptor["sha256"],
+            "source_data_path": descriptor["relative_path"],
+        })
     all_outputs = list(result.get("derived_artifacts", [])) + source_descriptors
     analysis = create_dft_analysis_run_from_project(
         project_root=str(root),
@@ -1031,13 +1040,26 @@ def attach_scf_source_data(project_root: str | Path, result: dict[str, Any]) -> 
         status="completed",
         qc_status="not_assessed",
     )
-    result["source_data_artifacts"] = [artifact_summary(item) for item in source_descriptors]
+    result["source_data_artifacts"] = [
+        {
+            **artifact_summary(descriptor),
+            **link,
+        }
+        for descriptor, link in zip(source_descriptors, source_data_links)
+    ]
+    result["derived_artifacts"] = all_outputs
     result["evidence"] = {
+        "source_data_artifact_links": source_data_links,
         "source_data_artifact_ids": [item["artifact_id"] for item in source_descriptors],
         "source_data_sha256": [item["sha256"] for item in source_descriptors],
         "analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
         "analysis_run_path": analysis["record_path"],
     }
+    if len(source_data_links) == 1:
+        result["evidence"].update({
+            "source_data_artifact_id": source_data_links[0]["source_data_artifact_id"],
+            "source_data_sha256": source_data_links[0]["source_data_sha256"],
+        })
     result["analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
     result["analysis_run_path"] = analysis["record_path"]
     return result
