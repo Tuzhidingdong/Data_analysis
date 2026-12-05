@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Mapping
 
-from .inventory import _load_registry, detect_format
+from .inventory import _cp2k_task_family_evidence, _load_registry, detect_format
 
 SOURCE_CLASSES = {
     "instrument_raw", "instrument_export", "author_processed", "computational_output",
@@ -291,6 +291,32 @@ def register_inputs(
         except Exception as exc:
             temporary.unlink(missing_ok=True)
             failures.append({"relative_path": relative, "error": str(exc)})
+
+    # Every file in this map has been copied, SHA-256 checked, and registered
+    # in this batch. CP2K includes may resolve only against this verified set.
+    batch_files = {
+        str(record["received_relative_path"]): {
+            "path": str(root / str(record["stored_relative_path"])),
+            "sha256": str(record["sha256"]),
+            "artifact_id": str(record["artifact_id"]),
+        }
+        for record in records
+    }
+    for record in records:
+        if record.get("format_id") != "cp2k_input":
+            continue
+        input_path = root / str(record["stored_relative_path"])
+        evidence = _cp2k_task_family_evidence(
+            input_path,
+            batch_root=batch_root,
+            batch_files=batch_files,
+        )
+        record.setdefault("format", {})["calculation_family_evidence"] = evidence
+        record_path = artifact_dir / f"{record['artifact_id']}.json"
+        record_path.write_text(
+            json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
     event_path.parent.mkdir(parents=True, exist_ok=True)
     with event_path.open("a", encoding="utf-8", newline="\n") as stream:

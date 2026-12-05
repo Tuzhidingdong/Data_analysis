@@ -513,3 +513,103 @@ def test_caller_task_family_assertion_remains_distinct_from_input_evidence(tmp_p
     assert evidence["calculation_family"] == "ground_state_dft"
     assert evidence["underlying_input_evidence"]["calculation_family"] == "unknown"
     assert input_id is not None
+
+
+def test_modular_set_include_cp2k_input_with_format_overrides_unlocks_pdos_gate(
+    tmp_path: Path, monkeypatch
+):
+    from data_analysis.dft_pdos_plot import _run_cp2k_pdos_plot_impl
+    from data_analysis.inventory import inventory_directory
+
+    project = tmp_path / "project"
+    incoming = tmp_path / "incoming"
+    (incoming / "settings").mkdir(parents=True)
+    (incoming / "settings" / "force_eval.inc").write_text(
+        "&FORCE_EVAL\n  METHOD QS\n  &DFT\n  &END DFT\n&END FORCE_EVAL\n",
+        encoding="utf-8",
+    )
+    (incoming / "test_project.inp").write_text(
+        "@SET project_name test_project\n"
+        "&GLOBAL\n  PROJECT ${project_name}\n  RUN_TYPE ENERGY\n&END GLOBAL\n"
+        "@INCLUDE 'settings/force_eval.inc'\n",
+        encoding="utf-8",
+    )
+    (incoming / "test_project-ALPHA_k1-1_0.pdos").write_text(
+        STATE_RESOLVED,
+        encoding="utf-8",
+    )
+
+    manifest = register_inputs(
+        project,
+        incoming,
+        source_class="computational_output",
+        format_overrides={"test_project.inp": "cp2k_input"},
+    )
+    pdos_ids = _registered_pdos_ids(project, manifest)
+    assert len(pdos_ids) == 1
+
+    input_record = next(
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in (project / "registry" / "artifacts").glob("*.json")
+        if json.loads(path.read_text(encoding="utf-8")).get("format_id") == "cp2k_input"
+    )
+    evidence = input_record["format"]["calculation_family_evidence"]
+    assert evidence["calculation_family"] == "ground_state_dft"
+    assert evidence["project_name"] == "test_project"
+    assert len(evidence["included_source_files"]) == 1
+    assert evidence["included_source_files"][0]["sha256"]
+
+    inventory = inventory_directory(
+        project,
+        registry_path=Path(__file__).parents[1] / "registries" / "formats.json",
+    )
+    inventoried_input = next(
+        item for item in inventory
+        if item["relative_path"] == input_record["stored_relative_path"]
+    )
+    assert inventoried_input["format"]["calculation_family_evidence"]["calculation_family"] == "ground_state_dft"
+
+    def stop_after_family_gate(*args, **kwargs):
+        raise RuntimeError("modular CP2K input passed the dft.pdos.plot task-family gate")
+
+    import data_analysis.dft_pdos_plot as pdos_plot
+    monkeypatch.setattr(pdos_plot, "_resolve_energy_reference", stop_after_family_gate)
+    with pytest.raises(RuntimeError, match="passed the dft.pdos.plot task-family gate"):
+        _run_cp2k_pdos_plot_impl(
+            project_root=project,
+            artifact_ids=pdos_ids,
+            projection_selectors=["s"],
+            energy_reference="absolute",
+            _output_dir=tmp_path / "unused-pdos-output",
+            _journal_path="registry/operations/test-modular-pdos.json",
+        )
+
+
+def test_modular_cp2k_include_refuses_unregistered_files_and_path_escape(tmp_path: Path):
+    from data_analysis.inventory import _cp2k_task_family_evidence
+
+    batch_root = tmp_path / "batch"
+    batch_root.mkdir()
+    outside = tmp_path / "outside.inc"
+    outside.write_text("&FORCE_EVAL\n&DFT\n&END DFT\n&END FORCE_EVAL\n", encoding="utf-8")
+    deck = batch_root / "project.inp"
+    deck.write_text(
+        "@SET project_name project\n"
+        "&GLOBAL\n PROJECT ${project_name}\n RUN_TYPE ENERGY\n&END GLOBAL\n"
+        "@INCLUDE '../outside.inc'\n",
+        encoding="utf-8",
+    )
+    verified_files = {
+        "project.inp": {
+            "path": str(deck),
+            "sha256": __import__("hashlib").sha256(deck.read_bytes()).hexdigest(),
+            "artifact_id": "ART-INPUT",
+        }
+    }
+    evidence = _cp2k_task_family_evidence(
+        deck,
+        batch_root=batch_root,
+        batch_files=verified_files,
+    )
+    assert evidence["calculation_family"] == "unknown"
+    assert evidence["reason"] == "cp2k_input_include_path_untrusted"
