@@ -450,6 +450,8 @@ def _run_cp2k_pdos_toolkit(
         status="completed",
         qc_status="not_assessed",
     )
+    payload["analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
+    payload["analysis_run_path"] = analysis["record_path"]
     return {
         "status": "completed",
         "operation_id": "dft.pdos.plot",
@@ -838,6 +840,15 @@ def _run_chem_scitoolkit_operation_impl(operation_id: str, **parameters: Any) ->
         finally:
             plt.close(fig)
         labels_effective = list(labels or [f"({chr(97 + i)})" for i in range(len(source_paths))])
+        if len(labels_effective) != len(source_paths):
+            raise ValueError("labels must contain exactly one label per panel input")
+        payload = {
+            "panel_count": len(source_paths),
+            "rows": rows,
+            "cols": cols,
+            "labels": labels_effective,
+            "layout_order": "input_artifact_ids order",
+        }
         source_data = {
             "columns": {
                 "panel_index": list(range(1, len(source_paths) + 1)),
@@ -935,6 +946,8 @@ def _run_chem_scitoolkit_operation_impl(operation_id: str, **parameters: Any) ->
             "source_data_artifact_id": source_descriptor["artifact_id"],
             "source_data_sha256": source_descriptor["sha256"],
         }
+    response["result"]["analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
+    response["result"]["analysis_run_path"] = analysis["record_path"]
     return response
 
 
