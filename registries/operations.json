@@ -845,13 +845,18 @@
       ],
       "outputs": [
         "msd_curve",
-        "diffusion_estimate"
+        "diffusion_estimate",
+        "optional_publication_PNG",
+        "exact_plot_input_source_data_CSV",
+        "source_data_artifact_id_and_SHA256",
+        "analysis_run",
+        "evidence_package"
       ],
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
       "validation_status": "exact_head_ci_pending",
-      "description": "Registered Job-scoped RDF/MSD post-processing through the existing run_md_operation dispatcher; no new MD algorithm or scheduler execution."
+      "description": "Registered Job-scoped MSD/diffusion post-processing using the existing MDAnalysis and chem-scitoolkit fitter. When a publication figure is generated, persist its exact time/MSD arrays as a registered Source Data CSV and include both figure and Source Data Artifacts in the same AnalysisRun."
     },
     {
       "operation_id": "md.rdf",
@@ -863,13 +868,18 @@
         "selection"
       ],
       "outputs": [
-        "rdf_curve"
+        "rdf_curve",
+        "optional_publication_PNG",
+        "exact_plot_input_source_data_CSV",
+        "source_data_artifact_id_and_SHA256",
+        "analysis_run",
+        "evidence_package"
       ],
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
       "validation_status": "exact_head_ci_pending",
-      "description": "Registered Job-scoped RDF/MSD post-processing through the existing run_md_operation dispatcher; no new MD algorithm or scheduler execution."
+      "description": "Registered Job-scoped RDF post-processing using the existing MDAnalysis and chem-scitoolkit plotting path. When a publication figure is generated, persist its exact distance/radial-distribution arrays as a registered Source Data CSV and include both figure and Source Data Artifacts in the same AnalysisRun."
     },
     {
       "operation_id": "ml.metrics",
