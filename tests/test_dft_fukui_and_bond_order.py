@@ -327,6 +327,17 @@ def test_cp2k_gth_molden_audit_reconciles_q_values_and_mo_occupations(tmp_path: 
     assert bad_report["electron_count_mismatch"] is True
     assert bad_report["status"] == "blocked"
 
+    incomplete_map = validate_cp2k_gth_molden(
+        molden,
+        effective_core_charges={"O": "q6"},
+        pseudopotential_family="GTH-PBE",
+    )
+    assert incomplete_map["status"] == "blocked"
+    assert any(
+        item.get("error") == "effective_core_charges has no entry for this element"
+        for item in incomplete_map["effective_charge_mismatches"]
+    )
+
 
 def test_multiwfn_parser_accepts_pairwise_mayer_and_fuzzy_rows():
     output = "\n".join([
