@@ -1882,3 +1882,412 @@ def validate_cp2k_gth_molden(
             "A GTH valence-only wavefunction does not establish CM5/ADCH free-atom reference-density reliability.",
         ],
     }
+
+
+def _run_multiwfn_bond_order(
+    molden_path: Path,
+    method: str,
+    executable: str,
+    timeout_seconds: float,
+) -> dict[str, Any]:
+    """Run one Multiwfn bond-order menu in silent mode without invoking a shell."""
+    import subprocess
+
+    sequences = {
+        "mayer": "9\n1\nn\n0\n-10\n",
+        "fuzzy": "9\n7\nn\n0\n-10\n",
+    }
+    if method not in sequences:
+        raise ValueError(f"unsupported Multiwfn bond-order method: {method!r}")
+    completed = subprocess.run(
+        [executable, str(molden_path)],
+        input=sequences[method],
+        text=True,
+        capture_output=True,
+        timeout=timeout_seconds,
+        cwd=str(molden_path.parent),
+        check=False,
+    )
+    return {
+        "status": "success" if completed.returncode == 0 else "error",
+        "returncode": completed.returncode,
+        "stdout": completed.stdout or "",
+        "stderr": completed.stderr or "",
+    }
+
+
+def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
+    """Parse Multiwfn pairwise Mayer/Fuzzy output lines into normalized atom pairs."""
+    pattern = re.compile(
+        r"^\s*(?:#\s*)?(?:\d+\s*:\s*)?"
+        r"(?P<atom_i>\d+)\s*\(\s*(?P<element_i>[A-Za-z]{1,2})\s*\)\s*"
+        r"(?P<atom_j>\d+)\s*\(\s*(?P<element_j>[A-Za-z]{1,2})\s*\)\s*"
+        r"(?P<value>[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)\s*$",
+        re.MULTILINE,
+    )
+    parsed: dict[tuple[int, int], dict[str, Any]] = {}
+    for match in pattern.finditer(output):
+        atom_i = int(match.group("atom_i"))
+        atom_j = int(match.group("atom_j"))
+        if atom_i < 1 or atom_j < 1 or atom_i == atom_j:
+            raise ValueError("Multiwfn emitted an invalid bond-order atom pair")
+        element_i = match.group("element_i").capitalize()
+        element_j = match.group("element_j").capitalize()
+        value = float(match.group("value"))
+        if not math.isfinite(value):
+            raise ValueError("Multiwfn emitted a non-finite bond-order value")
+        if atom_i > atom_j:
+            atom_i, atom_j = atom_j, atom_i
+            element_i, element_j = element_j, element_i
+        key = (atom_i, atom_j)
+        row = {
+            "atom_i": atom_i,
+            "element_i": element_i,
+            "atom_j": atom_j,
+            "element_j": element_j,
+            "bond_order": value,
+        }
+        if key in parsed and parsed[key] != row:
+            raise ValueError(f"Multiwfn output contains conflicting duplicate bond pair {key}")
+        parsed[key] = row
+    if not parsed:
+        raise ValueError("no pairwise Mayer/Fuzzy bond-order rows were found in Multiwfn output")
+    return [parsed[key] for key in sorted(parsed)]
+
+
+def _normalize_requested_atom_pairs(value: Any) -> set[tuple[int, int]] | None:
+    if value is None:
+        return None
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise ValueError("atom_pairs must be a sequence of two-index pairs")
+    result: set[tuple[int, int]] = set()
+    for pair in value:
+        if not isinstance(pair, Sequence) or isinstance(pair, (str, bytes)) or len(pair) != 2:
+            raise ValueError("each atom_pairs entry must contain exactly two atom indices")
+        try:
+            first, second = int(pair[0]), int(pair[1])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("atom_pairs indices must be integers") from exc
+        if first < 1 or second < 1 or first == second:
+            raise ValueError("atom_pairs indices must be distinct positive integers")
+        result.add(tuple(sorted((first, second))))
+    if not result:
+        raise ValueError("atom_pairs cannot be empty when supplied")
+    return result
+
+
+def _validate_optional_multiwfn_charge_table(
+    rows: Any,
+    *,
+    method: str,
+    molden_audit: Mapping[str, Any],
+    expected_total_charge: float,
+    tolerance: float = 0.05,
+) -> dict[str, Any]:
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)) or not rows:
+        raise ValueError(f"{method} charge output requires a non-empty validated atom table")
+    atom_elements = {
+        int(item["atom_index"]): str(item["element"])
+        for item in molden_audit["atoms"]
+    }
+    total = 0.0
+    checked = 0
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError(f"{method} charge table rows must be mappings")
+        index = int(row.get("atom_index", row.get("index", 0)))
+        element = str(row.get("element", row.get("symbol", ""))).capitalize()
+        charge = float(row.get("net_charge", row.get("charge")))
+        if index not in atom_elements or atom_elements[index] != element:
+            raise ValueError(
+                f"{method} element/atom-index classification mismatch at atom {index}: "
+                f"{element!r} != {atom_elements.get(index)!r}"
+            )
+        if not math.isfinite(charge):
+            raise ValueError(f"{method} contains a non-finite atomic charge")
+        total += charge
+        checked += 1
+    if checked != len(atom_elements):
+        raise ValueError(f"{method} charge table atom count does not match the Molden [Atoms] section")
+    deviation = total - expected_total_charge
+    if abs(deviation) > tolerance:
+        raise ValueError(
+            f"{method} total charge conservation failed: deviation={deviation:.6g} e "
+            f"exceeds {tolerance:.6g} e"
+        )
+    return {
+        "method": method,
+        "atom_count": checked,
+        "sum_net_charge_e": total,
+        "expected_total_charge_e": expected_total_charge,
+        "total_charge_deviation_e": deviation,
+        "tolerance_e": tolerance,
+        "charge_conservation": "passed",
+    }
+
+
+def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
+    """Run Multiwfn Mayer and Fuzzy bond orders after auditing the registered Molden input."""
+    import shutil
+
+    if not parameters.get("project_root"):
+        raise ValueError("dft.multiwfn.bond_order requires project_root")
+    handoff = _handoff_payload(parameters)
+    molden_meta = parameters.get("molden")
+    if not isinstance(molden_meta, Mapping):
+        molden_meta = handoff.get("molden") if isinstance(handoff.get("molden"), Mapping) else {}
+    artifact_id = (
+        parameters.get("molden_artifact_id")
+        or molden_meta.get("artifact_id")
+        or parameters.get("artifact_id")
+    )
+    if not artifact_id:
+        raw_ids = parameters.get("artifact_ids") or parameters.get("input_artifact_ids")
+        if isinstance(raw_ids, Sequence) and not isinstance(raw_ids, (str, bytes)) and len(raw_ids) == 1:
+            artifact_id = raw_ids[0]
+    if not artifact_id:
+        raise ValueError("dft.multiwfn.bond_order requires one registered Molden Artifact ID")
+    root = Path(parameters["project_root"]).expanduser().resolve()
+    source_ids, records, paths = _resolve_inputs(root, [str(artifact_id)])
+    record, molden_path = records[0], paths[0]
+    if record.get("format_id") not in {"molden", "cp2k_molden"} and molden_path.suffix.casefold() != ".molden":
+        raise ValueError("bond-order input must be registered as Molden or have a .molden suffix")
+    actual_sha = _sha256(molden_path)
+    declared_sha = molden_meta.get("sha256") or _metadata_value(record, ("molden_sha256", "sha256"))
+    if declared_sha and str(declared_sha).casefold() != actual_sha.casefold():
+        raise ValueError("electronic_properties_handoff.molden.sha256 does not match the registered Molden bytes")
+    artifact_sha = str(record.get("sha256", "")).casefold()
+    if artifact_sha != actual_sha.casefold():
+        raise ValueError("registered Molden Artifact SHA-256 changed before Multiwfn execution")
+
+    effective_core_charges = (
+        molden_meta.get("effective_core_charges")
+        or _metadata_value(record, ("effective_core_charges",))
+    )
+    pseudopotential_family = (
+        molden_meta.get("pseudopotential_family")
+        or _metadata_value(record, ("pseudopotential_family",))
+        or "GTH"
+    )
+    molden_audit = validate_cp2k_gth_molden(
+        molden_path,
+        effective_core_charges=effective_core_charges,
+        pseudopotential_family=str(pseudopotential_family),
+        expected_total_valence_electrons=parameters.get("expected_total_valence_electrons"),
+        molecular_charge=float(parameters.get("molecular_charge", 0.0)),
+        electron_count_tolerance=float(parameters.get("electron_count_tolerance", 0.05)),
+    )
+    if molden_audit["effective_charge_mismatches"]:
+        raise ValueError(
+            "CP2K GTH Molden q column does not match effective_core_charges; "
+            "element classification risk blocks Multiwfn"
+        )
+    if molden_audit["electron_count_mismatch"] is True:
+        raise ValueError(
+            "Molden electron_count_mismatch: MO Occup sum differs from expected valence electrons"
+        )
+    if any("atomic number appears" in item.get("warning", "") for item in molden_audit["element_classification_risks"]):
+        raise ValueError("Molden [Atoms] q column appears to contain atomic numbers instead of GTH q values")
+
+    requested_charge_methods = parameters.get("charge_analysis_methods") or []
+    if isinstance(requested_charge_methods, str):
+        requested_charge_methods = [requested_charge_methods]
+    requested_charge_methods = {
+        str(item).strip().casefold() for item in requested_charge_methods
+    }
+    if parameters.get("request_cm5") is True:
+        requested_charge_methods.add("cm5")
+    if parameters.get("request_adch") is True:
+        requested_charge_methods.add("adch")
+    charge_checks: dict[str, Any] = {}
+    if requested_charge_methods & {"cm5", "adch"}:
+        total_charge = parameters.get("expected_total_charge", parameters.get("molecular_charge"))
+        if total_charge is None:
+            raise ValueError("CM5/ADCH audit requires an explicit expected_total_charge")
+        for method in sorted(requested_charge_methods & {"cm5", "adch"}):
+            charge_rows = parameters.get(f"{method}_charges")
+            if charge_rows is not None:
+                charge_checks[method] = _validate_optional_multiwfn_charge_table(
+                    charge_rows,
+                    method=method.upper(),
+                    molden_audit=molden_audit,
+                    expected_total_charge=float(total_charge),
+                    tolerance=float(parameters.get("charge_conservation_tolerance", 0.05)),
+                )
+            else:
+                charge_checks[method] = {
+                    "status": "not_generated_by_bond_order_operation",
+                    "trust_status": molden_audit["cm5_adch_trust_status"],
+                }
+
+    executable = parameters.get("multiwfn_path") or shutil.which("Multiwfn") or shutil.which("multiwfn")
+    if not executable:
+        return {
+            "status": "unavailable",
+            "operation_id": "dft.multiwfn.bond_order",
+            "reason": "multiwfn_executable_unavailable",
+            "message": "Multiwfn executable was not found; Molden preflight completed without running bond-order analysis.",
+            "molden_audit": molden_audit,
+        }
+    timeout_seconds = float(parameters.get("timeout_seconds", 300.0))
+    if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be finite and greater than zero")
+    output_dir = root / "data" / "derived" / "dft_multiwfn_bond_order" / uuid.uuid4().hex[:12]
+    output_dir.mkdir(parents=True, exist_ok=False)
+    work_input = output_dir / molden_path.name
+    shutil.copy2(molden_path, work_input)
+
+    parsed_methods: dict[str, list[dict[str, Any]]] = {}
+    raw_method_output: dict[str, str] = {}
+    for method in ("mayer", "fuzzy"):
+        executed = _run_multiwfn_bond_order(
+            work_input, method, str(executable), timeout_seconds
+        )
+        message = str(executed.get("stderr") or "")
+        if executed.get("status") != "success" or executed.get("returncode", 0) != 0:
+            raise RuntimeError(
+                message or f"Multiwfn {method} bond-order calculation failed: {executed.get('status')}"
+            )
+        stdout = str(executed.get("stdout") or "")
+        parsed_methods[method] = parse_multiwfn_bond_order_output(stdout)
+        raw_method_output[method] = stdout
+
+    method_maps = {
+        method: {
+            (row["atom_i"], row["atom_j"]): row
+            for row in rows
+        }
+        for method, rows in parsed_methods.items()
+    }
+    requested_pairs = _normalize_requested_atom_pairs(parameters.get("atom_pairs"))
+    if requested_pairs is not None:
+        missing = {
+            method: sorted(requested_pairs - set(method_maps[method]))
+            for method in method_maps
+        }
+        if any(missing.values()):
+            raise ValueError(f"requested atom pairs are missing from Multiwfn output: {missing}")
+        selected_pairs = requested_pairs
+    else:
+        threshold = float(parameters.get("bond_order_threshold", 0.05))
+        if not math.isfinite(threshold) or threshold < 0:
+            raise ValueError("bond_order_threshold must be finite and non-negative")
+        selected_pairs = {
+            pair
+            for pair in set(method_maps["mayer"]) | set(method_maps["fuzzy"])
+            if max(
+                abs(method_maps["mayer"].get(pair, {}).get("bond_order", 0.0)),
+                abs(method_maps["fuzzy"].get(pair, {}).get("bond_order", 0.0)),
+            ) >= threshold
+        }
+    if not selected_pairs:
+        raise ValueError("no Mayer/Fuzzy atom pairs satisfy the requested selection")
+    rows: list[dict[str, Any]] = []
+    for atom_i, atom_j in sorted(selected_pairs):
+        mayer = method_maps["mayer"].get((atom_i, atom_j))
+        fuzzy = method_maps["fuzzy"].get((atom_i, atom_j))
+        reference = mayer or fuzzy
+        if mayer and fuzzy and (
+            mayer["element_i"] != fuzzy["element_i"]
+            or mayer["element_j"] != fuzzy["element_j"]
+        ):
+            raise ValueError(f"Multiwfn element labels disagree for bond pair {(atom_i, atom_j)}")
+        rows.append({
+            "atom_i": atom_i,
+            "element_i": reference["element_i"],
+            "atom_j": atom_j,
+            "element_j": reference["element_j"],
+            "mayer_bond_order": mayer["bond_order"] if mayer else None,
+            "fuzzy_bond_order": fuzzy["bond_order"] if fuzzy else None,
+        })
+
+    csv_path = output_dir / "bond_orders.csv"
+    summary_path = output_dir / "bond_orders_summary.json"
+    columns = (
+        "atom_i", "element_i", "atom_j", "element_j",
+        "mayer_bond_order", "fuzzy_bond_order",
+    )
+    _write_csv(csv_path, columns, [tuple(row[column] for column in columns) for row in rows])
+    summary = {
+        "schema_version": "1.0.0",
+        "operation_id": "dft.multiwfn.bond_order",
+        "operation_version": OPERATION_VERSION,
+        "status": "completed",
+        "methods": ["Mayer", "Fuzzy"],
+        "selected_pair_count": len(rows),
+        "selection": {
+            "atom_pairs": sorted([list(pair) for pair in requested_pairs]) if requested_pairs is not None else None,
+            "bond_order_threshold": parameters.get("bond_order_threshold", 0.05),
+        },
+        "source_molden": {
+            "artifact_id": source_ids[0],
+            "sha256": actual_sha,
+            "pseudopotential_family": pseudopotential_family,
+        },
+        "gth_molden_preflight": molden_audit,
+        "cm5_adch_charge_checks": charge_checks,
+        "charge_population_reliability": molden_audit["charge_population_reliability"],
+        "recommended_primary_charge_method": molden_audit["recommended_primary_charge_method"],
+        "cm5_adch_trust_status": molden_audit["cm5_adch_trust_status"],
+        "derived_file_sha256": {"bond_orders.csv": _sha256(csv_path)},
+        "limitations": [
+            "Mayer and Fuzzy bond orders are reported from Multiwfn stdout; no charge population is inferred from bond-order values.",
+            "CM5/ADCH results are not generated by this operation; supplied charge tables are checked only for atom identity and total-charge conservation.",
+            "GTH valence-only Molden data leaves CM5/ADCH reliability unverified; CP2K native &HIRSHFELD is the recommended primary charge method.",
+        ],
+    }
+    _write_json(summary_path, summary)
+    descriptors = [
+        _register_output(
+            root, csv_path, source_ids, "dft.multiwfn.bond_order",
+            format_id="csv_table",
+            provenance={"source_molden_sha256": actual_sha, "methods": ["Mayer", "Fuzzy"]},
+        ),
+        _register_output(
+            root, summary_path, source_ids, "dft.multiwfn.bond_order",
+            format_id="json_records",
+            provenance={"source_molden_sha256": actual_sha, "gth_molden_preflight": molden_audit},
+        ),
+    ]
+    analysis = create_dft_analysis_run_from_project(
+        project_root=str(root),
+        input_artifact_ids=source_ids,
+        output_artifacts=descriptors,
+        operation_id="dft.multiwfn.bond_order",
+        operation_version=OPERATION_VERSION,
+        parameters={
+            "atom_pairs": parameters.get("atom_pairs"),
+            "bond_order_threshold": parameters.get("bond_order_threshold", 0.05),
+            "charge_analysis_methods": sorted(requested_charge_methods),
+        },
+        software={"data-analysis": "0.3.0", "Multiwfn": str(executable)},
+        status="completed",
+        qc_status="passed_with_warnings" if molden_audit["gth_valence_only"] else "passed",
+        warnings=(
+            ["CM5/ADCH trust is unverified for GTH valence-only Molden data."]
+            if molden_audit["gth_valence_only"] else []
+        ),
+        units={"bond_order": "dimensionless", "charge": "e"},
+        assumptions=[
+            "The Molden Artifact is hash-verified and was produced from the declared pseudopotential family.",
+            "Mayer and Fuzzy menu outputs were parsed independently and matched by atom-index pair.",
+        ],
+    )
+    summary["analysis_run_id"] = analysis["analysis_run"]["analysis_run_id"]
+    summary["analysis_run_path"] = analysis["record_path"]
+    return {
+        "status": "completed",
+        "operation_id": "dft.multiwfn.bond_order",
+        "operation_version": OPERATION_VERSION,
+        "result": summary,
+        "outputs": descriptors,
+        "output_artifacts": descriptors,
+        "analysis_run_id": analysis["analysis_run"]["analysis_run_id"],
+        "analysis_run_path": analysis["record_path"],
+        "evidence": {
+            "source_artifact_ids": source_ids,
+            "source_sha256": [actual_sha],
+            "derived_artifact_ids": [item["artifact_id"] for item in descriptors],
+            "derived_sha256": [item["sha256"] for item in descriptors],
+        },
+    }
