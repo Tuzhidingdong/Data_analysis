@@ -1,0 +1,678 @@
+{
+  "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+  "idempotency_key": "idem-local-task-p2-cube-slice",
+  "first_status": "completed",
+  "replay_status": "completed",
+  "first_run_id": "RUN-DFT-301E5AADA5713681",
+  "replay_run_id": "RUN-DFT-301E5AADA5713681",
+  "idempotent_reuse": true,
+  "same_run": true,
+  "same_derived_ids": true,
+  "analysis_run_id": "RUN-DFT-301E5AADA5713681",
+  "analysis_run_locator": "registry/analysis_runs/RUN-DFT-301E5AADA5713681.json",
+  "evidence": {
+    "evidence_package_id": "EV-2dd22b2fa43be7c0",
+    "sha256": "eaf02c57808732e28d2343c2dbb7d540411a43ec6d16a7e4df299385dad82767",
+    "schema_version": "1.1.0",
+    "contract_id": "scientific-evidence-export",
+    "contract_version": "1.1.0",
+    "locator": "data/derived/pipeline_job_analysis/evidence/EV-2dd22b2fa43be7c0.json",
+    "artifact_id": "ART-96051AD0761746E7"
+  },
+  "job_scope": {
+    "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+    "scheduler_job_id": "local-tester-p2-cube-slice",
+    "backend_id": "local-tester",
+    "operation_id": "dft.cube.slice.plot",
+    "selected_input_artifact_ids": [
+      "ART-2BEB129C48C74E84",
+      "ART-C9FD71F531DD41A1"
+    ],
+    "derived_artifact_ids": [
+      "ART-5246211561784BD9",
+      "ART-1D444564E26146CE",
+      "ART-1E393B40B9FB45F3",
+      "ART-EDC29118098449B2",
+      "ART-22FD497C0C9B4CC8"
+    ],
+    "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283"
+  },
+  "inputs": {
+    "volume": {
+      "artifact_id": "ART-2BEB129C48C74E84",
+      "format_id": "dft_cube_volume_npy",
+      "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91"
+      ]
+    },
+    "metadata": {
+      "artifact_id": "ART-C9FD71F531DD41A1",
+      "format_id": "dft_cube_volume_metadata",
+      "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84"
+      ]
+    }
+  },
+  "derived": [
+    {
+      "artifact_id": "ART-5246211561784BD9",
+      "role": "computational_output",
+      "format_id": "png_image",
+      "sha256_response": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+      "sha256_actual": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-2BEB129C48C74E84-z-67-10p998917.png"
+    },
+    {
+      "artifact_id": "ART-1D444564E26146CE",
+      "role": "computational_output",
+      "format_id": "tiff_image",
+      "sha256_response": "2224bab51aa8e5b6aedde675d4c3e11deabd10d8d86b3b6dc5a1d4a39ca7d79d",
+      "sha256_actual": "2224bab51aa8e5b6aedde675d4c3e11deabd10d8d86b3b6dc5a1d4a39ca7d79d",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-2BEB129C48C74E84-z-67-10p998917.tiff"
+    },
+    {
+      "artifact_id": "ART-1E393B40B9FB45F3",
+      "role": "computational_output",
+      "format_id": "svg_document",
+      "sha256_response": "2e78627af4fb77227f6b29e1bbc338379232134dd0add3cc15da802a0e5f8a50",
+      "sha256_actual": "2e78627af4fb77227f6b29e1bbc338379232134dd0add3cc15da802a0e5f8a50",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-2BEB129C48C74E84-z-67-10p998917.svg"
+    },
+    {
+      "artifact_id": "ART-EDC29118098449B2",
+      "role": "computational_output",
+      "format_id": "dft_cube_slice_metadata",
+      "sha256_response": "14af0f9fc2221fa36c17efe610d368083759352ed7fadd5f7b3bb6bab2e7feea",
+      "sha256_actual": "14af0f9fc2221fa36c17efe610d368083759352ed7fadd5f7b3bb6bab2e7feea",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-2BEB129C48C74E84-z-67-10p998917.metadata.json"
+    },
+    {
+      "artifact_id": "ART-22FD497C0C9B4CC8",
+      "role": "computational_output",
+      "format_id": "figure_preflight_report",
+      "sha256_response": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+      "sha256_actual": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-2BEB129C48C74E84-z-67-10p998917.preflight.json"
+    },
+    {
+      "artifact_id": "ART-96051AD0761746E7",
+      "role": "evidence_package",
+      "format_id": "json_records",
+      "sha256_response": "eaf02c57808732e28d2343c2dbb7d540411a43ec6d16a7e4df299385dad82767",
+      "sha256_actual": "eaf02c57808732e28d2343c2dbb7d540411a43ec6d16a7e4df299385dad82767",
+      "parent_artifact_ids": [
+        "ART-2BEB129C48C74E84",
+        "ART-C9FD71F531DD41A1",
+        "ART-5246211561784BD9",
+        "ART-1D444564E26146CE",
+        "ART-1E393B40B9FB45F3",
+        "ART-EDC29118098449B2",
+        "ART-22FD497C0C9B4CC8"
+      ],
+      "provenance_pipeline_job": {
+        "backend_id": "local-tester",
+        "confirmed_metadata": {},
+        "contract_id": "pipeline-job-analysis",
+        "contract_version": "1.0.0",
+        "idempotency_key": "idem-local-task-p2-cube-slice",
+        "job_artifact_manifest_sha256": "c0ffeccadfb7bc63ca88af813782c3b54fb7d1c244ac45dff08ce9effff992eb",
+        "job_artifacts": [
+          {
+            "artifact_id": "ART-2BEB129C48C74E84",
+            "direction": "input",
+            "format_id": "dft_cube_volume_npy",
+            "parent_artifact_ids": [
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_field",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648
+          },
+          {
+            "artifact_id": "ART-C9FD71F531DD41A1",
+            "direction": "input",
+            "format_id": "dft_cube_volume_metadata",
+            "parent_artifact_ids": [
+              "ART-2BEB129C48C74E84",
+              "ART-MNG-A2A788BE0EBE9A93AB91"
+            ],
+            "role": "volumetric_metadata",
+            "sha256": "d26723f284acc3454656accc0adef15acab99a06cdf031fddf5401dda9d647e2",
+            "size_bytes": 17193
+          }
+        ],
+        "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+        "job_reference": {
+          "backend_id": "local-tester",
+          "job_record_id": "JOBREC-LOCAL-P2-CUBE-SLICE",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "scheduler_job_id": "local-tester-p2-cube-slice",
+          "stage_id": "STAGE-P2-CUBE-SLICE",
+          "task_id": "TASK-P2-CUBE-SLICE",
+          "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+        },
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "producer_provenance": {
+          "calculation_plan_id": "PLAN-LOCAL-TASK-P2-CUBE-SLICE",
+          "calculation_plan_sha256": "449adf7311c49d10618a68731a5f27da96a907c4577213c3caa87594014e3e5b",
+          "job_record_schema_version": "1.0.0",
+          "manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+          "model_artifact_id": "MODEL-LOCAL-TASK-P2-CUBE-SLICE",
+          "model_artifact_sha256": "10bdca077a824c4b5a60a3d9a9cc5afedce19c1a1a3edd5986ca6a1bfc7d2a42",
+          "pipeline_branch": "tester-local/issue54-task-p2-cube-slice",
+          "pipeline_commit": "64cff92699c8eed7ba7d9e3b6ed2504404e4a417",
+          "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+          "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+          "source_document_sha256": "0028d0b4f994b089db6593adc66c78b4e1799f335aa278448bd83b10fee42da1"
+        },
+        "project_manifest_sha256": "243d9180f5bf5e0e4a09eae4c96fdb36dc96775d6f5c8d3eee40389d49088c3c",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P2",
+        "request_fingerprint": "a1878a34fcb25acc6bddce7575bece74f4868e7202c3fb84e86990f9fc565283",
+        "request_id": "REQ-TASK-P2-CUBE-SLICE",
+        "scheduler_job_id": "local-tester-p2-cube-slice",
+        "selected_input_artifact_ids": [
+          "ART-2BEB129C48C74E84",
+          "ART-C9FD71F531DD41A1"
+        ],
+        "stage_id": "STAGE-P2-CUBE-SLICE",
+        "task_id": "TASK-P2-CUBE-SLICE",
+        "workflow_run_id": "WF-LOCAL-P2-CUBE-SLICE"
+      },
+      "relative_path": "data/derived/pipeline_job_analysis/evidence/EV-2dd22b2fa43be7c0.json"
+    }
+  ],
+  "event_ids": [
+    "2026-11-30T13:52:00.594212+00:00|artifact_registered|ART-2BEB129C48C74E84",
+    "2026-11-30T13:52:00.621792+00:00|artifact_registered|ART-C9FD71F531DD41A1",
+    "2026-11-30T13:52:00.646041+00:00|analysis_run_recorded|RUN-DFT-DA84C9271B74CF99",
+    "2026-11-30T13:52:00.688584+00:00|artifact_registered|ART-C3F5F1D5E4114EA6",
+    "2026-11-30T13:52:45.024859+00:00|artifact_registered|ART-5246211561784BD9",
+    "2026-11-30T13:52:45.040813+00:00|artifact_registered|ART-1D444564E26146CE",
+    "2026-11-30T13:52:45.055812+00:00|artifact_registered|ART-1E393B40B9FB45F3",
+    "2026-11-30T13:52:45.069813+00:00|artifact_registered|ART-EDC29118098449B2",
+    "2026-11-30T13:52:45.084813+00:00|artifact_registered|ART-22FD497C0C9B4CC8",
+    "2026-11-30T13:52:45.086813+00:00|analysis_run_recorded|RUN-DFT-301E5AADA5713681",
+    "2026-11-30T13:52:45.122924+00:00|artifact_registered|ART-96051AD0761746E7"
+  ],
+  "state_counts": {
+    "before_slice": {
+      "artifacts": 32,
+      "events": 4
+    },
+    "after_first": {
+      "artifacts": 38,
+      "events": 11
+    },
+    "after_replay": {
+      "artifacts": 38,
+      "events": 11
+    }
+  },
+  "no_duplicate_side_effects": true,
+  "metadata_from_volume_job": {
+    "shape": [
+      63,
+      63,
+      135
+    ],
+    "origin_angstrom": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "voxel_vectors_angstrom": [
+      [
+        0.16310405819440824,
+        0.0,
+        0.0
+      ],
+      [
+        -0.08155202909720412,
+        0.141252214461385,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.16416294179274651
+      ]
+    ],
+    "field": {
+      "identity_basis": "unknown",
+      "name": "unknown",
+      "role": "unknown",
+      "unit": "unknown"
+    },
+    "parsed_composition": {
+      "Cu": 48
+    },
+    "external_sample_metadata": {},
+    "warnings": [
+      "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+    ]
+  },
+  "slice_details": {
+    "axis": "Z",
+    "index": 67,
+    "selected_coordinate_angstrom": 10.998917100114017,
+    "in_plane_axes": [
+      "X",
+      "Y"
+    ],
+    "shape": [
+      63,
+      63
+    ],
+    "keys": [
+      "field",
+      "figure",
+      "limitations",
+      "metadata_artifact_id",
+      "metadata_sha256",
+      "operation_id",
+      "operation_version",
+      "schema_version",
+      "scientific_qc_status",
+      "slice",
+      "source_artifact_ids",
+      "volume_artifact_id",
+      "volume_sha256",
+      "warnings"
+    ]
+  },
+  "operation": {
+    "operation_id": "dft.cube.slice.plot",
+    "operation_version": "1.0.0",
+    "effective_parameters": {
+      "axis": "Z",
+      "colormap": "viridis",
+      "export_mode": "draft",
+      "index": 67,
+      "requested_coordinate_angstrom": null,
+      "selected_coordinate_angstrom": 10.998917100114017
+    }
+  },
+  "warnings": [
+    "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+    "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+  ]
+}

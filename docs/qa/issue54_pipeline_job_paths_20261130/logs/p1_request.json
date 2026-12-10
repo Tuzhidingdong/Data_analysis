@@ -1,0 +1,66 @@
+{
+  "contract_id": "pipeline-job-analysis",
+  "contract_version": "1.0.0",
+  "request_id": "REQ-P1-SCF",
+  "project_run_id": "PRUN-LOCAL-ISSUE54-P1",
+  "workflow_run_id": "WF-LOCAL-P1-SCF",
+  "task_id": "TASK-P1-SCF",
+  "stage_id": "STAGE-P1-SCF",
+  "job_reference": {
+    "job_record_id": "JOBREC-LOCAL-P1-SCF",
+    "scheduler_job_id": "local-tester-p1-scf",
+    "workflow_run_id": "WF-LOCAL-P1-SCF",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P1",
+    "task_id": "TASK-P1-SCF",
+    "stage_id": "STAGE-P1-SCF",
+    "backend_id": "local-tester"
+  },
+  "job_artifacts": [
+    {
+      "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+      "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+      "format_id": "cp2k_output",
+      "role": "cp2k_output",
+      "size_bytes": 33526,
+      "parent_artifact_ids": [],
+      "direction": "input",
+      "job_reference": {
+        "job_record_id": "JOBREC-LOCAL-P1-SCF",
+        "scheduler_job_id": "local-tester-p1-scf",
+        "workflow_run_id": "WF-LOCAL-P1-SCF",
+        "project_run_id": "PRUN-LOCAL-ISSUE54-P1",
+        "task_id": "TASK-P1-SCF",
+        "stage_id": "STAGE-P1-SCF",
+        "backend_id": "local-tester"
+      }
+    }
+  ],
+  "job_artifact_manifest_sha256": "22bc2ea08522200b6778ba42c2b0bc431727d5b27db755f7b80434906f29af5b",
+  "selected_input_artifact_ids": [
+    "ART-MNG-4A44F491CE9543F97345"
+  ],
+  "producer_provenance": {
+    "pipeline_repository": "Tuzhidingdong/Computation--pipeline (tester-local reference; not fetched)",
+    "pipeline_branch": "tester-local/issue54-task-p1-scf",
+    "pipeline_commit": "b54ec6f4fbe37e622051d226395da3baeb1f3875",
+    "job_record_schema_version": "1.0.0",
+    "project_run_id": "PRUN-LOCAL-ISSUE54-P1",
+    "manifest_sha256": "6a630e0c576db3b1366b6ee14b2272d7c3559a0c5621429e7be2c1738bbbdda5",
+    "source_document_sha256": "079a8afe971b527f522d2fec9f83d744f0bcd5029f7c8d1a5b91df1f09517de5",
+    "calculation_plan_id": "PLAN-LOCAL-TASK-P1-SCF",
+    "calculation_plan_sha256": "fd722feb073cfbcced08458aab9ad12d6d4850e31ed3d297c2715a56391d09ab",
+    "model_artifact_id": "MODEL-LOCAL-TASK-P1-SCF",
+    "model_artifact_sha256": "adaa2844b2d366de2b481197a57c658d04b60326be25b54fdb6ee05c1854b2ed"
+  },
+  "operation_id": "dft.scf.convergence.plot",
+  "operation_version": "1.0.0",
+  "parameters": {
+    "dpi": 180
+  },
+  "confirmed_metadata": {},
+  "idempotency_key": "idem-local-p1-scf",
+  "output_policy": {
+    "persist_derived_artifacts": true,
+    "create_evidence_package": true
+  }
+}

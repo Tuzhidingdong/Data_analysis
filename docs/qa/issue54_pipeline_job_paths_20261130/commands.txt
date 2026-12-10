@@ -1,0 +1,12 @@
+# Exact commands (sanitized)
+# <PY> = isolated copied venv Python 3.12.4; <QA_TREE> = isolated exact tree
+curl -H "Authorization: Bearer <TOKEN>" /pulls/51 -> head 873aa220581bcef9f0cda92fa31c96e02f5e6b6f (re-read before run)
+curl -H "Authorization: Bearer <TOKEN>" /commits/873aa220... -> tree a60dfe708504431f427785fdc2508ea76ae4a42c
+curl -H "Authorization: Bearer <TOKEN>" /git/trees/a60dfe70...?recursive=1 -> 158 blobs
+<PY> verify_tree.py -> exit 0
+<PY> run_p1_job.py -> exit 0 (first + replay both completed)
+<PY> run_p2_job.py -> exit 0 (first slice attempt blocked CROSS_JOB_ARTIFACT due to tester manifest missing job_reference; corrected request completed + replay)
+<PY> verify_and_thumbs.py -> exit 0
+<PY> extra_checks.py -> exit 0
+<PY> final_checks.py -> exit 0
+Core call: data_analysis.pipeline_api.run_job_analysis(request, project_root=<ISOLATED_ROOT>)
