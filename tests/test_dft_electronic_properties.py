@@ -192,7 +192,7 @@ def test_bader_density_gate_rejects_tot_density_and_accepts_valence_matched_e_de
             {"expected_valence_electrons": 8.0},
         )
     mislabeled_total_id = _register_cube(
-        project, tmp_path / "tot-marker", "TOT_DENSITY_CUBE.cube", zero,
+        project, tmp_path / "tot-marker", "TOT_DENSITY.cube", zero,
         quantity="electron_density",
     )
     with pytest.raises(ValueError, match="TOT_DENSITY_CUBE/total_charge_density"):

@@ -152,7 +152,8 @@ def _assert_electron_density(record: Mapping[str, Any], *, require_bader: bool) 
     name = str(record.get("original_name") or "")
     marker = str(_metadata_value(record, ("cube_type", "density_kind", "field_name")) or "")
     combined = f"{quantity} {name} {marker}".casefold()
-    if quantity == "total_charge_density" or "tot_density_cube" in combined:
+    normalized_markers = re.sub(r"[^a-z0-9]+", "_", combined).strip("_")
+    if quantity == "total_charge_density" or "tot_density" in normalized_markers:
         raise ValueError(
             "TOT_DENSITY_CUBE/total_charge_density is forbidden: it is a net charge "
             "field, not the electron density required by this operation"
