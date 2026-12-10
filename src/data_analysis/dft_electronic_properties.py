@@ -384,12 +384,18 @@ def run_cube_cdd(**parameters: Any) -> dict[str, Any]:
     scales = [item[2] for item in parsed]
     if not all(math.isclose(value, scales[0], rel_tol=0.0, abs_tol=1.0e-14) for value in scales[1:]):
         raise ValueError("the three electron-density Cube Artifacts use incompatible density units")
-    ab, fragment_a, fragment_b = [
-        np.asarray(item[0], dtype=float) * item[2] for item in parsed
+    ab_raw, fragment_a_raw, fragment_b_raw = [
+        np.asarray(item[0], dtype=float) for item in parsed
     ]
-    if ab.shape != fragment_a.shape or ab.shape != fragment_b.shape:
+    if ab_raw.shape != fragment_a_raw.shape or ab_raw.shape != fragment_b_raw.shape:
         raise ValueError("Cube field arrays have inconsistent shapes despite header validation")
-    delta = ab - fragment_a - fragment_b
+    # Keep the emitted Cube in the declared source density unit. A separate
+    # normalized field in e/angstrom^3 is used for all physical integrals.
+    delta_raw = ab_raw - fragment_a_raw - fragment_b_raw
+    delta = delta_raw * scales[0]
+    cube_output_unit = str(
+        _metadata_value(records[0], ("field_unit", "density_unit", "unit"))
+    )
 
     vectors = np.asarray(grid["voxel_vectors_angstrom"], dtype=float)
     origin = np.asarray(grid["origin_angstrom"], dtype=float)
@@ -424,7 +430,7 @@ def run_cube_cdd(**parameters: Any) -> dict[str, Any]:
     cube_path = output_dir / "cdd.cube"
     csv_path = output_dir / "cdd_planar_average.csv"
     summary_path = output_dir / "cdd_summary.json"
-    _write_gaussian_cube(paths[0], cube_path, delta)
+    _write_gaussian_cube(paths[0], cube_path, delta_raw)
     _write_csv(
         csv_path,
         (
@@ -445,11 +451,11 @@ def run_cube_cdd(**parameters: Any) -> dict[str, Any]:
         coordinate_unit_override=_coordinate_override(parameters, source_ids[0]),
         field_role="electron_density_difference",
         field_name="cdd",
-        field_unit="e/angstrom^3",
+        field_unit=cube_output_unit,
     )
-    if round_trip.values.shape != delta.shape or not np.allclose(
+    if round_trip.values.shape != delta_raw.shape or not np.allclose(
         round_trip.values,
-        delta,
+        delta_raw,
         rtol=0.0,
         atol=2.0e-14,
     ):
@@ -471,6 +477,7 @@ def run_cube_cdd(**parameters: Any) -> dict[str, Any]:
         "axis": axis_name,
         "grid_validation": grid,
         "density_unit_normalization": "electron/angstrom^3",
+        "cube_output_density_unit": cube_output_unit,
         "voxel_volume_angstrom3": voxel_volume,
         "plane_area_angstrom2": plane_area,
         "plane_spacing_angstrom": signed_step,
@@ -514,7 +521,7 @@ def run_cube_cdd(**parameters: Any) -> dict[str, Any]:
         _register_output(
             root, cube_path, source_ids, "dft.cube.cdd",
             format_id="gaussian_cube",
-            provenance={"field_quantity": "electron_density_difference", "field_unit": "e/angstrom^3", "axis": axis_name},
+            provenance={"field_quantity": "electron_density_difference", "field_unit": cube_output_unit, "axis": axis_name},
         ),
         _register_output(
             root, csv_path, source_ids, "dft.cube.cdd",

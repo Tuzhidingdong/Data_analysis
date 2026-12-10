@@ -50,6 +50,7 @@ def _register_cube(
     *,
     quantity: str = "electron_density",
     bader_eligible: bool = True,
+    field_unit: str = "e/angstrom^3",
     vectors_angstrom=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
     origin_angstrom=(0.0, 0.0, 0.0),
 ) -> str:
@@ -66,7 +67,7 @@ def _register_cube(
         format_id="gaussian_cube",
         provenance={
             "field_quantity": quantity,
-            "field_unit": "e/angstrom^3",
+            "field_unit": field_unit,
             "bader_eligible": bader_eligible,
         },
     )
@@ -257,6 +258,44 @@ def test_bader_density_gate_rejects_near_zero_electron_integral(tmp_path: Path):
             {"expected_valence_electrons": 8.0},
         )
 
+
+
+def test_cdd_cube_retains_source_density_unit_while_integrals_use_angstrom_units(tmp_path: Path):
+    project = tmp_path / "project"
+    axes = [np.arange(3, dtype=float) for _ in range(3)]
+    x, y, z = np.meshgrid(*axes, indexing="ij")
+    rho_a = np.zeros((3, 3, 3), dtype=float)
+    rho_b = np.zeros((3, 3, 3), dtype=float)
+    delta_raw = 0.02 * np.exp(-((x - 1.0) ** 2 + (y - 1.0) ** 2 + (z - 1.0) ** 2))
+    rho_ab = delta_raw.copy()
+    ids = [
+        _register_cube(project, tmp_path / "ab-bohr", "ab.cube", rho_ab, field_unit="e/bohr^3"),
+        _register_cube(project, tmp_path / "a-bohr", "a.cube", rho_a, field_unit="e/bohr^3"),
+        _register_cube(project, tmp_path / "b-bohr", "b.cube", rho_b, field_unit="e/bohr^3"),
+    ]
+    result = run_dft_operation(
+        "dft.cube.cdd",
+        project_root=project,
+        artifact_ids=ids,
+        axis="z",
+    )
+    outputs = {Path(item["relative_path"]).name: item for item in result["output_artifacts"]}
+    cube_path = project / outputs["cdd.cube"]["relative_path"]
+    csv_path = project / outputs["cdd_planar_average.csv"]["relative_path"]
+    parsed = parse_cube_file(cube_path, field_role="electron_density_difference")
+    np.testing.assert_allclose(parsed.values, delta_raw, rtol=0.0, atol=2.0e-14)
+    assert result["result"]["cube_output_density_unit"] == "e/bohr^3"
+
+    scale = 1.0 / (BOHR_TO_ANGSTROM ** 3)
+    expected_plane_integral = np.sum(delta_raw * scale, axis=(0, 1))
+    with csv_path.open("r", encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    np.testing.assert_allclose(
+        [float(row["planar_avg_e_per_angstrom"]) for row in rows],
+        expected_plane_integral,
+        rtol=0.0,
+        atol=1.0e-9,
+    )
 
 def test_spin_resolved_d_band_centers_match_analytic_weighted_centers(tmp_path: Path, monkeypatch):
     import data_analysis.dft_pdos_plot as pdos_plot
