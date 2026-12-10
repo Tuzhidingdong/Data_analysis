@@ -1297,11 +1297,17 @@ def _run_fukui_cube_analysis(
 ) -> dict[str, Any] | None:
     import numpy as np
 
-    state_ids = {
-        state: _state_artifact_id(entry)
-        for state, entry in entries.items()
-        if _state_artifact_id(entry)
-    }
+    root = Path(parameters["project_root"]).expanduser().resolve()
+    state_ids: dict[str, str] = {}
+    for state, entry in entries.items():
+        candidate = entry.get("cube_artifact_id") or _state_artifact_id(entry)
+        if not candidate:
+            continue
+        record = load_artifact_record(root, str(candidate))
+        if record.get("format_id") == "gaussian_cube":
+            state_ids[state] = str(candidate)
+        elif entry.get("cube_artifact_id"):
+            raise ValueError(f"{state}.cube_artifact_id must reference a registered gaussian_cube Artifact")
     if not state_ids:
         return None
     if "neutral_n" not in state_ids:
@@ -1524,7 +1530,7 @@ def _run_condensed_fukui_analysis(
     source_ids: list[str] = []
     for state_name, state in raw_tables.items():
         method = str(state.get("population_method", state.get("method", ""))).strip().casefold()
-        native_hirshfeld = "hirshfeld" in method and ("cp2k" in method or method == "hirshfeld")
+        native_hirshfeld = "hirshfeld" in method and "cp2k" in method
         if not native_hirshfeld and state.get("validated") is not True:
             raise ValueError(
                 f"{state_name} external population table must declare validated=true; "
@@ -1761,8 +1767,9 @@ def validate_cp2k_gth_molden(
     occupations: list[float] = []
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            section = stripped[1:-1].strip().casefold()
+        section_match = re.match(r"^\\[([^\\]]+)\\]", stripped)
+        if section_match:
+            section = section_match.group(1).strip().casefold()
             continue
         if section == "atoms":
             tokens = stripped.split()
