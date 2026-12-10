@@ -1767,7 +1767,7 @@ def validate_cp2k_gth_molden(
     occupations: list[float] = []
     for line in lines:
         stripped = line.strip()
-        section_match = re.match(r"^\\[([^\\]]+)\\]", stripped)
+        section_match = re.match(r"^\[([^\]]+)\]", stripped)
         if section_match:
             section = section_match.group(1).strip().casefold()
             continue
