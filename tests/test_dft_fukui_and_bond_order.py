@@ -11,6 +11,7 @@ from data_analysis.dft_electronic_properties import (
     parse_multiwfn_bond_order_output,
     validate_cp2k_gth_molden,
 )
+from data_analysis.cp2k_cube import parse_cube_file
 from data_analysis.dft_operations import run_dft_operation
 from data_analysis.register import register_inputs
 
@@ -211,6 +212,15 @@ def test_real_space_fukui_cube_formulas_integrals_and_boundary_warning(tmp_path:
     outputs = {Path(item["relative_path"]).name: item for item in result["output_artifacts"]}
     assert {"fukui_plus.cube", "fukui_minus.cube", "fukui_zero.cube", "fukui_cube_summary.json"} == set(outputs)
     assert all(item["sha256"] for item in outputs.values())
+    expected_field = np.full((2, 2, 2), 0.125, dtype=float)
+    for filename in ("fukui_plus.cube", "fukui_minus.cube", "fukui_zero.cube"):
+        parsed = parse_cube_file(
+            project / outputs[filename]["relative_path"],
+            field_role="fukui_function",
+            field_name=filename,
+            field_unit="e/angstrom^3",
+        )
+        np.testing.assert_allclose(parsed.values, expected_field, rtol=0.0, atol=2.0e-14)
     for descriptor in outputs.values():
         assert set(descriptor["artifact"]["parent_artifact_ids"]) == set(ids.values())
 
@@ -404,3 +414,44 @@ def test_multiwfn_cm5_adch_charge_gate_rejects_nonconservation_and_element_misma
     ]
     with pytest.raises(ValueError, match="element/atom-index classification mismatch"):
         run_dft_operation("dft.multiwfn.bond_order", **base, cm5_charges=wrong_element)
+
+
+
+def test_multiwfn_bond_order_registers_contract_path_and_sha_without_artifact_id(
+    tmp_path: Path, monkeypatch
+):
+    import data_analysis.dft_electronic_properties as electronic
+
+    project = tmp_path / "project"
+    source = tmp_path / "handoff.molden"
+    source.write_text(_molden_text(), encoding="utf-8")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    def fake_run(_path, method, _executable, _timeout):
+        value = "0.81" if method == "mayer" else "0.77"
+        return {
+            "status": "success",
+            "returncode": 0,
+            "stdout": f"# 1: 1(O ) 2(H ) {value}\n",
+            "stderr": "",
+        }
+
+    monkeypatch.setattr(electronic, "_run_multiwfn_bond_order", fake_run)
+    result = run_dft_operation(
+        "dft.multiwfn.bond_order",
+        project_root=project,
+        molden={
+            "path": str(source),
+            "sha256": digest,
+            "pseudopotential_family": "GTH-PBE",
+            "effective_core_charges": {"O": "q6", "H": "q1"},
+        },
+        multiwfn_path="mock-Multiwfn",
+        atom_pairs=[[1, 2]],
+    )
+    assert result["status"] == "completed"
+    source_artifact_id = result["evidence"]["source_artifact_ids"][0]
+    record_path = project / "registry" / "artifacts" / f"{source_artifact_id}.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["format_id"] == "molden"
+    assert record["sha256"] == digest
