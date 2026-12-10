@@ -74,7 +74,16 @@ def _register_cube(
     return manifest["artifact_ids"][0]
 
 
-def _register_pdos(project: Path, incoming: Path, filename: str, rows: str) -> str:
+def _register_pdos(
+    project: Path,
+    incoming: Path,
+    filename: str,
+    rows: str,
+    *,
+    spin: str | None = None,
+    group_label: str | None = None,
+    scope: dict[str, str] | None = None,
+) -> str:
     incoming.mkdir(parents=True, exist_ok=True)
     source = incoming / filename
     source.write_text(
@@ -84,11 +93,21 @@ def _register_pdos(project: Path, incoming: Path, filename: str, rows: str) -> s
         + rows,
         encoding="utf-8",
     )
+    provenance = {
+        key: value
+        for key, value in {
+            "spin": spin,
+            "group_label": group_label,
+            "scope": scope,
+        }.items()
+        if value is not None
+    }
     manifest = register_inputs(
         project,
         source,
         source_class="computational_output",
         format_id="cp2k_pdos",
+        provenance=provenance,
     )
     return manifest["artifact_ids"][0]
 
@@ -265,6 +284,9 @@ def test_spin_resolved_d_band_centers_match_analytic_weighted_centers(tmp_path: 
         "BETA-synthetic.pdos",
         "1 -1.000000 1.000000 0.0 0.0 2.0\n"
         "2  1.000000 0.000000 0.0 0.0 2.0\n",
+        spin="beta",
+        group_label="metal",
+        scope={"role": "metal_atom_group", "kind_name": "M"},
     )
 
     result = run_dft_operation(
@@ -273,6 +295,8 @@ def test_spin_resolved_d_band_centers_match_analytic_weighted_centers(tmp_path: 
         artifact_ids=[alpha_id, beta_id],
         sigma_ev=0.1,
         grid_step_ev=0.001,
+        group_label="metal",
+        scope={"role": "metal_atom_group"},
     )
     values = result["result"]
     assert values["d_band_center_alpha_ev"] == pytest.approx(-0.125, abs=1.0e-3)

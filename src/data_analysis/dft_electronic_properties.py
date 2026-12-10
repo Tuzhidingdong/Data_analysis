@@ -745,6 +745,16 @@ def _is_d_projection(label: str) -> bool:
     return bool(re.fullmatch(r"d(?:[_-]?[a-z0-9]+)", token))
 
 
+def _pdos_scope(parsed: Mapping[str, Any], record: Mapping[str, Any]) -> dict[str, Any]:
+    scope = dict(parsed.get("scope") or {})
+    explicit = _metadata_value(record, ("scope", "pdos_scope", "orbital_scope"))
+    if isinstance(explicit, Mapping):
+        scope.update({str(key): value for key, value in explicit.items()})
+    elif explicit is not None:
+        scope["label"] = str(explicit)
+    return scope
+
+
 def _scope_matches(actual: Mapping[str, Any], requested: Any) -> bool:
     if requested is None:
         return True
@@ -754,6 +764,8 @@ def _scope_matches(actual: Mapping[str, Any], requested: Any) -> bool:
             str(actual.get("type") or "").casefold(),
             str(actual.get("kind_name") or "").casefold(),
             str(actual.get("list_index") or "").casefold(),
+            str(actual.get("label") or "").casefold(),
+            str(actual.get("group_label") or "").casefold(),
             json.dumps(actual, sort_keys=True, ensure_ascii=False).casefold(),
         }
     if isinstance(requested, Mapping):
@@ -862,7 +874,7 @@ def run_d_band_center(**parameters: Any) -> dict[str, Any]:
             raise ValueError(f"PDOS Artifact {artifact_id} contains an invalid energy axis")
         channel = _spin_channel(parsed, record)
         group = _group_label(parsed, record)
-        scope = dict(parsed.get("scope") or {})
+        scope = _pdos_scope(parsed, record)
         if not _scope_matches(scope, parameters.get("scope")):
             continue
         if parameters.get("group_label") is not None and group != str(parameters["group_label"]):
