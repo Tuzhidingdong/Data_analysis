@@ -1,0 +1,4 @@
+source_change_token -5.17E-02 => float -0.0517
+derived_energy_difference -0.05174695329998258
+parsed_change -0.0517 source cp2k_change_column
+test_expected -0.0517469533

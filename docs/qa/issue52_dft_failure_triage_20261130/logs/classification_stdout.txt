@@ -1,0 +1,45 @@
+{
+  "total_failures": 15,
+  "category_counts": {
+    "TEST_FIXTURE_EXPECTATION_STALE": 9,
+    "TEST_COMPATIBILITY": 5,
+    "SCHEMA_OR_CONTRACT_MISMATCH": 1
+  },
+  "order_dependency": {
+    "combined_failed_count": 15,
+    "per_file_union_failed_count": 15,
+    "only_in_combined": [],
+    "only_in_per_file": [],
+    "order_dependency_detected": false
+  },
+  "base_vs_head": {
+    "base_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+    "head_sha": "873aa220581bcef9f0cda92fa31c96e02f5e6b6f",
+    "base_summary": [],
+    "head_summary": [
+      "15 failed, 93 passed in 9.09s"
+    ],
+    "base_failed_count": 15,
+    "head_failed_count": 15,
+    "new_in_head": [],
+    "fixed_in_head": [],
+    "common": 15
+  },
+  "optional_dependency_note": "cp2k-output-tools is NOT_INSTALLED (MSVC 14.0 build failure), but none of the 15 failures is caused by its absence; the two reader tests fail from fixture/monkeypatch issues. Optional-reader coverage remains ENVIRONMENT_BLOCKED.",
+  "all_independent_minimal_tasks": true
+}
+- tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit] => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_cp2k_scf_convergence.py::test_cp2k_output_reader_is_built_in_and_registered => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1] => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention => TEST_COMPATIBILITY
+- tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts => TEST_COMPATIBILITY
+- tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units => TEST_FIXTURE_EXPECTATION_STALE
+- tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader => TEST_COMPATIBILITY
+- tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run => TEST_COMPATIBILITY
+- tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source => TEST_COMPATIBILITY
+- tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance => SCHEMA_OR_CONTRACT_MISMATCH

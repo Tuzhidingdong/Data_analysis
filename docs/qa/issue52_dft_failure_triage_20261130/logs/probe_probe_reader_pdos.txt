@@ -1,0 +1,5 @@
+{
+  "status": "parse_failed",
+  "reader_id": "cp2k-pdos-native",
+  "error": "Cp2kPdosParseError: no recognized CP2K MO-energy or Energy[unit] PDOS column header was found"
+}

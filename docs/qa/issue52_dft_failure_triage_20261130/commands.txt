@@ -1,0 +1,16 @@
+# Exact commands (sanitized paths)
+# <PY> = venv Python 3.12.4 with pytest 9.2.0; <QA_TREE> = isolated exact tree
+curl -H "Authorization: Bearer <TOKEN>" /repos/Tuzhidingdong/Data_analysis/pulls/51 -> HTTP 200, head 873aa220581bcef9f0cda92fa31c96e02f5e6b6f (re-read before run)
+curl -H "Authorization: Bearer <TOKEN>" /tarball/873aa220581bcef9f0cda92fa31c96e02f5e6b6f -> HTTP 200
+curl -H "Authorization: Bearer <TOKEN>" /commits/873aa220581bcef9f0cda92fa31c96e02f5e6b6f -> tree a60dfe708504431f427785fdc2508ea76ae4a42c
+curl -H "Authorization: Bearer <TOKEN>" /git/trees/a60dfe708504431f427785fdc2508ea76ae4a42c?recursive=1 -> 158 blobs, truncated=false
+<PY> verify_tree.py -> exit 0 (158/158 blobs verified)
+<PY> probe_env.py -> exit 0
+<PY> -m pip install cp2k-output-tools==0.5.0 -> exit 1 (regex wheel needs Microsoft Visual C++ 14.0)
+<PY> run_tests.py -> exit 0 driver; for each file:
+  <PY> -m pytest -q -p no:cacheprovider tests/<FILE> -> exit 1 each
+  <PY> -m pytest -q -p no:cacheprovider tests/test_cp2k_pdos.py tests/test_cp2k_scf_convergence.py tests/test_cp2k_cube.py tests/test_dft.py tests/test_dft_artifact_api.py tests/test_dft_readers.py tests/test_dft_provenance_storage.py tests/test_dft_evidence.py -> exit 1 (15 failed, 93 passed)
+<PY> analyze_failures.py -> exit 0
+<PY> make_classification.py -> exit 0
+<PY> capture_probes.py -> exit 0 (9 diagnostic probes)
+PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider prevent writes into the exact tree.

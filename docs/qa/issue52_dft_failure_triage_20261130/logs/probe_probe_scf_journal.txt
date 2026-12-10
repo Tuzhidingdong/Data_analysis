@@ -1,0 +1,4 @@
+JOURNAL_KEYS ['analysis_run_id', 'analysis_run_path', 'dpi', 'last_error', 'operation_id', 'operation_version', 'output_files', 'registered_artifacts', 'schema_version', 'source_artifact_id', 'source_sha256', 'stage', 'status']
+status "recovery_required"
+registered_artifacts []
+output_files [{"format_id": "json_records", "relative_path": "data/derived/cp2k_scf_convergence/ART-6629DA57902848DE_0ef9bb0a4187/scf_records.json", "sha256": "ada6cb820abfcfb583aed5e83ab36671e661852e20f9fb35a442492edab3d023"}, {"format_id": "png_image", "relative_path": "data/derived/cp2k_scf_convergence/ART-6629DA57902848DE_0ef9bb0a4187/scf_convergence_a_u.png", "sha256": "48774088b36fa3ee231484e0545dde820181adfccbf44c841232b502a3ca6c14"}]

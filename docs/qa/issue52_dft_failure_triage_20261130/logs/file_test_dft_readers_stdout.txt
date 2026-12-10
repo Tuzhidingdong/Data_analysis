@@ -1,0 +1,84 @@
+..........F..F.                                                          [100%]
+================================== FAILURES ===================================
+___________ test_pdos_reader_uses_registered_cli_and_returns_units ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002113A272A80>
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-648/test_pdos_reader_uses_register1')
+
+    def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):
+        source = _write(tmp_path / "H.pdos", "# Projected DOS for atomic kind H at iteration step i = 1\n")
+        captured = {}
+    
+        def fake_run(command, **kwargs):
+            captured["command"] = command
+            return subprocess.CompletedProcess(
+                command, 0,
+                "Energy_[eV] s p\n-1.0 0.1 0.2\n0.0 0.3 0.4\n",
+                "sigma diagnostic\n",
+            )
+    
+        monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2k_pdos" if name == "cp2k_pdos" else None)
+        monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
+        result = read_dft_file(source, pdos_sigma_hartree=0.03)
+>       assert result["status"] == "parsed"
+E       AssertionError: assert 'parse_failed' == 'parsed'
+E         
+E         - parsed
+E         + parse_failed
+
+tests\test_dft_readers.py:182: AssertionError
+___________ test_cp2k_output_tools_is_an_explicit_alternate_reader ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002113A242D80>
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-648/test_cp2k_output_tools_is_an_e0')
+
+    def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path: Path):
+        source = _write(
+            tmp_path / "demo.out",
+            "CP2K| version string: CP2K version 2025.2\n"
+            "GLOBAL| Run type ENERGY\n"
+            "PROGRAM STARTED AT fixture\n"
+            "SCF WAVEFUNCTION OPTIMIZATION\n"
+            "Step Update method Time Convergence Total energy Change\n"
+            "1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\n"
+            "*** SCF run converged in 1 steps ***\n"
+            "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.0\n"
+            "PROGRAM ENDED AT fixture\n",
+        )
+    
+        def match_program_info(text, *, end=None):
+            return None
+    
+        fake_package = SimpleNamespace(__version__="0.5.0")
+        fake_parser = SimpleNamespace(
+            parse_iter_blocks=lambda content, *, matchers, key_mangling: [
+                SimpleNamespace(data={"run_type": "ENERGY"}, spans=[(0, len(content))])
+            ]
+        )
+        fake_blocks = SimpleNamespace(
+            match_program_info=match_program_info,
+            builtin_matchers=[match_program_info],
+        )
+    
+        def fake_import(name):
+            return {
+                "cp2k_output_tools": fake_package,
+                "cp2k_output_tools.parser": fake_parser,
+                "cp2k_output_tools.blocks": fake_blocks,
+            }[name]
+    
+        monkeypatch.setattr(dft_readers, "_module_available", lambda name: name == "cp2k_output_tools")
+        monkeypatch.setattr(dft_readers.importlib, "import_module", fake_import)
+    
+        default_result = read_dft_file(source)
+>       assert default_result["status"] == "parsed"
+E       AssertionError: assert 'parse_failed' == 'parsed'
+E         
+E         - parsed
+E         + parse_failed
+
+tests\test_dft_readers.py:261: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units
+FAILED tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader
+2 failed, 13 passed in 0.17s

@@ -1,0 +1,4 @@
+nul.cube exists True is_file False nul 1
+  status source_unavailable stage source_resolution
+cube_with_nul.cube exists True is_file True nul 1
+  status corrupt_input stage nul_byte_preflight

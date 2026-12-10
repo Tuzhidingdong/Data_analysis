@@ -1,0 +1,4 @@
+NUL_COUNT_IN_RAW 0
+IS_FILE False SIZE 0
+parse_cube_file CubeReadError source_unavailable source_resolution source_resolution: Cube source is not a regular file: <USERPROFILE>\AppData\Local\Temp\tmpl0vsr85l\nul.cube
+read_dft_file NO_ERROR {'schema_version': '1.0.0', 'status': 'source_unavailable', 'source_path': '<ABS_PATH>Users\\<USER>\\AppData\\Local\\Temp\\tmpl0vsr85l\\nul.cube', 'error': 'input file does not exist or is not a regu

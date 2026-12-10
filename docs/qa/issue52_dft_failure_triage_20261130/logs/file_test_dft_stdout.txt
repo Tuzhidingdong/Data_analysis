@@ -1,0 +1,19 @@
+..F...                                                                   [100%]
+================================== FAILURES ===================================
+______ test_force_table_requires_all_explicit_mapping_and_vector_columns ______
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-646/test_force_table_requires_all_0')
+
+    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):
+        header = "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
+        assert _detect(tmp_path, "forces.csv", header)["format_id"] == "finite_displacement_force_table"
+>       assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "unknown"
+E       AssertionError: assert 'delimited_text' == 'unknown'
+E         
+E         - unknown
+E         + delimited_text
+
+tests\test_dft.py:41: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns
+1 failed, 5 passed in 0.10s
