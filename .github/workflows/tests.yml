@@ -44,7 +44,6 @@ jobs:
           tests/test_cp2k_cube.py
           tests/test_dft_electronic_properties.py
           tests/test_dft_fukui_and_bond_order.py
-          tests/test_dft_fukui_and_bond_order.py
           src/data_analysis/cp2k_pdos.py
           src/data_analysis/dft_pdos_plot.py
           src/data_analysis/dft_readers.py
@@ -72,6 +71,7 @@ jobs:
           tests/test_neware.py
           tests/test_dft_artifact_api.py
           tests/test_dft_electronic_properties.py
+          tests/test_dft_fukui_and_bond_order.py
           tests/test_cp2k_pdos.py
           tests/test_figure_source_data_contract.py
           tests/test_eis.py
