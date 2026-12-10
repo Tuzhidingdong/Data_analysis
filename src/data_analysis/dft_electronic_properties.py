@@ -2039,6 +2039,7 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
 
     if not parameters.get("project_root"):
         raise ValueError("dft.multiwfn.bond_order requires project_root")
+    root = Path(parameters["project_root"]).expanduser().resolve()
     handoff = _handoff_payload(parameters)
     molden_meta = parameters.get("molden")
     if not isinstance(molden_meta, Mapping):
@@ -2053,8 +2054,33 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
         if isinstance(raw_ids, Sequence) and not isinstance(raw_ids, (str, bytes)) and len(raw_ids) == 1:
             artifact_id = raw_ids[0]
     if not artifact_id:
-        raise ValueError("dft.multiwfn.bond_order requires one registered Molden Artifact ID")
-    root = Path(parameters["project_root"]).expanduser().resolve()
+        declared_path = molden_meta.get("path")
+        declared_sha = molden_meta.get("sha256")
+        if not declared_path or not declared_sha:
+            raise ValueError(
+                "dft.multiwfn.bond_order requires a registered Molden Artifact ID or "
+                "handoff molden.path and molden.sha256"
+            )
+        candidate_path = Path(str(declared_path)).expanduser()
+        if not candidate_path.is_absolute():
+            candidate_path = root / candidate_path
+        if not candidate_path.is_file() or candidate_path.is_symlink():
+            raise FileNotFoundError("handoff molden.path is not a regular local file")
+        if _sha256(candidate_path).casefold() != str(declared_sha).casefold():
+            raise ValueError("handoff molden.sha256 does not match molden.path")
+        from .register import register_inputs
+        registered = register_inputs(
+            root,
+            candidate_path,
+            source_class="computational_output",
+            format_id="molden",
+            provenance={
+                "pseudopotential_family": molden_meta.get("pseudopotential_family"),
+                "effective_core_charges": molden_meta.get("effective_core_charges"),
+                "molden_sha256": str(declared_sha).casefold(),
+            },
+        )
+        artifact_id = registered["artifact_ids"][0]
     source_ids, records, paths = _resolve_inputs(root, [str(artifact_id)])
     record, molden_path = records[0], paths[0]
     if record.get("format_id") not in {"molden", "cp2k_molden"} and molden_path.suffix.casefold() != ".molden":
@@ -2063,6 +2089,13 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
     declared_sha = molden_meta.get("sha256") or _metadata_value(record, ("molden_sha256", "sha256"))
     if declared_sha and str(declared_sha).casefold() != actual_sha.casefold():
         raise ValueError("electronic_properties_handoff.molden.sha256 does not match the registered Molden bytes")
+    declared_path = molden_meta.get("path")
+    if declared_path:
+        original_path = Path(str(declared_path)).expanduser()
+        if not original_path.is_absolute():
+            original_path = root / original_path
+        if original_path.is_file() and _sha256(original_path).casefold() != actual_sha.casefold():
+            raise ValueError("handoff molden.path and registered Molden Artifact identify different bytes")
     artifact_sha = str(record.get("sha256", "")).casefold()
     if artifact_sha != actual_sha.casefold():
         raise ValueError("registered Molden Artifact SHA-256 changed before Multiwfn execution")
@@ -2074,8 +2107,13 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
     pseudopotential_family = (
         molden_meta.get("pseudopotential_family")
         or _metadata_value(record, ("pseudopotential_family",))
-        or "GTH"
     )
+    if not pseudopotential_family or "gth" not in str(pseudopotential_family).casefold():
+        raise ValueError("CP2K GTH bond-order analysis requires molden.pseudopotential_family identifying GTH")
+    if not isinstance(effective_core_charges, (Mapping, Sequence)) or isinstance(
+        effective_core_charges, (str, bytes)
+    ) or not effective_core_charges:
+        raise ValueError("CP2K GTH bond-order analysis requires molden.effective_core_charges")
     molden_audit = validate_cp2k_gth_molden(
         molden_path,
         effective_core_charges=effective_core_charges,
@@ -2089,6 +2127,8 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
             "CP2K GTH Molden q column does not match effective_core_charges; "
             "element classification risk blocks Multiwfn"
         )
+    if molden_audit["electron_count_mismatch"] is None:
+        raise ValueError("Molden [MO] Occup data or expected valence-electron count is unavailable")
     if molden_audit["electron_count_mismatch"] is True:
         raise ValueError(
             "Molden electron_count_mismatch: MO Occup sum differs from expected valence electrons"
@@ -2145,7 +2185,6 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
     shutil.copy2(molden_path, work_input)
 
     parsed_methods: dict[str, list[dict[str, Any]]] = {}
-    raw_method_output: dict[str, str] = {}
     for method in ("mayer", "fuzzy"):
         executed = _run_multiwfn_bond_order(
             work_input, method, str(executable), timeout_seconds
@@ -2157,7 +2196,6 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
             )
         stdout = str(executed.get("stdout") or "")
         parsed_methods[method] = parse_multiwfn_bond_order_output(stdout)
-        raw_method_output[method] = stdout
 
     method_maps = {
         method: {
