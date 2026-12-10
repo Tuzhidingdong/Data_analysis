@@ -466,3 +466,48 @@ def test_multiwfn_bond_order_registers_contract_path_and_sha_without_artifact_id
     record = json.loads(record_path.read_text(encoding="utf-8"))
     assert record["format_id"] == "molden"
     assert record["sha256"] == digest
+
+
+
+def test_multiwfn_runner_receives_supported_mayer_and_fuzzy_menu_sequences(
+    tmp_path: Path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    import data_analysis.chem_scitoolkit_operations as operations
+    import data_analysis.dft_electronic_properties as electronic
+
+    calls = []
+
+    class FakeRunner:
+        def __init__(self, executable):
+            self.executable_path = executable or "mock-multiwfn"
+
+        def run_commands(self, *, input_file, commands, timeout_sec):
+            calls.append({
+                "input_file": Path(input_file),
+                "commands": list(commands),
+                "timeout_sec": timeout_sec,
+            })
+            return {
+                "status": "success",
+                "returncode": 0,
+                "stdout": "# 1: 1(O ) 2(H ) 0.8\n",
+                "stderr": "",
+            }
+
+    monkeypatch.setattr(
+        operations,
+        "_load_chem_scitoolkit",
+        lambda: {"multiwfn": SimpleNamespace(MultiwfnRunner=FakeRunner)},
+    )
+    molden = tmp_path / "synthetic.molden"
+    molden.write_text(_molden_text(), encoding="utf-8")
+
+    mayer = electronic._run_multiwfn_bond_order(molden, "mayer", "mock", 12.5)
+    fuzzy = electronic._run_multiwfn_bond_order(molden, "fuzzy", "mock", 12.5)
+
+    assert mayer["status"] == fuzzy["status"] == "success"
+    assert calls[0]["commands"] == ["9", "1", "n", "0"]
+    assert calls[1]["commands"] == ["9", "7", "n", "0"]
+    assert calls[0]["timeout_sec"] == calls[1]["timeout_sec"] == 13
