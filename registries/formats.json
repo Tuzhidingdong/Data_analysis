@@ -1080,6 +1080,18 @@
       "adapter_status": "candidate",
       "validation": "synthetic_fixture_only; real CP2K position/force output validation pending",
       "notes": "Position versus force role and units are caller-supplied; standard XYZ does not supply periodic cell metadata."
+    },
+    {
+      "format_id": "molden",
+      "family": "wavefunction",
+      "extensions": [
+        ".molden"
+      ],
+      "detection": "Molden Format header with [Atoms] and [MO] sections; file suffix alone is not proof of CP2K GTH provenance.",
+      "reader_candidates": [],
+      "adapter_status": "implemented",
+      "validation": "synthetic_CP2K_GTH_fixture_and_Multiwfn_parser_tests",
+      "notes": "Registered CP2K Molden wavefunction input. The [Atoms] nuclear/effective charge column must be reconciled against electronic_properties_handoff.molden.effective_core_charges before any charge-population trust decision."
     }
   ]
 }
