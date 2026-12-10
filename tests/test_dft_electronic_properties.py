@@ -29,7 +29,7 @@ def _cube_text(
     lines = [
         "Synthetic scalar volumetric field",
         "Generated only for unit testing",
-        f"1 0.0 {origin_bohr[0]:.16g} {origin_bohr[1]:.16g} {origin_bohr[2]:.16g}",
+        f"1 {origin_bohr[0]:.16g} {origin_bohr[1]:.16g} {origin_bohr[2]:.16g}",
     ]
     for count, vector in zip(values.shape, vectors_bohr):
         lines.append(f"{count} {vector[0]:.16g} {vector[1]:.16g} {vector[2]:.16g}")
