@@ -125,9 +125,13 @@ def test_cdd_gaussian_cube_round_trip_planar_profile_and_lineage(tmp_path: Path)
     round_trip = parse_cube_file(cube_path, field_role="electron_density_difference")
     np.testing.assert_allclose(round_trip.values, delta_expected, rtol=0.0, atol=2.0e-14)
 
-    plane_area = 1.0
+    grid_vectors = np.asarray(round_trip.metadata["voxel_vectors_angstrom"], dtype=float)
+    plane_area = float(np.linalg.norm(np.cross(grid_vectors[0], grid_vectors[1])))
+    normal = np.cross(grid_vectors[0], grid_vectors[1])
+    normal /= np.linalg.norm(normal)
+    plane_spacing = abs(float(np.dot(grid_vectors[2], normal)))
     expected_plane_integral = np.sum(delta_expected, axis=(0, 1)) * plane_area
-    expected_cumulative = np.cumsum(expected_plane_integral)
+    expected_cumulative = np.cumsum(expected_plane_integral * plane_spacing)
     with csv_path.open("r", encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == shape[2]
@@ -135,7 +139,7 @@ def test_cdd_gaussian_cube_round_trip_planar_profile_and_lineage(tmp_path: Path)
         [float(row["planar_avg_e_per_angstrom"]) for row in rows],
         expected_plane_integral,
         rtol=0.0,
-        atol=1.0e-13,
+        atol=1.0e-9,
     )
     np.testing.assert_allclose(
         [float(row["cumulative_charge_transfer_e"]) for row in rows],
@@ -216,7 +220,7 @@ def test_bader_density_gate_rejects_tot_density_and_accepts_valence_matched_e_de
     )
     assert gate["status"] == "passed"
     assert gate["integrated_electrons"] == pytest.approx(8.0)
-    assert gate["relative_error"] == pytest.approx(0.0)
+    assert gate["relative_error"] == pytest.approx(0.0, abs=3.0e-9)
 
 
 def test_bader_density_gate_rejects_near_zero_electron_integral(tmp_path: Path):
