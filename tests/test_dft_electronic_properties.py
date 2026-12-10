@@ -277,6 +277,9 @@ def test_spin_resolved_d_band_centers_match_analytic_weighted_centers(tmp_path: 
         "ALPHA-synthetic.pdos",
         "1 -2.000000 1.000000 0.0 0.0 1.0\n"
         "2  0.500000 0.000000 0.0 0.0 3.0\n",
+        spin="alpha",
+        group_label="metal",
+        scope={"role": "metal_atom_group", "kind_name": "M"},
     )
     beta_id = _register_pdos(
         project,
