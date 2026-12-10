@@ -1267,6 +1267,55 @@
         "No smoothing or global background subtraction",
         "d-spacing requires explicit two_theta declaration and wavelength"
       ]
+    },
+    {
+      "operation_id": "dft.fukui.analysis",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "electronic_properties_handoff.v1.0.0.fukui_states.neutral_n",
+        "optional_fukui_states.cation_n_minus_1",
+        "optional_fukui_states.anion_n_plus_1",
+        "registered_E_DENSITY_CUBE_artifacts_or_validated_atomic_charge_tables",
+        "project_root"
+      ],
+      "outputs": [
+        "fukui_plus_cube",
+        "fukui_minus_cube",
+        "optional_fukui_zero_cube",
+        "condensed_fukui_csv",
+        "fukui_summary_json",
+        "derived_artifact_ids_and_sha256",
+        "analysis_runs"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Compute frozen-grid finite-difference Fukui functions using f+=rho(N+1)-rho(N), f-=rho(N)-rho(N-1), and optional f0=0.5(f++f-). Only registered Gaussian electron-density Cubes with field_quantity=electron_density are accepted; TOT_DENSITY_CUBE/total_charge_density is rejected, exact grid geometry is required, and non-periodic boundary leakage metadata is surfaced. Condensed atom charges use q=Z-N_elec and exact atom-index/element sequence matching."
+    },
+    {
+      "operation_id": "dft.multiwfn.bond_order",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "registered_CP2K_GTH_molden_artifact",
+        "electronic_properties_handoff.v1.0.0.molden",
+        "optional_atom_pairs_or_bond_order_threshold",
+        "optional_CM5_ADCH_charge_tables",
+        "project_root"
+      ],
+      "outputs": [
+        "bond_orders_csv",
+        "bond_orders_summary_json",
+        "gth_molden_preflight_audit",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "availability": "registered_Molden_and_external_Multiwfn_executable_required; pure_Python_preflight_and_parser_tests_do_not_require_the_executable",
+      "description": "Audit CP2K GTH Molden [Atoms] effective q values against effective_core_charges and compare summed [MO] Occup values with expected valence electrons before running separate Multiwfn Mayer and Fuzzy bond-order menus. GTH valence-only data marks CM5/ADCH trust as UNVERIFIED_GTH_VALENCE_ONLY and recommends CP2K native &HIRSHFELD as the primary charge method."
     }
   ]
 }
