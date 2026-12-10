@@ -59,6 +59,12 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
     if operation_id == "dft.cube.cdd":
         from .dft_electronic_properties import run_cube_cdd
         return run_cube_cdd(**parameters)
+    if operation_id == "dft.fukui.analysis":
+        from .dft_electronic_properties import run_fukui_analysis
+        return run_fukui_analysis(**parameters)
+    if operation_id == "dft.multiwfn.bond_order":
+        from .dft_electronic_properties import run_multiwfn_bond_order
+        return run_multiwfn_bond_order(**parameters)
     if operation_id == "dft.pdos.d_band_center":
         from .dft_electronic_properties import run_d_band_center
         return run_d_band_center(**parameters)
