@@ -88,13 +88,14 @@
       "family": "computational_chemistry",
       "status": "implemented",
       "inputs": [
-        "registered_cube_artifact",
-        "expected_atom_mapping",
-        "valence_electron_map",
+        "registered_e_density_cube_artifact_with_bader_eligibility",
+        "explicit_expected_valence_electron_count_or_atom_valence_map",
+        "optional_core_density_cube_artifact_id",
         "project_root"
       ],
       "outputs": [
         "validated_true_bader_charge_table",
+        "whole_cube_electron_count_gate_report",
         "validation_report",
         "derived_artifact_ids_and_sha256",
         "analysis_run"
@@ -103,7 +104,7 @@
       "model_required": false,
       "operation_version": "1.0.0",
       "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
-      "description": "Run Multiwfn density-basin integration, parse/load native output, then validate populations against explicit atom mapping and electron-count semantics."
+      "description": "Fail closed unless the registered Cube explicitly declares field_quantity=electron_density and bader_eligible=true (TOT_DENSITY_CUBE/total_charge_density is forbidden), then integrate the complete volume and require agreement with the explicit expected valence-electron count within electron_count_relative_tolerance (default 2%) before Multiwfn density-basin integration. An optional core_density_cube_artifact_id is accepted as an explicit reference input."
     },
     {
       "operation_id": "dft.charge.hirshfeld",
@@ -145,6 +146,30 @@
       "operation_version": "1.0.0",
       "availability": "exact_pinned_chem_scitoolkit_source_required; optional_external_executables_fail_closed_as_unavailable",
       "description": "Read two Cube fields, validate grid and atom compatibility, and subtract without interpolation."
+    },
+    {
+      "operation_id": "dft.cube.cdd",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "complex_ab_e_density_cube_artifact_id",
+        "fragment_a_e_density_cube_artifact_id",
+        "fragment_b_e_density_cube_artifact_id",
+        "axis_x_y_z_default_z",
+        "grid_tolerance_angstrom_default_1e-8",
+        "project_root"
+      ],
+      "outputs": [
+        "three_body_difference_gaussian_cube",
+        "cdd_planar_average_csv",
+        "cdd_summary_json",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Compute rho_AB-rho_A-rho_B without interpolation. Fail closed unless all three registered electron-density Cubes have identical origin, voxel dimensions, voxel step vectors and cell vectors within the explicit absolute tolerance. Export a native Gaussian Cube retaining the AB geometry/header, the selected-axis plane-integrated density profile and cumulative charge transfer, plus a source-hash and grid-validation summary. All outputs are registered with all three source Artifacts as parents."
     },
     {
       "operation_id": "dft.cube.read",
@@ -307,6 +332,33 @@
       "operation_version": "1.0.0",
       "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
       "description": "Validate CP2K PDOS Artifact hashes and ground-state task-family evidence, Gaussian-broaden each state-resolved file using the exact pinned chem-scitoolkit normalize_cp2k_pdos API, merge s/p/d/f projections and signed ALPHA/BETA channels on a common energy grid, then export white-background PNG/SVG and exact plot-array Source Data. Missing cp2k_pdos fails closed as unavailable; no scatter fallback."
+    },
+    {
+      "operation_id": "dft.pdos.d_band_center",
+      "family": "electronic_structure_analysis",
+      "status": "implemented",
+      "inputs": [
+        "one_or_more_registered_cp2k_pdos_artifact_ids",
+        "verified_ground_state_task_family_and_fermi_reference",
+        "optional_group_label_and_scope_selector",
+        "sigma_ev_default_0.1",
+        "optional_e_min_ev_and_e_max_ev_relative_to_fermi",
+        "project_root"
+      ],
+      "outputs": [
+        "d_band_center_alpha_ev",
+        "d_band_center_beta_ev",
+        "d_band_center_total_ev",
+        "d_band_width_and_occupation",
+        "pdos_broadened_csv",
+        "d_band_center_json",
+        "derived_artifact_ids_and_sha256",
+        "analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Parse CP2K PDOS through the native parser, require verified ground-state Kohn-Sham task-family evidence and explicit Fermi alignment, select only d-orbital projections within optional fragment/group/scope filters, separate alpha/beta/unpolarized channels, apply normalized Gaussian broadening and trapezoidal energy integration for spin-resolved and total d-band moments, and register deterministic CSV/JSON outputs with Artifact SHA-256 lineage."
     },
     {
       "operation_id": "dft.provenance.package",

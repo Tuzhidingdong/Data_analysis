@@ -56,6 +56,15 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
         if result.get("status") in {"completed", "completed_with_warnings"}:
             result = attach_cube_slice_source_data(parameters["project_root"], result, parameters)
         return result
+    if operation_id == "dft.cube.cdd":
+        from .dft_electronic_properties import run_cube_cdd
+        return run_cube_cdd(**parameters)
+    if operation_id == "dft.pdos.d_band_center":
+        from .dft_electronic_properties import run_d_band_center
+        return run_d_band_center(**parameters)
+    if operation_id == "dft.charge.bader":
+        from .dft_electronic_properties import run_bader_with_density_gate
+        return run_bader_with_density_gate(**parameters)
     if operation_id == "dft.pdos.plot":
         return run_chem_scitoolkit_operation(operation_id, **parameters)
     if operation_id.startswith((

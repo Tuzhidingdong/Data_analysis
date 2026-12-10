@@ -361,6 +361,22 @@ def test_each_registered_postprocess_operation_calls_adapter_and_persists_analys
 
     import data_analysis.chem_scitoolkit_operations as adapter
 
+    import data_analysis.dft_electronic_properties as electronic_properties
+
+    # This legacy test exercises the external adapter/provenance contract with
+    # generic placeholder files; the dedicated electronic-properties tests cover
+    # the real Cube density hard gate independently.
+    monkeypatch.setattr(
+        electronic_properties,
+        "validate_bader_density_artifact",
+        lambda *_args, **_kwargs: {
+            "status": "passed",
+            "integrated_electrons": 2.0,
+            "expected_valence_electrons": 2.0,
+            "relative_error": 0.0,
+        },
+    )
+
     class FakeViz:
         @staticmethod
         def apply_figure_profile(profile):
