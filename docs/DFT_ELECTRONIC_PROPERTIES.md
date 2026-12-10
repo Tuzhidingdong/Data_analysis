@@ -107,7 +107,10 @@ specific list, or bond_order_threshold to select all parsed pairs. Outputs
 are bond_orders.csv and bond_orders_summary.json, both registered with
 the input Molden SHA-256 lineage. CM5/ADCH tables, when supplied, are checked
 for exact atom identity and total-charge conservation (default tolerance
-0.05 e). For GTH valence-only Molden data,
+0.05 e). This bond-order operation does not claim to calculate CM5/ADCH
+charges: when a request flag is set but no corresponding table is supplied,
+the JSON explicitly records "not_generated_by_bond_order_operation" and
+the GTH trust status; no charge values are fabricated. For GTH valence-only Molden data,
 cm5_adch_trust_status="UNVERIFIED_GTH_VALENCE_ONLY" and the recommended
 primary charge method is CP2K native &HIRSHFELD; Multiwfn is used for bond
 orders and ESP rather than silently trusted for CM5/ADCH.
