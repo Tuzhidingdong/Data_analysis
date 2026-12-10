@@ -699,6 +699,7 @@ def run_bader_with_density_gate(**parameters: Any) -> dict[str, Any]:
         lineage_ids.append(str(core_id))
     forwarded = dict(parameters)
     forwarded["artifact_ids"] = lineage_ids
+    forwarded.setdefault("expected_electron_count", gate["expected_valence_electrons"])
     forwarded["density_integral_gate"] = gate
     from .chem_scitoolkit_operations import run_chem_scitoolkit_operation
 
