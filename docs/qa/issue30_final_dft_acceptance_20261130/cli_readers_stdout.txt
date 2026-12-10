@@ -1,0 +1,179 @@
+[
+  {
+    "format_id": "cp2k_energy_trajectory",
+    "reader_id": "cp2k-output-tools",
+    "registered_status": "candidate",
+    "available": false,
+    "availability_reason": "optional cp2k-output-tools Python module is not installed",
+    "executable": null,
+    "package": "cp2k-output-tools",
+    "package_version": "0.5.0",
+    "capabilities": [
+      "CP2K output field extraction",
+      "CP2K PDOS broadening/export"
+    ],
+    "limits": [
+      "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+      "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+    ]
+  },
+  {
+    "format_id": "cp2k_input",
+    "reader_id": "cp2k-input-tools",
+    "registered_status": "candidate",
+    "available": false,
+    "availability_reason": "optional cp2k-input-tools module and cp2klint executable are unavailable",
+    "executable": null,
+    "package": "cp2k-input-tools",
+    "package_version": "0.9.3",
+    "capabilities": [
+      "CP2K input parsing",
+      "CP2K input syntax/data-file lint"
+    ],
+    "limits": [
+      "Target CP2K 2025.2 compatibility not yet executed in this repository's runner"
+    ]
+  },
+  {
+    "format_id": "cp2k_output",
+    "reader_id": "stdlib-cp2k-out",
+    "registered_status": "implemented",
+    "available": true,
+    "availability_reason": "built-in standard-library CP2K .out parser is available",
+    "executable": null,
+    "package": "Data_analysis",
+    "package_version": "0.3.0",
+    "capabilities": [
+      "CP2K program version, run type and termination state extraction",
+      "SCF optimization table rows with iteration, convergence residual, total energy and energy change",
+      "Total FORCE_EVAL energy values with explicit printed units",
+      "restart/run and multiple SCF block segmentation",
+      "warnings, errors, missing-field states and source line locators"
+    ],
+    "limits": [
+      "The SCF table is parsed only when CP2K prints the labelled SCF optimization table; variants that omit it yield no iteration curve.",
+      "SCF iteration energies use CP2K's documented atomic-unit output convention; ENERGY_UNIT on the separate Total FORCE_EVAL summary is retained independently.",
+      "No convergence threshold assessment or scientific QC approval is performed."
+    ]
+  },
+  {
+    "format_id": "cp2k_output",
+    "reader_id": "cp2k-output-tools",
+    "registered_status": "candidate",
+    "available": false,
+    "availability_reason": "optional cp2k-output-tools Python module is not installed",
+    "executable": null,
+    "package": "cp2k-output-tools",
+    "package_version": "0.5.0",
+    "capabilities": [
+      "CP2K output field extraction",
+      "CP2K PDOS broadening/export"
+    ],
+    "limits": [
+      "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+      "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+    ]
+  },
+  {
+    "format_id": "cp2k_output",
+    "reader_id": "cp2k-parser",
+    "registered_status": "planned",
+    "available": false,
+    "availability_reason": "reader is registered with status planned, but no executable adapter is available",
+    "executable": null,
+    "package": null,
+    "package_version": "unknown",
+    "capabilities": [
+      "CP2K output parsing"
+    ],
+    "limits": []
+  },
+  {
+    "format_id": "cp2k_output",
+    "reader_id": "ase",
+    "registered_status": "candidate",
+    "available": true,
+    "availability_reason": "ASE Python module is importable",
+    "executable": null,
+    "package": null,
+    "package_version": "unknown",
+    "capabilities": [
+      "atomic structures and calculation I/O",
+      "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
+    ],
+    "limits": []
+  },
+  {
+    "format_id": "cp2k_pdos",
+    "reader_id": "cp2k-pdos-native",
+    "registered_status": "candidate",
+    "available": true,
+    "availability_reason": "built-in CP2K PDOS parser is available (no optional dependency)",
+    "executable": null,
+    "package": null,
+    "package_version": "unknown",
+    "capabilities": [
+      "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
+      "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
+      "Explicit filename ALPHA/BETA and kN/listN scope extraction",
+      "Hartree-to-eV energy and reciprocal-density unit normalization"
+    ],
+    "limits": [
+      "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
+      "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
+      "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
+    ]
+  },
+  {
+    "format_id": "cp2k_pdos",
+    "reader_id": "cp2k-output-tools",
+    "registered_status": "candidate",
+    "available": false,
+    "availability_reason": "optional cp2k-output-tools CLI cp2k_pdos is not on PATH",
+    "executable": null,
+    "package": "cp2k-output-tools",
+    "package_version": "0.5.0",
+    "capabilities": [
+      "CP2K output field extraction",
+      "CP2K PDOS broadening/export"
+    ],
+    "limits": [
+      "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+      "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+    ]
+  },
+  {
+    "format_id": "finite_displacement_force_table",
+    "reader_id": "python-csv",
+    "registered_status": "available_with_python",
+    "available": true,
+    "availability_reason": "Python standard library csv module is available",
+    "executable": null,
+    "package": null,
+    "package_version": "unknown",
+    "capabilities": [
+      "delimited text",
+      "streaming rows",
+      "delimiter-aware parsing"
+    ],
+    "limits": [
+      "No vendor-specific metadata",
+      "No semantic unit inference"
+    ]
+  },
+  {
+    "format_id": "gaussian_cube",
+    "reader_id": "ase",
+    "registered_status": "candidate",
+    "available": true,
+    "availability_reason": "ASE Python module is importable",
+    "executable": null,
+    "package": null,
+    "package_version": "unknown",
+    "capabilities": [
+      "atomic structures and calculation I/O",
+      "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
+    ],
+    "limits": []
+  }
+]

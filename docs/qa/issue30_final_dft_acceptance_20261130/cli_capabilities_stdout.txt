@@ -1,0 +1,335 @@
+{
+  "operations": [
+    {
+      "operation_id": "dft.analysis_run.persist",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "analysis_run_record",
+        "project_root"
+      ],
+      "outputs": [
+        "registry_analysis_run_json",
+        "append_only_event"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Persist an existing Analysis Run schema record under registry/analysis_runs and append its event without introducing a database or Artifact Store."
+    },
+    {
+      "operation_id": "dft.artifact.read",
+      "family": "computational_chemistry_io",
+      "status": "implemented",
+      "inputs": [
+        "registered_or_supplied_dft_file",
+        "optional_format_id",
+        "optional_reader_id"
+      ],
+      "outputs": [
+        "reader_result_with_status_and_source_hash"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Dispatch a recognized DFT artifact to its registered reader; distinguishes unsupported format, unavailable tool, parse failure and parsed result."
+    },
+    {
+      "operation_id": "dft.cube.read",
+      "family": "computational_chemistry_io",
+      "status": "implemented",
+      "inputs": [
+        "registered_gaussian_cube_artifact_id",
+        "project_root",
+        "optional_explicit_coordinate_unit_and_field_metadata"
+      ],
+      "outputs": [
+        "file_backed_volume_npy_artifact",
+        "compact_volume_metadata_json_artifact",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Read one registered Gaussian Cube scalar field through ASE, validate geometry and finite values, then persist the 3D field as a SHA-256-verified NPY Artifact and its compact metadata separately."
+    },
+    {
+      "operation_id": "dft.cube.slice.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "file_backed_volume_npy_artifact_id",
+        "volume_metadata_artifact_id",
+        "axis_and_exactly_one_of_index_or_coordinate_angstrom"
+      ],
+      "outputs": [
+        "cube_slice_png",
+        "cube_slice_tiff",
+        "cube_slice_svg",
+        "slice_metadata",
+        "figure_preflight_report",
+        "dft_analysis_run"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Validate file-backed volume and metadata identity, memory-map the 3D field and extract a physical slice using the voxel-plane normal. Unknown field role/unit remain unknown; scientific QC is not assessed."
+    },
+    {
+      "operation_id": "dft.normalized_result.package",
+      "family": "computational_chemistry",
+      "status": "implemented",
+      "inputs": [
+        "externally_normalized_dft_result",
+        "artifact_lineage"
+      ],
+      "outputs": [
+        "normalized_result_envelope"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Package an already-normalized DFT result with explicit units, assumptions, warnings and Artifact lineage; does not implement a scientific parser or calculation algorithm."
+    },
+    {
+      "operation_id": "dft.pdos.plot",
+      "family": "electronic_structure_visualization",
+      "status": "implemented",
+      "inputs": [
+        "one_to_twelve_registered_cp2k_pdos_artifact_ids",
+        "optional_exact_projection_column_selectors",
+        "energy_reference_auto_absolute_or_fermi_relative",
+        "project_root"
+      ],
+      "outputs": [
+        "normalized_cp2k_pdos_dataset_artifact",
+        "PNG_and_editable_SVG_figure_artifacts",
+        "figure_manifest_artifact",
+        "figure_preflight_report_artifact",
+        "DFT_Analysis_Run_with_input_output_artifact_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_CP2K_layout_and_artifact_workflow_tests_authored_not_executed",
+      "description": "Read hash-verified registered CP2K PDOS Artifacts, preserve projection/spin/scope provenance, normalize compatible energy axes to eV, and export through the existing academic Figure Engine. Incompatible layouts, projection units or energy references fail closed; parse/preflight success does not imply scientific QC."
+    },
+    {
+      "operation_id": "dft.provenance.package",
+      "family": "computational_chemistry_provenance",
+      "status": "implemented",
+      "inputs": [
+        "registered_input_artifact_descriptors",
+        "registered_output_artifact_descriptors",
+        "software_and_parameters"
+      ],
+      "outputs": [
+        "analysis_run_provenance_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation_status": "synthetic_tests_added",
+      "description": "Create a source-linked DFT Analysis Run record using existing Artifact and Analysis Run identifiers/hashes; does not parse CP2K files or create an Artifact Store."
+    },
+    {
+      "operation_id": "dft.scf.convergence.plot",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "registered_cp2k_output_artifact_id",
+        "project_root",
+        "optional_dpi"
+      ],
+      "outputs": [
+        "scf_normalized_records_json",
+        "scf_energy_convergence_plot_png",
+        "analysis_run_record",
+        "derived_artifacts"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation_status": "synthetic_fixture_tests_added; real_artifact_acceptance_pending",
+      "description": "Parse a registered CP2K .out Artifact into source-line-linked SCF segments and separately labelled Total FORCE_EVAL energies; plot iteration energy and available energy change only for segments with sufficient records and explicit SCF table unit semantics. Registers derived records, figures and an Analysis Run without changing source bytes."
+    }
+  ],
+  "readers": [
+    {
+      "format_id": "cp2k_energy_trajectory",
+      "reader_id": "cp2k-output-tools",
+      "registered_status": "candidate",
+      "available": false,
+      "availability_reason": "optional cp2k-output-tools Python module is not installed",
+      "executable": null,
+      "package": "cp2k-output-tools",
+      "package_version": "0.5.0",
+      "capabilities": [
+        "CP2K output field extraction",
+        "CP2K PDOS broadening/export"
+      ],
+      "limits": [
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+        "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+      ]
+    },
+    {
+      "format_id": "cp2k_input",
+      "reader_id": "cp2k-input-tools",
+      "registered_status": "candidate",
+      "available": false,
+      "availability_reason": "optional cp2k-input-tools module and cp2klint executable are unavailable",
+      "executable": null,
+      "package": "cp2k-input-tools",
+      "package_version": "0.9.3",
+      "capabilities": [
+        "CP2K input parsing",
+        "CP2K input syntax/data-file lint"
+      ],
+      "limits": [
+        "Target CP2K 2025.2 compatibility not yet executed in this repository's runner"
+      ]
+    },
+    {
+      "format_id": "cp2k_output",
+      "reader_id": "stdlib-cp2k-out",
+      "registered_status": "implemented",
+      "available": true,
+      "availability_reason": "built-in standard-library CP2K .out parser is available",
+      "executable": null,
+      "package": "Data_analysis",
+      "package_version": "0.3.0",
+      "capabilities": [
+        "CP2K program version, run type and termination state extraction",
+        "SCF optimization table rows with iteration, convergence residual, total energy and energy change",
+        "Total FORCE_EVAL energy values with explicit printed units",
+        "restart/run and multiple SCF block segmentation",
+        "warnings, errors, missing-field states and source line locators"
+      ],
+      "limits": [
+        "The SCF table is parsed only when CP2K prints the labelled SCF optimization table; variants that omit it yield no iteration curve.",
+        "SCF iteration energies use CP2K's documented atomic-unit output convention; ENERGY_UNIT on the separate Total FORCE_EVAL summary is retained independently.",
+        "No convergence threshold assessment or scientific QC approval is performed."
+      ]
+    },
+    {
+      "format_id": "cp2k_output",
+      "reader_id": "cp2k-output-tools",
+      "registered_status": "candidate",
+      "available": false,
+      "availability_reason": "optional cp2k-output-tools Python module is not installed",
+      "executable": null,
+      "package": "cp2k-output-tools",
+      "package_version": "0.5.0",
+      "capabilities": [
+        "CP2K output field extraction",
+        "CP2K PDOS broadening/export"
+      ],
+      "limits": [
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+        "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+      ]
+    },
+    {
+      "format_id": "cp2k_output",
+      "reader_id": "cp2k-parser",
+      "registered_status": "planned",
+      "available": false,
+      "availability_reason": "reader is registered with status planned, but no executable adapter is available",
+      "executable": null,
+      "package": null,
+      "package_version": "unknown",
+      "capabilities": [
+        "CP2K output parsing"
+      ],
+      "limits": []
+    },
+    {
+      "format_id": "cp2k_output",
+      "reader_id": "ase",
+      "registered_status": "candidate",
+      "available": true,
+      "availability_reason": "ASE Python module is importable",
+      "executable": null,
+      "package": null,
+      "package_version": "unknown",
+      "capabilities": [
+        "atomic structures and calculation I/O",
+        "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
+      ],
+      "limits": []
+    },
+    {
+      "format_id": "cp2k_pdos",
+      "reader_id": "cp2k-pdos-native",
+      "registered_status": "candidate",
+      "available": true,
+      "availability_reason": "built-in CP2K PDOS parser is available (no optional dependency)",
+      "executable": null,
+      "package": null,
+      "package_version": "unknown",
+      "capabilities": [
+        "Traditional CP2K MO-resolved PDOS with per-column Lowdin projection weights",
+        "CP2K 2026.2+ broadened PDOS curve grid with declared energy zero",
+        "Explicit filename ALPHA/BETA and kN/listN scope extraction",
+        "Hartree-to-eV energy and reciprocal-density unit normalization"
+      ],
+      "limits": [
+        "Only the two documented CP2K native .pdos header layouts are accepted; malformed/unknown layouts fail closed.",
+        "Atomic-kind strings are retained as labels and are not treated as element or atom identities.",
+        "The reader does not assess SCF convergence, projection adequacy, band-gap correctness, or scientific quality."
+      ]
+    },
+    {
+      "format_id": "cp2k_pdos",
+      "reader_id": "cp2k-output-tools",
+      "registered_status": "candidate",
+      "available": false,
+      "availability_reason": "optional cp2k-output-tools CLI cp2k_pdos is not on PATH",
+      "executable": null,
+      "package": "cp2k-output-tools",
+      "package_version": "0.5.0",
+      "capabilities": [
+        "CP2K output field extraction",
+        "CP2K PDOS broadening/export"
+      ],
+      "limits": [
+        "Upstream release is old; compatibility with current CP2K output variants must be fixture-tested before production use",
+        "The cp2k_pdos CLI broadens and exports a curve; it is not used as the default native parser because it does not preserve the original per-column, filename-scope and energy-reference record required by the Artifact workflow."
+      ]
+    },
+    {
+      "format_id": "finite_displacement_force_table",
+      "reader_id": "python-csv",
+      "registered_status": "available_with_python",
+      "available": true,
+      "availability_reason": "Python standard library csv module is available",
+      "executable": null,
+      "package": null,
+      "package_version": "unknown",
+      "capabilities": [
+        "delimited text",
+        "streaming rows",
+        "delimiter-aware parsing"
+      ],
+      "limits": [
+        "No vendor-specific metadata",
+        "No semantic unit inference"
+      ]
+    },
+    {
+      "format_id": "gaussian_cube",
+      "reader_id": "ase",
+      "registered_status": "candidate",
+      "available": true,
+      "availability_reason": "ASE Python module is importable",
+      "executable": null,
+      "package": null,
+      "package_version": "unknown",
+      "capabilities": [
+        "atomic structures and calculation I/O",
+        "Gaussian Cube volumetric scalar-field reading via ase.io.cube.read_cube; file-backed NPY persistence and geometry metadata"
+      ],
+      "limits": []
+    }
+  ]
+}
