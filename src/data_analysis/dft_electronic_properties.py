@@ -1816,20 +1816,32 @@ def validate_cp2k_gth_molden(
         atomic_number = float(_MOLDEN_ATOMIC_NUMBERS[symbol])
         q_value = float(atom["molden_q_column"])
         expected_q = q_map.get(symbol)
-        if expected_q is not None:
-            if abs(q_value - expected_q) > 1.0e-3:
-                mismatches.append({
+        if expected_q is None and is_gth_family:
+            mismatches.append({
+                "atom_index": atom["atom_index"],
+                "element": symbol,
+                "observed_q": q_value,
+                "expected_gth_q": None,
+                "error": "effective_core_charges has no entry for this element",
+            })
+            risks.append({
+                "atom_index": atom["atom_index"],
+                "element": symbol,
+                "warning": "GTH effective core charge is missing for this element; no charge-column reconciliation is possible",
+            })
+        elif expected_q is not None and abs(q_value - expected_q) > 1.0e-3:
+            mismatches.append({
+                "atom_index": atom["atom_index"],
+                "element": symbol,
+                "observed_q": q_value,
+                "expected_gth_q": expected_q,
+            })
+            if abs(q_value - atomic_number) <= 1.0e-3 and abs(expected_q - atomic_number) > 1.0e-3:
+                risks.append({
                     "atom_index": atom["atom_index"],
                     "element": symbol,
-                    "observed_q": q_value,
-                    "expected_gth_q": expected_q,
+                    "warning": "atomic number appears in the Molden q column where GTH effective core charge was expected",
                 })
-                if abs(q_value - atomic_number) <= 1.0e-3 and abs(expected_q - atomic_number) > 1.0e-3:
-                    risks.append({
-                        "atom_index": atom["atom_index"],
-                        "element": symbol,
-                        "warning": "atomic number appears in the Molden q column where GTH effective core charge was expected",
-                    })
         effective_values.append(expected_q if expected_q is not None else q_value)
         if q_value < atomic_number - 1.0e-3:
             any_valence_only = True
@@ -1897,29 +1909,35 @@ def _run_multiwfn_bond_order(
     executable: str,
     timeout_seconds: float,
 ) -> dict[str, Any]:
-    """Run one Multiwfn bond-order menu in silent mode without invoking a shell."""
-    import subprocess
-
+    """Run one pinned Multiwfn menu through the repository's verified runner."""
     sequences = {
-        "mayer": "9\n1\nn\n0\n-10\n",
-        "fuzzy": "9\n7\nn\n0\n-10\n",
+        "mayer": ["9", "1", "n", "0"],
+        "fuzzy": ["9", "7", "n", "0"],
     }
     if method not in sequences:
         raise ValueError(f"unsupported Multiwfn bond-order method: {method!r}")
-    completed = subprocess.run(
-        [executable, str(molden_path)],
-        input=sequences[method],
-        text=True,
-        capture_output=True,
-        timeout=timeout_seconds,
-        cwd=str(molden_path.parent),
-        check=False,
+    from .chem_scitoolkit_operations import _load_chem_scitoolkit
+
+    modules = _load_chem_scitoolkit()
+    runner = modules["multiwfn"].MultiwfnRunner(executable or None)
+    if not runner.executable_path:
+        return {
+            "status": "unavailable",
+            "returncode": None,
+            "stdout": "",
+            "stderr": "Multiwfn executable was not found by the pinned Multiwfn runner",
+        }
+    result = runner.run_commands(
+        input_file=molden_path,
+        commands=sequences[method],
+        timeout_sec=max(1, int(math.ceil(timeout_seconds))),
     )
     return {
-        "status": "success" if completed.returncode == 0 else "error",
-        "returncode": completed.returncode,
-        "stdout": completed.stdout or "",
-        "stderr": completed.stderr or "",
+        "status": result.get("status", "error"),
+        "returncode": result.get("returncode"),
+        "stdout": result.get("stdout") or "",
+        "stderr": result.get("stderr") or result.get("message") or "",
+        "executable_path": str(runner.executable_path),
     }
 
 
@@ -2168,14 +2186,6 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
                 }
 
     executable = parameters.get("multiwfn_path") or shutil.which("Multiwfn") or shutil.which("multiwfn")
-    if not executable:
-        return {
-            "status": "unavailable",
-            "operation_id": "dft.multiwfn.bond_order",
-            "reason": "multiwfn_executable_unavailable",
-            "message": "Multiwfn executable was not found; Molden preflight completed without running bond-order analysis.",
-            "molden_audit": molden_audit,
-        }
     timeout_seconds = float(parameters.get("timeout_seconds", 300.0))
     if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be finite and greater than zero")
@@ -2187,9 +2197,17 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
     parsed_methods: dict[str, list[dict[str, Any]]] = {}
     for method in ("mayer", "fuzzy"):
         executed = _run_multiwfn_bond_order(
-            work_input, method, str(executable), timeout_seconds
+            work_input, method, str(executable or ""), timeout_seconds
         )
         message = str(executed.get("stderr") or "")
+        if executed.get("status") == "unavailable":
+            return {
+                "status": "unavailable",
+                "operation_id": "dft.multiwfn.bond_order",
+                "reason": "multiwfn_executable_unavailable",
+                "message": message or "Multiwfn executable was not found; Molden preflight completed without running bond-order analysis.",
+                "molden_audit": molden_audit,
+            }
         if executed.get("status") != "success" or executed.get("returncode", 0) != 0:
             raise RuntimeError(
                 message or f"Multiwfn {method} bond-order calculation failed: {executed.get('status')}"
@@ -2305,7 +2323,9 @@ def run_multiwfn_bond_order(**parameters: Any) -> dict[str, Any]:
             "bond_order_threshold": parameters.get("bond_order_threshold", 0.05),
             "charge_analysis_methods": sorted(requested_charge_methods),
         },
-        software={"data-analysis": "0.3.0", "Multiwfn": str(executable)},
+        software={"data-analysis": "0.3.0", "Multiwfn": str(
+            parameters.get("multiwfn_path") or executable or "resolved_by_pinned_runner"
+        )},
         status="completed",
         qc_status="passed_with_warnings" if molden_audit["gth_valence_only"] else "passed",
         warnings=(
