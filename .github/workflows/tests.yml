@@ -48,6 +48,8 @@ jobs:
           src/data_analysis/dft_pdos_plot.py
           src/data_analysis/dft_readers.py
           src/data_analysis/dft_operations.py
+          src/data_analysis/dft_publication_plots.py
+          tests/test_dft_publication_plots.py
           src/data_analysis/chem_scitoolkit_operations.py
           src/data_analysis/figure_source_data.py
           src/data_analysis/eis.py
@@ -72,6 +74,7 @@ jobs:
           tests/test_dft_artifact_api.py
           tests/test_dft_electronic_properties.py
           tests/test_dft_fukui_and_bond_order.py
+          tests/test_dft_publication_plots.py
           tests/test_cp2k_pdos.py
           tests/test_figure_source_data_contract.py
           tests/test_eis.py
@@ -106,6 +109,7 @@ jobs:
           tests/test_register.py
           tests/test_managed_handoff.py
           tests/test_cp2k_pdos.py
+          tests/test_dft_publication_plots.py
           tests/test_figure_source_data_contract.py
           tests/test_eis.py
       - name: Compile all package modules

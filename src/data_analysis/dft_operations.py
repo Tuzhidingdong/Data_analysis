@@ -73,6 +73,9 @@ def run_dft_operation(operation_id: str, **parameters: Any) -> dict[str, Any]:
         return run_bader_with_density_gate(**parameters)
     if operation_id == "dft.pdos.plot":
         return run_chem_scitoolkit_operation(operation_id, **parameters)
+    if operation_id.startswith("dft.plot."):
+        from .dft_publication_plots import run_publication_plot
+        return run_publication_plot(operation_id, **parameters)
     if operation_id.startswith((
         "dft.charge.", "dft.cube.diff", "dft.vacuum.", "dft.vibrations.",
         "dft.thermochemistry.", "dft.multiwfn.", "md.cp2k.", "md.diffusion.", "viz.panel.",
