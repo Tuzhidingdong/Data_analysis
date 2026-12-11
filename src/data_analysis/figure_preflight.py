@@ -384,9 +384,38 @@ class VisualQAGateError(RuntimeError):
             }
             for item in self.clipping
         ]
-        super().__init__(
-            "Visual QA gate failed: " + ", ".join(self.failure_ids)
-        )
+        diagnostics = []
+        for check in self.failed_items:
+            examples = check.get("items", [])[:3]
+            if check.get("id") == "canvas_clipping":
+                details = [
+                    {
+                        "element_id": item.get("element_id"),
+                        "kind": item.get("kind"),
+                        "text": item.get("text"),
+                        "overflow_px": item.get("overflow_px"),
+                        "bbox_px": item.get("bbox_px"),
+                        "canvas_bbox_px": item.get("canvas_bbox_px"),
+                    }
+                    for item in examples
+                ]
+            else:
+                details = [
+                    {
+                        "elements": item.get("elements"),
+                        "intersection_area_px2": item.get("intersection_area_px2"),
+                        "iou": item.get("iou"),
+                    }
+                    for item in examples
+                ]
+            if details:
+                diagnostics.append({"check": check.get("id"), "examples": details})
+        message = "Visual QA gate failed: " + ", ".join(self.failure_ids)
+        if diagnostics:
+            message += "; diagnostics=" + json.dumps(
+                diagnostics, ensure_ascii=False, separators=(",", ":")
+            )
+        super().__init__(message)
 
 
 def _visual_qa_bbox(artist: Any, renderer: Any) -> Any | None:
