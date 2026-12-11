@@ -778,11 +778,24 @@ def _visual_qa_data_collisions(
 def _visual_qa_series_inventory(ax: Any) -> list[dict[str, Any]]:
     """Count distinct visible plotted series, excluding axhline/axvline guides."""
     from matplotlib.collections import PathCollection
-    from matplotlib.container import BarContainer
+    from matplotlib.container import BarContainer, ErrorbarContainer
 
     series: list[dict[str, Any]] = []
+    errorbar_line_ids = {
+        id(component)
+        for container in ax.containers
+        if isinstance(container, ErrorbarContainer)
+        for component in (
+            [container.lines[0]] if container.lines and container.lines[0] is not None else []
+        ) + list(container.lines[1] or [])
+        if component is not None
+    }
     for line_index, line in enumerate(ax.lines):
-        if not _visual_qa_visible(line) or _visual_qa_reference_line(ax, line):
+        if (
+            not _visual_qa_visible(line)
+            or _visual_qa_reference_line(ax, line)
+            or id(line) in errorbar_line_ids
+        ):
             continue
         try:
             x_values = line.get_xdata()
@@ -813,6 +826,15 @@ def _visual_qa_series_inventory(ax: Any) -> list[dict[str, Any]]:
 
     bar_index = 0
     for container in ax.containers:
+        if isinstance(container, ErrorbarContainer):
+            if container.lines[0] is None or _visual_qa_visible(container.lines[0]):
+                series.append({
+                    "kind": "errorbar",
+                    "element_id": f"errorbar_container_{bar_index}",
+                    "label": str(container.get_label()),
+                })
+                bar_index += 1
+            continue
         if not isinstance(container, BarContainer):
             continue
         visible_patches = [
@@ -925,8 +947,16 @@ def run_visual_qa_gate(
         item for item in text_records
         if id(item["artist"]) not in decorated_text_ids
     ]
+    legend_owned_text_ids = {
+        text_id
+        for legend in legend_records
+        for text_id in legend["owned_text_ids"]
+    }
+    data_text_records = [
+        item for item in inner_text if id(item["artist"]) not in legend_owned_text_ids
+    ]
     data_element_records = _visual_qa_data_element_records(axes, renderer)
-    data_collisions = _visual_qa_data_collisions(inner_text, data_element_records)
+    data_collisions = _visual_qa_data_collisions(data_text_records, data_element_records)
     missing_legend_items = _visual_qa_missing_legend_checks(
         fig, axes, allow_unlegended_axes
     )
