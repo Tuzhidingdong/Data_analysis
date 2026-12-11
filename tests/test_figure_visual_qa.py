@@ -199,3 +199,46 @@ def test_non_strict_mode_returns_failure_report_without_raising(tmp_path: Path):
     assert report["passed"] is False
     assert "min_font_size" in report["summary"]["failure_ids"]
     plt.close(fig)
+
+
+def test_text_text_overlap_is_detected_across_independent_axes(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure(figsize=(4, 3))
+    first = fig.add_axes([0.1, 0.1, 0.8, 0.8])
+    second = fig.add_axes([0.1, 0.1, 0.8, 0.8], frameon=False)
+    first.text(0.5, 0.5, "left-axis 1.23", transform=first.transAxes, fontsize=10)
+    second.text(0.5, 0.5, "right-axis 4.56", transform=second.transAxes, fontsize=10)
+    png = _save_png(fig, tmp_path / "cross-axes-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_text_overlap")
+    assert any(
+        {0, 1}.issubset({element.get("axes_index") for element in item["elements"]})
+        for item in error.collisions
+        if len(item["elements"]) == 2
+        and all(element.get("axes_index") is not None for element in item["elements"])
+    )
+    plt.close(fig)
+
+
+def test_missing_vector_companion_is_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    png = _save_png(fig, tmp_path / "missing-vector.png")
+    error = None
+    from data_analysis.figure_preflight import VisualQAGateError
+    with pytest.raises(VisualQAGateError) as captured:
+        run_visual_qa_gate(
+            fig,
+            png,
+            vector_path=tmp_path / "missing.pdf",
+            strict=True,
+        )
+    error = captured.value
+    assert "vector_companion" in error.failure_ids
+    plt.close(fig)
