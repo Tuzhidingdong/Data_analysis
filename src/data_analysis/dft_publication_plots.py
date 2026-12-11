@@ -840,6 +840,8 @@ def plot_reaction_pathway(
     ax.set_ylabel("Relative free energy (eV)")
     ax.set_xticks(unique_x)
     ax.set_xticklabels([f"{value:g}" for value in unique_x])
+    x_padding = min(gaps) * 0.75 if gaps else 0.5
+    ax.set_xlim(min(unique_x) - x_padding, max(unique_x) + x_padding)
     ax.grid(axis="y", alpha=0.22)
     handles = [Line2D([0], [0], color=f"C{i % 10}", linewidth=2, label=item["system"])
                for i, item in enumerate(normalized)]
@@ -863,7 +865,7 @@ def plot_reaction_pathway(
     fig.subplots_adjust(left=0.13, right=0.97, top=0.88, bottom=0.18)
     fig.legend(
         legend_handles, [handle.get_label() for handle in legend_handles],
-        frameon=False, loc="lower center", bbox_to_anchor=(0.5, 0.025),
+        frameon=False, loc="lower center", bbox_to_anchor=(0.5, 0.0),
         ncol=min(3, max(1, len(legend_handles))), fontsize=7,
     )
     low, high = min(all_energy), max(all_energy)
