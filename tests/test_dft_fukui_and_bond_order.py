@@ -511,3 +511,24 @@ def test_multiwfn_runner_receives_supported_mayer_and_fuzzy_menu_sequences(
     assert calls[0]["commands"] == ["9", "1", "n", "0"]
     assert calls[1]["commands"] == ["9", "7", "n", "0"]
     assert calls[0]["timeout_sec"] == calls[1]["timeout_sec"] == 13
+
+
+def test_multiwfn_parser_accepts_open_shell_alpha_beta_total_rows():
+    output = "\n".join([
+        "Open-shell pairwise bond-order analysis",
+        "# 1: 1(C ) 2(H ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
+        "# 2: 1(C ) 3(H ) Alpha: 0.410000 Beta: 0.390000 Total: 0.800000",
+        "# 3: 2(H ) 3(H ) 0.125000",
+    ])
+    rows = parse_multiwfn_bond_order_output(output)
+    assert len(rows) == 3
+    first = rows[0]
+    assert (first["atom_i"], first["element_i"], first["atom_j"], first["element_j"]) == (
+        1, "C", 2, "H"
+    )
+    assert first["bond_order"] == pytest.approx(0.559000)
+    assert first["total_bond_order"] == pytest.approx(0.559000)
+    assert first["alpha_bond_order"] == pytest.approx(0.280000)
+    assert first["beta_bond_order"] == pytest.approx(0.279000)
+    assert rows[2]["bond_order"] == pytest.approx(0.125000)
+    assert "alpha_bond_order" not in rows[2]

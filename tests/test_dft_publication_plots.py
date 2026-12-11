@@ -383,3 +383,65 @@ def test_visual_qa_delegates_to_pr_d1_gate_with_exact_vector_and_report_contract
     assert calls["strict"] is True
     persisted = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
     assert persisted["schema"] == "visual_qa_report.v1.0.0"
+
+
+def test_reaction_pathway_uses_real_two_line_labels_without_line_intersections(
+    tmp_path: Path, monkeypatch
+):
+    import data_analysis.dft_publication_plots as publication_plots
+
+    captured_text = []
+    original_export = publication_plots._export_figure
+
+    def capture_figure_text(fig, **kwargs):
+        captured_text.extend(
+            artist.get_text() for axis in fig.axes for artist in axis.texts
+        )
+        return original_export(fig, **kwargs)
+
+    monkeypatch.setattr(publication_plots, "_export_figure", capture_figure_text)
+    result = publication_plots.plot_reaction_pathway(
+        series=[_reaction_series("Synthetic path")],
+        output_dir=tmp_path / "reaction-label-geometry",
+    )
+    outputs = _assert_exports(result, "reaction_pathway")
+    node_labels = [text for text in captured_text if " eV" in text]
+    assert node_labels
+    assert all("\\n" not in text for text in node_labels)
+    assert all("\n" in text for text in node_labels)
+    report = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
+    line_check = next(
+        item for item in report["checks"] if item["id"] == "text_line_overlap"
+    )
+    assert line_check["status"] == "PASS"
+    assert line_check["count"] == 0
+
+
+def test_group_comparison_3x3_defaults_pass_strict_visual_qa(tmp_path: Path):
+    systems = ["Synthetic A", "Synthetic B", "Synthetic C"]
+    categories = ["Metric A", "Metric B", "Metric C"]
+    values = [
+        [0.82, -0.34, 0.15],
+        [-0.61, 0.47, -0.12],
+        [0.28, -0.73, 0.56],
+    ]
+    records = [
+        {"system": system, "category": category, "value": values[i][j]}
+        for i, system in enumerate(systems)
+        for j, category in enumerate(categories)
+    ]
+    for chart_type in ("symmetric_bar", "grouped_bar"):
+        result = run_dft_operation(
+            "dft.plot.group_comparison",
+            records=records,
+            expected_systems=systems,
+            expected_categories=categories,
+            chart_type=chart_type,
+            output_dir=tmp_path / chart_type,
+        )
+        outputs = _assert_exports(result, "group_comparison")
+        report = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
+        assert report["passed"] is True
+        assert next(
+            item for item in report["checks"] if item["id"] == "legend_text_overlap"
+        )["status"] == "PASS"
