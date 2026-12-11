@@ -1,0 +1,225 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis.dft_operations import list_dft_operations, run_dft_operation
+from data_analysis.dft_publication_plots import assert_comparison_completeness
+
+
+def _assert_exports(result: dict, basename: str) -> dict[str, Path]:
+    assert result["status"] == "completed", result
+    outputs = {key: Path(value) for key, value in result["outputs"].items()}
+    assert outputs["png"].name == f"{basename}.png"
+    assert outputs["pdf"].name == f"{basename}.pdf"
+    assert outputs["source_data_csv"].is_file()
+    assert outputs["png"].is_file() and outputs["png"].stat().st_size > 100
+    assert outputs["pdf"].read_bytes().startswith(b"%PDF-")
+    report = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
+    assert report["report_type"] == "visual_qa_report.v1.0.0"
+    assert report["schema_version"] == "1.0.0"
+    assert report["passed"] is True
+    assert report["status"] == "PASS"
+    assert all(item["status"] == "PASS" for item in report["checks"])
+    from PIL import Image
+    with Image.open(outputs["png"]) as image:
+        assert image.format == "PNG"
+        assert all(abs(float(value) - 300) <= 1 for value in image.info["dpi"][:2])
+    return outputs
+
+
+def _reaction_series(system: str, shift: float = 0.0) -> dict:
+    return {
+        "system": system,
+        "nodes": [
+            {"id": "reactant", "label": "Reactant", "step_x": 0, "energy_ev": 0.0 + shift},
+            {"id": "shared", "label": "Shared intermediate", "step_x": 1, "energy_ev": -0.65 + shift},
+            {"id": "route_a", "label": "Route A", "step_x": 2, "energy_ev": -0.28 + shift},
+            {"id": "route_b", "label": "Route B", "step_x": 2, "energy_ev": -0.42 + shift},
+            {"id": "desorbed", "label": "Desorbed product", "step_x": 3, "energy_ev": -0.05 + shift},
+        ],
+        "edges": [
+            {"source": "reactant", "target": "shared", "branch_style": "solid"},
+            {"source": "shared", "target": "route_a", "branch_style": "dashed", "branch_label": "competing A"},
+            {"source": "shared", "target": "route_b", "branch_style": "solid", "branch_label": "competing B"},
+            {"source": "route_a", "target": "desorbed", "branch_style": "dashed", "branch_label": "desorption A"},
+            {"source": "route_b", "target": "desorbed", "branch_style": "solid", "branch_label": "desorption B"},
+        ],
+    }
+
+
+def test_reaction_pathway_uses_explicit_branching_dag_and_exports(tmp_path: Path):
+    result = run_dft_operation(
+        "dft.plot.reaction_pathway",
+        series=[_reaction_series("System A"), _reaction_series("System B", 0.08)],
+        output_dir=tmp_path / "reaction",
+    )
+    outputs = _assert_exports(result, "reaction_pathway")
+    diagnostics = result["plot_diagnostics"]
+    assert diagnostics["edge_rendering"] == "explicit_DAG_edges_only"
+    assert diagnostics["node_count"] == 10
+    assert diagnostics["edge_count"] == 10
+    with outputs["source_data_csv"].open(encoding="utf-8-sig", newline="") as stream:
+        records = list(csv.DictReader(stream))
+    edges = [item for item in records if item["record_type"] == "edge"]
+    assert len(edges) == 10
+    assert sum(item["edge_source"] == "shared" for item in edges) == 4
+    assert {item["branch_style"] for item in edges} == {"solid", "dashed"}
+    assert sum(item["edge_target"] == "desorbed" for item in edges) == 4
+
+
+def test_reaction_pathway_rejects_cycles_and_unknown_edges(tmp_path: Path):
+    cyclic = _reaction_series("System A")
+    cyclic["edges"].append({"source": "desorbed", "target": "reactant"})
+    with pytest.raises(ValueError, match="step_x"):
+        run_dft_operation("dft.plot.reaction_pathway", series=[cyclic], output_dir=tmp_path)
+    unknown = _reaction_series("System A")
+    unknown["edges"][0]["target"] = "missing"
+    with pytest.raises(ValueError, match="unknown node"):
+        run_dft_operation("dft.plot.reaction_pathway", series=[unknown], output_dir=tmp_path)
+
+
+def _comparison_records() -> list[dict]:
+    return [
+        {"system": "System A", "category": "bond_order", "value": 0.81, "bond_label": "Bond X–Y"},
+        {"system": "System B", "category": "bond_order", "value": 0.72, "bond_label": "Bond X–Y"},
+        {"system": "System A", "category": "charge_transfer", "value": -0.18, "metric_label": "Charge transfer"},
+        {"system": "System B", "category": "charge_transfer", "value": 0.12, "metric_label": "Charge transfer"},
+    ]
+
+
+def test_comparison_completeness_fails_closed_for_missing_system_and_nonfinite_values():
+    records = _comparison_records()
+    with pytest.raises(ValueError, match="incomplete"):
+        assert_comparison_completeness(
+            records[:-1], expected_systems=["System A", "System B"],
+            expected_categories=["bond_order", "charge_transfer"],
+        )
+    with pytest.raises(ValueError, match="finite"):
+        assert_comparison_completeness(
+            [*records[:-1], {**records[-1], "value": float("nan")}],
+            expected_systems=["System A", "System B"],
+            expected_categories=["bond_order", "charge_transfer"],
+        )
+    with pytest.raises(ValueError, match="semantic label"):
+        assert_comparison_completeness(
+            [{key: value for key, value in item.items() if key != "bond_label"}
+             if item["category"] == "bond_order" else item for item in records],
+            expected_systems=["System A", "System B"],
+            expected_categories=["bond_order", "charge_transfer"],
+        )
+
+
+def test_group_comparison_preserves_source_labels_and_symmetric_zero_line(tmp_path: Path):
+    result = run_dft_operation(
+        "dft.plot.group_comparison",
+        records=_comparison_records(),
+        expected_systems=["System A", "System B"],
+        expected_categories=["bond_order", "charge_transfer"],
+        chart_type="symmetric_bar",
+        output_dir=tmp_path / "comparison",
+    )
+    outputs = _assert_exports(result, "group_comparison")
+    assert result["plot_diagnostics"]["expected_pair_count"] == 4
+    assert result["plot_diagnostics"]["headroom_fraction"] >= 0.18
+    with outputs["source_data_csv"].open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(_comparison_records())
+    labels = {(row["category"], row["plot_label"]) for row in rows}
+    assert labels == {
+        ("bond_order", "Bond X–Y"),
+        ("charge_transfer", "Charge transfer"),
+    }
+    assert {(row["system"], row["value"]) for row in rows} == {
+        ("System A", "0.81"), ("System B", "0.72"),
+        ("System A", "-0.18"), ("System B", "0.12"),
+    }
+
+
+def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_path: Path):
+    series = [
+        {
+            "system": "System A",
+            "energy_ev": [-3, -2, -1, 0, 1, 2],
+            "alpha": [0.1, 0.3, 0.7, 1.0, 0.5, 0.2],
+            "beta": [0.2, 0.4, 0.6, 0.8, 0.4, 0.1],
+            "d_band_centers": {"total": -1.05, "alpha": -0.92, "beta": -1.18},
+        },
+        {
+            "system": "System B",
+            "energy_ev": [-3, -2, -1, 0, 1, 2],
+            "alpha": [0.2, 0.4, 0.6, 0.9, 0.4, 0.1],
+            "beta": [0.1, 0.3, 0.5, 0.7, 0.3, 0.1],
+            "d_band_centers": {"total": -0.85, "alpha": -0.74, "beta": -0.97},
+        },
+    ]
+    result = run_dft_operation(
+        "dft.plot.pdos_dband", series=series, layout="vertical",
+        output_dir=tmp_path / "pdos",
+    )
+    _assert_exports(result, "pdos_dband")
+    diagnostics = result["plot_diagnostics"]
+    assert diagnostics["fermi_level_ev"] == 0.0
+    assert diagnostics["spin_convention"] == {"alpha": "positive", "beta": "negative"}
+    assert diagnostics["annotation_collision_count"] == 0
+    assert set(diagnostics["d_band_centers_marked"]) == {"System A", "System B"}
+
+
+def test_cdd_planar_converts_units_aligns_interface_and_unifies_orientation(tmp_path: Path):
+    bohr_z = [-2 / 0.529177210903, -1 / 0.529177210903, 0, 1 / 0.529177210903, 2 / 0.529177210903]
+    angstrom_z_reversed = [2, 1, 0, -1, -2]
+    result = run_dft_operation(
+        "dft.plot.cdd_planar",
+        series=[
+            {
+                "system": "Bohr input", "z": bohr_z,
+                "delta_rho": [-0.2, -0.1, 0.3, 0.1, -0.05],
+                "delta_q": [0.0, -0.1, 0.0, 0.1, 0.0],
+                "axis_unit": "bohr", "interface_z_ref": 0.0, "flip_axis": False,
+            },
+            {
+                "system": "Angstrom reversed input", "z": angstrom_z_reversed,
+                "delta_rho": [-0.05, 0.1, 0.3, -0.1, -0.2],
+                "delta_q": [0.0, 0.1, 0.0, -0.1, 0.0],
+                "axis_unit": "angstrom", "interface_z_ref": 0.0, "flip_axis": True,
+            },
+        ],
+        output_dir=tmp_path / "cdd",
+    )
+    outputs = _assert_exports(result, "cdd_planar")
+    diagnostics = result["plot_diagnostics"]
+    assert diagnostics["axis_unit_output"] == "angstrom"
+    assert diagnostics["interface_zero_angstrom"] == 0.0
+    assert diagnostics["shared_symmetric_xlim_angstrom"][0] == -diagnostics["shared_symmetric_xlim_angstrom"][1]
+    orientation = diagnostics["orientation"]
+    assert orientation["Bohr input"]["z_rel_min_angstrom"] == pytest.approx(-2.0)
+    assert orientation["Bohr input"]["z_rel_max_angstrom"] == pytest.approx(2.0)
+    assert orientation["Angstrom reversed input"]["z_rel_min_angstrom"] == pytest.approx(-2.0)
+    assert orientation["Angstrom reversed input"]["z_rel_max_angstrom"] == pytest.approx(2.0)
+    with outputs["source_data_csv"].open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for system in ("Bohr input", "Angstrom reversed input"):
+        coords = sorted(float(row["z_rel_angstrom"]) for row in rows if row["system"] == system)
+        assert coords == pytest.approx([-2, -1, 0, 1, 2])
+
+
+def test_cdd_planar_requires_explicit_axis_unit(tmp_path: Path):
+    profile = {
+        "system": "Unit missing", "z": [-1, 0, 1], "delta_rho": [0, 1, 0],
+        "delta_q": [0, 0.5, 1], "interface_z_ref": 0.0, "flip_axis": False,
+    }
+    with pytest.raises(ValueError, match="axis_unit"):
+        run_dft_operation("dft.plot.cdd_planar", series=[profile], output_dir=tmp_path)
+
+
+def test_all_four_publication_plot_operations_are_registered():
+    ids = {item["operation_id"] for item in list_dft_operations()}
+    assert {
+        "dft.plot.reaction_pathway",
+        "dft.plot.group_comparison",
+        "dft.plot.pdos_dband",
+        "dft.plot.cdd_planar",
+    }.issubset(ids)

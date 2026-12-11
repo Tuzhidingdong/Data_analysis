@@ -1316,6 +1316,92 @@
       "operation_version": "1.0.0",
       "availability": "registered_Molden_and_external_Multiwfn_executable_required; pure_Python_preflight_and_parser_tests_do_not_require_the_executable",
       "description": "Audit CP2K GTH Molden [Atoms] effective q values against effective_core_charges and compare summed [MO] Occup values with expected valence electrons before running separate Multiwfn Mayer and Fuzzy bond-order menus. GTH valence-only data marks CM5/ADCH trust as UNVERIFIED_GTH_VALENCE_ONLY and recommends CP2K native &HIRSHFELD as the primary charge method."
+    },
+    {
+      "operation_id": "dft.plot.reaction_pathway",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "explicit_series_system_labels",
+        "explicit_DAG_nodes_with_step_x_and_energy_ev",
+        "explicit_DAG_edges_with_branch_style_and_optional_label",
+        "output_dir_or_project_root"
+      ],
+      "outputs": [
+        "reaction_pathway_300_dpi_png",
+        "vector_pdf",
+        "visual_qa_report.v1.0.0",
+        "edge_and_node_source_data_csv"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Render horizontal free-energy plateaus and only caller-declared DAG edges, including explicit solid/dashed branches and convergent desorption paths. Numeric labels are staggered across systems; no implicit node-order connection is created."
+    },
+    {
+      "operation_id": "dft.plot.group_comparison",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "comparison_records_with_system_category_and_finite_value",
+        "expected_systems",
+        "expected_categories",
+        "explicit_semantic_labels_for_bond_or_descriptor_data",
+        "chart_type",
+        "output_dir_or_project_root"
+      ],
+      "outputs": [
+        "group_comparison_300_dpi_png",
+        "vector_pdf",
+        "visual_qa_report.v1.0.0",
+        "record_bound_source_data_csv"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Fail-closed Cartesian completeness gate for every expected system/category pair, finite-value validation and explicit bond/descriptor semantic labels, followed by grouped or zero-baseline symmetric comparison bars with at least 18% numeric-label headroom."
+    },
+    {
+      "operation_id": "dft.plot.pdos_dband",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "per_system_energy_ev_alpha_beta_pdos_arrays",
+        "explicit_total_d_band_center_ev",
+        "optional_spin_resolved_d_band_centers",
+        "panel_layout"
+      ],
+      "outputs": [
+        "spin_resolved_pdos_dband_300_dpi_png",
+        "vector_pdf",
+        "visual_qa_report.v1.0.0",
+        "pdos_source_data_csv"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Compare multi-system spin-resolved PDOS on shared axes aligned to E-EF=0 eV, with alpha positive, beta negative, and explicitly supplied total/spin d-band centers."
+    },
+    {
+      "operation_id": "dft.plot.cdd_planar",
+      "family": "computational_chemistry_visualization",
+      "status": "implemented",
+      "inputs": [
+        "per_system_z_delta_rho_and_cumulative_delta_q_arrays",
+        "explicit_axis_unit_angstrom_or_bohr",
+        "interface_z_ref_in_declared_unit",
+        "explicit_flip_axis_boolean"
+      ],
+      "outputs": [
+        "interface_aligned_cdd_planar_300_dpi_png",
+        "vector_pdf",
+        "visual_qa_report.v1.0.0",
+        "cdd_planar_source_data_csv_angstrom"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "description": "Convert bohr coordinates to angstrom, align each profile to its explicit interface reference, normalize substrate/adsorbate orientation using flip_axis, and plot signed planar charge-density difference with cumulative charge transfer on a twin axis."
     }
   ]
 }
