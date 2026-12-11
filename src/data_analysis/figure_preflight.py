@@ -364,7 +364,8 @@ class VisualQAGateError(RuntimeError):
             collision
             for item in report.get("checks", [])
             if item.get("id") in {
-                "legend_text_overlap", "text_text_overlap", "text_axis_overlap"
+                "legend_text_overlap", "text_text_overlap", "text_axis_overlap",
+                "text_data_overlap",
             }
             for collision in item.get("items", [])
         ]
