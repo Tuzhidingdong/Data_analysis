@@ -514,3 +514,38 @@ def test_group_comparison_three_by_three_signed_values_passes_strict_visual_qa(
         item for item in result["visual_qa_report"]["checks"]
         if item["id"] == "legend_text_overlap"
     )["status"] == "PASS"
+
+
+
+@pytest.mark.parametrize("chart_type", ["grouped_bar", "symmetric_bar"])
+def test_group_comparison_long_scientific_labels_pass_strict_visual_qa(
+    tmp_path: Path, chart_type: str,
+):
+    systems = ["Synthetic A", "Synthetic B", "Synthetic C"]
+    categories = [
+        "Long scientific descriptor for calculated interaction energy",
+        "Extended electronic response metric across the comparison set",
+        "Normalized structural relaxation indicator for the sampled states",
+    ]
+    values = {
+        "Synthetic A": [0.82, -0.34, 0.15],
+        "Synthetic B": [-0.61, 0.47, -0.12],
+        "Synthetic C": [0.28, -0.73, 0.56],
+    }
+    records = [
+        {"system": system, "category": category, "value": values[system][index]}
+        for system in systems
+        for index, category in enumerate(categories)
+    ]
+    result = run_dft_operation(
+        "dft.plot.group_comparison",
+        records=records,
+        expected_systems=systems,
+        expected_categories=categories,
+        chart_type=chart_type,
+        output_dir=tmp_path / f"long-labels-{chart_type}",
+    )
+    _assert_exports(result, "group_comparison")
+    checks = result["visual_qa_report"]["checks"]
+    assert next(item for item in checks if item["id"] == "tick_tick_overlap")["status"] == "PASS"
+    assert next(item for item in checks if item["id"] == "legend_text_overlap")["status"] == "PASS"

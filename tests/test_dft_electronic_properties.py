@@ -352,3 +352,38 @@ def test_spin_resolved_d_band_centers_match_analytic_weighted_centers(tmp_path: 
     for descriptor in outputs.values():
         assert set(descriptor["artifact"]["parent_artifact_ids"]) >= {alpha_id, beta_id}
         assert descriptor["sha256"]
+
+
+
+def test_multiwfn_open_shell_primary_table_ignores_appended_mixed_table():
+    from data_analysis.dft_electronic_properties import parse_multiwfn_bond_order_output
+
+    output = """
+Primary open-shell bond-order table
+Atom pair                 Alpha       Beta        Total
+1 (C) 2 (H) Alpha: 0.410 Beta: 0.190 Total: 0.600
+2 (H) 3 (C) Alpha: 0.220 Beta: 0.180 Total: 0.400
+
+mixed alpha&beta
+Atom pair                 Bond order
+1 (C) 2 (H) 0.731
+2 (H) 3 (C) 0.512
+"""
+    rows = parse_multiwfn_bond_order_output(output)
+    assert len(rows) == 2
+    assert rows[0]["atom_i"] == 1 and rows[0]["atom_j"] == 2
+    assert rows[0]["bond_order"] == pytest.approx(0.600)
+    assert rows[0]["alpha_bond_order"] == pytest.approx(0.410)
+    assert rows[0]["beta_bond_order"] == pytest.approx(0.190)
+    assert rows[0]["total_bond_order"] == pytest.approx(0.600)
+
+
+def test_multiwfn_open_shell_primary_table_still_rejects_internal_conflicts():
+    from data_analysis.dft_electronic_properties import parse_multiwfn_bond_order_output
+
+    output = """
+1 (C) 2 (H) Alpha: 0.410 Beta: 0.190 Total: 0.600
+1 (C) 2 (H) Alpha: 0.420 Beta: 0.190 Total: 0.610
+"""
+    with pytest.raises(ValueError, match="conflicting duplicate bond pair"):
+        parse_multiwfn_bond_order_output(output)
