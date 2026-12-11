@@ -81,6 +81,32 @@ def test_reaction_pathway_rejects_cycles_and_unknown_edges(tmp_path: Path):
     with pytest.raises(ValueError, match="unknown node"):
         run_dft_operation("dft.plot.reaction_pathway", series=[unknown], output_dir=tmp_path)
 
+def test_reaction_pathway_rejects_edges_crossing_unrelated_plateaus_and_aligns_branches(tmp_path: Path):
+    valid = _reaction_series("Aligned branches")
+    result = run_dft_operation(
+        "dft.plot.reaction_pathway", series=[valid], output_dir=tmp_path / "aligned",
+    )
+    diagnostics = result["plot_diagnostics"]
+    assert diagnostics["edge_route_validation"] == "no_unrelated_plateau_intersections"
+    assert diagnostics["branch_step_alignment"]["Aligned branches:shared"] == [2.0]
+    assert diagnostics["checked_edge_count"] == len(valid["edges"])
+
+    crossing = {
+        "system": "Crossing case",
+        "nodes": [
+            {"id": "start", "label": "Start", "step_x": 0, "energy_ev": 0.0},
+            {"id": "unrelated", "label": "Unrelated plateau", "step_x": 1.5, "energy_ev": 0.0},
+            {"id": "finish", "label": "Finish", "step_x": 3, "energy_ev": 0.0},
+        ],
+        "edges": [
+            {"source": "start", "target": "finish", "branch_style": "solid"},
+        ],
+    }
+    with pytest.raises(ValueError, match="crosses unrelated energy plateau"):
+        run_dft_operation(
+            "dft.plot.reaction_pathway", series=[crossing], output_dir=tmp_path / "crossing",
+        )
+
 
 def _comparison_records() -> list[dict]:
     return [
@@ -157,7 +183,7 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
         },
     ]
     result = run_dft_operation(
-        "dft.plot.pdos_dband", series=series, layout="vertical",
+        "dft.plot.pdos_dband", series=series,
         output_dir=tmp_path / "pdos",
     )
     outputs = _assert_exports(result, "pdos_dband")
@@ -170,6 +196,14 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
     assert [float(rows[0]["d_band_center_total_ev"]), float(rows[6]["d_band_center_total_ev"])] == pytest.approx([-1.05, -0.85])
     diagnostics = result["plot_diagnostics"]
     assert diagnostics["fermi_level_ev"] == 0.0
+    assert diagnostics["layout"] == "vertical"
+    assert diagnostics["panel_axes_count"] == len(series)
+    assert diagnostics["panels_share_x_axis"] is True
+    assert diagnostics["fermi_reference_line_count"] == len(series)
+    assert diagnostics["fermi_reference_line_x_by_system"] == {
+        "System A": 0.0, "System B": 0.0,
+    }
+    assert diagnostics["fermi_reference_legend_label"] == r"$E-E_F=0$ eV"
     assert diagnostics["spin_convention"] == {"alpha": "positive", "beta": "negative"}
     assert diagnostics["annotation_collision_count"] == 0
     assert diagnostics["fermi_energy_ev_by_system"] == {"System A": 5.0, "System B": 11.0}
@@ -202,6 +236,17 @@ def test_cdd_planar_converts_units_aligns_interface_and_unifies_orientation(tmp_
     assert diagnostics["axis_unit_output"] == "angstrom"
     assert diagnostics["interface_zero_angstrom"] == 0.0
     assert diagnostics["shared_symmetric_xlim_angstrom"][0] == -diagnostics["shared_symmetric_xlim_angstrom"][1]
+    rho_limits = [item["delta_rho"] for item in diagnostics["panel_y_limits"].values()]
+    charge_limits = [item["cumulative_delta_q"] for item in diagnostics["panel_y_limits"].values()]
+    assert all(limit == rho_limits[0] for limit in rho_limits)
+    assert all(limit == charge_limits[0] for limit in charge_limits)
+    assert rho_limits[0] == pytest.approx(diagnostics["global_symmetric_y_limits"]["delta_rho"])
+    assert charge_limits[0] == pytest.approx(diagnostics["global_symmetric_y_limits"]["cumulative_delta_q"])
+    assert set(diagnostics["positive_side_response"]) == {"Bohr input", "Angstrom reversed input"}
+    assert all(
+        item["max_abs_delta_rho"] > diagnostics["epsilon_tol"]
+        for item in diagnostics["positive_side_response"].values()
+    )
     orientation = diagnostics["orientation"]
     assert orientation["Bohr input"]["z_rel_min_angstrom"] == pytest.approx(-2.0)
     assert orientation["Bohr input"]["z_rel_max_angstrom"] == pytest.approx(2.0)
@@ -212,6 +257,23 @@ def test_cdd_planar_converts_units_aligns_interface_and_unifies_orientation(tmp_
     for system in ("Bohr input", "Angstrom reversed input"):
         coords = sorted(float(row["z_rel_angstrom"]) for row in rows if row["system"] == system)
         assert coords == pytest.approx([-2, -1, 0, 1, 2])
+
+
+def test_cdd_planar_rejects_no_adsorbate_side_density_response(tmp_path: Path):
+    negative_side_only = {
+        "system": "Negative-side-only response",
+        "z": [-2, -1, 0, 1, 2],
+        "delta_rho": [-0.2, -0.1, 0.0, 0.0, 0.0],
+        "delta_q": [0.0, 0.1, 0.2, 0.3, 0.4],
+        "axis_unit": "angstrom",
+        "interface_z_ref": 0.0,
+        "flip_axis": False,
+    }
+    with pytest.raises(ValueError, match=r"\+z' side.*interface_z_ref.*flip_axis"):
+        run_dft_operation(
+            "dft.plot.cdd_planar", series=[negative_side_only],
+            output_dir=tmp_path / "negative-side",
+        )
 
 
 def test_cdd_planar_requires_explicit_axis_unit(tmp_path: Path):

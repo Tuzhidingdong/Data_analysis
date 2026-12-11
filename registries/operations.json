@@ -1369,7 +1369,7 @@
         "per_system_absolute_energy_ev_alpha_beta_pdos_arrays",
         "explicit_fermi_energy_ev_per_system",
         "explicit_total_and_spin_d_band_centers_in_same_absolute_reference",
-        "panel_layout"
+        "optional_panel_layout_default_vertical_shared_x"
       ],
       "outputs": [
         "spin_resolved_pdos_dband_300_dpi_png",
@@ -1380,7 +1380,7 @@
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
-      "description": "Compare spin-resolved PDOS after subtracting each system's explicit Fermi energy from the energy grid and total/alpha/beta d-band centers; align E-EF=0 eV on shared axes with alpha positive and beta negative."
+      "description": "Default to vertically stacked per-system PDOS panels with shared x axes; each panel marks E-EF=0 eV explicitly, with alpha positive, beta negative, and total/alpha/beta d-band centers shifted by the same per-system Fermi energy."
     },
     {
       "operation_id": "dft.plot.cdd_planar",
@@ -1390,7 +1390,9 @@
         "per_system_z_delta_rho_and_cumulative_delta_q_arrays",
         "explicit_axis_unit_angstrom_or_bohr",
         "interface_z_ref_in_declared_unit",
-        "explicit_flip_axis_boolean"
+        "explicit_flip_axis_boolean",
+        "optional_epsilon_tol_default_1e-8",
+        "optional_min_positive_response_fraction_default_0"
       ],
       "outputs": [
         "interface_aligned_cdd_planar_300_dpi_png",
@@ -1401,7 +1403,7 @@
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
-      "description": "Convert bohr coordinates to angstrom, align each profile to its explicit interface reference, normalize substrate/adsorbate orientation using flip_axis, and plot signed planar charge-density difference with cumulative charge transfer on a twin axis."
+      "description": "Convert bohr to angstrom, align each profile to its explicit interface reference, orient substrate to negative z' and adsorbate/guest to positive z', fail closed unless the positive-z' side has significant non-zero Δρ, and use globally identical symmetric Δρ and cumulative ΔQ y-axis limits across comparison panels."
     }
   ]
 }

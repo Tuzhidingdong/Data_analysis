@@ -656,7 +656,77 @@ def _validate_dag(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[st
                 queue.append(target)
     if visited != len(by_id):
         raise ValueError("reaction-pathway topology must be a directed acyclic graph (DAG)")
+
+    # Competitive products from one intermediate must occupy the same reaction
+    # stage. Requiring this explicitly prevents misleading diagonal fan-outs.
+    outgoing: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for edge in edges:
+        outgoing[str(edge["source"])].append(edge)
+    for source, branches in outgoing.items():
+        if len(branches) < 2:
+            continue
+        branch_targets = [by_id[str(edge["target"])] for edge in branches]
+        target_steps = {round(float(node["step_x"]), 10) for node in branch_targets}
+        if len(target_steps) != 1:
+            raise ValueError(
+                f"competing branches from {source!r} must be aligned at the same step_x; "
+                f"received {sorted(target_steps)}"
+            )
+        for edge in branches:
+            if not str(edge.get("branch_label") or "").strip():
+                raise ValueError(
+                    f"branch edge {source!r}->{edge['target']!r} requires an explicit branch_label"
+                )
     return by_id
+
+
+def _assert_no_edge_crosses_unrelated_plateaus(
+    series: Sequence[Mapping[str, Any]], plateau_width: float
+) -> int:
+    """Reject straight DAG edges that geometrically cross any unrelated state plateau."""
+    checked_edges = 0
+    all_nodes = [
+        (item["system"], node["id"], node)
+        for item in series
+        for node in item["nodes"].values()
+    ]
+    for item in series:
+        nodes = item["nodes"]
+        for edge in item["edges"]:
+            source = nodes[str(edge["source"])]
+            target = nodes[str(edge["target"])]
+            x0 = source["step_x"] + plateau_width / 2.0
+            x1 = target["step_x"] - plateau_width / 2.0
+            if x1 <= x0:
+                raise ValueError(
+                    f"reaction edge {item['system']}:{source['id']}->{target['id']} "
+                    "has no horizontal routing space between endpoint plateaus"
+                )
+            y0, y1 = source["energy_ev"], target["energy_ev"]
+            slope = (y1 - y0) / (x1 - x0)
+            for other_system, other_id, other in all_nodes:
+                if other_system == item["system"] and other_id in {source["id"], target["id"]}:
+                    continue
+                plateau_left = other["step_x"] - plateau_width / 2.0
+                plateau_right = other["step_x"] + plateau_width / 2.0
+                overlap_left = max(x0, plateau_left)
+                overlap_right = min(x1, plateau_right)
+                if overlap_right - overlap_left <= 1e-9:
+                    continue
+                edge_y_left = y0 + slope * (overlap_left - x0)
+                edge_y_right = y0 + slope * (overlap_right - x0)
+                edge_y_min = min(edge_y_left, edge_y_right)
+                edge_y_max = max(edge_y_left, edge_y_right)
+                other_energy = float(other["energy_ev"])
+                if edge_y_min - 1e-9 <= other_energy <= edge_y_max + 1e-9:
+                    raise ValueError(
+                        f"reaction edge {item['system']}:{source['id']}->{target['id']} "
+                        f"crosses unrelated energy plateau {other_system}:{other_id} "
+                        f"(step_x={other['step_x']:g}, energy_ev={other_energy:g}); "
+                        "adjust the explicit step_x/branch layout to route around this plateau"
+                    )
+            checked_edges += 1
+    return checked_edges
 
 
 def plot_reaction_pathway(
@@ -688,6 +758,16 @@ def plot_reaction_pathway(
     unique_x = sorted(set(all_x))
     gaps = [right - left for left, right in zip(unique_x, unique_x[1:]) if right > left]
     plateau_width = min(gaps) * 0.28 if gaps else 0.35
+    checked_edge_count = _assert_no_edge_crosses_unrelated_plateaus(normalized, plateau_width)
+    branch_step_alignment = {
+        f"{item['system']}:{edge['source']}": sorted({
+            float(item["nodes"][str(candidate["target"])]["step_x"])
+            for candidate in item["edges"] if candidate["source"] == edge["source"]
+        })
+        for item in normalized
+        for edge in item["edges"]
+        if sum(candidate["source"] == edge["source"] for candidate in item["edges"]) > 1
+    }
 
     for series_index, item in enumerate(normalized):
         color = f"C{series_index % 10}"
@@ -756,6 +836,9 @@ def plot_reaction_pathway(
             "node_count": sum(len(item["nodes"]) for item in normalized),
             "edge_count": sum(len(item["edges"]) for item in normalized),
             "edge_rendering": "explicit_DAG_edges_only",
+            "edge_route_validation": "no_unrelated_plateau_intersections",
+            "checked_edge_count": checked_edge_count,
+            "branch_step_alignment": branch_step_alignment,
         },
     )
     plt.close(fig)
@@ -864,12 +947,17 @@ def plot_group_comparison(
 
 def plot_pdos_dband(
     *, series: Sequence[Mapping[str, Any]], output_dir: str | Path | None = None,
-    project_root: str | Path | None = None, layout: str = "vertical",
+    project_root: str | Path | None = None, layout: str | None = None,
     title: str = "Spin-resolved PDOS and d-band centers",
 ) -> dict[str, Any]:
     """Plot aligned alpha/beta PDOS panels with explicit total and spin d-band centers."""
     if not isinstance(series, Sequence) or not series:
         raise ValueError("series must be a non-empty list of PDOS systems")
+    # Multiple systems default to independent vertically stacked panels.
+    # Horizontal small multiples remain an explicit caller opt-in; no system is
+    # ever overlaid by applying an artificial energy or x-coordinate offset.
+    if layout is None:
+        layout = "vertical"
     if layout not in {"vertical", "horizontal"}:
         raise ValueError("layout must be vertical or horizontal")
     plt, _ = _matplotlib()
@@ -947,11 +1035,16 @@ def plot_pdos_dband(
         for item in normalized
     )
     max_pdos = max(max_pdos, 0.5)
+    fermi_reference_line_x_by_system: dict[str, float] = {}
     for ax, item in zip(axes_list, normalized):
         energy, alpha, beta = item["energy_ev"], item["alpha"], item["beta"]
         ax.plot(energy, alpha, linewidth=1.5, label="Spin α")
         ax.plot(energy, [-abs(value) for value in beta], linewidth=1.5, label="Spin β")
-        ax.axvline(0.0, color="0.25", linestyle="--", linewidth=1.0, label="Fermi level")
+        fermi_line = ax.axvline(
+            0.0, color="0.25", linestyle="--", linewidth=1.15,
+            label=r"$E-E_F=0$ eV",
+        )
+        fermi_reference_line_x_by_system[item["system"]] = float(fermi_line.get_xdata()[0])
         ax.axhline(0.0, color="0.35", linewidth=0.7)
         center_styles = {"total": "-", "alpha": ":", "beta": "-."}
         center_y = {"total": 0.96, "alpha": 0.87, "beta": 0.78}
@@ -984,6 +1077,17 @@ def plot_pdos_dband(
                     "d_band_center_alpha_ev", "d_band_center_beta_ev", "point_index"),
         diagnostics={
             "system_count": count, "layout": layout, "fermi_level_ev": 0.0,
+            "panel_axes_count": len(axes_list),
+            "panels_share_x_axis": (
+                len(axes_list) <= 1
+                or all(
+                    axes_list[0].get_shared_x_axes().joined(axes_list[0], panel)
+                    for panel in axes_list[1:]
+                )
+            ),
+            "fermi_reference_line_count": len(fermi_reference_line_x_by_system),
+            "fermi_reference_line_x_by_system": fermi_reference_line_x_by_system,
+            "fermi_reference_legend_label": r"$E-E_F=0$ eV",
             "spin_convention": {"alpha": "positive", "beta": "negative"},
             "annotation_collision_count": _annotation_collision_count(fig),
             "fermi_energy_ev_by_system": {item["system"]: item["fermi_energy_ev"] for item in normalized},
@@ -999,15 +1103,25 @@ def plot_pdos_dband(
 def plot_cdd_planar(
     *, series: Sequence[Mapping[str, Any]], output_dir: str | Path | None = None,
     project_root: str | Path | None = None, title: str = "Planar charge-density difference",
+    epsilon_tol: float = 1e-8, min_positive_response_fraction: float = 0.0,
 ) -> dict[str, Any]:
-    """Align planar CDD profiles to the interface, convert all distances to Å, and plot ΔQ."""
+    """Align planar CDD profiles to the interface and enforce adsorption-side response."""
     if not isinstance(series, Sequence) or not series:
         raise ValueError("series must be a non-empty list of CDD profiles")
+    epsilon_tol = _finite_float(epsilon_tol, "epsilon_tol")
+    min_positive_response_fraction = _finite_float(
+        min_positive_response_fraction, "min_positive_response_fraction"
+    )
+    if epsilon_tol < 0:
+        raise ValueError("epsilon_tol must be non-negative")
+    if not 0.0 <= min_positive_response_fraction <= 1.0:
+        raise ValueError("min_positive_response_fraction must be between 0 and 1")
     plt, _ = _matplotlib()
     normalized = []
     seen = set()
     all_z = []
     rows: list[dict[str, Any]] = []
+    positive_side_response: dict[str, dict[str, float]] = {}
     for index, item in enumerate(series):
         system = _nonempty_text(item.get("system"), f"series[{index}].system")
         if system in seen:
@@ -1037,6 +1151,33 @@ def plot_cdd_planar(
         delta_q = [entry[2] for entry in ordered]
         if len(set(z_rel)) != len(z_rel):
             raise ValueError(f"series[{index}] z coordinates must be unique after alignment")
+
+        positive_indices = [point for point, coordinate in enumerate(z_rel) if coordinate > 0.0]
+        if not positive_indices:
+            raise ValueError(
+                f"CDD physical-response check failed for {system!r}: no grid points exist on "
+                "+z' (adsorbate/guest) side after interface alignment; check interface_z_ref "
+                "and flip_axis"
+            )
+        positive_abs_rho = [abs(rho[point]) for point in positive_indices]
+        positive_max = max(positive_abs_rho, default=0.0)
+        positive_fraction = sum(value > epsilon_tol for value in positive_abs_rho) / len(positive_abs_rho)
+        if (
+            positive_max <= epsilon_tol
+            or positive_fraction + 1e-12 < min_positive_response_fraction
+        ):
+            raise ValueError(
+                f"CDD physical-response check failed for {system!r}: +z' side must contain "
+                f"significant non-zero Δρ(z) (max_abs={positive_max:.6g}, "
+                f"epsilon_tol={epsilon_tol:.6g}, nonzero_fraction={positive_fraction:.3f}, "
+                f"required_fraction={min_positive_response_fraction:.3f}); check "
+                "interface_z_ref or flip_axis orientation"
+            )
+        positive_side_response[system] = {
+            "max_abs_delta_rho": positive_max,
+            "nonzero_fraction": positive_fraction,
+            "grid_point_count": float(len(positive_indices)),
+        }
         all_z.extend(z_rel)
         normalized.append({
             "system": system, "z_rel_angstrom": z_rel, "delta_rho": rho,
@@ -1049,9 +1190,14 @@ def plot_cdd_planar(
                 "input_axis_unit": unit, "flip_axis": item["flip_axis"],
             })
     extent = max(max(abs(value) for value in all_z), 0.5)
+    all_rho_values = [value for item in normalized for value in item["delta_rho"]]
+    all_delta_q_values = [value for item in normalized for value in item["delta_q"]]
+    rho_limit = max(max(abs(value) for value in all_rho_values), epsilon_tol, 1e-12) * 1.10
+    delta_q_limit = max(max(abs(value) for value in all_delta_q_values), 1e-12) * 1.10
     output = _output_directory(output_dir=output_dir, project_root=project_root, operation="cdd_planar")
     fig, axes = plt.subplots(len(normalized), 1, figsize=(7.4, max(3.0, 2.9 * len(normalized))),
                              sharex=True, squeeze=False, constrained_layout=True)
+    panel_y_limits: dict[str, dict[str, list[float]]] = {}
     for row_index, (ax, item) in enumerate(zip([axes[index][0] for index in range(len(normalized))], normalized)):
         z = item["z_rel_angstrom"]
         rho = item["delta_rho"]
@@ -1064,11 +1210,17 @@ def plot_cdd_planar(
         ax.axvline(0.0, color="0.2", linestyle="--", linewidth=1.0)
         ax.set_xlim(-extent, extent)
         ax.set_ylabel("Δρ(z)")
+        ax.set_ylim(-rho_limit, rho_limit)
         ax.set_title(item["system"], loc="left", fontsize=10)
         ax.grid(alpha=0.18)
         twin = ax.twinx()
         twin.plot(z, delta_q, linestyle="--", linewidth=1.1, label="ΔQ(z)")
         twin.set_ylabel("Cumulative ΔQ (e)")
+        twin.set_ylim(-delta_q_limit, delta_q_limit)
+        panel_y_limits[item["system"]] = {
+            "delta_rho": list(ax.get_ylim()),
+            "cumulative_delta_q": list(twin.get_ylim()),
+        }
         if row_index == 0:
             left_handles, left_labels = ax.get_legend_handles_labels()
             right_handles, right_labels = twin.get_legend_handles_labels()
@@ -1085,6 +1237,14 @@ def plot_cdd_planar(
             "axis_unit_output": "angstrom",
             "interface_zero_angstrom": 0.0,
             "shared_symmetric_xlim_angstrom": [-extent, extent],
+            "global_symmetric_y_limits": {
+                "delta_rho": [-rho_limit, rho_limit],
+                "cumulative_delta_q": [-delta_q_limit, delta_q_limit],
+            },
+            "panel_y_limits": panel_y_limits,
+            "positive_side_response": positive_side_response,
+            "epsilon_tol": epsilon_tol,
+            "min_positive_response_fraction": min_positive_response_fraction,
             "orientation": {
                 item["system"]: {
                     "input_axis_unit": item["axis_unit_input"],
