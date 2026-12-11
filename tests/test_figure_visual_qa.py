@@ -39,8 +39,16 @@ def test_legend_bbox_overlapping_annotation_is_a_hard_failure(tmp_path: Path):
     fig.canvas.draw()
     legend_bbox = legend.get_window_extent(renderer=fig.canvas.get_renderer())
     x, y = fig.transFigure.inverted().transform((legend_bbox.x0 + 4, legend_bbox.y0 + 4))
-    fig.text(x, y, "annotation frame", fontsize=9,
-             bbox={"boxstyle": "round", "facecolor": "white"})
+    ax.annotate(
+        "annotation frame",
+        xy=(x, y),
+        xycoords=fig.transFigure,
+        xytext=(x, y),
+        textcoords=fig.transFigure,
+        annotation_clip=False,
+        fontsize=9,
+        bbox={"boxstyle": "round", "facecolor": "white"},
+    )
     png = _save_png(fig, tmp_path / "legend-overlap.png")
     error = _run_gate_or_assert_failure(fig, png, "legend_text_overlap")
     assert any(
@@ -74,19 +82,23 @@ def test_numeric_label_overlapping_x_tick_label_is_a_hard_failure(tmp_path: Path
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(4, 3))
-    ax.set_xticks([0, 1], labels=["0.0", "1.0"])
+    ax.set_xticks([0, 0.5, 1], labels=["0.0", "0.5", "1.0"])
     fig.canvas.draw()
-    tick_bbox = ax.get_xticklabels()[0].get_window_extent(
-        renderer=fig.canvas.get_renderer()
+    renderer = fig.canvas.get_renderer()
+    tick_line_bbox = ax.xaxis.get_major_ticks()[1].tick1line.get_window_extent(
+        renderer=renderer
     )
-    figure_x, figure_y = fig.transFigure.inverted().transform(
-        ((tick_bbox.x0 + tick_bbox.x1) / 2, (tick_bbox.y0 + tick_bbox.y1) / 2)
-    )
-    fig.text(figure_x, figure_y, "12.345", fontsize=9)
+    spine_bbox = ax.spines["bottom"].get_window_extent(renderer=renderer)
+    figure_x, figure_y = fig.transFigure.inverted().transform((
+        (tick_line_bbox.x0 + tick_line_bbox.x1) / 2,
+        (spine_bbox.y0 + spine_bbox.y1) / 2,
+    ))
+    fig.text(figure_x, figure_y, "12.345", fontsize=9, ha="center", va="center")
     png = _save_png(fig, tmp_path / "axis-overlap.png")
     error = _run_gate_or_assert_failure(fig, png, "text_axis_overlap")
     assert any(
         any(element.get("text") == "12.345" for element in item["elements"])
+        and any(element.get("artist_type") in {"spine", "tick_line"} for element in item["elements"])
         for item in error.collisions
     )
     plt.close(fig)
@@ -170,7 +182,7 @@ def test_clean_300_dpi_figure_with_pdf_companion_passes(tmp_path: Path):
     assert report["passed"] is True
     assert report["summary"]["collision_count"] == 0
     assert report["summary"]["clipping_count"] == 0
-    assert json.loads(report_path.read_text(encoding="utf-8"))["passed"] is True
+    assert json.loads(report_path.read_text(encoding="utf-8")) == report
     plt.close(fig)
 
 
