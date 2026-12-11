@@ -39,7 +39,18 @@ def _assert_exports(result: dict, basename: str) -> dict[str, Path]:
     assert report["schema_version"] == "1.0.0"
     assert report["passed"] is True
     assert report["status"] == "PASS"
-    assert all(item["status"] == "PASS" for item in report["checks"])
+    non_pass_checks = [
+        {
+            "id": item.get("id"),
+            "status": item.get("status"),
+            "count": item.get("count"),
+            "message": item.get("message"),
+            "items": item.get("items", [])[:5],
+        }
+        for item in report["checks"]
+        if item.get("status") != "PASS"
+    ]
+    assert not non_pass_checks, json.dumps(non_pass_checks, ensure_ascii=False, sort_keys=True)
     from PIL import Image
     with Image.open(outputs["png"]) as image:
         assert image.format == "PNG"
