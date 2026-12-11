@@ -160,7 +160,14 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
         "dft.plot.pdos_dband", series=series, layout="vertical",
         output_dir=tmp_path / "pdos",
     )
-    _assert_exports(result, "pdos_dband")
+    outputs = _assert_exports(result, "pdos_dband")
+    with outputs["source_data_csv"].open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    expected_relative_grid = [-3, -2, -1, 0, 1, 2]
+    for system in ("System A", "System B"):
+        observed = [float(row["energy_minus_fermi_ev"]) for row in rows if row["system"] == system]
+        assert observed == pytest.approx(expected_relative_grid)
+    assert {float(rows[0]["d_band_center_total_ev"]), float(rows[6]["d_band_center_total_ev"])} == pytest.approx({-1.05, -0.85})
     diagnostics = result["plot_diagnostics"]
     assert diagnostics["fermi_level_ev"] == 0.0
     assert diagnostics["spin_convention"] == {"alpha": "positive", "beta": "negative"}
@@ -170,8 +177,8 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
 
 
 def test_cdd_planar_converts_units_aligns_interface_and_unifies_orientation(tmp_path: Path):
-    bohr_z = [-2 / 0.529177210903, -1 / 0.529177210903, 0, 1 / 0.529177210903, 2 / 0.529177210903]
-    angstrom_z_reversed = [2, 1, 0, -1, -2]
+    bohr_z = [8 / 0.529177210903, 9 / 0.529177210903, 10 / 0.529177210903, 11 / 0.529177210903, 12 / 0.529177210903]
+    angstrom_z_reversed = [22, 21, 20, 19, 18]
     result = run_dft_operation(
         "dft.plot.cdd_planar",
         series=[
@@ -179,13 +186,13 @@ def test_cdd_planar_converts_units_aligns_interface_and_unifies_orientation(tmp_
                 "system": "Bohr input", "z": bohr_z,
                 "delta_rho": [-0.2, -0.1, 0.3, 0.1, -0.05],
                 "delta_q": [0.0, -0.1, 0.0, 0.1, 0.0],
-                "axis_unit": "bohr", "interface_z_ref": 0.0, "flip_axis": False,
+                "axis_unit": "bohr", "interface_z_ref": 10 / 0.529177210903, "flip_axis": False,
             },
             {
                 "system": "Angstrom reversed input", "z": angstrom_z_reversed,
                 "delta_rho": [-0.05, 0.1, 0.3, -0.1, -0.2],
                 "delta_q": [0.0, 0.1, 0.0, -0.1, 0.0],
-                "axis_unit": "angstrom", "interface_z_ref": 0.0, "flip_axis": True,
+                "axis_unit": "angstrom", "interface_z_ref": 20.0, "flip_axis": True,
             },
         ],
         output_dir=tmp_path / "cdd",
