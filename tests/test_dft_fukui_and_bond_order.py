@@ -353,7 +353,7 @@ def test_multiwfn_parser_accepts_pairwise_mayer_and_fuzzy_rows():
 
 
 def test_multiwfn_parser_accepts_open_shell_alpha_beta_total_rows():
-    output = "\\n".join([
+    output = "\n".join([
         "Mayer bond order analysis",
         "# 1: 1(C ) 2(O ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
         "# 2: 1(C ) 3(O ) 0.345000",
@@ -533,7 +533,7 @@ def test_multiwfn_runner_receives_supported_mayer_and_fuzzy_menu_sequences(
     assert calls[0]["timeout_sec"] == calls[1]["timeout_sec"] == 13
 
 
-def test_multiwfn_parser_accepts_open_shell_alpha_beta_total_rows():
+def test_multiwfn_parser_preserves_multiple_spin_and_scalar_pairs():
     output = "\n".join([
         "Open-shell pairwise bond-order analysis",
         "# 1: 1(C ) 2(H ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
