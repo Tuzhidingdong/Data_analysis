@@ -242,3 +242,186 @@ def test_missing_vector_companion_is_rejected(tmp_path: Path):
     error = captured.value
     assert "vector_companion" in error.failure_ids
     plt.close(fig)
+
+
+def test_numeric_label_covering_scatter_marker_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.scatter([0.5], [0.5], s=180, color="tab:blue")
+    ax.text(0.5, 0.5, "1.234", ha="center", va="center", fontsize=10)
+    png = _save_png(fig, tmp_path / "scatter-label-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_data_overlap")
+    check = next(
+        item for item in error.report["checks"] if item["id"] == "text_data_overlap"
+    )
+    assert any(
+        any(element.get("artist_type") == "scatter_marker" for element in collision["elements"])
+        and any(element.get("text") == "1.234" for element in collision["elements"])
+        for collision in check["items"]
+    )
+    plt.close(fig)
+
+
+def test_annotation_box_covering_bar_body_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar([0], [1.0], width=0.65, color="tab:blue")
+    ax.annotate(
+        "important note",
+        xy=(0, 0.5),
+        xycoords="data",
+        xytext=(0, 0.5),
+        textcoords="data",
+        ha="center",
+        va="center",
+        fontsize=9,
+        bbox={"boxstyle": "round", "facecolor": "white"},
+    )
+    png = _save_png(fig, tmp_path / "bar-annotation-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_data_overlap")
+    check = next(
+        item for item in error.report["checks"] if item["id"] == "text_data_overlap"
+    )
+    assert any(
+        any(element.get("artist_type") == "bar_or_rectangle" for element in item["elements"])
+        and any(element.get("text") == "important note" for element in item["elements"])
+        for item in check["items"]
+    )
+    plt.close(fig)
+
+
+def test_two_independent_curves_without_legend_are_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1, 2], [0, 1, 0])
+    ax.plot([0, 1, 2], [1, 0, 1])
+    png = _save_png(fig, tmp_path / "two-curves-no-legend.png")
+    error = _run_gate_or_assert_failure(fig, png, "missing_legend_multi_series")
+    check = next(
+        item for item in error.report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )
+    assert check["items"][0]["series_count"] == 2
+    plt.close(fig)
+
+
+def test_grouped_bar_containers_without_legend_are_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar([0, 1], [1.0, 1.5], width=0.35)
+    ax.bar([0.35, 1.35], [0.8, 1.2], width=0.35)
+    assert len(ax.containers) == 2
+    png = _save_png(fig, tmp_path / "grouped-bars-no-legend.png")
+    error = _run_gate_or_assert_failure(fig, png, "missing_legend_multi_series")
+    check = next(
+        item for item in error.report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )
+    assert check["items"][0]["series_count"] == 2
+    assert {item["kind"] for item in check["items"][0]["series"]} == {"bar"}
+    plt.close(fig)
+
+
+def test_clean_two_series_figure_with_legend_passes(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    ax.plot([0, 1, 2], [0, 1, 0], label="series A")
+    ax.plot([0, 1, 2], [1, 0, 1], label="series B")
+    ax.set_xlabel("x (a.u.)")
+    ax.set_ylabel("y (a.u.)")
+    ax.legend(loc="upper right")
+    png = _save_png(fig, tmp_path / "two-series-with-legend.png")
+    report = run_visual_qa_gate(fig, png, strict=True)
+    assert report["passed"] is True
+    assert next(
+        item for item in report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )["status"] == "PASS"
+    plt.close(fig)
+
+
+def test_bar_top_label_with_clearance_is_not_a_collision(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar([0], [1.0], width=0.65)
+    ax.text(0, 1.04, "1.00", ha="center", va="bottom", fontsize=9)
+    png = _save_png(fig, tmp_path / "bar-top-label-clearance.png")
+    report = run_visual_qa_gate(fig, png, strict=True)
+    check = next(
+        item for item in report["checks"] if item["id"] == "text_data_overlap"
+    )
+    assert check["status"] == "PASS"
+    assert check["count"] == 0
+    plt.close(fig)
+
+
+def test_reference_line_covered_by_annotation_is_detected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0.2, 0.8], label="curve")
+    ax.axhline(0.5, color="black", linewidth=1.5, label="threshold")
+    ax.annotate(
+        "threshold note",
+        xy=(0.5, 0.5),
+        xycoords="data",
+        xytext=(0.5, 0.5),
+        textcoords="data",
+        ha="center",
+        va="center",
+        fontsize=9,
+        bbox={"boxstyle": "round", "facecolor": "white"},
+    )
+    png = _save_png(fig, tmp_path / "reference-line-covered.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_data_overlap")
+    check = next(
+        item for item in error.report["checks"] if item["id"] == "text_data_overlap"
+    )
+    assert any(
+        any(element.get("artist_type") == "reference_line" for element in item["elements"])
+        and any(element.get("text") == "threshold note" for element in item["elements"])
+        for item in check["items"]
+    )
+    plt.close(fig)
+
+
+def test_explicit_allow_unlegended_axes_exempts_multi_series_panel(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    ax.plot([0, 1], [1, 0])
+    png = _save_png(fig, tmp_path / "allowed-unlegended.png")
+    report = run_visual_qa_gate(
+        fig,
+        png,
+        strict=True,
+        allow_unlegended_axes=[0],
+    )
+    check = next(
+        item for item in report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )
+    assert check["status"] == "PASS"
+    assert check["count"] == 0
+    plt.close(fig)
