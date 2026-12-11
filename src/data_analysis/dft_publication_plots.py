@@ -769,6 +769,22 @@ def plot_reaction_pathway(
         if sum(candidate["source"] == edge["source"] for candidate in item["edges"]) > 1
     }
 
+    # Assign branch-label lanes across systems for edges that span the
+    # same reaction-coordinate interval.
+    edge_label_groups: dict[tuple[float, float], list[tuple[int, int]]] = defaultdict(list)
+    for series_index, item in enumerate(normalized):
+        for edge_index, edge in enumerate(item["edges"]):
+            if not str(edge.get("branch_label") or "").strip():
+                continue
+            source = item["nodes"][str(edge["source"])]
+            target = item["nodes"][str(edge["target"])]
+            interval = (float(source["step_x"]), float(target["step_x"]))
+            edge_label_groups[interval].append((series_index, edge_index))
+    edge_label_lanes: dict[tuple[int, int], tuple[int, int]] = {}
+    for placements in edge_label_groups.values():
+        for lane_index, key in enumerate(placements):
+            edge_label_lanes[key] = (lane_index, len(placements))
+
     for series_index, item in enumerate(normalized):
         color = f"C{series_index % 10}"
         nodes = item["nodes"]
@@ -779,12 +795,16 @@ def plot_reaction_pathway(
             ax.plot([left, right], [energy, energy], color=color, linewidth=4.0,
                     solid_capstyle="butt", zorder=3)
             ax.scatter([x], [energy], color=color, s=22, zorder=4)
+            # Place labels to the side of each node marker. Branch siblings
+            # alternate sides; multiple systems use separate vertical lanes.
             direction = 1 if series_index % 2 == 0 else -1
-            offset = direction * (28 + (node_index % 4) * 7 + (series_index // 2) * 14)
+            x_direction = 1 if (node_index + series_index) % 2 == 0 else -1
+            offset_y = direction * (12 + (series_index // 2) * 10)
             ax.annotate(
-                f"{node['label']}\n{energy:.2f} eV", (x, energy),
-                xytext=(0, offset), textcoords="offset points",
-                ha="center", va="bottom" if direction > 0 else "top",
+                f"{node['label']}\\n{energy:.2f} eV", (x, energy),
+                xytext=(x_direction * 18, offset_y), textcoords="offset points",
+                ha="left" if x_direction > 0 else "right",
+                va="bottom" if direction > 0 else "top",
                 fontsize=8, color=color,
             )
             rows.append({
@@ -803,10 +823,12 @@ def plot_reaction_pathway(
                     linestyle=linestyle, zorder=2)
             branch_label = str(edge.get("branch_label") or "").strip()
             if branch_label:
+                lane_index, lane_count = edge_label_lanes[(series_index, edge_index)]
+                lane_offset = (lane_index - (lane_count - 1) / 2.0) * 14.0
                 ax.annotate(
                     branch_label, ((x0 + x1) / 2, (y0 + y1) / 2),
-                    xytext=(0, 7 + (edge_index % 2) * 5), textcoords="offset points",
-                    ha="center", fontsize=7, color=color,
+                    xytext=(0, lane_offset), textcoords="offset points",
+                    ha="center", va="center", fontsize=7, color=color,
                 )
             rows.append({
                 "record_type": "edge", "system": item["system"], "node_id": "",
@@ -1024,12 +1046,14 @@ def plot_pdos_dband(
     count = len(normalized)
     if layout == "vertical":
         fig, axes = plt.subplots(count, 1, figsize=(7.4, max(3.0, 2.9 * count)),
-                                 sharex=True, sharey=True, squeeze=False, constrained_layout=True)
+                                 sharex=True, sharey=True, squeeze=False, constrained_layout=False)
         axes_list = [axes[index][0] for index in range(count)]
+        fig.subplots_adjust(left=0.13, right=0.87, top=0.88, bottom=0.20, hspace=0.48)
     else:
         fig, axes = plt.subplots(1, count, figsize=(max(6.0, 5.2 * count), 4.3),
-                                 sharex=True, sharey=True, squeeze=False, constrained_layout=True)
+                                 sharex=True, sharey=True, squeeze=False, constrained_layout=False)
         axes_list = [axes[0][index] for index in range(count)]
+        fig.subplots_adjust(left=0.10, right=0.90, top=0.86, bottom=0.22, wspace=0.34)
     max_pdos = max(
         max(abs(value) for value in item["alpha"] + item["beta"])
         for item in normalized
@@ -1054,12 +1078,14 @@ def plot_pdos_dband(
             center = item["d_band_centers"][center_name]
             ax.axvline(center, linestyle=center_styles[center_name], linewidth=1.0,
                        alpha=0.85, label=f"d-band center {center_name}")
-            ax.annotate(
+            # Use a compact arrow-free text lane; leader arrows expanded
+            # annotation geometry across reference lines and spin curves.
+            ax.text(
+                0.02, center_y[center_name],
                 f"εd {center_name}: {center:.2f} eV",
-                xy=(center, 0.55 * max_pdos * (1 if center_index == 0 else -1)),
-                xycoords="data", xytext=(0.02, center_y[center_name]),
-                textcoords="axes fraction", fontsize=7.5, ha="left", va="top",
-                arrowprops={"arrowstyle": "-", "linewidth": 0.55, "alpha": 0.6},
+                transform=ax.transAxes, fontsize=7.5, ha="left", va="top",
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.88, "pad": 1.2},
+                zorder=8,
             )
         ax.set_title(item["system"], loc="left", fontsize=10)
         ax.set_ylim(-max_pdos * 1.42, max_pdos * 1.42)
@@ -1068,8 +1094,11 @@ def plot_pdos_dband(
     for ax in axes_list:
         ax.set_ylabel("PDOS (states/eV)")
     handles, labels = axes_list[0].get_legend_handles_labels()
-    fig.legend(handles, labels, frameon=False, loc="upper right", ncol=2)
-    fig.suptitle(title)
+    fig.legend(
+        handles, labels, frameon=False, loc="lower center",
+        bbox_to_anchor=(0.5, 0.025), ncol=min(3, max(1, len(handles))),
+    )
+    fig.suptitle(title, y=0.985)
     result = _export_figure(
         fig, output_dir=output, basename="pdos_dband", rows=rows,
         fieldnames=("system", "energy_minus_fermi_ev", "pdos_alpha_states_per_ev",
