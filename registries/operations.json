@@ -1366,9 +1366,9 @@
       "family": "computational_chemistry_visualization",
       "status": "implemented",
       "inputs": [
-        "per_system_energy_ev_alpha_beta_pdos_arrays",
-        "explicit_total_d_band_center_ev",
-        "optional_spin_resolved_d_band_centers",
+        "per_system_absolute_energy_ev_alpha_beta_pdos_arrays",
+        "explicit_fermi_energy_ev_per_system",
+        "explicit_total_and_spin_d_band_centers_in_same_absolute_reference",
         "panel_layout"
       ],
       "outputs": [
@@ -1380,7 +1380,7 @@
       "deterministic": true,
       "model_required": false,
       "operation_version": "1.0.0",
-      "description": "Compare multi-system spin-resolved PDOS on shared axes aligned to E-EF=0 eV, with alpha positive, beta negative, and explicitly supplied total/spin d-band centers."
+      "description": "Compare spin-resolved PDOS after subtracting each system's explicit Fermi energy from the energy grid and total/alpha/beta d-band centers; align E-EF=0 eV on shared axes with alpha positive and beta negative."
     },
     {
       "operation_id": "dft.plot.cdd_planar",

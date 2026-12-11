@@ -143,17 +143,17 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
     series = [
         {
             "system": "System A",
-            "energy_ev": [-3, -2, -1, 0, 1, 2],
+            "energy_ev": [2, 3, 4, 5, 6, 7], "fermi_energy_ev": 5.0,
             "alpha": [0.1, 0.3, 0.7, 1.0, 0.5, 0.2],
             "beta": [0.2, 0.4, 0.6, 0.8, 0.4, 0.1],
-            "d_band_centers": {"total": -1.05, "alpha": -0.92, "beta": -1.18},
+            "d_band_centers": {"total": 3.95, "alpha": 4.08, "beta": 3.82},
         },
         {
             "system": "System B",
-            "energy_ev": [-3, -2, -1, 0, 1, 2],
+            "energy_ev": [8, 9, 10, 11, 12, 13], "fermi_energy_ev": 11.0,
             "alpha": [0.2, 0.4, 0.6, 0.9, 0.4, 0.1],
             "beta": [0.1, 0.3, 0.5, 0.7, 0.3, 0.1],
-            "d_band_centers": {"total": -0.85, "alpha": -0.74, "beta": -0.97},
+            "d_band_centers": {"total": 10.15, "alpha": 10.26, "beta": 10.03},
         },
     ]
     result = run_dft_operation(
@@ -165,6 +165,7 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
     assert diagnostics["fermi_level_ev"] == 0.0
     assert diagnostics["spin_convention"] == {"alpha": "positive", "beta": "negative"}
     assert diagnostics["annotation_collision_count"] == 0
+    assert diagnostics["fermi_energy_ev_by_system"] == {"System A": 5.0, "System B": 11.0}
     assert set(diagnostics["d_band_centers_marked"]) == {"System A", "System B"}
 
 

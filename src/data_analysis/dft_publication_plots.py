@@ -881,8 +881,13 @@ def plot_pdos_dband(
         if system in seen:
             raise ValueError(f"duplicate PDOS system {system!r}")
         seen.add(system)
-        energy = [_finite_float(value, f"series[{index}].energy_ev")
-                  for value in item.get("energy_ev", [])]
+        fermi_energy = _finite_float(
+            item.get("fermi_energy_ev"), f"series[{index}].fermi_energy_ev"
+        )
+        energy = [
+            _finite_float(value, f"series[{index}].energy_ev") - fermi_energy
+            for value in item.get("energy_ev", [])
+        ]
         alpha = [_finite_float(value, f"series[{index}].alpha")
                  for value in item.get("alpha", [])]
         beta = [_finite_float(value, f"series[{index}].beta")
@@ -904,14 +909,17 @@ def plot_pdos_dband(
                 f"series[{index}] requires explicit total/alpha/beta d-band centers; missing {sorted(missing_centers)}"
             )
         centers = {
-            str(key).lower(): _finite_float(value, f"series[{index}].d_band_centers.{key}")
+            str(key).lower(): (
+                _finite_float(value, f"series[{index}].d_band_centers.{key}")
+                - fermi_energy
+            )
             for key, value in centers.items()
         }
         if set(centers).difference({"total", "alpha", "beta"}):
             raise ValueError(f"series[{index}] d_band_centers keys may only be total, alpha, beta")
         normalized.append({
-            "system": system, "energy_ev": energy, "alpha": alpha, "beta": beta,
-            "d_band_centers": centers,
+            "system": system, "energy_ev": energy, "fermi_energy_ev": fermi_energy,
+            "alpha": alpha, "beta": beta, "d_band_centers": centers,
         })
         for point, (energy_value, alpha_value, beta_value) in enumerate(zip(energy, alpha, beta)):
             rows.append({
@@ -978,6 +986,7 @@ def plot_pdos_dband(
             "system_count": count, "layout": layout, "fermi_level_ev": 0.0,
             "spin_convention": {"alpha": "positive", "beta": "negative"},
             "annotation_collision_count": _annotation_collision_count(fig),
+            "fermi_energy_ev_by_system": {item["system"]: item["fermi_energy_ev"] for item in normalized},
             "d_band_centers_marked": {
                 item["system"]: dict(item["d_band_centers"]) for item in normalized
             },
