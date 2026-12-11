@@ -1207,8 +1207,9 @@ def run_visual_qa_gate(
     data_element_records = _visual_qa_data_element_records(axes, renderer)
     data_collisions = _visual_qa_data_collisions(data_text_records, data_element_records)
     line_segment_records = _visual_qa_line_segment_records(axes, renderer)
-    # Include every visible Text/Annotation record, including ticks and axis labels.
-    text_line_collisions = _visual_qa_text_line_collisions(text_records, line_segment_records)
+    # Axis decorations have their own collision gate; exclude legend-owned text
+    # because opaque legend frames intentionally occlude plot lines underneath.
+    text_line_collisions = _visual_qa_text_line_collisions(data_text_records, line_segment_records)
     bar_records = _visual_qa_bar_records(axes, renderer)
     bar_collisions = _visual_qa_bar_collisions(bar_records)
     missing_legend_items = _visual_qa_missing_legend_checks(
