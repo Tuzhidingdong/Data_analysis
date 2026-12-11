@@ -11,7 +11,23 @@ from data_analysis.dft_publication_plots import assert_comparison_completeness
 
 
 def _assert_exports(result: dict, basename: str) -> dict[str, Path]:
-    assert result["status"] == "completed", result
+    if result.get("status") != "completed":
+        report = result.get("visual_qa_report", {})
+        failed_checks = [
+            {
+                "id": check.get("id"),
+                "count": check.get("count"),
+                "message": check.get("message"),
+                "items": check.get("items", [])[:8],
+            }
+            for check in report.get("checks", [])
+            if check.get("status") == "FAIL"
+        ]
+        pytest.fail(
+            f"{result.get('operation_id')} publication Visual QA failed: "
+            + json.dumps(failed_checks, ensure_ascii=False, sort_keys=True),
+            pytrace=False,
+        )
     outputs = {key: Path(value) for key, value in result["outputs"].items()}
     assert outputs["png"].name == f"{basename}.png"
     assert outputs["pdf"].name == f"{basename}.pdf"
