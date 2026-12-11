@@ -76,7 +76,6 @@ jobs:
           tests/test_dft_fukui_and_bond_order.py
           tests/test_dft_publication_plots.py
           tests/test_cp2k_pdos.py
-          tests/test_dft_publication_plots.py
           tests/test_figure_source_data_contract.py
           tests/test_eis.py
           tests/test_cp2k_scf_convergence.py
