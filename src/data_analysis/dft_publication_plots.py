@@ -10,6 +10,7 @@ import importlib
 import inspect
 import json
 import math
+import textwrap
 import uuid
 from collections import defaultdict, deque
 from pathlib import Path
@@ -792,41 +793,73 @@ def _display_segment_intersects_bbox(
 def _place_reaction_node_annotations(
     fig: Any, ax: Any, annotations: Sequence[tuple[Any, int]]
 ) -> None:
-    """Move node labels above/below plateaus until no rendered line crosses them."""
+    """Place node labels without crossing lines or exchanging vertical ownership."""
+    indexed = [
+        (index, annotation, 1 if preferred >= 0 else -1, float(annotation.xy[0]), float(annotation.xy[1]))
+        for index, (annotation, preferred) in enumerate(annotations)
+    ]
+    by_step: dict[float, list[tuple[int, Any, int, float, float]]] = {}
+    for item in indexed:
+        by_step.setdefault(item[3], []).append(item)
+
+    forced_directions: dict[int, int] = {}
+    for same_step in by_step.values():
+        if len(same_step) < 2:
+            continue
+        ordered = sorted(same_step, key=lambda item: (item[4], item[0]))
+        lowest, highest = ordered[0], ordered[-1]
+        # The lower plateau owns the below-side label; the upper plateau owns
+        # the above-side label. Never try the opposite side for either extreme.
+        if lowest[0] == highest[0]:
+            continue
+        forced_directions[lowest[0]] = -1
+        forced_directions[highest[0]] = 1
+
     placed_bboxes = []
-    for annotation, preferred_direction in annotations:
+    for index, annotation, preferred_direction, _step_x, _energy in indexed:
         accepted = False
-        for direction in (preferred_direction, -preferred_direction):
+        allowed_directions = (
+            (forced_directions[index],)
+            if index in forced_directions
+            else (preferred_direction, -preferred_direction)
+        )
+        horizontal_offsets = [0]
+        for offset in (10, 20, 30, 40, 50, 60, 72):
+            horizontal_offsets.extend((offset, -offset))
+        for direction in allowed_directions:
             for distance in range(18, 103, 6):
-                annotation.set_position((0, direction * distance))
-                annotation.set_verticalalignment("bottom" if direction > 0 else "top")
-                fig.canvas.draw()
-                renderer = fig.canvas.get_renderer()
-                bbox = annotation.get_window_extent(renderer=renderer)
-                if any(
-                    _display_segment_intersects_bbox(start, end, bbox, tolerance)
-                    for start, end, tolerance in _display_line_segments(ax, renderer)
-                ):
-                    continue
-                if any(
-                    min(float(bbox.x1), float(other.x1))
-                    - max(float(bbox.x0), float(other.x0)) > 2.0
-                    and min(float(bbox.y1), float(other.y1))
-                    - max(float(bbox.y0), float(other.y0)) > 2.0
-                    for other in placed_bboxes
-                ):
-                    continue
-                placed_bboxes.append(bbox)
-                accepted = True
-                break
+                for horizontal_offset in horizontal_offsets:
+                    annotation.set_position((horizontal_offset, direction * distance))
+                    annotation.set_horizontalalignment("center")
+                    annotation.set_verticalalignment("bottom" if direction > 0 else "top")
+                    fig.canvas.draw()
+                    renderer = fig.canvas.get_renderer()
+                    bbox = annotation.get_window_extent(renderer=renderer)
+                    if any(
+                        _display_segment_intersects_bbox(start, end, bbox, tolerance)
+                        for start, end, tolerance in _display_line_segments(ax, renderer)
+                    ):
+                        continue
+                    if any(
+                        min(float(bbox.x1), float(other.x1))
+                        - max(float(bbox.x0), float(other.x0)) > 2.0
+                        and min(float(bbox.y1), float(other.y1))
+                        - max(float(bbox.y0), float(other.y0)) > 2.0
+                        for other in placed_bboxes
+                    ):
+                        continue
+                    placed_bboxes.append(bbox)
+                    accepted = True
+                    break
+                if accepted:
+                    break
             if accepted:
                 break
         if not accepted:
             raise ValueError(
-                "reaction-pathway node labels cannot be placed without intersecting "
-                "a visible data/connection line or another node label"
+                "reaction-pathway node labels cannot be placed without crossing "
+                "their same-step vertical ordering or intersecting a visible line/label"
             )
-
 
 def plot_reaction_pathway(
     *, series: Sequence[Mapping[str, Any]], output_dir: str | Path | None = None,
@@ -992,7 +1025,7 @@ def plot_group_comparison(
     system_key: str = "system", category_key: str = "category",
     value_key: str = "value", title: str = "DFT comparison",
 ) -> dict[str, Any]:
-    """Render complete system/category comparisons with explicit value-label lineage."""
+    """Render complete system/category comparisons with wrapped, collision-safe labels."""
     completeness = assert_comparison_completeness(
         records, expected_systems=expected_systems, expected_categories=expected_categories,
         system_key=system_key, category_key=category_key, value_key=value_key,
@@ -1009,6 +1042,23 @@ def plot_group_comparison(
             raise ValueError(
                 f"category {record[category_key]!r} has inconsistent semantic labels across systems"
             )
+    # Keep the visible label width proportional to the number of categories:
+    # more categories receive shorter lines, while a sparse comparison can use
+    # more horizontal room. Hard line breaks make the rendered geometry stable.
+    wrap_width = max(12, min(24, 72 // max(1, len(categories))))
+    wrapped_labels = {
+        category: textwrap.fill(
+            str(label_by_category[category]),
+            width=wrap_width,
+            break_long_words=True,
+            break_on_hyphens=False,
+        )
+        for category in categories
+    }
+    max_label_lines = max(
+        (label.count("\n") + 1 for label in wrapped_labels.values()),
+        default=1,
+    )
     output = _output_directory(output_dir=output_dir, project_root=project_root, operation="group_comparison")
     plt, _ = _matplotlib()
     figure_width = max(8.2, 4.8 + 1.55 * len(categories))
@@ -1041,7 +1091,8 @@ def plot_group_comparison(
                     va="bottom" if direction > 0 else "top", fontsize=8,
                 )
         ax.set_xticks(positions)
-        ax.set_xticklabels([label_by_category[item] for item in categories])
+        ax.set_xticklabels([wrapped_labels[item] for item in categories], ha="center")
+        ax.tick_params(axis="x", labelsize=8, pad=4)
         low, high = min(0.0, min(values)), max(0.0, max(values))
         span = max(high - low, max_abs)
         ax.set_ylim(low - span * 0.14, high + span * 0.26)
@@ -1064,7 +1115,8 @@ def plot_group_comparison(
                     ha="left" if direction > 0 else "right", va="center", fontsize=8,
                 )
         ax.set_yticks(positions)
-        ax.set_yticklabels([label_by_category[item] for item in categories])
+        ax.set_yticklabels([wrapped_labels[item] for item in categories])
+        ax.tick_params(axis="y", labelsize=8, pad=4)
         ax.set_xlim(-max_abs * 1.34, max_abs * 1.34)
         ax.set_xlabel("Value")
         ax.set_ylabel("Metric")
@@ -1075,8 +1127,15 @@ def plot_group_comparison(
     legend_columns = min(3, max(1, len(legend_handles)))
     legend_rows = math.ceil(len(legend_handles) / legend_columns) if legend_handles else 1
     bottom_margin = 0.18 + 0.045 * max(0, legend_rows - 1)
-    # Reserve room for the rotated y-axis title as well as variable-width tick labels.
-    fig.subplots_adjust(left=0.20, right=0.97, top=0.88, bottom=bottom_margin)
+    left_margin = 0.20
+    if chart_type in {"grouped_bar", "grouped"}:
+        bottom_margin += 0.055 * max(0, max_label_lines - 1)
+    else:
+        left_margin += 0.035 * max(0, max_label_lines - 1)
+    fig.subplots_adjust(
+        left=min(left_margin, 0.42), right=0.97, top=0.88,
+        bottom=min(bottom_margin, 0.48),
+    )
     if legend_handles:
         fig.legend(
             legend_handles, legend_labels,
@@ -1094,11 +1153,12 @@ def plot_group_comparison(
             "headroom_fraction": 0.22,
             "chart_type": chart_type,
             "semantic_labels_bound_to_source_records": True,
+            "tick_label_wrap_width": wrap_width,
+            "maximum_tick_label_lines": max_label_lines,
         },
     )
     plt.close(fig)
     return {"operation_id": "dft.plot.group_comparison", **result}
-
 
 def plot_pdos_dband(
     *, series: Sequence[Mapping[str, Any]], output_dir: str | Path | None = None,

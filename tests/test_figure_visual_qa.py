@@ -553,3 +553,24 @@ def test_intentionally_stacked_bars_do_not_count_as_overlap(tmp_path: Path):
     )
     assert check["status"] == "PASS"
     plt.close(fig)
+
+
+
+def test_adjacent_x_tick_labels_overlapping_are_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0.50, 0.505], labels=["Synthetic tick label", "Synthetic tick label"])
+    png = _save_png(fig, tmp_path / "tick-tick-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "tick_tick_overlap")
+    assert any(
+        element["artist_type"] == "x_tick_label"
+        for collision in error.collisions
+        for element in collision["elements"]
+    )
+    check = next(item for item in error.report["checks"] if item["id"] == "tick_tick_overlap")
+    assert check["count"] >= 1
+    assert error.report["summary"]["collision_count"] >= check["count"]
+    plt.close(fig)

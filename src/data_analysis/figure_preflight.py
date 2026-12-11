@@ -365,7 +365,7 @@ class VisualQAGateError(RuntimeError):
             for item in report.get("checks", [])
             if item.get("id") in {
                 "legend_text_overlap", "text_text_overlap", "text_axis_overlap",
-                "text_data_overlap", "text_line_overlap", "bar_bar_overlap",
+                "tick_tick_overlap", "text_data_overlap", "text_line_overlap", "bar_bar_overlap",
             }
             for collision in item.get("items", [])
         ]
@@ -1253,6 +1253,35 @@ def run_visual_qa_gate(
                     _visual_qa_collision_item(text_record, geometry, intersection, iou)
                 )
 
+    tick_collisions: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(axes):
+        for axis_name, labels in (
+            ("x", ax.get_xticklabels()),
+            ("y", ax.get_yticklabels()),
+        ):
+            visible_tick_records: list[dict[str, Any]] = []
+            for label_index, label in enumerate(labels):
+                if not _visual_qa_visible(label) or not str(label.get_text()).strip():
+                    continue
+                bbox = _visual_qa_bbox(label, renderer)
+                if bbox is None:
+                    continue
+                visible_tick_records.append({
+                    "element_id": f"tick_{axis_index}_{axis_name}_{label_index + 1:04d}",
+                    "artist_type": f"{axis_name}_tick_label",
+                    "text": str(label.get_text()),
+                    "axes_index": axis_index,
+                    "bbox": bbox,
+                    "bbox_px": _visual_qa_bbox_record(bbox),
+                })
+            for first_index, first in enumerate(visible_tick_records):
+                for second in visible_tick_records[first_index + 1:]:
+                    intersection, iou = _visual_qa_overlap(first["bbox"], second["bbox"])
+                    if intersection > 2.0:
+                        tick_collisions.append(
+                            _visual_qa_collision_item(first, second, intersection, iou)
+                        )
+
     canvas_bbox = fig.bbox
     clipping_items: list[dict[str, Any]] = []
 
@@ -1303,6 +1332,10 @@ def run_visual_qa_gate(
         _visual_qa_check(
             "text_axis_overlap", axis_collisions,
             "Interior text overlaps axis tick labels, axis titles, spines, or tick lines.",
+        ),
+        _visual_qa_check(
+            "tick_tick_overlap", tick_collisions,
+            "Visible x-axis or y-axis tick-label bounding boxes overlap by more than 2 px².",
         ),
         _visual_qa_check(
             "text_data_overlap", data_collisions,
@@ -1431,7 +1464,7 @@ def run_visual_qa_gate(
 
     collision_count = (
         len(legend_collisions) + len(text_collisions)
-        + len(axis_collisions) + len(data_collisions)
+        + len(axis_collisions) + len(tick_collisions) + len(data_collisions)
         + len(text_line_collisions) + len(bar_collisions)
     )
     clipping_count = len(clipping_items)
@@ -1449,6 +1482,7 @@ def run_visual_qa_gate(
             "canvas_tolerance_px": 1.0,
             "text_overlap_iou": 0.0,
             "text_overlap_area_px2": 2.0,
+            "tick_tick_overlap_area_px2": 2.0,
             "text_line_tolerance_px": 1.0,
             "bar_overlap_area_px2": 2.0,
         },

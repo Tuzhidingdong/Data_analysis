@@ -1942,7 +1942,7 @@ def _run_multiwfn_bond_order(
 
 
 def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
-    """Parse closed-shell single-value and open-shell Alpha/Beta/Total bond-order rows."""
+    """Parse a primary bond-order table, preferring open-shell Alpha/Beta/Total rows."""
     number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
     pattern = re.compile(
         r"^\s*(?:#\s*)?(?:\d+\s*:\s*)?"
@@ -1953,8 +1953,26 @@ def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
         rf"Total\s*:\s*(?P<total>{number})|(?P<value>{number}))\s*$",
         re.MULTILINE | re.IGNORECASE,
     )
+    primary_output = output
+    matched_rows = list(pattern.finditer(output))
+    first_open_shell = next(
+        (match.start() for match in matched_rows if match.group("total") is not None),
+        None,
+    )
+    if first_open_shell is not None:
+        mixed_marker = re.search(
+            r"mixed\s+alpha\s*&\s*beta",
+            output[first_open_shell:],
+            flags=re.IGNORECASE,
+        )
+        if mixed_marker is not None:
+            # Multiwfn 3.8 dev can append a second, total-only summary table
+            # for the same atom pairs. It is not the authoritative spin-resolved
+            # table and must not be merged into the primary open-shell result.
+            primary_output = output[:first_open_shell + mixed_marker.start()]
+
     parsed: dict[tuple[int, int], dict[str, Any]] = {}
-    for match in pattern.finditer(output):
+    for match in pattern.finditer(primary_output):
         atom_i = int(match.group("atom_i"))
         atom_j = int(match.group("atom_j"))
         if atom_i < 1 or atom_j < 1 or atom_i == atom_j:
@@ -1995,7 +2013,6 @@ def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
     if not parsed:
         raise ValueError("no pairwise Mayer/Fuzzy bond-order rows were found in Multiwfn output")
     return [parsed[key] for key in sorted(parsed)]
-
 
 def _normalize_requested_atom_pairs(value: Any) -> set[tuple[int, int]] | None:
     if value is None:
