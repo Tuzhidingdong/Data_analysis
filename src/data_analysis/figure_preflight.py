@@ -781,15 +781,14 @@ def _visual_qa_series_inventory(ax: Any) -> list[dict[str, Any]]:
     from matplotlib.container import BarContainer, ErrorbarContainer
 
     series: list[dict[str, Any]] = []
-    errorbar_line_ids = {
-        id(component)
-        for container in ax.containers
-        if isinstance(container, ErrorbarContainer)
-        for component in (
-            [container.lines[0]] if container.lines and container.lines[0] is not None else []
-        ) + list(container.lines[1] or [])
-        if component is not None
-    }
+    errorbar_line_ids: set[int] = set()
+    for container in ax.containers:
+        if not isinstance(container, ErrorbarContainer):
+            continue
+        data_line, cap_lines, _ = container.lines
+        if data_line is not None:
+            errorbar_line_ids.add(id(data_line))
+        errorbar_line_ids.update(id(cap_line) for cap_line in cap_lines or ())
     for line_index, line in enumerate(ax.lines):
         if (
             not _visual_qa_visible(line)
@@ -860,7 +859,7 @@ def _visual_qa_missing_legend_checks(
     """Require a visible axes or figure legend whenever an axes has >1 series."""
     allowed_indices: set[int] = set()
     allowed_axes: set[int] = set()
-    for allowed in allow_unlegended_axes or ():
+    for allowed in allow_unlegended_axes if allow_unlegended_axes is not None else ():
         if isinstance(allowed, int):
             allowed_indices.add(allowed)
         else:
@@ -910,6 +909,8 @@ def run_visual_qa_gate(
     The report shape is versioned as visual_qa_report.v1.0.0. All collision
     and clipping coordinates are measured in renderer display pixels after a
     full canvas draw. strict controls exception delivery, not report content.
+    allow_unlegended_axes accepts axes indices or Axes objects explicitly
+    exempted from the multi-series legend requirement.
     """
     if min_dpi <= 0:
         raise ValueError("min_dpi must be positive")
