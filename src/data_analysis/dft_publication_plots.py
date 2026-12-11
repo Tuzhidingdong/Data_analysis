@@ -388,7 +388,7 @@ def _validate_dag(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[st
             raise ValueError(f"edges[{index}] references an unknown node: {source!r} -> {target!r}")
         if by_id[target]["step_x"] <= by_id[source]["step_x"]:
             raise ValueError(f"reaction edge {source!r}->{target!r} must advance to a larger step_x")
-        style = edge.get("branch_style", "solid")
+        style = edge.get("branch_style")
         if style not in {"solid", "dashed"}:
             raise ValueError(f"edges[{index}].branch_style must be 'solid' or 'dashed'")
         adjacency[source].append(target)
@@ -448,7 +448,7 @@ def plot_reaction_pathway(
                     solid_capstyle="butt", zorder=3)
             ax.scatter([x], [energy], color=color, s=22, zorder=4)
             direction = 1 if series_index % 2 == 0 else -1
-            offset = direction * (16 + (node_index % 3) * 15 + (series_index // 2) * 12)
+            offset = direction * (28 + (node_index % 4) * 7 + (series_index // 2) * 14)
             ax.annotate(
                 f"{node['label']}\n{energy:.2f} eV", (x, energy),
                 xytext=(0, offset), textcoords="offset points",
@@ -494,7 +494,7 @@ def plot_reaction_pathway(
     ax.legend(handles=handles, frameon=False, loc="best")
     low, high = min(all_energy), max(all_energy)
     span = max(high - low, 0.5)
-    ax.set_ylim(low - span * 0.18, high + span * 0.24)
+    ax.set_ylim(low - span * 0.24, high + span * 0.30)
     result = _export_figure(
         fig, output_dir=output, basename="reaction_pathway", rows=rows,
         fieldnames=("record_type", "system", "node_id", "node_label", "step_x",
@@ -646,8 +646,11 @@ def plot_pdos_dband(
         centers = dict(item.get("d_band_centers") or {})
         if "total" not in centers and "d_band_center_ev" in item:
             centers["total"] = item["d_band_center_ev"]
-        if "total" not in centers:
-            raise ValueError(f"series[{index}] requires an explicit total d_band_center_ev")
+        missing_centers = {"total", "alpha", "beta"}.difference(centers)
+        if missing_centers:
+            raise ValueError(
+                f"series[{index}] requires explicit total/alpha/beta d-band centers; missing {sorted(missing_centers)}"
+            )
         centers = {
             str(key).lower(): _finite_float(value, f"series[{index}].d_band_centers.{key}")
             for key, value in centers.items()

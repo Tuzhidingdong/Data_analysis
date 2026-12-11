@@ -110,6 +110,7 @@ jobs:
           tests/test_register.py
           tests/test_managed_handoff.py
           tests/test_cp2k_pdos.py
+          tests/test_dft_publication_plots.py
           tests/test_figure_source_data_contract.py
           tests/test_eis.py
       - name: Compile all package modules
