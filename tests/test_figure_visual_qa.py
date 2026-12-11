@@ -513,3 +513,66 @@ def test_overlapping_bar_series_are_a_hard_failure(tmp_path: Path):
     assert check["count"] >= 1
     assert check["items"][0]["intersection_area_px2"] > 2.0
     plt.close(fig)
+
+
+def test_annotation_crossed_by_diagonal_dashed_line_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1], linestyle="--", linewidth=1.5)
+    ax.text(
+        0.5, 0.5, "crossed annotation",
+        ha="center", va="center",
+        bbox={"boxstyle": "round", "facecolor": "white"},
+    )
+    png = _save_png(fig, tmp_path / "diagonal-line-text-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_line_overlap")
+    check = next(
+        item for item in error.report["checks"] if item["id"] == "text_line_overlap"
+    )
+    assert any(
+        any(element.get("artist_type") == "line2d" for element in item["elements"])
+        and any(element.get("text") == "crossed annotation" for element in item["elements"])
+        for item in check["items"]
+    )
+    assert error.collisions
+    plt.close(fig)
+
+
+def test_overlapping_bar_series_are_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar([0], [1.0], width=0.8, label="series A")
+    ax.bar([0], [0.8], width=0.8, label="series B")
+    ax.legend()
+    png = _save_png(fig, tmp_path / "overlapping-bar-series.png")
+    error = _run_gate_or_assert_failure(fig, png, "bar_bar_overlap")
+    check = next(
+        item for item in error.report["checks"] if item["id"] == "bar_bar_overlap"
+    )
+    assert check["count"] == 1
+    assert check["items"][0]["intersection_area_px2"] > 2.0
+    assert error.collisions
+    plt.close(fig)
+
+
+def test_intentionally_stacked_bars_do_not_count_as_overlap(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar([0], [1.0], width=0.6, label="lower")
+    ax.bar([0], [0.5], width=0.6, bottom=[1.0], label="upper")
+    ax.legend()
+    png = _save_png(fig, tmp_path / "stacked-bars.png")
+    report = run_visual_qa_gate(fig, png, strict=True)
+    check = next(
+        item for item in report["checks"] if item["id"] == "bar_bar_overlap"
+    )
+    assert check["status"] == "PASS"
+    plt.close(fig)

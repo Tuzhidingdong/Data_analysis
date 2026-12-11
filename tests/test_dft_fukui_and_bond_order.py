@@ -352,6 +352,26 @@ def test_multiwfn_parser_accepts_pairwise_mayer_and_fuzzy_rows():
     assert rows[0]["bond_order"] == pytest.approx(0.87654321)
 
 
+def test_multiwfn_parser_accepts_open_shell_alpha_beta_total_rows():
+    output = "\\n".join([
+        "Mayer bond order analysis",
+        "# 1: 1(C ) 2(O ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
+        "# 2: 1(C ) 3(O ) 0.345000",
+    ])
+    rows = parse_multiwfn_bond_order_output(output)
+    assert len(rows) == 2
+    open_shell = rows[0]
+    assert (open_shell["atom_i"], open_shell["atom_j"]) == (1, 2)
+    assert open_shell["bond_order"] == pytest.approx(0.559)
+    assert open_shell["total_bond_order"] == pytest.approx(0.559)
+    assert open_shell["alpha_bond_order"] == pytest.approx(0.280)
+    assert open_shell["beta_bond_order"] == pytest.approx(0.279)
+    closed_shell = rows[1]
+    assert closed_shell["bond_order"] == pytest.approx(0.345)
+    assert "alpha_bond_order" not in closed_shell
+    assert "beta_bond_order" not in closed_shell
+
+
 def test_multiwfn_bond_order_mocks_binary_and_registers_molden_lineage(tmp_path: Path, monkeypatch):
     import data_analysis.dft_electronic_properties as electronic
 

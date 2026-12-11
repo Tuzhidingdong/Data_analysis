@@ -102,6 +102,46 @@ def test_reaction_pathway_uses_explicit_branching_dag_and_exports(tmp_path: Path
     assert sum(item["edge_source"] == "shared" for item in edges) == 4
     assert {item["branch_style"] for item in edges} == {"solid", "dashed"}
     assert sum(item["edge_target"] == "desorbed" for item in edges) == 4
+    line_check = next(
+        item for item in result["visual_qa_report"]["checks"]
+        if item["id"] == "text_line_overlap"
+    )
+    assert line_check["status"] == "PASS"
+
+
+def test_reaction_pathway_labels_use_real_newlines_and_clear_all_connection_lines(
+    tmp_path: Path, monkeypatch,
+):
+    import matplotlib.pyplot as plt
+    from matplotlib.text import Annotation
+
+    import data_analysis.dft_publication_plots as plots
+
+    original_export = plots._export_figure
+    annotation_text: list[str] = []
+
+    def capture_figure(fig, **kwargs):
+        annotation_text.extend(
+            artist.get_text()
+            for artist in fig.findobj(match=lambda item: isinstance(item, Annotation))
+        )
+        return original_export(fig, **kwargs)
+
+    monkeypatch.setattr(plots, "_export_figure", capture_figure)
+    result = run_dft_operation(
+        "dft.plot.reaction_pathway",
+        series=[_reaction_series("Synthetic A"), _reaction_series("Synthetic B", 0.08)],
+        output_dir=tmp_path / "reaction-label-geometry",
+    )
+    assert annotation_text
+    assert all("\\n" not in value for value in annotation_text)
+    assert any("\n" in value for value in annotation_text)
+    line_check = next(
+        item for item in result["visual_qa_report"]["checks"]
+        if item["id"] == "text_line_overlap"
+    )
+    assert line_check["status"] == "PASS"
+    plt.close("all")
 
 
 def test_reaction_pathway_rejects_cycles_and_unknown_edges(tmp_path: Path):
@@ -445,3 +485,32 @@ def test_group_comparison_3x3_defaults_pass_strict_visual_qa(tmp_path: Path):
         assert next(
             item for item in report["checks"] if item["id"] == "legend_text_overlap"
         )["status"] == "PASS"
+
+
+@pytest.mark.parametrize("chart_type", ["symmetric_bar", "grouped_bar"])
+def test_group_comparison_three_by_three_signed_values_passes_strict_visual_qa(
+    tmp_path: Path, chart_type: str,
+):
+    records = [
+        {"system": system, "category": category, "value": value}
+        for system, values in {
+            "Synthetic A": [-1.2, 0.8, -0.4],
+            "Synthetic B": [0.7, -1.1, 1.5],
+            "Synthetic C": [-0.9, 1.2, -0.6],
+        }.items()
+        for category, value in zip(("Metric 1", "Metric 2", "Metric 3"), values)
+    ]
+    result = run_dft_operation(
+        "dft.plot.group_comparison",
+        records=records,
+        expected_systems=["Synthetic A", "Synthetic B", "Synthetic C"],
+        expected_categories=["Metric 1", "Metric 2", "Metric 3"],
+        chart_type=chart_type,
+        output_dir=tmp_path / chart_type,
+    )
+    assert result["visual_qa_report"]["passed"] is True
+    assert result["status"] == "completed"
+    assert next(
+        item for item in result["visual_qa_report"]["checks"]
+        if item["id"] == "legend_text_overlap"
+    )["status"] == "PASS"
