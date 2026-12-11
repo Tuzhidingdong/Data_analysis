@@ -355,10 +355,11 @@ class VisualQAGateError(RuntimeError):
 
     def __init__(self, report: dict[str, Any]) -> None:
         self.report = report
-        self.failure_ids = [
-            item["id"] for item in report.get("checks", [])
+        self.failed_items = [
+            item for item in report.get("checks", [])
             if item.get("status") == "FAIL"
         ]
+        self.failure_ids = [item["id"] for item in self.failed_items]
         self.collisions = [
             collision
             for item in report.get("checks", [])
@@ -375,6 +376,13 @@ class VisualQAGateError(RuntimeError):
             ),
             [],
         )
+        self.overflow_pixels = [
+            {
+                "element_id": item.get("element_id"),
+                "overflow_px": item.get("overflow_px", {}),
+            }
+            for item in self.clipping
+        ]
         super().__init__(
             "Visual QA gate failed: " + ", ".join(self.failure_ids)
         )
@@ -497,7 +505,7 @@ def _visual_qa_legend_records(fig: Any, renderer: Any) -> list[dict[str, Any]]:
 
 
 def _visual_qa_axis_decorations(
-    fig: Any, renderer: Any, text_records: list[dict[str, Any]]
+    fig: Any, renderer: Any
 ) -> tuple[set[int], list[dict[str, Any]]]:
     """Collect tick/axis-label text and the rendered spine/tick-line geometry."""
     decorated_text_ids: set[int] = set()
@@ -625,9 +633,7 @@ def run_visual_qa_gate(
     axes = list(fig.axes)
     text_records = _visual_qa_text_records(fig, renderer)
     legend_records = _visual_qa_legend_records(fig, renderer)
-    decorated_text_ids, axis_geometry = _visual_qa_axis_decorations(
-        fig, renderer, text_records
-    )
+    decorated_text_ids, axis_geometry = _visual_qa_axis_decorations(fig, renderer)
 
     legend_collisions: list[dict[str, Any]] = []
     for legend in legend_records:
@@ -865,7 +871,6 @@ def run_visual_qa_gate(
             json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
             encoding="utf-8",
         )
-        report["report_path"] = str(target)
     if strict and not passed:
         raise VisualQAGateError(report)
     return report
