@@ -800,7 +800,10 @@ def plot_reaction_pathway(
             direction = 1 if series_index % 2 == 0 else -1
             x_direction = (
                 1 if node_index == 0
-                else (1 if (node_index + series_index) % 2 == 0 else -1)
+                else (
+                    -1 if math.isclose(x, max(unique_x))
+                    else (1 if (node_index + series_index) % 2 == 0 else -1)
+                )
             )
             offset_y = direction * (12 + (series_index // 2) * 10)
             ax.annotate(
