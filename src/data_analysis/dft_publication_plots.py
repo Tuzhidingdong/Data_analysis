@@ -751,7 +751,7 @@ def plot_reaction_pathway(
         normalized.append({"system": system, "nodes": nodes, "edges": edges})
 
     output = _output_directory(output_dir=output_dir, project_root=project_root, operation="reaction_pathway")
-    fig, ax = plt.subplots(figsize=(8.4, 5.2), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(8.4, 5.2), constrained_layout=False)
     rows: list[dict[str, Any]] = []
     all_x = [node["step_x"] for item in normalized for node in item["nodes"].values()]
     all_energy = [node["energy_ev"] for item in normalized for node in item["nodes"].values()]
@@ -825,17 +825,9 @@ def plot_reaction_pathway(
             ax.plot([x0, x1], [y0, y1], color=color, linewidth=1.5,
                     linestyle=linestyle, zorder=2)
             branch_label = str(edge.get("branch_label") or "").strip()
-            if branch_label:
-                lane_index, lane_count = edge_label_lanes[(series_index, edge_index)]
-                # The label lane spacing must dominate small energy
-                # differences between sibling edges, rather than cancelling
-                # them and leaving text boxes nearly on top of one another.
-                lane_offset = (lane_index - (lane_count - 1) / 2.0) * 26.0
-                ax.annotate(
-                    branch_label, ((x0 + x1) / 2, (y0 + y1) / 2),
-                    xytext=(0, lane_offset), textcoords="offset points",
-                    ha="center", va="center", fontsize=7, color=color,
-                )
+            # Branch labels are shown in the dedicated figure legend below;
+            # placing them directly on short DAG edges can obscure sibling
+            # nodes when multiple systems share the same reaction coordinate.
             rows.append({
                 "record_type": "edge", "system": item["system"], "node_id": "",
                 "node_label": "", "step_x": "", "energy_ev": "",
@@ -851,7 +843,29 @@ def plot_reaction_pathway(
     ax.grid(axis="y", alpha=0.22)
     handles = [Line2D([0], [0], color=f"C{i % 10}", linewidth=2, label=item["system"])
                for i, item in enumerate(normalized)]
-    ax.legend(handles=handles, frameon=False, loc="best")
+    branch_handles: dict[tuple[str, str], Any] = {}
+    for item in normalized:
+        for edge in item["edges"]:
+            branch_label = str(edge.get("branch_label") or "").strip()
+            if not branch_label:
+                continue
+            branch_style = "--" if edge.get("branch_style", "solid") == "dashed" else "-"
+            branch_handles.setdefault(
+                (branch_label, branch_style),
+                Line2D(
+                    [0], [0], color="0.25", linewidth=1.5,
+                    linestyle=branch_style, label=branch_label,
+                ),
+            )
+    legend_handles = handles + list(branch_handles.values())
+    legend_rows = math.ceil(len(legend_handles) / 3) if legend_handles else 1
+    fig.set_size_inches(8.4, max(5.2, 4.25 + 0.34 * legend_rows), forward=True)
+    fig.subplots_adjust(left=0.13, right=0.97, top=0.88, bottom=0.18)
+    fig.legend(
+        legend_handles, [handle.get_label() for handle in legend_handles],
+        frameon=False, loc="lower center", bbox_to_anchor=(0.5, 0.025),
+        ncol=min(3, max(1, len(legend_handles))), fontsize=7,
+    )
     low, high = min(all_energy), max(all_energy)
     span = max(high - low, 0.5)
     ax.set_ylim(low - span * 0.24, high + span * 0.30)
