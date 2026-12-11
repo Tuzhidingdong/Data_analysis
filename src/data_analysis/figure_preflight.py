@@ -349,6 +349,528 @@ def preflight_figure(
 
 
 
+
+class VisualQAGateError(RuntimeError):
+    """Raised when a strict publication visual-QA gate detects hard failures."""
+
+    def __init__(self, report: dict[str, Any]) -> None:
+        self.report = report
+        self.failure_ids = [
+            item["id"] for item in report.get("checks", [])
+            if item.get("status") == "FAIL"
+        ]
+        self.collisions = [
+            collision
+            for item in report.get("checks", [])
+            if item.get("id") in {
+                "legend_text_overlap", "text_text_overlap", "text_axis_overlap"
+            }
+            for collision in item.get("items", [])
+        ]
+        self.clipping = next(
+            (
+                item.get("items", [])
+                for item in report.get("checks", [])
+                if item.get("id") == "canvas_clipping"
+            ),
+            [],
+        )
+        super().__init__(
+            "Visual QA gate failed: " + ", ".join(self.failure_ids)
+        )
+
+
+def _visual_qa_bbox(artist: Any, renderer: Any) -> Any | None:
+    """Get an artist's rendered bbox, including an Annotation's visible frame."""
+    try:
+        bbox = artist.get_window_extent(renderer=renderer)
+        if bbox is None:
+            return None
+        patch_getter = getattr(artist, "get_bbox_patch", None)
+        patch = patch_getter() if callable(patch_getter) else None
+        if patch is not None and patch.get_visible():
+            patch_bbox = patch.get_window_extent(renderer=renderer)
+            from matplotlib.transforms import Bbox
+            bbox = Bbox.union([bbox, patch_bbox])
+        values = (bbox.x0, bbox.y0, bbox.x1, bbox.y1)
+        if not all(math.isfinite(float(value)) for value in values):
+            return None
+        if bbox.width <= 0 or bbox.height <= 0:
+            return None
+        return bbox
+    except Exception:
+        return None
+
+
+def _visual_qa_overlap(first: Any, second: Any) -> tuple[float, float]:
+    """Return intersection area in px² and intersection-over-union."""
+    width = max(0.0, min(float(first.x1), float(second.x1)) -
+                max(float(first.x0), float(second.x0)))
+    height = max(0.0, min(float(first.y1), float(second.y1)) -
+                 max(float(first.y0), float(second.y0)))
+    intersection = width * height
+    first_area = max(0.0, float(first.width)) * max(0.0, float(first.height))
+    second_area = max(0.0, float(second.width)) * max(0.0, float(second.height))
+    union = first_area + second_area - intersection
+    return intersection, intersection / union if union > 0 else 0.0
+
+
+def _visual_qa_bbox_record(bbox: Any) -> dict[str, float]:
+    return {
+        "x0": round(float(bbox.x0), 3),
+        "y0": round(float(bbox.y0), 3),
+        "x1": round(float(bbox.x1), 3),
+        "y1": round(float(bbox.y1), 3),
+    }
+
+
+def _visual_qa_text_records(fig: Any, renderer: Any) -> list[dict[str, Any]]:
+    """Collect every visible, non-empty Matplotlib Text artist in draw order."""
+    from matplotlib.text import Annotation, Text
+
+    axes = list(fig.axes)
+    axis_indices = {id(ax): index for index, ax in enumerate(axes)}
+    records: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    try:
+        artists = fig.findobj(match=lambda artist: isinstance(artist, Text))
+    except Exception:
+        artists = []
+
+    for artist in artists:
+        if id(artist) in seen:
+            continue
+        seen.add(id(artist))
+        try:
+            if not artist.get_visible() or not str(artist.get_text()).strip():
+                continue
+            alpha = artist.get_alpha()
+            if alpha is not None and float(alpha) <= 0:
+                continue
+            bbox = _visual_qa_bbox(artist, renderer)
+            if bbox is None:
+                continue
+            axis = getattr(artist, "axes", None)
+            axis_index = axis_indices.get(id(axis)) if axis is not None else None
+            artist_type = "annotation" if isinstance(artist, Annotation) else "text"
+            records.append({
+                "artist": artist,
+                "artist_type": artist_type,
+                "element_id": f"text_{len(records) + 1:04d}",
+                "text": str(artist.get_text()),
+                "font_size_pt": float(artist.get_fontsize()),
+                "axes_index": axis_index,
+                "bbox": bbox,
+                "bbox_px": _visual_qa_bbox_record(bbox),
+            })
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return records
+
+
+def _visual_qa_legend_records(fig: Any, renderer: Any) -> list[dict[str, Any]]:
+    legends: list[Any] = []
+    for legend in list(getattr(fig, "legends", [])) + [
+        ax.get_legend() for ax in fig.axes if ax.get_legend() is not None
+    ]:
+        if legend is not None and all(id(legend) != id(item) for item in legends):
+            legends.append(legend)
+    records = []
+    for index, legend in enumerate(legends, start=1):
+        if not legend.get_visible():
+            continue
+        bbox = _visual_qa_bbox(legend, renderer)
+        if bbox is None:
+            continue
+        owned_text_ids = {id(item) for item in legend.get_texts()}
+        title = legend.get_title()
+        if title is not None:
+            owned_text_ids.add(id(title))
+        records.append({
+            "artist": legend,
+            "element_id": f"legend_{index:04d}",
+            "bbox": bbox,
+            "bbox_px": _visual_qa_bbox_record(bbox),
+            "owned_text_ids": owned_text_ids,
+        })
+    return records
+
+
+def _visual_qa_axis_decorations(
+    fig: Any, renderer: Any, text_records: list[dict[str, Any]]
+) -> tuple[set[int], list[dict[str, Any]]]:
+    """Collect tick/axis-label text and the rendered spine/tick-line geometry."""
+    decorated_text_ids: set[int] = set()
+    geometry: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(fig.axes):
+        for axis in (ax.xaxis, ax.yaxis):
+            for text_artist in [axis.label, *axis.get_ticklabels(which="both")]:
+                decorated_text_ids.add(id(text_artist))
+        for spine_name, spine in ax.spines.items():
+            if not spine.get_visible():
+                continue
+            bbox = _visual_qa_bbox(spine, renderer)
+            if bbox is not None:
+                geometry.append({
+                    "element_id": f"axis_{axis_index}_spine_{spine_name}",
+                    "kind": "spine",
+                    "axes_index": axis_index,
+                    "bbox": bbox,
+                    "bbox_px": _visual_qa_bbox_record(bbox),
+                })
+        for dimension, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+            try:
+                ticks = [*axis.get_major_ticks(), *axis.get_minor_ticks()]
+            except Exception:
+                ticks = []
+            for tick_index, tick in enumerate(ticks):
+                for line_name in ("tick1line", "tick2line"):
+                    line = getattr(tick, line_name, None)
+                    if line is None or not line.get_visible():
+                        continue
+                    bbox = _visual_qa_bbox(line, renderer)
+                    if bbox is not None:
+                        geometry.append({
+                            "element_id": (
+                                f"axis_{axis_index}_{dimension}_tick_{tick_index}_{line_name}"
+                            ),
+                            "kind": "tick_line",
+                            "axes_index": axis_index,
+                            "bbox": bbox,
+                            "bbox_px": _visual_qa_bbox_record(bbox),
+                        })
+    return decorated_text_ids, geometry
+
+
+def _visual_qa_collision_item(
+    first: dict[str, Any], second: dict[str, Any], intersection: float, iou: float
+) -> dict[str, Any]:
+    def descriptor(record: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "element_id": record["element_id"],
+            "artist_type": record.get("artist_type", record.get("kind", "artist")),
+            "text": record.get("text"),
+            "axes_index": record.get("axes_index"),
+            "bbox_px": record["bbox_px"],
+        }
+
+    return {
+        "elements": [descriptor(first), descriptor(second)],
+        "intersection_area_px2": round(intersection, 3),
+        "iou": round(iou, 6),
+    }
+
+
+def _visual_qa_png_dpi(path: Path) -> tuple[float, float] | None:
+    """Read PNG pHYs metadata without depending on Pillow."""
+    with path.open("rb") as stream:
+        stream.seek(8)
+        while True:
+            header = stream.read(8)
+            if len(header) != 8:
+                return None
+            length = struct.unpack(">I", header[:4])[0]
+            chunk_type = header[4:]
+            if length > 64 * 1024 * 1024:
+                return None
+            payload = stream.read(length)
+            crc = stream.read(4)
+            if len(payload) != length or len(crc) != 4:
+                return None
+            if chunk_type == b"pHYs" and length == 9:
+                x_ppm, y_ppm, unit = struct.unpack(">IIB", payload)
+                if unit != 1:
+                    return None
+                return x_ppm * 0.0254, y_ppm * 0.0254
+            if chunk_type == b"IEND":
+                return None
+
+
+def _visual_qa_check(
+    check_id: str, items: list[dict[str, Any]], message: str
+) -> dict[str, Any]:
+    failed = bool(items)
+    return {
+        "id": check_id,
+        "status": "FAIL" if failed else "PASS",
+        "message": message if failed else f"No {check_id.replace('_', ' ')} detected.",
+        "count": len(items),
+        "items": items,
+    }
+
+
+def run_visual_qa_gate(
+    fig: Any,
+    png_path: str | Path,
+    *,
+    vector_path: str | Path | None = None,
+    min_dpi: float = 300,
+    min_font_size_pt: float = 7.0,
+    strict: bool = True,
+    report_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run a fail-closed publication QA gate against rendered Matplotlib geometry.
+
+    The report shape is versioned as visual_qa_report.v1.0.0. All collision
+    and clipping coordinates are measured in renderer display pixels after a
+    full canvas draw. strict controls exception delivery, not report content.
+    """
+    if min_dpi <= 0:
+        raise ValueError("min_dpi must be positive")
+    if min_font_size_pt < 0:
+        raise ValueError("min_font_size_pt cannot be negative")
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    axes = list(fig.axes)
+    text_records = _visual_qa_text_records(fig, renderer)
+    legend_records = _visual_qa_legend_records(fig, renderer)
+    decorated_text_ids, axis_geometry = _visual_qa_axis_decorations(
+        fig, renderer, text_records
+    )
+
+    legend_collisions: list[dict[str, Any]] = []
+    for legend in legend_records:
+        for text_record in text_records:
+            if id(text_record["artist"]) in legend["owned_text_ids"]:
+                continue
+            intersection, iou = _visual_qa_overlap(legend["bbox"], text_record["bbox"])
+            if iou > 0 or intersection > 2.0:
+                legend_collisions.append(
+                    _visual_qa_collision_item(legend, text_record, intersection, iou)
+                )
+
+    text_collisions: list[dict[str, Any]] = []
+    for first_index, first in enumerate(text_records):
+        for second in text_records[first_index + 1:]:
+            intersection, iou = _visual_qa_overlap(first["bbox"], second["bbox"])
+            if iou > 0 or intersection > 2.0:
+                text_collisions.append(
+                    _visual_qa_collision_item(first, second, intersection, iou)
+                )
+
+    inner_text = [
+        item for item in text_records
+        if id(item["artist"]) not in decorated_text_ids
+    ]
+    axis_collisions: list[dict[str, Any]] = []
+    for text_record in inner_text:
+        for decoration in text_records:
+            if id(decoration["artist"]) not in decorated_text_ids:
+                continue
+            intersection, iou = _visual_qa_overlap(
+                text_record["bbox"], decoration["bbox"]
+            )
+            if iou > 0 or intersection > 2.0:
+                axis_collisions.append(
+                    _visual_qa_collision_item(text_record, decoration, intersection, iou)
+                )
+        for geometry in axis_geometry:
+            intersection, iou = _visual_qa_overlap(
+                text_record["bbox"], geometry["bbox"]
+            )
+            if iou > 0 or intersection > 2.0:
+                axis_collisions.append(
+                    _visual_qa_collision_item(text_record, geometry, intersection, iou)
+                )
+
+    canvas_bbox = fig.bbox
+    clipping_items: list[dict[str, Any]] = []
+
+    def record_clipping(element_id: str, kind: str, bbox: Any, text: str | None = None) -> None:
+        tolerance_px = 1.0
+        overflow = {
+            "left": max(0.0, float(canvas_bbox.x0 - bbox.x0)),
+            "bottom": max(0.0, float(canvas_bbox.y0 - bbox.y0)),
+            "right": max(0.0, float(bbox.x1 - canvas_bbox.x1)),
+            "top": max(0.0, float(bbox.y1 - canvas_bbox.y1)),
+        }
+        exceeded = {side: round(value, 3) for side, value in overflow.items()
+                    if value > tolerance_px}
+        if exceeded:
+            clipping_items.append({
+                "element_id": element_id,
+                "kind": kind,
+                "text": text,
+                "bbox_px": _visual_qa_bbox_record(bbox),
+                "canvas_bbox_px": _visual_qa_bbox_record(canvas_bbox),
+                "overflow_px": exceeded,
+                "tolerance_px": tolerance_px,
+            })
+
+    for item in text_records:
+        record_clipping(item["element_id"], item["artist_type"], item["bbox"], item["text"])
+    for item in legend_records:
+        record_clipping(item["element_id"], "legend", item["bbox"])
+    for index, colorbar in enumerate(getattr(fig, "colorbars", []), start=1):
+        colorbar_ax = getattr(colorbar, "ax", None)
+        if colorbar_ax is not None and colorbar_ax.get_visible():
+            bbox = colorbar_ax.get_window_extent(renderer=renderer)
+            record_clipping(f"colorbar_{index:04d}", "colorbar", bbox)
+
+    checks: list[dict[str, Any]] = [
+        _visual_qa_check(
+            "legend_text_overlap", legend_collisions,
+            "Legend bounding boxes overlap unrelated visible text or annotations.",
+        ),
+        _visual_qa_check(
+            "text_text_overlap", text_collisions,
+            "Visible text, labels, and annotation bounding boxes overlap.",
+        ),
+        _visual_qa_check(
+            "text_axis_overlap", axis_collisions,
+            "Interior text overlaps axis tick labels, axis titles, spines, or tick lines.",
+        ),
+        _visual_qa_check(
+            "canvas_clipping", clipping_items,
+            "Visible text, legends, titles, axis labels, or colorbars exceed the canvas.",
+        ),
+    ]
+
+    font_failures = [
+        {
+            "element_id": item["element_id"],
+            "text": item["text"],
+            "font_size_pt": item["font_size_pt"],
+            "minimum_font_size_pt": float(min_font_size_pt),
+            "axes_index": item["axes_index"],
+        }
+        for item in text_records
+        if item["font_size_pt"] + 1e-9 < float(min_font_size_pt)
+    ]
+    checks.append({
+        "id": "min_font_size",
+        "status": "FAIL" if font_failures else "PASS",
+        "message": (
+            f"{len(font_failures)} visible text element(s) are below "
+            f"{min_font_size_pt:g} pt."
+            if font_failures else
+            f"All {len(text_records)} visible text elements meet {min_font_size_pt:g} pt."
+        ),
+        "minimum_font_size_pt": float(min_font_size_pt),
+        "checked_text_count": len(text_records),
+        "count": len(font_failures),
+        "items": font_failures,
+    })
+
+    png_file = Path(png_path)
+    dpi_details: dict[str, Any] = {
+        "path": str(png_file),
+        "minimum_dpi": float(min_dpi),
+        "pixel_width": None,
+        "pixel_height": None,
+        "embedded_dpi": None,
+        "effective_ppi": None,
+        "expected_minimum_pixel_width": None,
+        "expected_minimum_pixel_height": None,
+    }
+    dpi_failure: str | None = None
+    try:
+        if not png_file.is_file() or png_file.stat().st_size <= 0:
+            raise OSError("PNG file is missing or empty")
+        pixel_width, pixel_height = _png_dimensions(png_file)
+        embedded_dpi = _visual_qa_png_dpi(png_file)
+        width_in, height_in = (float(value) for value in fig.get_size_inches())
+        expected_width = int(math.floor(width_in * float(min_dpi) + 1e-9))
+        expected_height = int(math.floor(height_in * float(min_dpi) + 1e-9))
+        effective_ppi = min(pixel_width / width_in, pixel_height / height_in)
+        dpi_details.update({
+            "pixel_width": pixel_width,
+            "pixel_height": pixel_height,
+            "embedded_dpi": list(embedded_dpi) if embedded_dpi else None,
+            "effective_ppi": round(effective_ppi, 4),
+            "expected_minimum_pixel_width": expected_width,
+            "expected_minimum_pixel_height": expected_height,
+            "figure_width_in": width_in,
+            "figure_height_in": height_in,
+            "file_size_bytes": png_file.stat().st_size,
+        })
+        metadata_ok = (
+            embedded_dpi is not None
+            and min(embedded_dpi) >= float(min_dpi) - 0.1
+        )
+        pixel_grid_ok = pixel_width >= expected_width and pixel_height >= expected_height
+        if not metadata_ok or not pixel_grid_ok:
+            dpi_failure = (
+                f"PNG does not meet {min_dpi:g} DPI: embedded DPI={embedded_dpi}, "
+                f"pixels={pixel_width}x{pixel_height}, required at least "
+                f"{expected_width}x{expected_height}."
+            )
+    except (OSError, ValueError, struct.error) as exc:
+        dpi_failure = f"Could not validate PNG resolution: {exc}"
+    checks.append({
+        "id": "min_dpi",
+        "status": "FAIL" if dpi_failure else "PASS",
+        "message": dpi_failure or f"PNG meets the minimum {min_dpi:g} DPI and pixel dimensions.",
+        **dpi_details,
+    })
+
+    if vector_path is not None:
+        vector_file = Path(vector_path)
+        valid_extension = vector_file.suffix.lower() in {".pdf", ".svg"}
+        vector_exists = vector_file.is_file()
+        vector_nonempty = vector_exists and vector_file.stat().st_size > 0
+        vector_ok = valid_extension and vector_nonempty
+        checks.append({
+            "id": "vector_companion",
+            "status": "PASS" if vector_ok else "FAIL",
+            "message": (
+                "A non-empty PDF/SVG vector companion exists."
+                if vector_ok else
+                "Vector companion must be an existing, non-empty .pdf or .svg file."
+            ),
+            "path": str(vector_file),
+            "extension_valid": valid_extension,
+            "exists": vector_exists,
+            "non_empty": vector_nonempty,
+            "size_bytes": vector_file.stat().st_size if vector_exists else 0,
+        })
+
+    # Retain the established renderer-space curve-overlap diagnostic as a warning.
+    for check in _collision_checks(axes, renderer, threshold=0.05):
+        checks.append(check)
+
+    collision_count = len(legend_collisions) + len(text_collisions) + len(axis_collisions)
+    clipping_count = len(clipping_items)
+    failure_ids = [item["id"] for item in checks if item["status"] == "FAIL"]
+    passed = not failure_ids
+    report = {
+        "schema": "visual_qa_report.v1.0.0",
+        "schema_version": "1.0.0",
+        "passed": passed,
+        "status": "PASS" if passed else "FAIL",
+        "strict": bool(strict),
+        "thresholds": {
+            "minimum_dpi": float(min_dpi),
+            "minimum_font_size_pt": float(min_font_size_pt),
+            "canvas_tolerance_px": 1.0,
+            "text_overlap_iou": 0.0,
+            "text_overlap_area_px2": 2.0,
+        },
+        "summary": {
+            "check_count": len(checks),
+            "pass_count": sum(item["status"] == "PASS" for item in checks),
+            "warning_count": sum(item["status"] == "WARN" for item in checks),
+            "failure_count": sum(item["status"] == "FAIL" for item in checks),
+            "collision_count": collision_count,
+            "clipping_count": clipping_count,
+            "failure_ids": failure_ids,
+        },
+        "checks": checks,
+    }
+    if report_path is not None:
+        target = Path(report_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        report["report_path"] = str(target)
+    if strict and not passed:
+        raise VisualQAGateError(report)
+    return report
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
