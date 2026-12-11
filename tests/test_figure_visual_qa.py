@@ -261,6 +261,11 @@ def test_numeric_label_covering_scatter_marker_is_a_hard_failure(tmp_path: Path)
         and any(element.get("text") == "1.234" for element in collision["elements"])
         for collision in check["items"]
     )
+    assert any(
+        any(element.get("artist_type") == "scatter_marker" for element in collision["elements"])
+        and any(element.get("text") == "1.234" for element in collision["elements"])
+        for collision in error.collisions
+    )
     plt.close(fig)
 
 
