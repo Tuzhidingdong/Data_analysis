@@ -425,3 +425,43 @@ def test_explicit_allow_unlegended_axes_exempts_multi_series_panel(tmp_path: Pat
     assert check["status"] == "PASS"
     assert check["count"] == 0
     plt.close(fig)
+
+
+def test_two_scatter_collections_without_legend_are_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.scatter([0.1, 0.2], [0.2, 0.3], label="scatter A")
+    ax.scatter([0.7, 0.8], [0.6, 0.7], label="scatter B")
+    png = _save_png(fig, tmp_path / "two-scatter-groups-no-legend.png")
+    error = _run_gate_or_assert_failure(fig, png, "missing_legend_multi_series")
+    check = next(
+        item for item in error.report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )
+    assert check["items"][0]["series_count"] == 2
+    assert {item["kind"] for item in check["items"][0]["series"]} == {"scatter"}
+    plt.close(fig)
+
+
+def test_figure_level_legend_satisfies_multi_series_axes(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    first, = ax.plot([0, 1, 2], [0, 1, 0], label="series A")
+    second, = ax.plot([0, 1, 2], [1, 0, 1], label="series B")
+    ax.set_xlabel("x (a.u.)")
+    ax.set_ylabel("y (a.u.)")
+    fig.legend([first, second], ["series A", "series B"], loc="upper center")
+    png = _save_png(fig, tmp_path / "figure-level-legend.png")
+    report = run_visual_qa_gate(fig, png, strict=True)
+    check = next(
+        item for item in report["checks"]
+        if item["id"] == "missing_legend_multi_series"
+    )
+    assert check["status"] == "PASS"
+    plt.close(fig)
