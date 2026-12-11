@@ -410,6 +410,31 @@ def _visual_qa_bbox(artist: Any, renderer: Any) -> Any | None:
         return None
 
 
+def _visual_qa_geometry_bbox(artist: Any, renderer: Any) -> Any | None:
+    """Expand zero-width/height line extents to a sub-pixel collision rectangle."""
+    try:
+        from matplotlib.transforms import Bbox
+
+        bbox = artist.get_window_extent(renderer=renderer)
+        if bbox is None:
+            return None
+        x0, y0, x1, y1 = (
+            float(bbox.x0), float(bbox.y0), float(bbox.x1), float(bbox.y1)
+        )
+        if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
+            return None
+        half_stroke_px = 0.75
+        if x1 - x0 < 1.0:
+            center = (x0 + x1) / 2.0
+            x0, x1 = center - half_stroke_px, center + half_stroke_px
+        if y1 - y0 < 1.0:
+            center = (y0 + y1) / 2.0
+            y0, y1 = center - half_stroke_px, center + half_stroke_px
+        return Bbox.from_extents(x0, y0, x1, y1)
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
 def _visual_qa_overlap(first: Any, second: Any) -> tuple[float, float]:
     """Return intersection area in px² and intersection-over-union."""
     width = max(0.0, min(float(first.x1), float(second.x1)) -
@@ -517,7 +542,7 @@ def _visual_qa_axis_decorations(
         for spine_name, spine in ax.spines.items():
             if not spine.get_visible():
                 continue
-            bbox = _visual_qa_bbox(spine, renderer)
+            bbox = _visual_qa_geometry_bbox(spine, renderer)
             if bbox is not None:
                 geometry.append({
                     "element_id": f"axis_{axis_index}_spine_{spine_name}",
@@ -536,7 +561,7 @@ def _visual_qa_axis_decorations(
                     line = getattr(tick, line_name, None)
                     if line is None or not line.get_visible():
                         continue
-                    bbox = _visual_qa_bbox(line, renderer)
+                    bbox = _visual_qa_geometry_bbox(line, renderer)
                     if bbox is not None:
                         geometry.append({
                             "element_id": (
