@@ -352,6 +352,26 @@ def test_multiwfn_parser_accepts_pairwise_mayer_and_fuzzy_rows():
     assert rows[0]["bond_order"] == pytest.approx(0.87654321)
 
 
+def test_multiwfn_parser_accepts_open_shell_alpha_beta_total_rows():
+    output = "\n".join([
+        "Mayer bond order analysis",
+        "# 1: 1(C ) 2(O ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
+        "# 2: 1(C ) 3(O ) 0.345000",
+    ])
+    rows = parse_multiwfn_bond_order_output(output)
+    assert len(rows) == 2
+    open_shell = rows[0]
+    assert (open_shell["atom_i"], open_shell["atom_j"]) == (1, 2)
+    assert open_shell["bond_order"] == pytest.approx(0.559)
+    assert open_shell["total_bond_order"] == pytest.approx(0.559)
+    assert open_shell["alpha_bond_order"] == pytest.approx(0.280)
+    assert open_shell["beta_bond_order"] == pytest.approx(0.279)
+    closed_shell = rows[1]
+    assert closed_shell["bond_order"] == pytest.approx(0.345)
+    assert "alpha_bond_order" not in closed_shell
+    assert "beta_bond_order" not in closed_shell
+
+
 def test_multiwfn_bond_order_mocks_binary_and_registers_molden_lineage(tmp_path: Path, monkeypatch):
     import data_analysis.dft_electronic_properties as electronic
 
@@ -511,3 +531,24 @@ def test_multiwfn_runner_receives_supported_mayer_and_fuzzy_menu_sequences(
     assert calls[0]["commands"] == ["9", "1", "n", "0"]
     assert calls[1]["commands"] == ["9", "7", "n", "0"]
     assert calls[0]["timeout_sec"] == calls[1]["timeout_sec"] == 13
+
+
+def test_multiwfn_parser_preserves_multiple_spin_and_scalar_pairs():
+    output = "\n".join([
+        "Open-shell pairwise bond-order analysis",
+        "# 1: 1(C ) 2(H ) Alpha: 0.280000 Beta: 0.279000 Total: 0.559000",
+        "# 2: 1(C ) 3(H ) Alpha: 0.410000 Beta: 0.390000 Total: 0.800000",
+        "# 3: 2(H ) 3(H ) 0.125000",
+    ])
+    rows = parse_multiwfn_bond_order_output(output)
+    assert len(rows) == 3
+    first = rows[0]
+    assert (first["atom_i"], first["element_i"], first["atom_j"], first["element_j"]) == (
+        1, "C", 2, "H"
+    )
+    assert first["bond_order"] == pytest.approx(0.559000)
+    assert first["total_bond_order"] == pytest.approx(0.559000)
+    assert first["alpha_bond_order"] == pytest.approx(0.280000)
+    assert first["beta_bond_order"] == pytest.approx(0.279000)
+    assert rows[2]["bond_order"] == pytest.approx(0.125000)
+    assert "alpha_bond_order" not in rows[2]

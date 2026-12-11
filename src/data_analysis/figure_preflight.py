@@ -365,7 +365,7 @@ class VisualQAGateError(RuntimeError):
             for item in report.get("checks", [])
             if item.get("id") in {
                 "legend_text_overlap", "text_text_overlap", "text_axis_overlap",
-                "text_data_overlap",
+                "text_data_overlap", "text_line_overlap", "bar_bar_overlap",
             }
             for collision in item.get("items", [])
         ]
@@ -833,6 +833,189 @@ def _visual_qa_data_collisions(
     return collisions
 
 
+
+def _visual_qa_line_segment_records(
+    axes: Sequence[Any], renderer: Any
+) -> list[dict[str, Any]]:
+    """Return visible Line2D path segments in renderer display coordinates."""
+    from matplotlib.path import Path as MplPath
+    from matplotlib.transforms import Bbox
+
+    records: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(axes):
+        for line_index, line in enumerate(ax.lines):
+            if not _visual_qa_visible(line) or float(line.get_linewidth() or 0.0) <= 0.0:
+                continue
+            if str(line.get_linestyle()).strip().casefold() in {"", "none"}:
+                continue
+            try:
+                path = line.get_path()
+                vertices = line.get_transform().transform(path.vertices)
+                codes = path.codes
+                tolerance_px = max(
+                    1.0, float(line.get_linewidth()) * float(renderer.dpi) / 144.0 + 0.5
+                )
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                continue
+            previous = None
+            segment_index = 0
+            for point_index, point in enumerate(vertices):
+                code = codes[point_index] if codes is not None else None
+                if code in {MplPath.MOVETO, MplPath.CLOSEPOLY}:
+                    previous = None
+                    continue
+                x, y = float(point[0]), float(point[1])
+                if not (math.isfinite(x) and math.isfinite(y)):
+                    previous = None
+                    continue
+                current = (x, y)
+                if previous is not None and current != previous:
+                    bbox = Bbox.from_extents(
+                        min(previous[0], current[0]) - tolerance_px,
+                        min(previous[1], current[1]) - tolerance_px,
+                        max(previous[0], current[0]) + tolerance_px,
+                        max(previous[1], current[1]) + tolerance_px,
+                    )
+                    records.append({
+                        "element_id": f"line2d_{axis_index}_{line_index}_{segment_index}",
+                        "artist_type": "line2d",
+                        "axes_index": axis_index,
+                        "line_label": str(line.get_label()),
+                        "segment_start_px": [round(previous[0], 3), round(previous[1], 3)],
+                        "segment_end_px": [round(current[0], 3), round(current[1], 3)],
+                        "tolerance_px": round(tolerance_px, 3),
+                        "bbox": bbox,
+                        "bbox_px": _visual_qa_bbox_record(bbox),
+                    })
+                    segment_index += 1
+                previous = current
+    return records
+
+
+def _visual_qa_segment_intersects_bbox(
+    start: Sequence[float], end: Sequence[float], bbox: Any, tolerance_px: float
+) -> bool:
+    """Liang-Barsky segment/rectangle intersection, expanded by a pixel tolerance."""
+    xmin, xmax = float(bbox.x0) - tolerance_px, float(bbox.x1) + tolerance_px
+    ymin, ymax = float(bbox.y0) - tolerance_px, float(bbox.y1) + tolerance_px
+    x0, y0 = float(start[0]), float(start[1])
+    dx, dy = float(end[0]) - x0, float(end[1]) - y0
+    lower, upper = 0.0, 1.0
+    for p, q in ((-dx, x0-xmin), (dx, xmax-x0), (-dy, y0-ymin), (dy, ymax-y0)):
+        if abs(p) <= 1.0e-12:
+            if q < 0.0:
+                return False
+            continue
+        ratio = q / p
+        if p < 0.0:
+            lower = max(lower, ratio)
+        else:
+            upper = min(upper, ratio)
+        if lower > upper:
+            return False
+    return True
+
+
+def _visual_qa_text_line_collisions(
+    text_records: Sequence[dict[str, Any]],
+    line_records: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    collisions: list[dict[str, Any]] = []
+    for text_record in text_records:
+        for line_record in line_records:
+            if not _visual_qa_segment_intersects_bbox(
+                line_record["segment_start_px"], line_record["segment_end_px"],
+                text_record["bbox"], line_record["tolerance_px"],
+            ):
+                continue
+            collisions.append({
+                "elements": [
+                    {
+                        "element_id": text_record["element_id"],
+                        "artist_type": text_record["artist_type"],
+                        "text": text_record["text"],
+                        "axes_index": text_record["axes_index"],
+                        "bbox_px": text_record["bbox_px"],
+                    },
+                    {
+                        "element_id": line_record["element_id"],
+                        "artist_type": "line2d",
+                        "line_label": line_record["line_label"],
+                        "axes_index": line_record["axes_index"],
+                        "segment_start_px": line_record["segment_start_px"],
+                        "segment_end_px": line_record["segment_end_px"],
+                        "bbox_px": line_record["bbox_px"],
+                    },
+                ],
+                "segment_intersects_text_bbox": True,
+                "tolerance_px": line_record["tolerance_px"],
+            })
+    return collisions
+
+
+def _visual_qa_bar_records(
+    axes: Sequence[Any], renderer: Any
+) -> list[dict[str, Any]]:
+    """Collect filled BarContainer patches, excluding decorative rectangles."""
+    from matplotlib.container import BarContainer
+    from matplotlib.patches import Rectangle
+
+    records: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(axes):
+        for container_index, container in enumerate(ax.containers):
+            if not isinstance(container, BarContainer):
+                continue
+            for bar_index, patch in enumerate(container.patches):
+                if not isinstance(patch, Rectangle) or not _visual_qa_visible(patch):
+                    continue
+                try:
+                    if not patch.get_fill() or float(patch.get_facecolor()[-1]) <= 0.0:
+                        continue
+                    bbox = _visual_qa_bbox(patch, renderer)
+                except (AttributeError, TypeError, ValueError, IndexError):
+                    continue
+                if bbox is None or bbox.width <= 0.0 or bbox.height <= 0.0:
+                    continue
+                records.append({
+                    "element_id": f"bar_{axis_index}_{container_index}_{bar_index}",
+                    "artist_type": "bar",
+                    "axes_index": axis_index,
+                    "series_label": str(container.get_label()),
+                    "bbox": bbox,
+                    "bbox_px": _visual_qa_bbox_record(bbox),
+                })
+    return records
+
+
+def _visual_qa_bar_collisions(
+    bar_records: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    collisions: list[dict[str, Any]] = []
+    for index, first in enumerate(bar_records):
+        for second in bar_records[index + 1:]:
+            if first["axes_index"] != second["axes_index"]:
+                continue
+            intersection, iou = _visual_qa_overlap(first["bbox"], second["bbox"])
+            if intersection <= 2.0:
+                continue
+            collisions.append({
+                "elements": [
+                    {
+                        "element_id": first["element_id"], "artist_type": "bar",
+                        "series_label": first["series_label"],
+                        "axes_index": first["axes_index"], "bbox_px": first["bbox_px"],
+                    },
+                    {
+                        "element_id": second["element_id"], "artist_type": "bar",
+                        "series_label": second["series_label"],
+                        "axes_index": second["axes_index"], "bbox_px": second["bbox_px"],
+                    },
+                ],
+                "intersection_area_px2": round(intersection, 3),
+                "iou": round(iou, 6),
+            })
+    return collisions
+
 def _visual_qa_series_inventory(ax: Any) -> list[dict[str, Any]]:
     """Count distinct visible plotted series, excluding axhline/axvline guides."""
     from matplotlib.collections import PathCollection
@@ -1023,6 +1206,12 @@ def run_visual_qa_gate(
     ]
     data_element_records = _visual_qa_data_element_records(axes, renderer)
     data_collisions = _visual_qa_data_collisions(data_text_records, data_element_records)
+    line_segment_records = _visual_qa_line_segment_records(axes, renderer)
+    # Axis decorations have their own collision gate; exclude legend-owned text
+    # because opaque legend frames intentionally occlude plot lines underneath.
+    text_line_collisions = _visual_qa_text_line_collisions(data_text_records, line_segment_records)
+    bar_records = _visual_qa_bar_records(axes, renderer)
+    bar_collisions = _visual_qa_bar_collisions(bar_records)
     missing_legend_items = _visual_qa_missing_legend_checks(
         fig, axes, allow_unlegended_axes
     )
@@ -1118,6 +1307,14 @@ def run_visual_qa_gate(
         _visual_qa_check(
             "text_data_overlap", data_collisions,
             "Visible labels or annotation boxes overlap scatter markers, bars, or reference lines.",
+        ),
+        _visual_qa_check(
+            "text_line_overlap", text_line_collisions,
+            "Visible Text/Annotation bounding boxes intersect visible Line2D data or connection segments.",
+        ),
+        _visual_qa_check(
+            "bar_bar_overlap", bar_collisions,
+            "Filled bars in the same axes overlap by more than 2 px².",
         ),
         _visual_qa_check(
             "missing_legend_multi_series", missing_legend_items,
@@ -1235,6 +1432,7 @@ def run_visual_qa_gate(
     collision_count = (
         len(legend_collisions) + len(text_collisions)
         + len(axis_collisions) + len(data_collisions)
+        + len(text_line_collisions) + len(bar_collisions)
     )
     clipping_count = len(clipping_items)
     failure_ids = [item["id"] for item in checks if item["status"] == "FAIL"]
@@ -1251,6 +1449,8 @@ def run_visual_qa_gate(
             "canvas_tolerance_px": 1.0,
             "text_overlap_iou": 0.0,
             "text_overlap_area_px2": 2.0,
+            "text_line_tolerance_px": 1.0,
+            "bar_overlap_area_px2": 2.0,
         },
         "summary": {
             "check_count": len(checks),

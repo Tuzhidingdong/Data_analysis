@@ -729,6 +729,105 @@ def _assert_no_edge_crosses_unrelated_plateaus(
     return checked_edges
 
 
+
+def _display_line_segments(
+    ax: Any, renderer: Any
+) -> list[tuple[tuple[float, float], tuple[float, float], float]]:
+    """Return rendered Line2D segments and half-stroke tolerances in pixels."""
+    segments = []
+    for line in ax.lines:
+        if not line.get_visible() or float(line.get_linewidth() or 0.0) <= 0.0:
+            continue
+        if str(line.get_linestyle()).strip().casefold() in {"", "none"}:
+            continue
+        try:
+            path = line.get_path()
+            vertices = line.get_transform().transform(path.vertices)
+            codes = path.codes
+            tolerance = max(
+                1.0, float(line.get_linewidth()) * float(renderer.dpi) / 144.0 + 0.5
+            )
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        previous = None
+        for index, point in enumerate(vertices):
+            code = codes[index] if codes is not None else None
+            if code in {1, 79}:
+                previous = None
+                continue
+            x, y = float(point[0]), float(point[1])
+            if not (math.isfinite(x) and math.isfinite(y)):
+                previous = None
+                continue
+            current = (x, y)
+            if previous is not None and current != previous:
+                segments.append((previous, current, tolerance))
+            previous = current
+    return segments
+
+
+def _display_segment_intersects_bbox(
+    start: Sequence[float], end: Sequence[float], bbox: Any, tolerance_px: float
+) -> bool:
+    xmin, xmax = float(bbox.x0)-tolerance_px, float(bbox.x1)+tolerance_px
+    ymin, ymax = float(bbox.y0)-tolerance_px, float(bbox.y1)+tolerance_px
+    x0, y0 = float(start[0]), float(start[1])
+    dx, dy = float(end[0])-x0, float(end[1])-y0
+    lower, upper = 0.0, 1.0
+    for p, q in ((-dx, x0-xmin), (dx, xmax-x0), (-dy, y0-ymin), (dy, ymax-y0)):
+        if abs(p) <= 1.0e-12:
+            if q < 0.0:
+                return False
+            continue
+        ratio = q/p
+        if p < 0.0:
+            lower = max(lower, ratio)
+        else:
+            upper = min(upper, ratio)
+        if lower > upper:
+            return False
+    return True
+
+
+def _place_reaction_node_annotations(
+    fig: Any, ax: Any, annotations: Sequence[tuple[Any, int]]
+) -> None:
+    """Move node labels above/below plateaus until no rendered line crosses them."""
+    placed_bboxes = []
+    for annotation, preferred_direction in annotations:
+        accepted = False
+        for direction in (preferred_direction, -preferred_direction):
+            for distance in range(18, 103, 6):
+                annotation.set_position((0, direction * distance))
+                annotation.set_verticalalignment("bottom" if direction > 0 else "top")
+                fig.canvas.draw()
+                renderer = fig.canvas.get_renderer()
+                bbox = annotation.get_window_extent(renderer=renderer)
+                if any(
+                    _display_segment_intersects_bbox(start, end, bbox, tolerance)
+                    for start, end, tolerance in _display_line_segments(ax, renderer)
+                ):
+                    continue
+                if any(
+                    min(float(bbox.x1), float(other.x1))
+                    - max(float(bbox.x0), float(other.x0)) > 2.0
+                    and min(float(bbox.y1), float(other.y1))
+                    - max(float(bbox.y0), float(other.y0)) > 2.0
+                    for other in placed_bboxes
+                ):
+                    continue
+                placed_bboxes.append(bbox)
+                accepted = True
+                break
+            if accepted:
+                break
+        if not accepted:
+            raise ValueError(
+                "reaction-pathway node labels cannot be placed without intersecting "
+                "a visible data/connection line or another node label"
+            )
+
+
 def plot_reaction_pathway(
     *, series: Sequence[Mapping[str, Any]], output_dir: str | Path | None = None,
     project_root: str | Path | None = None, title: str = "Reaction pathway",
@@ -753,6 +852,7 @@ def plot_reaction_pathway(
     output = _output_directory(output_dir=output_dir, project_root=project_root, operation="reaction_pathway")
     fig, ax = plt.subplots(figsize=(8.4, 5.2), constrained_layout=False)
     rows: list[dict[str, Any]] = []
+    node_annotations: list[tuple[Any, int]] = []
     all_x = [node["step_x"] for item in normalized for node in item["nodes"].values()]
     all_energy = [node["energy_ev"] for item in normalized for node in item["nodes"].values()]
     unique_x = sorted(set(all_x))
@@ -795,24 +895,16 @@ def plot_reaction_pathway(
             ax.plot([left, right], [energy, energy], color=color, linewidth=4.0,
                     solid_capstyle="butt", zorder=3)
             ax.scatter([x], [energy], color=color, s=22, zorder=4)
-            # Place labels to the side of each node marker. Branch siblings
-            # alternate sides; multiple systems use separate vertical lanes.
-            direction = 1 if series_index % 2 == 0 else -1
-            x_direction = (
-                1 if node_index == 0
-                else (
-                    -1 if math.isclose(x, max(unique_x))
-                    else (1 if (node_index + series_index) % 2 == 0 else -1)
-                )
-            )
-            offset_y = direction * (12 + (series_index // 2) * 10)
-            ax.annotate(
-                f"{node['label']}\\n{energy:.2f} eV", (x, energy),
-                xytext=(x_direction * 18, offset_y), textcoords="offset points",
-                ha="left" if x_direction > 0 else "right",
-                va="bottom" if direction > 0 else "top",
+            # Center the two-line label above/below its plateau, then route it
+            # against the actual rendered line segments after all edges are drawn.
+            direction = 1 if (node_index + series_index) % 2 == 0 else -1
+            annotation = ax.annotate(
+                f"{node['label']}\n{energy:.2f} eV", (x, energy),
+                xytext=(0, direction * 18), textcoords="offset points",
+                ha="center", va="bottom" if direction > 0 else "top",
                 fontsize=8, color=color,
             )
+            node_annotations.append((annotation, direction))
             rows.append({
                 "record_type": "node", "system": item["system"], "node_id": node["id"],
                 "node_label": node["label"], "step_x": x, "energy_ev": energy,
@@ -874,6 +966,7 @@ def plot_reaction_pathway(
     low, high = min(all_energy), max(all_energy)
     span = max(high - low, 0.5)
     ax.set_ylim(low - span * 0.24, high + span * 0.30)
+    _place_reaction_node_annotations(fig, ax, node_annotations)
     result = _export_figure(
         fig, output_dir=output, basename="reaction_pathway", rows=rows,
         fieldnames=("record_type", "system", "node_id", "node_label", "step_x",
@@ -918,7 +1011,11 @@ def plot_group_comparison(
             )
     output = _output_directory(output_dir=output_dir, project_root=project_root, operation="group_comparison")
     plt, _ = _matplotlib()
-    fig, ax = plt.subplots(figsize=(8.2, 5.2), constrained_layout=True)
+    figure_width = max(8.2, 4.8 + 1.55 * len(categories))
+    figure_height = max(5.4, 4.8 + 0.22 * math.ceil(len(systems) / 3))
+    fig, ax = plt.subplots(
+        figsize=(figure_width, figure_height), constrained_layout=False
+    )
     lookup = {(row[system_key], row[category_key]): row for row in normalized}
     values = [row[value_key] for row in normalized]
     max_abs = max(max(abs(value) for value in values), 0.5)
@@ -947,7 +1044,7 @@ def plot_group_comparison(
         ax.set_xticklabels([label_by_category[item] for item in categories])
         low, high = min(0.0, min(values)), max(0.0, max(values))
         span = max(high - low, max_abs)
-        ax.set_ylim(low - span * 0.08, high + span * 0.22)
+        ax.set_ylim(low - span * 0.14, high + span * 0.26)
         ax.set_ylabel("Value")
         ax.set_xlabel("Metric")
         ax.axhline(0.0, color="0.25", linewidth=0.8, zorder=1)
@@ -968,13 +1065,24 @@ def plot_group_comparison(
                 )
         ax.set_yticks(positions)
         ax.set_yticklabels([label_by_category[item] for item in categories])
-        ax.set_xlim(-max_abs * 1.22, max_abs * 1.22)
+        ax.set_xlim(-max_abs * 1.34, max_abs * 1.34)
         ax.set_xlabel("Value")
         ax.set_ylabel("Metric")
         ax.axvline(0.0, color="0.25", linewidth=0.8, zorder=1)
     ax.set_title(title)
     ax.grid(axis="y" if chart_type in {"grouped_bar", "grouped"} else "x", alpha=0.2)
-    ax.legend(frameon=False, loc="best")
+    legend_handles, legend_labels = ax.get_legend_handles_labels()
+    legend_columns = min(3, max(1, len(legend_handles)))
+    legend_rows = math.ceil(len(legend_handles) / legend_columns) if legend_handles else 1
+    bottom_margin = 0.18 + 0.045 * max(0, legend_rows - 1)
+    # Reserve room for the rotated y-axis title as well as variable-width tick labels.
+    fig.subplots_adjust(left=0.20, right=0.97, top=0.88, bottom=bottom_margin)
+    if legend_handles:
+        fig.legend(
+            legend_handles, legend_labels,
+            frameon=False, loc="lower center", bbox_to_anchor=(0.5, 0.015),
+            ncol=legend_columns, fontsize=8, columnspacing=1.4,
+        )
     result = _export_figure(
         fig, output_dir=output, basename="group_comparison", rows=rows,
         fieldnames=tuple(dict.fromkeys(

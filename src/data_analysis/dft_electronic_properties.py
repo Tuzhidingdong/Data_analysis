@@ -1942,13 +1942,16 @@ def _run_multiwfn_bond_order(
 
 
 def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
-    """Parse Multiwfn pairwise Mayer/Fuzzy output lines into normalized atom pairs."""
+    """Parse closed-shell single-value and open-shell Alpha/Beta/Total bond-order rows."""
+    number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
     pattern = re.compile(
         r"^\s*(?:#\s*)?(?:\d+\s*:\s*)?"
         r"(?P<atom_i>\d+)\s*\(\s*(?P<element_i>[A-Za-z]{1,2})\s*\)\s*"
         r"(?P<atom_j>\d+)\s*\(\s*(?P<element_j>[A-Za-z]{1,2})\s*\)\s*"
-        r"(?P<value>[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)\s*$",
-        re.MULTILINE,
+        rf"(?:Alpha\s*:\s*(?P<alpha>{number})\s+"
+        rf"Beta\s*:\s*(?P<beta>{number})\s+"
+        rf"Total\s*:\s*(?P<total>{number})|(?P<value>{number}))\s*$",
+        re.MULTILINE | re.IGNORECASE,
     )
     parsed: dict[tuple[int, int], dict[str, Any]] = {}
     for match in pattern.finditer(output):
@@ -1958,8 +1961,16 @@ def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
             raise ValueError("Multiwfn emitted an invalid bond-order atom pair")
         element_i = match.group("element_i").capitalize()
         element_j = match.group("element_j").capitalize()
-        value = float(match.group("value"))
-        if not math.isfinite(value):
+        if match.group("total") is not None:
+            alpha = float(match.group("alpha"))
+            beta = float(match.group("beta"))
+            total = float(match.group("total"))
+            value = total
+            values = (alpha, beta, total)
+        else:
+            value = float(match.group("value"))
+            values = (value,)
+        if not all(math.isfinite(item) for item in values):
             raise ValueError("Multiwfn emitted a non-finite bond-order value")
         if atom_i > atom_j:
             atom_i, atom_j = atom_j, atom_i
@@ -1972,6 +1983,12 @@ def parse_multiwfn_bond_order_output(output: str) -> list[dict[str, Any]]:
             "element_j": element_j,
             "bond_order": value,
         }
+        if match.group("total") is not None:
+            row.update({
+                "alpha_bond_order": alpha,
+                "beta_bond_order": beta,
+                "total_bond_order": total,
+            })
         if key in parsed and parsed[key] != row:
             raise ValueError(f"Multiwfn output contains conflicting duplicate bond pair {key}")
         parsed[key] = row
