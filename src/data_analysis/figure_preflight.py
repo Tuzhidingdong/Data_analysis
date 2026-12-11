@@ -1046,7 +1046,11 @@ def run_visual_qa_gate(
             axes_bbox = axes[axis_index].bbox
             center_x = (text_record["bbox"].x0 + text_record["bbox"].x1) / 2.0
             center_y = (text_record["bbox"].y0 + text_record["bbox"].y1) / 2.0
-            if not axes_bbox.contains(center_x, center_y):
+            axis_edge_tolerance_px = 2.0
+            if not (
+                axes_bbox.x0 - axis_edge_tolerance_px <= center_x <= axes_bbox.x1 + axis_edge_tolerance_px
+                and axes_bbox.y0 - axis_edge_tolerance_px <= center_y <= axes_bbox.y1 + axis_edge_tolerance_px
+            ):
                 continue
             intersection, iou = _visual_qa_overlap(
                 text_record["bbox"], geometry["bbox"]
