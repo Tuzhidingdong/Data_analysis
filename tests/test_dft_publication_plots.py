@@ -19,7 +19,7 @@ def _assert_exports(result: dict, basename: str) -> dict[str, Path]:
     assert outputs["png"].is_file() and outputs["png"].stat().st_size > 100
     assert outputs["pdf"].read_bytes().startswith(b"%PDF-")
     report = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
-    assert report["report_type"] == "visual_qa_report.v1.0.0"
+    assert report["schema"] == "visual_qa_report.v1.0.0"
     assert report["schema_version"] == "1.0.0"
     assert report["passed"] is True
     assert report["status"] == "PASS"

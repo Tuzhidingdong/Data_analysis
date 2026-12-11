@@ -193,73 +193,319 @@ def _annotation_collision_count(fig: Any) -> int:
 def _compat_visual_qa(
     fig: Any, *, png_path: Path, pdf_path: Path, csv_path: Path, dpi: int
 ) -> dict[str, Any]:
-    checks: list[dict[str, Any]] = []
+    """Compatibility implementation of the PR-D1 visual_qa_report.v1.0.0 contract."""
+    from matplotlib.text import Text
 
-    def add(check_id: str, passed: bool, message: str, **details: Any) -> None:
-        checks.append({
-            "id": check_id, "status": "PASS" if passed else "FAIL",
-            "message": message, **details,
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    canvas = fig.bbox
+    texts: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    try:
+        artists = fig.findobj(match=lambda artist: isinstance(artist, Text))
+    except Exception:
+        artists = []
+    for artist in artists:
+        if id(artist) in seen:
+            continue
+        seen.add(id(artist))
+        try:
+            if not artist.get_visible() or not str(artist.get_text()).strip():
+                continue
+            alpha = artist.get_alpha()
+            if alpha is not None and float(alpha) <= 0:
+                continue
+            bbox = artist.get_window_extent(renderer=renderer)
+            if bbox is None or bbox.width <= 0 or bbox.height <= 0:
+                continue
+            texts.append({
+                "artist": artist,
+                "element_id": f"text_{len(texts) + 1:04d}",
+                "text": str(artist.get_text()),
+                "font_size_pt": float(artist.get_fontsize()),
+                "bbox": bbox,
+            })
+        except (AttributeError, TypeError, ValueError):
+            continue
+
+    legends = []
+    for legend in list(getattr(fig, "legends", [])) + [
+        ax.get_legend() for ax in fig.axes if ax.get_legend() is not None
+    ]:
+        if legend is not None and all(id(legend) != id(item) for item in legends):
+            legends.append(legend)
+    legend_records = []
+    for index, legend in enumerate(legends, start=1):
+        if not legend.get_visible():
+            continue
+        bbox = legend.get_window_extent(renderer=renderer)
+        owned = {id(item) for item in legend.get_texts()}
+        title_artist = legend.get_title()
+        if title_artist is not None:
+            owned.add(id(title_artist))
+        legend_records.append({
+            "element_id": f"legend_{index:04d}",
+            "bbox": bbox,
+            "owned_text_ids": owned,
         })
 
-    add("png_exists", png_path.is_file() and png_path.stat().st_size > 8,
-        "300-DPI PNG export exists and is non-empty.")
-    add("pdf_exists", pdf_path.is_file() and pdf_path.stat().st_size > 8,
-        "Vector PDF export exists and is non-empty.")
-    add("source_data_exists", csv_path.is_file() and csv_path.stat().st_size > 0,
-        "Source Data CSV exists and is non-empty.")
-    pdf_valid = False
-    if pdf_path.is_file():
-        try:
-            with pdf_path.open("rb") as stream:
-                pdf_valid = stream.read(5) == b"%PDF-"
-        except OSError:
-            pdf_valid = False
-    add("pdf_vector_signature", pdf_valid, "PDF has a valid vector-document signature.")
-    dpi_value = None
-    png_valid = False
+    def overlap(first: Any, second: Any) -> tuple[float, float]:
+        width = max(0.0, min(float(first.x1), float(second.x1)) -
+                    max(float(first.x0), float(second.x0)))
+        height = max(0.0, min(float(first.y1), float(second.y1)) -
+                     max(float(first.y0), float(second.y0)))
+        area = width * height
+        union = max(0.0, first.width * first.height) + max(
+            0.0, second.width * second.height
+        ) - area
+        return area, area / union if union > 0 else 0.0
+
+    def collision(first: Mapping[str, Any], second: Mapping[str, Any],
+                  area: float, iou: float) -> dict[str, Any]:
+        return {
+            "elements": [
+                {"element_id": first["element_id"], "text": first.get("text")},
+                {"element_id": second["element_id"], "text": second.get("text")},
+            ],
+            "intersection_area_px2": round(area, 3),
+            "iou": round(iou, 6),
+        }
+
+    legend_collisions = []
+    for legend in legend_records:
+        for record in texts:
+            if id(record["artist"]) in legend["owned_text_ids"]:
+                continue
+            area, iou = overlap(legend["bbox"], record["bbox"])
+            if iou > 0 or area > 2.0:
+                legend_collisions.append(collision(legend, record, area, iou))
+
+    text_collisions = []
+    for index, first in enumerate(texts):
+        for second in texts[index + 1:]:
+            area, iou = overlap(first["bbox"], second["bbox"])
+            if iou > 0 or area > 2.0:
+                text_collisions.append(collision(first, second, area, iou))
+
+    decorated_ids: set[int] = set()
+    geometry_records: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(fig.axes):
+        for axis in (ax.xaxis, ax.yaxis):
+            decorated_ids.add(id(axis.label))
+            try:
+                decorated_ids.update(id(item) for item in axis.get_ticklabels(which="both"))
+            except (AttributeError, TypeError, ValueError):
+                pass
+        for spine_name, spine in ax.spines.items():
+            if spine.get_visible():
+                try:
+                    geometry_records.append({
+                        "element_id": f"axis_{axis_index}_spine_{spine_name}",
+                        "bbox": spine.get_window_extent(renderer=renderer),
+                    })
+                except Exception:
+                    pass
+        for dimension, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+            try:
+                ticks = [*axis.get_major_ticks(), *axis.get_minor_ticks()]
+            except Exception:
+                ticks = []
+            for tick_index, tick in enumerate(ticks):
+                for line_name in ("tick1line", "tick2line"):
+                    line = getattr(tick, line_name, None)
+                    if line is None or not line.get_visible():
+                        continue
+                    try:
+                        geometry_records.append({
+                            "element_id": (
+                                f"axis_{axis_index}_{dimension}_tick_{tick_index}_{line_name}"
+                            ),
+                            "bbox": line.get_window_extent(renderer=renderer),
+                        })
+                    except Exception:
+                        pass
+
+    axis_collisions = []
+    for record in texts:
+        if id(record["artist"]) in decorated_ids:
+            continue
+        for decoration in texts:
+            if id(decoration["artist"]) not in decorated_ids:
+                continue
+            area, iou = overlap(record["bbox"], decoration["bbox"])
+            if iou > 0 or area > 2.0:
+                axis_collisions.append(collision(record, decoration, area, iou))
+        for geometry in geometry_records:
+            area, iou = overlap(record["bbox"], geometry["bbox"])
+            if iou > 0 or area > 2.0:
+                axis_collisions.append(collision(record, geometry, area, iou))
+
+    clipping_items = []
+    def collect_clipping(element_id: str, bbox: Any, kind: str, text: str | None = None) -> None:
+        overflow = {
+            "left": max(0.0, float(canvas.x0 - bbox.x0)),
+            "bottom": max(0.0, float(canvas.y0 - bbox.y0)),
+            "right": max(0.0, float(bbox.x1 - canvas.x1)),
+            "top": max(0.0, float(bbox.y1 - canvas.y1)),
+        }
+        exceeded = {key: round(value, 3) for key, value in overflow.items() if value > 1.0}
+        if exceeded:
+            clipping_items.append({
+                "element_id": element_id, "kind": kind, "text": text,
+                "overflow_px": exceeded, "tolerance_px": 1.0,
+            })
+
+    for record in texts:
+        collect_clipping(record["element_id"], record["bbox"], "text", record["text"])
+    for record in legend_records:
+        collect_clipping(record["element_id"], record["bbox"], "legend")
+    for index, colorbar in enumerate(getattr(fig, "colorbars", []), start=1):
+        colorbar_ax = getattr(colorbar, "ax", None)
+        if colorbar_ax is not None and colorbar_ax.get_visible():
+            collect_clipping(
+                f"colorbar_{index:04d}",
+                colorbar_ax.get_window_extent(renderer=renderer),
+                "colorbar",
+            )
+
+    min_font_size = 7.0
+    font_failures = [
+        {
+            "element_id": item["element_id"], "text": item["text"],
+            "font_size_pt": item["font_size_pt"],
+            "minimum_font_size_pt": min_font_size,
+        }
+        for item in texts if item["font_size_pt"] + 1e-9 < min_font_size
+    ]
+
+    dpi_details: dict[str, Any] = {
+        "path": str(png_path), "minimum_dpi": float(dpi),
+        "pixel_width": None, "pixel_height": None, "embedded_dpi": None,
+        "effective_ppi": None, "expected_minimum_pixel_width": None,
+        "expected_minimum_pixel_height": None,
+    }
+    dpi_failure = None
     try:
         from PIL import Image
         with Image.open(png_path) as image:
-            png_valid = image.format == "PNG"
-            dpi_value = image.info.get("dpi")
-    except (ImportError, OSError, ValueError):
-        pass
-    dpi_ok = bool(dpi_value) and len(dpi_value) >= 2 and all(
-        abs(float(value) - dpi) <= 1.0 for value in dpi_value[:2]
-    )
-    add("png_dpi", png_valid and dpi_ok,
-        "PNG is readable and embeds the required 300-DPI metadata.",
-        embedded_dpi=dpi_value, expected_dpi=dpi)
-    geometry_ok = True
-    for ax in fig.axes:
-        bounds = ax.get_position().bounds
-        geometry_ok = geometry_ok and all(math.isfinite(float(value)) for value in bounds)
-        geometry_ok = geometry_ok and bounds[2] > 0 and bounds[3] > 0
-    add("axes_geometry", geometry_ok, "All plotting panels have finite, non-zero geometry.")
-    collisions = _annotation_collision_count(fig)
-    add("annotation_collision", collisions == 0,
-        "Explicit plot annotations do not overlap." if collisions == 0
-        else f"{collisions} annotation overlap(s) detected.",
-        collision_count=collisions)
-    passed = all(item["status"] == "PASS" for item in checks)
+            pixel_width, pixel_height = image.size
+            embedded_dpi = image.info.get("dpi")
+        width_in, height_in = (float(value) for value in fig.get_size_inches())
+        expected_width = int(math.floor(width_in * float(dpi) + 1e-9))
+        expected_height = int(math.floor(height_in * float(dpi) + 1e-9))
+        effective_ppi = min(pixel_width / width_in, pixel_height / height_in)
+        dpi_details.update({
+            "pixel_width": pixel_width, "pixel_height": pixel_height,
+            "embedded_dpi": list(embedded_dpi) if embedded_dpi else None,
+            "effective_ppi": round(effective_ppi, 4),
+            "expected_minimum_pixel_width": expected_width,
+            "expected_minimum_pixel_height": expected_height,
+            "figure_width_in": width_in, "figure_height_in": height_in,
+            "file_size_bytes": png_path.stat().st_size,
+        })
+        dpi_ok = (
+            embedded_dpi is not None and len(embedded_dpi) >= 2
+            and min(float(item) for item in embedded_dpi[:2]) >= float(dpi) - 0.1
+            and pixel_width >= expected_width and pixel_height >= expected_height
+        )
+        if not dpi_ok:
+            dpi_failure = (
+                f"PNG does not meet {dpi:g} DPI: embedded DPI={embedded_dpi}, "
+                f"pixels={pixel_width}x{pixel_height}, required at least "
+                f"{expected_width}x{expected_height}."
+            )
+    except (ImportError, OSError, ValueError, TypeError) as exc:
+        dpi_failure = f"Could not validate PNG resolution: {exc}"
+
+    vector_ok = pdf_path.suffix.lower() == ".pdf" and pdf_path.is_file() and pdf_path.stat().st_size > 0
+    checks = [
+        {
+            "id": "legend_text_overlap",
+            "status": "FAIL" if legend_collisions else "PASS",
+            "message": "Legend bounding boxes overlap unrelated visible text or annotations."
+            if legend_collisions else "No legend text overlap detected.",
+            "count": len(legend_collisions), "items": legend_collisions,
+        },
+        {
+            "id": "text_text_overlap",
+            "status": "FAIL" if text_collisions else "PASS",
+            "message": "Visible text, labels, and annotation bounding boxes overlap."
+            if text_collisions else "No text text overlap detected.",
+            "count": len(text_collisions), "items": text_collisions,
+        },
+        {
+            "id": "text_axis_overlap",
+            "status": "FAIL" if axis_collisions else "PASS",
+            "message": "Interior text overlaps axis decorations."
+            if axis_collisions else "No text axis overlap detected.",
+            "count": len(axis_collisions), "items": axis_collisions,
+        },
+        {
+            "id": "canvas_clipping",
+            "status": "FAIL" if clipping_items else "PASS",
+            "message": "Visible text or legends exceed the canvas."
+            if clipping_items else "No canvas clipping detected.",
+            "count": len(clipping_items), "items": clipping_items,
+        },
+        {
+            "id": "min_font_size",
+            "status": "FAIL" if font_failures else "PASS",
+            "message": f"{len(font_failures)} visible text element(s) are below {min_font_size:g} pt."
+            if font_failures else f"All {len(texts)} visible text elements meet {min_font_size:g} pt.",
+            "minimum_font_size_pt": min_font_size,
+            "checked_text_count": len(texts), "count": len(font_failures),
+            "items": font_failures,
+        },
+        {
+            "id": "min_dpi",
+            "status": "FAIL" if dpi_failure else "PASS",
+            "message": dpi_failure or f"PNG meets the minimum {dpi:g} DPI and pixel dimensions.",
+            **dpi_details,
+        },
+        {
+            "id": "vector_companion",
+            "status": "PASS" if vector_ok else "FAIL",
+            "message": "A non-empty PDF/SVG vector companion exists."
+            if vector_ok else "Vector companion must be an existing, non-empty .pdf or .svg file.",
+            "path": str(pdf_path), "extension_valid": pdf_path.suffix.lower() == ".pdf",
+            "exists": pdf_path.is_file(), "non_empty": pdf_path.is_file() and pdf_path.stat().st_size > 0,
+            "size_bytes": pdf_path.stat().st_size if pdf_path.is_file() else 0,
+        },
+    ]
+    collision_count = len(legend_collisions) + len(text_collisions) + len(axis_collisions)
+    clipping_count = len(clipping_items)
+    failure_ids = [item["id"] for item in checks if item["status"] == "FAIL"]
+    passed = not failure_ids
     return {
-        "report_type": VISUAL_QA_SCHEMA,
+        "schema": VISUAL_QA_SCHEMA,
         "schema_version": "1.0.0",
         "passed": passed,
         "status": "PASS" if passed else "FAIL",
-        "gate": "compatibility_adapter",
-        "checks": checks,
-        "summary": {
-            "pass_count": sum(item["status"] == "PASS" for item in checks),
-            "failure_count": sum(item["status"] == "FAIL" for item in checks),
+        "strict": True,
+        "thresholds": {
+            "minimum_dpi": float(dpi),
+            "minimum_font_size_pt": min_font_size,
+            "canvas_tolerance_px": 1.0,
+            "text_overlap_iou": 0.0,
+            "text_overlap_area_px2": 2.0,
         },
+        "summary": {
+            "check_count": len(checks),
+            "pass_count": sum(item["status"] == "PASS" for item in checks),
+            "warning_count": 0,
+            "failure_count": sum(item["status"] == "FAIL" for item in checks),
+            "collision_count": collision_count,
+            "clipping_count": clipping_count,
+            "failure_ids": failure_ids,
+        },
+        "checks": checks,
     }
 
-
 def _run_visual_qa_gate(
-    fig: Any, *, png_path: Path, pdf_path: Path, csv_path: Path, dpi: int
+    fig: Any, *, png_path: Path, pdf_path: Path, csv_path: Path,
+    qa_path: Path, dpi: int,
 ) -> dict[str, Any]:
-    """Use PR-D1's gate when installed; otherwise provide a compatible v1.0.0 adapter."""
+    """Use PR-D1's exact v1.0.0 gate/report contract when it is installed."""
     try:
         preflight = importlib.import_module(".figure_preflight", package=__package__)
         gate = getattr(preflight, "run_visual_qa_gate", None)
@@ -271,12 +517,12 @@ def _run_visual_qa_gate(
         )
 
     context = {
-        "figure": fig, "fig": fig, "axes": list(fig.axes), "figure_path": png_path,
-        "png_path": png_path, "pdf_path": pdf_path, "source_data_path": csv_path,
-        "csv_path": csv_path, "output_dir": png_path.parent, "output_directory": png_path.parent,
-        "output_paths": {"png": png_path, "pdf": pdf_path, "source_data": csv_path},
-        "paths": {"png": png_path, "pdf": pdf_path, "source_data": csv_path},
-        "dpi": dpi, "strict": True,
+        "fig": fig,
+        "png_path": png_path,
+        "vector_path": pdf_path,
+        "min_dpi": dpi,
+        "strict": False,
+        "report_path": qa_path,
     }
     try:
         signature = inspect.signature(gate)
@@ -290,7 +536,10 @@ def _run_visual_qa_gate(
         missing = [
             name for name, parameter in signature.parameters.items()
             if parameter.default is inspect.Parameter.empty
-            and parameter.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+            and parameter.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            )
             and name not in kwargs
         ]
         if missing:
@@ -298,35 +547,39 @@ def _run_visual_qa_gate(
         raw = gate(**kwargs)
         if not isinstance(raw, Mapping):
             raise TypeError("run_visual_qa_gate must return a mapping report")
-        raw_report = dict(raw)
-        raw_pass = raw_report.get("passed")
-        if raw_pass is None:
-            raw_pass = str(raw_report.get("status", "")).upper() in {"PASS", "PASSED", "COMPLETED"}
-        passed = bool(raw_pass)
-        return {
-            "report_type": VISUAL_QA_SCHEMA,
-            "schema_version": "1.0.0",
-            "passed": passed,
-            "status": "PASS" if passed else "FAIL",
-            "gate": "figure_preflight.run_visual_qa_gate",
-            "checks": raw_report.get("checks", []),
-            "summary": raw_report.get("summary", {}),
-            "gate_report": raw_report,
-        }
+        report = dict(raw)
+        if report.get("schema") != VISUAL_QA_SCHEMA or report.get("schema_version") != "1.0.0":
+            raise ValueError("PR-D1 run_visual_qa_gate returned an incompatible report schema")
+        return report
     except Exception as exc:
+        exception_report = getattr(exc, "report", None)
+        if isinstance(exception_report, Mapping):
+            return dict(exception_report)
+        failure = {
+            "id": "visual_qa_gate_execution",
+            "status": "FAIL",
+            "message": f"PR-D1 visual QA gate could not be executed: {type(exc).__name__}: {exc}",
+        }
         return {
-            "report_type": VISUAL_QA_SCHEMA,
+            "schema": VISUAL_QA_SCHEMA,
             "schema_version": "1.0.0",
             "passed": False,
             "status": "FAIL",
-            "gate": "figure_preflight.run_visual_qa_gate",
-            "checks": [{
-                "id": "pr_d1_gate_execution", "status": "FAIL",
-                "message": f"PR-D1 visual QA gate could not be executed: {type(exc).__name__}: {exc}",
-            }],
-            "summary": {"pass_count": 0, "failure_count": 1},
+            "strict": True,
+            "thresholds": {
+                "minimum_dpi": float(dpi),
+                "minimum_font_size_pt": 7.0,
+                "canvas_tolerance_px": 1.0,
+                "text_overlap_iou": 0.0,
+                "text_overlap_area_px2": 2.0,
+            },
+            "summary": {
+                "check_count": 1, "pass_count": 0, "warning_count": 0,
+                "failure_count": 1, "collision_count": 0, "clipping_count": 0,
+                "failure_ids": ["visual_qa_gate_execution"],
+            },
+            "checks": [failure],
         }
-
 
 def _export_figure(
     fig: Any, *, output_dir: Path, basename: str, rows: Sequence[Mapping[str, Any]],
@@ -337,13 +590,12 @@ def _export_figure(
     csv_path = output_dir / f"{basename}_source_data.csv"
     qa_path = output_dir / "visual_qa_report.json"
     _write_csv(csv_path, rows, fieldnames)
-    fig.savefig(png_path, dpi=_REQUIRED_DPI, format="png", bbox_inches="tight")
-    fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
+    fig.savefig(png_path, dpi=_REQUIRED_DPI, format="png")
+    fig.savefig(pdf_path, format="pdf")
     qa = _run_visual_qa_gate(
-        fig, png_path=png_path, pdf_path=pdf_path, csv_path=csv_path, dpi=_REQUIRED_DPI
+        fig, png_path=png_path, pdf_path=pdf_path, csv_path=csv_path,
+        qa_path=qa_path, dpi=_REQUIRED_DPI,
     )
-    if diagnostics:
-        qa["plot_diagnostics"] = dict(diagnostics)
     qa_path.write_text(
         json.dumps(qa, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
