@@ -1042,16 +1042,20 @@ def run_visual_qa_gate(
                     _visual_qa_collision_item(text_record, decoration, intersection, iou)
                 )
         for geometry in axis_geometry:
-            axis_index = geometry["axes_index"]
-            axes_bbox = axes[axis_index].bbox
-            center_x = (text_record["bbox"].x0 + text_record["bbox"].x1) / 2.0
-            center_y = (text_record["bbox"].y0 + text_record["bbox"].y1) / 2.0
-            axis_edge_tolerance_px = 2.0
-            if not (
-                axes_bbox.x0 - axis_edge_tolerance_px <= center_x <= axes_bbox.x1 + axis_edge_tolerance_px
-                and axes_bbox.y0 - axis_edge_tolerance_px <= center_y <= axes_bbox.y1 + axis_edge_tolerance_px
-            ):
-                continue
+            # Axes-owned annotations outside their panel (for example a
+            # bar-top label just above the top spine) should not be treated as
+            # colliding with the panel border. Figure-level text has no owning
+            # Axes, so any geometric intersection with a spine/tick is relevant.
+            if text_record["axes_index"] is not None:
+                axes_bbox = axes[text_record["axes_index"]].bbox
+                center_x = (text_record["bbox"].x0 + text_record["bbox"].x1) / 2.0
+                center_y = (text_record["bbox"].y0 + text_record["bbox"].y1) / 2.0
+                axis_edge_tolerance_px = 2.0
+                if not (
+                    axes_bbox.x0 - axis_edge_tolerance_px <= center_x <= axes_bbox.x1 + axis_edge_tolerance_px
+                    and axes_bbox.y0 - axis_edge_tolerance_px <= center_y <= axes_bbox.y1 + axis_edge_tolerance_px
+                ):
+                    continue
             intersection, iou = _visual_qa_overlap(
                 text_record["bbox"], geometry["bbox"]
             )
