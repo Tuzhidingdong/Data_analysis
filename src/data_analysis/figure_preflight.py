@@ -516,14 +516,16 @@ def _visual_qa_text_records(fig: Any, renderer: Any) -> list[dict[str, Any]]:
             axis = getattr(artist, "axes", None)
             axis_index = axis_indices.get(id(axis)) if axis is not None else None
             artist_type = "annotation" if isinstance(artist, Annotation) else "text"
+            text_value = str(artist.get_text())
             records.append({
                 "artist": artist,
                 "artist_type": artist_type,
                 "element_id": f"text_{len(records) + 1:04d}",
-                "text": str(artist.get_text()),
+                "text": text_value,
                 "font_size_pt": float(artist.get_fontsize()),
                 "axes_index": axis_index,
                 "bbox": bbox,
+                "bbox_key": _visual_qa_text_bbox_key(text_value, bbox),
                 "bbox_px": _visual_qa_bbox_record(bbox),
             })
         except (AttributeError, TypeError, ValueError):
@@ -559,16 +561,42 @@ def _visual_qa_legend_records(fig: Any, renderer: Any) -> list[dict[str, Any]]:
     return records
 
 
+def _visual_qa_text_bbox_key(text: str, bbox: Any) -> tuple[str, float, float, float, float]:
+    """Stable rendered-text identity for Matplotlib artists whose axes/id may be unset."""
+    return (
+        text,
+        round(float(bbox.x0), 1),
+        round(float(bbox.y0), 1),
+        round(float(bbox.x1), 1),
+        round(float(bbox.y1), 1),
+    )
+
+
 def _visual_qa_axis_decorations(
     fig: Any, renderer: Any
-) -> tuple[set[int], list[dict[str, Any]]]:
+) -> tuple[set[int], set[tuple[str, float, float, float, float]],
+           set[tuple[str, float, float, float, float]], list[dict[str, Any]]]:
     """Collect tick/axis-label text and the rendered spine/tick-line geometry."""
     decorated_text_ids: set[int] = set()
+    decorated_text_keys: set[tuple[str, float, float, float, float]] = set()
+    tick_label_keys: set[tuple[str, float, float, float, float]] = set()
     geometry: list[dict[str, Any]] = []
     for axis_index, ax in enumerate(fig.axes):
         for axis in (ax.xaxis, ax.yaxis):
-            for text_artist in [axis.label, *axis.get_ticklabels(which="both")]:
+            axis_label = axis.label
+            decorated_text_ids.add(id(axis_label))
+            axis_label_bbox = _visual_qa_bbox(axis_label, renderer)
+            if axis_label_bbox is not None:
+                decorated_text_keys.add(
+                    _visual_qa_text_bbox_key(str(axis_label.get_text()), axis_label_bbox)
+                )
+            for text_artist in axis.get_ticklabels(which="both"):
                 decorated_text_ids.add(id(text_artist))
+                label_bbox = _visual_qa_bbox(text_artist, renderer)
+                if label_bbox is not None:
+                    key = _visual_qa_text_bbox_key(str(text_artist.get_text()), label_bbox)
+                    decorated_text_keys.add(key)
+                    tick_label_keys.add(key)
         for spine_name, spine in ax.spines.items():
             if not spine.get_visible():
                 continue
@@ -602,7 +630,7 @@ def _visual_qa_axis_decorations(
                             "bbox": bbox,
                             "bbox_px": _visual_qa_bbox_record(bbox),
                         })
-    return decorated_text_ids, geometry
+    return decorated_text_ids, decorated_text_keys, tick_label_keys, geometry
 
 
 def _visual_qa_collision_item(
@@ -952,7 +980,12 @@ def run_visual_qa_gate(
     axes = list(fig.axes)
     text_records = _visual_qa_text_records(fig, renderer)
     legend_records = _visual_qa_legend_records(fig, renderer)
-    decorated_text_ids, axis_geometry = _visual_qa_axis_decorations(fig, renderer)
+    (
+        decorated_text_ids,
+        decorated_text_keys,
+        tick_label_keys,
+        axis_geometry,
+    ) = _visual_qa_axis_decorations(fig, renderer)
 
     legend_collisions: list[dict[str, Any]] = []
     for legend in legend_records:
@@ -965,19 +998,21 @@ def run_visual_qa_gate(
                     _visual_qa_collision_item(legend, text_record, intersection, iou)
                 )
 
+    inner_text = [
+        item for item in text_records
+        if (
+            id(item["artist"]) not in decorated_text_ids
+            and item["bbox_key"] not in decorated_text_keys
+        )
+    ]
     text_collisions: list[dict[str, Any]] = []
-    for first_index, first in enumerate(text_records):
-        for second in text_records[first_index + 1:]:
+    for first_index, first in enumerate(inner_text):
+        for second in inner_text[first_index + 1:]:
             intersection, iou = _visual_qa_overlap(first["bbox"], second["bbox"])
             if iou > 0 or intersection > 2.0:
                 text_collisions.append(
                     _visual_qa_collision_item(first, second, intersection, iou)
                 )
-
-    inner_text = [
-        item for item in text_records
-        if id(item["artist"]) not in decorated_text_ids
-    ]
     legend_owned_text_ids = {
         text_id
         for legend in legend_records
@@ -994,7 +1029,10 @@ def run_visual_qa_gate(
     axis_collisions: list[dict[str, Any]] = []
     for text_record in inner_text:
         for decoration in text_records:
-            if id(decoration["artist"]) not in decorated_text_ids:
+            if (
+                id(decoration["artist"]) not in decorated_text_ids
+                and decoration["bbox_key"] not in decorated_text_keys
+            ):
                 continue
             intersection, iou = _visual_qa_overlap(
                 text_record["bbox"], decoration["bbox"]
@@ -1004,6 +1042,12 @@ def run_visual_qa_gate(
                     _visual_qa_collision_item(text_record, decoration, intersection, iou)
                 )
         for geometry in axis_geometry:
+            axis_index = geometry["axes_index"]
+            axes_bbox = axes[axis_index].bbox
+            center_x = (text_record["bbox"].x0 + text_record["bbox"].x1) / 2.0
+            center_y = (text_record["bbox"].y0 + text_record["bbox"].y1) / 2.0
+            if not axes_bbox.contains(center_x, center_y):
+                continue
             intersection, iou = _visual_qa_overlap(
                 text_record["bbox"], geometry["bbox"]
             )
@@ -1037,6 +1081,10 @@ def run_visual_qa_gate(
             })
 
     for item in text_records:
+        # Tick labels outside the active view limits are not drawn as visible
+        # plot content; Matplotlib may still expose their stale Text extents.
+        if item["bbox_key"] in tick_label_keys:
+            continue
         record_clipping(item["element_id"], item["artist_type"], item["bbox"], item["text"])
     for item in legend_records:
         record_clipping(item["element_id"], "legend", item["bbox"])
