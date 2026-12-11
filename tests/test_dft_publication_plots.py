@@ -167,7 +167,7 @@ def test_pdos_dband_spin_orientation_fermi_alignment_and_annotation_lanes(tmp_pa
     for system in ("System A", "System B"):
         observed = [float(row["energy_minus_fermi_ev"]) for row in rows if row["system"] == system]
         assert observed == pytest.approx(expected_relative_grid)
-    assert {float(rows[0]["d_band_center_total_ev"]), float(rows[6]["d_band_center_total_ev"])} == pytest.approx({-1.05, -0.85})
+    assert [float(rows[0]["d_band_center_total_ev"]), float(rows[6]["d_band_center_total_ev"])] == pytest.approx([-1.05, -0.85])
     diagnostics = result["plot_diagnostics"]
     assert diagnostics["fermi_level_ev"] == 0.0
     assert diagnostics["spin_convention"] == {"alpha": "positive", "beta": "negative"}
