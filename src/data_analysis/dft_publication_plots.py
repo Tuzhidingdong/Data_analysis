@@ -798,7 +798,10 @@ def plot_reaction_pathway(
             # Place labels to the side of each node marker. Branch siblings
             # alternate sides; multiple systems use separate vertical lanes.
             direction = 1 if series_index % 2 == 0 else -1
-            x_direction = 1 if (node_index + series_index) % 2 == 0 else -1
+            x_direction = (
+                1 if node_index == 0
+                else (1 if (node_index + series_index) % 2 == 0 else -1)
+            )
             offset_y = direction * (12 + (series_index // 2) * 10)
             ax.annotate(
                 f"{node['label']}\\n{energy:.2f} eV", (x, energy),
@@ -824,7 +827,10 @@ def plot_reaction_pathway(
             branch_label = str(edge.get("branch_label") or "").strip()
             if branch_label:
                 lane_index, lane_count = edge_label_lanes[(series_index, edge_index)]
-                lane_offset = (lane_index - (lane_count - 1) / 2.0) * 14.0
+                # The label lane spacing must dominate small energy
+                # differences between sibling edges, rather than cancelling
+                # them and leaving text boxes nearly on top of one another.
+                lane_offset = (lane_index - (lane_count - 1) / 2.0) * 26.0
                 ax.annotate(
                     branch_label, ((x0 + x1) / 2, (y0 + y1) / 2),
                     xytext=(0, lane_offset), textcoords="offset points",
