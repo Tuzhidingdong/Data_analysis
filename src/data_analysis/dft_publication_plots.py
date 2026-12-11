@@ -1075,7 +1075,8 @@ def plot_group_comparison(
     legend_columns = min(3, max(1, len(legend_handles)))
     legend_rows = math.ceil(len(legend_handles) / legend_columns) if legend_handles else 1
     bottom_margin = 0.18 + 0.045 * max(0, legend_rows - 1)
-    fig.subplots_adjust(left=0.16, right=0.97, top=0.88, bottom=bottom_margin)
+    # Reserve room for the rotated y-axis title as well as variable-width tick labels.
+    fig.subplots_adjust(left=0.20, right=0.97, top=0.88, bottom=bottom_margin)
     if legend_handles:
         fig.legend(
             legend_handles, legend_labels,
