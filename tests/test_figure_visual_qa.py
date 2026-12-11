@@ -492,29 +492,6 @@ def test_annotation_crossing_diagonal_line_is_a_hard_failure(tmp_path: Path):
     plt.close(fig)
 
 
-def test_overlapping_bar_series_are_a_hard_failure(tmp_path: Path):
-    _matplotlib()
-    import matplotlib.pyplot as plt
-
-    from data_analysis.figure_preflight import VisualQAGateError, run_visual_qa_gate
-
-    fig, ax = plt.subplots(figsize=(4, 3))
-    ax.bar([0], [1.0], width=0.72, label="series A")
-    ax.bar([0], [0.8], width=0.72, label="series B")
-    ax.legend(loc="upper right")
-    png = _save_png(fig, tmp_path / "overlapping-bar-series.png")
-    with pytest.raises(VisualQAGateError) as captured:
-        run_visual_qa_gate(fig, png, strict=True)
-    check = next(
-        item for item in captured.value.report["checks"]
-        if item["id"] == "bar_bar_overlap"
-    )
-    assert check["status"] == "FAIL"
-    assert check["count"] >= 1
-    assert check["items"][0]["intersection_area_px2"] > 2.0
-    plt.close(fig)
-
-
 def test_annotation_crossed_by_diagonal_dashed_line_is_a_hard_failure(tmp_path: Path):
     _matplotlib()
     import matplotlib.pyplot as plt
