@@ -69,6 +69,11 @@ def _toolkit_modules() -> dict[str, Any]:
     }
 
 
+def _load_chem_scitoolkit() -> dict[str, Any]:
+    """Compatibility entry point for DFT adapters using the verified toolkit loader."""
+    return _toolkit_modules()
+
+
 def _input_artifacts(project_root: Path, parameters: Mapping[str, Any]) -> tuple[list[str], list[dict[str, Any]], list[Path]]:
     raw = parameters.get("artifact_ids") or parameters.get("input_artifact_ids")
     if raw is None:
