@@ -533,7 +533,7 @@ def test_group_comparison_long_scientific_labels_pass_strict_visual_qa(
         "Synthetic C": [0.28, -0.73, 0.56],
     }
     records = [
-        {"system": system, "category": category, "value": values[system][index]}
+        {"system": system, "category": category, "metric_label": category, "value": values[system][index]}
         for system in systems
         for index, category in enumerate(categories)
     ]
