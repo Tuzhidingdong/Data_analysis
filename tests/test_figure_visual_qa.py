@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+
+def _matplotlib():
+    return pytest.importorskip("matplotlib")
+
+
+def _save_png(fig, path: Path, *, dpi: int = 300) -> Path:
+    fig.savefig(path, format="png", dpi=dpi)
+    return path
+
+
+def _run_gate_or_assert_failure(fig, png_path: Path, check_id: str):
+    from data_analysis.figure_preflight import VisualQAGateError, run_visual_qa_gate
+
+    with pytest.raises(VisualQAGateError) as captured:
+        run_visual_qa_gate(fig, png_path, strict=True)
+    error = captured.value
+    assert check_id in error.failure_ids
+    check = next(item for item in error.report["checks"] if item["id"] == check_id)
+    assert check["status"] == "FAIL"
+    return error
+
+
+def test_legend_bbox_overlapping_annotation_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1, 2], [0, 1, 0], label="series")
+    legend = ax.legend(loc="upper left")
+    fig.canvas.draw()
+    legend_bbox = legend.get_window_extent(renderer=fig.canvas.get_renderer())
+    x, y = fig.transFigure.inverted().transform((legend_bbox.x0 + 4, legend_bbox.y0 + 4))
+    fig.text(x, y, "annotation frame", fontsize=9,
+             bbox={"boxstyle": "round", "facecolor": "white"})
+    png = _save_png(fig, tmp_path / "legend-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "legend_text_overlap")
+    assert any(
+        "annotation frame" in str(element.get("text"))
+        for item in error.collisions
+        for element in item["elements"]
+    )
+    plt.close(fig)
+
+
+def test_two_numeric_labels_overlapping_are_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    ax.text(0.5, 0.5, "1.234", fontsize=10)
+    ax.text(0.5, 0.5, "5.678", fontsize=10)
+    png = _save_png(fig, tmp_path / "text-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_text_overlap")
+    assert any(
+        {"1.234", "5.678"}.issubset({str(element.get("text")) for element in item["elements"]})
+        for item in error.collisions
+        if len(item["elements"]) == 2
+    )
+    plt.close(fig)
+
+
+def test_numeric_label_overlapping_x_tick_label_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_xticks([0, 1], labels=["0.0", "1.0"])
+    fig.canvas.draw()
+    tick_bbox = ax.get_xticklabels()[0].get_window_extent(
+        renderer=fig.canvas.get_renderer()
+    )
+    figure_x, figure_y = fig.transFigure.inverted().transform(
+        ((tick_bbox.x0 + tick_bbox.x1) / 2, (tick_bbox.y0 + tick_bbox.y1) / 2)
+    )
+    fig.text(figure_x, figure_y, "12.345", fontsize=9)
+    png = _save_png(fig, tmp_path / "axis-overlap.png")
+    error = _run_gate_or_assert_failure(fig, png, "text_axis_overlap")
+    assert any(
+        any(element.get("text") == "12.345" for element in item["elements"])
+        for item in error.collisions
+    )
+    plt.close(fig)
+
+
+def test_long_figure_title_outside_canvas_is_a_hard_failure(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, _ = plt.subplots(figsize=(4, 3))
+    fig.suptitle(
+        "A deliberately long publication title extending beyond the canvas",
+        x=1.08,
+        y=0.98,
+        ha="left",
+        fontsize=10,
+    )
+    png = _save_png(fig, tmp_path / "clipped-title.png")
+    error = _run_gate_or_assert_failure(fig, png, "canvas_clipping")
+    assert error.clipping
+    assert any(
+        "overflow_px" in item and any(item["overflow_px"].values())
+        for item in error.clipping
+    )
+    plt.close(fig)
+
+
+def test_png_saved_at_72_dpi_is_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    png = _save_png(fig, tmp_path / "low-dpi.png", dpi=72)
+    error = _run_gate_or_assert_failure(fig, png, "min_dpi")
+    dpi_check = next(item for item in error.report["checks"] if item["id"] == "min_dpi")
+    assert dpi_check["embedded_dpi"][0] == pytest.approx(72, abs=0.1)
+    plt.close(fig)
+
+
+def test_four_point_visible_text_is_rejected(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    ax.text(0.5, 0.5, "too small", fontsize=4)
+    png = _save_png(fig, tmp_path / "small-font.png")
+    error = _run_gate_or_assert_failure(fig, png, "min_font_size")
+    font_check = next(item for item in error.report["checks"] if item["id"] == "min_font_size")
+    assert any(item["font_size_pt"] == pytest.approx(4) for item in font_check["items"])
+    plt.close(fig)
+
+
+def test_clean_300_dpi_figure_with_pdf_companion_passes(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    ax.plot([0, 1, 2, 3], [0, 1, 0.5, 1.5], linewidth=1.2)
+    ax.set_xlabel("Potential (V)", fontsize=9)
+    ax.set_ylabel("Response (a.u.)", fontsize=9)
+    ax.set_title("Clean figure", fontsize=10)
+    png = _save_png(fig, tmp_path / "clean.png", dpi=300)
+    pdf = tmp_path / "clean.pdf"
+    fig.savefig(pdf, format="pdf")
+    report_path = tmp_path / "qa" / "visual-qa.json"
+
+    report = run_visual_qa_gate(
+        fig,
+        png,
+        vector_path=pdf,
+        min_dpi=300,
+        min_font_size_pt=7,
+        strict=True,
+        report_path=report_path,
+    )
+    assert report["schema"] == "visual_qa_report.v1.0.0"
+    assert report["passed"] is True
+    assert report["summary"]["collision_count"] == 0
+    assert report["summary"]["clipping_count"] == 0
+    assert json.loads(report_path.read_text(encoding="utf-8"))["passed"] is True
+    plt.close(fig)
+
+
+def test_non_strict_mode_returns_failure_report_without_raising(tmp_path: Path):
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import run_visual_qa_gate
+
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.text(0.5, 0.5, "small", fontsize=4)
+    png = _save_png(fig, tmp_path / "non-strict.png")
+    report = run_visual_qa_gate(fig, png, strict=False)
+    assert report["passed"] is False
+    assert "min_font_size" in report["summary"]["failure_ids"]
+    plt.close(fig)
