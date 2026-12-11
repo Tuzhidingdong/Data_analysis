@@ -223,3 +223,60 @@ def test_all_four_publication_plot_operations_are_registered():
         "dft.plot.pdos_dband",
         "dft.plot.cdd_planar",
     }.issubset(ids)
+
+
+def test_visual_qa_delegates_to_pr_d1_gate_with_exact_vector_and_report_contract(
+    tmp_path: Path, monkeypatch
+):
+    import sys
+    import types
+
+    calls = {}
+    fake_preflight = types.ModuleType("data_analysis.figure_preflight")
+
+    def run_visual_qa_gate(
+        fig, png_path, *, vector_path=None, min_dpi=300,
+        min_font_size_pt=7.0, strict=True, report_path=None,
+    ):
+        calls.update({
+            "fig": fig, "png_path": Path(png_path), "vector_path": Path(vector_path),
+            "min_dpi": min_dpi, "min_font_size_pt": min_font_size_pt,
+            "strict": strict, "report_path": Path(report_path),
+        })
+        return {
+            "schema": "visual_qa_report.v1.0.0",
+            "schema_version": "1.0.0",
+            "passed": True,
+            "status": "PASS",
+            "strict": strict,
+            "thresholds": {
+                "minimum_dpi": float(min_dpi),
+                "minimum_font_size_pt": float(min_font_size_pt),
+                "canvas_tolerance_px": 1.0,
+                "text_overlap_iou": 0.0,
+                "text_overlap_area_px2": 2.0,
+            },
+            "summary": {
+                "check_count": 0, "pass_count": 0, "warning_count": 0,
+                "failure_count": 0, "collision_count": 0, "clipping_count": 0,
+                "failure_ids": [],
+            },
+            "checks": [],
+        }
+
+    fake_preflight.run_visual_qa_gate = run_visual_qa_gate
+    monkeypatch.setitem(sys.modules, "data_analysis.figure_preflight", fake_preflight)
+
+    result = run_dft_operation(
+        "dft.plot.reaction_pathway",
+        series=[_reaction_series("System A")],
+        output_dir=tmp_path / "pr-d1-delegation",
+    )
+    outputs = _assert_exports(result, "reaction_pathway")
+    assert calls["png_path"] == outputs["png"]
+    assert calls["vector_path"] == outputs["pdf"]
+    assert calls["report_path"] == outputs["visual_qa_report"]
+    assert calls["min_dpi"] == 300
+    assert calls["strict"] is True
+    persisted = json.loads(outputs["visual_qa_report"].read_text(encoding="utf-8"))
+    assert persisted["schema"] == "visual_qa_report.v1.0.0"

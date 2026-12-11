@@ -521,7 +521,7 @@ def _run_visual_qa_gate(
         "png_path": png_path,
         "vector_path": pdf_path,
         "min_dpi": dpi,
-        "strict": False,
+        "strict": True,
         "report_path": qa_path,
     }
     try:
