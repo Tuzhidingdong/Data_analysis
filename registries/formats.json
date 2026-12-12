@@ -748,12 +748,12 @@
       ],
       "detection": "CPYA magic header; extension alone is insufficient.",
       "reader_candidates": [
-        "quantized"
+        "origin_opju"
       ],
-      "adapter_status": "candidate",
+      "adapter_status": "implemented_bounded_worksheet_reading",
       "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Workbook/column extraction first; graph fidelity is a separate capability."
+      "validation": "synthetic-fixtures-executed; real-vendor-sample-validation-pending",
+      "notes": "Pure-Python worksheet-column reader. Numeric, fixed-width text and recognized Text & Numeric records only. Graphs, matrices, formula trees, encryption, complex columns and unknown storage variants are explicitly reported as unsupported or skipped; no data is replaced with zero values."
     },
     {
       "format_id": "origin_opju",
@@ -763,12 +763,12 @@
       ],
       "detection": "CPYUA magic header; extension alone is insufficient.",
       "reader_candidates": [
-        "quantized"
+        "origin_opju"
       ],
-      "adapter_status": "candidate",
+      "adapter_status": "implemented_bounded_worksheet_reading",
       "inherited_from": "scientific-paper-agent",
-      "validation": "not_sample_validated",
-      "notes": "Version variants and graph fidelity must be checked."
+      "validation": "synthetic-fixtures-executed; real-CPYUA-engineering-sample-validated",
+      "notes": "Pure-Python worksheet-column reader. Numeric, fixed-width text and recognized Text & Numeric records only. Graphs, matrices, formula trees, encryption, complex columns and unknown storage variants are explicitly reported as unsupported or skipped; no data is replaced with zero values. Long Name recovery accepts bounded single-line printable UTF-8 and recognized CRLF metadata; LabTalk/control strings are rejected fail-closed. Worksheet identity is keyed by parsed book and sheet suffix."
     },
     {
       "format_id": "panalytical_xrdml",

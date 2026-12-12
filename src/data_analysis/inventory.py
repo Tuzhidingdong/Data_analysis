@@ -17,8 +17,6 @@ SCHEMA_VERSION = "1.0.0"
 DEFAULT_IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache"}
 SIGNATURES = (
     (b"%PDF-", "pdf_document"),
-    (b"CPYUA", "origin_opju"),
-    (b"CPYA", "origin_opj"),
     (b"\x89HDF\r\n\x1a\n", "hdf5"),
     (b"RAW1.01", "bruker_xrd_raw"),
     (b"RAW4.00", "bruker_xrd_raw"),
@@ -513,6 +511,25 @@ def detect_format(
         with path.open("rb") as stream:
             header = stream.read(8192)
     suffix = path.suffix.lower()
+    if suffix in {".opju", ".opj"} or header.startswith((b"CPYUA ", b"CPYA ")) or (suffix == ".zip" and header.startswith(b"PK")):
+        from .origin_opju import probe_opju
+
+        probe = probe_opju(path)
+        if probe.get("valid"):
+            detected_format = "origin_opju" if probe["format"] == "opju" else "origin_opj"
+            return {
+                "format_id": detected_format,
+                "confidence": "content_signature",
+                "method": "origin_project_probe",
+                "notes": list(probe.get("warnings", [])),
+            }
+        if suffix in {".opju", ".opj"} or header.startswith((b"CPYUA ", b"CPYA ")):
+            return {
+                "format_id": "unknown",
+                "confidence": "unknown",
+                "method": "origin_probe_rejected",
+                "notes": list(probe.get("warnings", [])),
+            }
     for magic, format_id in SIGNATURES:
         if header.startswith(magic):
             return {"format_id": format_id, "confidence": "content_signature", "method": "magic_bytes", "notes": []}
