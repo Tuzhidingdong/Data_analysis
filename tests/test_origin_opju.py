@@ -222,9 +222,12 @@ def test_opju_labels_skip_leading_preamble_and_reject_labtalk_records() -> None:
             {"name": "Book1_A"},
             {"name": "Book1_B"},
             {"name": "Book1_C"},
+            {"name": "Book1_D"},
+            {"name": "Book1_E"},
         ],
     }
     script_after_header = "%A=userplot.text$; plot -x\r\nLabTalk command;"
+    script_only_percent = "%A=userplot.text$; control statement\r\nLabTalk command;"
     script_only_dollar = "$internal escape directive\r\nnot a column label"
     script_only_backslash = r"\internal escape directive\r\nnot a column label"
     data = (
@@ -233,10 +236,10 @@ def test_opju_labels_skip_leading_preamble_and_reject_labtalk_records() -> None:
         + _opju_label_marker() + _opju_label_record("Binding Energy(eV)")
         + _opju_label_record(script_after_header)
         + _opju_label_marker() + _opju_label_record("电压(V)")
+        + _opju_label_marker() + _opju_label_record(script_only_percent)
         + _opju_label_marker() + _opju_label_record(script_only_dollar)
         + _opju_label_marker() + _opju_label_record(script_only_backslash)
     )
-    groups[("Book1", 1)].append({"name": "Book1_D"})
     labels, warnings = _opju_labels(data, groups)
 
     assert warnings == []
@@ -248,6 +251,7 @@ def test_opju_labels_skip_leading_preamble_and_reject_labtalk_records() -> None:
     }
     assert "Book1_C" not in labels
     assert "Book1_D" not in labels
+    assert "Book1_E" not in labels
     assert _label_fields("电压(V)".encode("utf-8")) == {
         "long_name": "电压(V)", "units": "", "comments": "",
     }

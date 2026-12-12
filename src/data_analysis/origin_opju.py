@@ -611,7 +611,7 @@ def _label_fields(raw: bytes) -> dict[str, str]:
             comments, units = units, ""
         except ValueError:
             pass
-    return {"long_name": long_name, "units": units, "comments": "" if not units else comments}
+    return {"long_name": long_name, "units": units, "comments": comments}
 
 
 def _opju_label_text(raw: bytes) -> str | None:
