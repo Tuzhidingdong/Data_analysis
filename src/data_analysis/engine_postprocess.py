@@ -7,6 +7,7 @@ It does not guess engine identity, scientific units, topology or missing data.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import re
@@ -666,7 +667,7 @@ def plot_engine_results(
             source_columns: dict[str, Sequence[Any]] = {"Step": steps}
             source_units: dict[str, str] = {"Step": "step"}
             stats = result["statistics"]
-            for key, _, _ in available:
+            for key, _, unit in available:
                 values = list(thermo[key])
                 stat = stats.get(key, {})
                 mean = float(sum(values) / len(values))

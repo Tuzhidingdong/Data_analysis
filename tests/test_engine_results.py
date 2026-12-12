@@ -148,15 +148,15 @@ def test_consumer_writes_standard_json_and_csv(tmp_path):
 
 def test_summary_engine_mismatch_fails_closed(tmp_path):
     output = tmp_path / "orca.out"
-    output.write_text("FINAL SINGLE POINT ENERGY -1.0\\n")
+    output.write_text("FINAL SINGLE POINT ENERGY -1.0\n")
     with pytest.raises(EngineResultError, match="conflicts with requested engine_name"):
         parse_engine_result("orca", output, {"engine_name": "cp2k"})
 
 def test_orca_explicit_frequency_task_is_not_reclassified_as_single_point(tmp_path):
     output = tmp_path / "declared_freq.out"
     output.write_text(
-        "FINAL SINGLE POINT ENERGY -1.0\\n"
-        "ORCA TERMINATED NORMALLY\\n",
+        "FINAL SINGLE POINT ENERGY -1.0\n"
+        "ORCA TERMINATED NORMALLY\n",
         encoding="utf-8",
     )
     result = parse_engine_result("orca", output, {"task_type": "FREQ"})

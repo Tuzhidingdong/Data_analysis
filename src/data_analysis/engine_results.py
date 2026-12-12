@@ -89,17 +89,30 @@ def parse_orca_output(path: str | Path, summary: Mapping[str, Any] | None = None
 
     # A recognized producer task_type is authoritative, preventing banner/prose
     # matches from overriding the requested computational stage.
-    static_single_point = (
-        str(metadata.get("task_type", "")).strip().upper() == "STATIC_SINGLE_POINT"
-    )
+    declared_task = str(metadata.get("task_type", "")).strip().upper().replace(" ", "")
+    task_aliases = {
+        "STATIC_SINGLE_POINT": ["single_point"],
+        "SP": ["single_point"],
+        "SINGLE_POINT": ["single_point"],
+        "OPT": ["geometry_optimization"],
+        "OPTIMIZATION": ["geometry_optimization"],
+        "GEOMETRY_OPTIMIZATION": ["geometry_optimization"],
+        "FREQ": ["frequency"],
+        "FREQUENCY": ["frequency"],
+        "OPT+FREQ": ["geometry_optimization", "frequency"],
+        "OPT_FREQ": ["geometry_optimization", "frequency"],
+        "OPT/FREQ": ["geometry_optimization", "frequency"],
+    }
     terminated = any("ORCA TERMINATED NORMALLY" in line.upper() for line in lines)
     optimization_converged = any(
         _ORCA_OPTIMIZATION_CONVERGED.fullmatch(line) for line in lines
     )
 
-    if static_single_point:
-        task_markers = ["single_point"]
-        converged = terminated
+    # A recognized producer task_type is authoritative. This covers incomplete
+    # FREQ logs with no frequency lines and prevents banner/prose strings from
+    # changing a declared SP stage.
+    if declared_task in task_aliases:
+        task_markers = list(task_aliases[declared_task])
     else:
         optimization_cycle_seen = any(
             _ORCA_OPTIMIZATION_CYCLE.fullmatch(line) for line in lines
@@ -112,11 +125,12 @@ def parse_orca_output(path: str | Path, summary: Mapping[str, Any] | None = None
             task_markers.append("frequency")
         if not task_markers and energies:
             task_markers.append("single_point")
-        converged = (
-            optimization_converged
-            if "geometry_optimization" in task_markers
-            else terminated
-        )
+
+    converged = (
+        optimization_converged
+        if "geometry_optimization" in task_markers
+        else terminated
+    )
 
     result = {
         "engine_name": "orca",
