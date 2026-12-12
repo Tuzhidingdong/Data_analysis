@@ -18,7 +18,7 @@ SUPPORTED_ENGINES = {"orca", "lammps"}
 _SHA256 = re.compile(r"^[0-9a-f]{64}$", re.I)
 _NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?"
 _ORCA_ENERGY = re.compile(rf"FINAL SINGLE POINT ENERGY\s+({_NUMBER})", re.I)
-_ORCA_FREQ = re.compile(rf"\b({_NUMBER})\s+cm\*\*-1", re.I)
+_ORCA_FREQ = re.compile(rf"(?<![A-Za-z0-9_])({_NUMBER})\s+cm\*\*-1", re.I)
 _LAMMPS_ROW = re.compile(r"^\s*(\d+)\s+(.+?)\s*$")
 
 
