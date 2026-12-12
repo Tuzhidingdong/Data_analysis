@@ -172,6 +172,11 @@ def parse_engine_result(
         raise EngineResultError(f"unsupported engine_name: {engine_name!r}")
     engine = engine_name.strip().lower()
     metadata = _load_summary(summary)
+    declared_engine = metadata.get("engine_name")
+    if declared_engine is not None and str(declared_engine).strip().lower() != engine:
+        raise EngineResultError(
+            f"summary engine_name {declared_engine!r} conflicts with requested engine_name {engine!r}"
+        )
     if engine == "orca":
         return parse_orca_output(output_path, metadata)
     return parse_lammps_log(output_path, metadata)
