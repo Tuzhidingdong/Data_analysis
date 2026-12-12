@@ -41,18 +41,37 @@ def test_orca_energy_frequency_and_imaginary_check(tmp_path):
 
 
 def test_orca_sp_citation_banner_does_not_create_opt_or_frequency_stages(tmp_path):
+    # Verbatim excerpts from a public ORCA 5.0.1 SP log. Its citation banner
+    # mentions TS optimization, while its SCF settings include "Reset frequency";
+    # neither phrase indicates that this job ran an optimization or frequency task.
     output = tmp_path / "orca_5_0_1_sp.out"
     output.write_text(
-        "                         ***********************\n"
-        "                         * O   R   C   A       *\n"
-        "                         ***********************\n"
-        "                         Program Version 5.0.1\n"
-        "---------------------- ORCA citation ----------------------\n"
-        "Neese, F. Software update: the ORCA program system, version 5.0.\n"
-        "Citation text may discuss geometry optimization and vibrational frequencies (FREQ).\n"
-        "-----------------------------------------------------------\n"
-        "FINAL SINGLE POINT ENERGY     -987.654321\n"
-        "****ORCA TERMINATED NORMALLY****\n",
+        "                         Program Version 5.0.1 -  RELEASE  -\n"
+        "With contributions from (in alphabetic order):\n"
+        "   Daniel Aravena         : Magnetic Suceptibility\n"
+        "   Michael Atanasov       : Ab Initio Ligand Field Theory (pilot matlab implementation)\n"
+        "   Alexander A. Auer      : GIAO ZORA, VPT2 properties, NMR spectrum\n"
+        "We gratefully acknowledge several colleagues who have allowed us to\n"
+        "interface, adapt or use parts of their codes:\n"
+        "   Stefan Grimme, W. Hujo, H. Kruse, P. Pracht,  : VdW corrections, initial TS optimization,\n"
+        "                  C. Bannwarth, S. Ehlert          DFT functionals, gCP, sTDA/sTD-DF\n"
+        "Your calculation uses the libint2 library for the computation of 2-el integrals\n"
+        "For citations please refer to: http://libint.valeyev.net\n"
+        "Your ORCA version has been built with support for libXC version: 5.1.0\n"
+        "For citations please refer to: https://tddft.org/programs/libxc/\n"
+        "SCF Procedure:\n"
+        " Integral package                     .... SHARK and LIBINT hybrid scheme\n"
+        " Reset frequency        DirectResetFreq ....    20\n"
+        "Integral Threshold     Thresh          ....  1.000e-10 Eh\n"
+        "================ INPUT FILE ================\n"
+        "|  1> # ORCA input file\n"
+        "|  2> ! SP r2SCAN-3c CPCM\n"
+        "================ END OF INPUT ===============\n"
+        "                        ****************************\n"
+        "                        * Single Point Calculation *\n"
+        "                        ****************************\n"
+        "FINAL SINGLE POINT ENERGY      -216.501797288538\n"
+        "                             ****ORCA TERMINATED NORMALLY****\n",
         encoding="utf-8",
     )
 
@@ -63,19 +82,19 @@ def test_orca_sp_citation_banner_does_not_create_opt_or_frequency_stages(tmp_pat
     assert result["task_types"] == ["single_point"]
     assert result["converged"] is True
     assert result["terminated_normally"] is True
-    assert result["total_energy_hartree"] == pytest.approx(-987.654321)
+    assert result["total_energy_hartree"] == pytest.approx(-216.501797288538)
 
 
 def test_orca_static_single_point_summary_remains_authoritative(tmp_path):
     output = tmp_path / "orca_5_0_1_sp_with_summary.out"
     output.write_text(
-        "                         ***********************\n"
-        "                         * O   R   C   A       *\n"
-        "                         ***********************\n"
-        "                         Program Version 5.0.1\n"
-        "Citation metadata: geometry optimization; vibrational frequencies; FREQ.\n"
-        "FINAL SINGLE POINT ENERGY     -1.234567\n"
-        "ORCA TERMINATED NORMALLY\n",
+        "                         Program Version 5.0.1 -  RELEASE  -\n"
+        "We gratefully acknowledge several colleagues who have allowed us to\n"
+        "interface, adapt or use parts of their codes:\n"
+        "   Stefan Grimme, W. Hujo, H. Kruse, P. Pracht,  : VdW corrections, initial TS optimization,\n"
+        " Reset frequency        DirectResetFreq ....    20\n"
+        "FINAL SINGLE POINT ENERGY      -216.501797288538\n"
+        "                             ****ORCA TERMINATED NORMALLY****\n",
         encoding="utf-8",
     )
     result = parse_engine_result("orca", output, {"task_type": "STATIC_SINGLE_POINT"})
