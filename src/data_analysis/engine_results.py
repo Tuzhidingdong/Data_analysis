@@ -19,6 +19,13 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$", re.I)
 _NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][-+]?\d+)?"
 _ORCA_ENERGY = re.compile(rf"FINAL SINGLE POINT ENERGY\s+({_NUMBER})", re.I)
 _ORCA_FREQ = re.compile(rf"(?<![A-Za-z0-9_])({_NUMBER})\s+cm\*\*-1", re.I)
+_ORCA_OPTIMIZATION_CYCLE = re.compile(
+    r"^\s*\*+\s*GEOMETRY OPTIMIZATION CYCLE\s+\d+\s*\*+\s*$", re.I
+)
+_ORCA_OPTIMIZATION_CONVERGED = re.compile(
+    r"^\s*\*{2,}\s*THE OPTIMIZATION HAS CONVERGED\s*\*{2,}\s*$", re.I
+)
+_ORCA_SECTION_SEPARATOR = re.compile(r"^\s*-{3,}\s*$")
 _LAMMPS_ROW = re.compile(r"^\s*(\d+)\s+(.+?)\s*$")
 
 
@@ -66,29 +73,65 @@ def _sha_metadata(summary: Mapping[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _has_orca_frequency_section(lines: list[str]) -> bool:
+    """Only accept ORCA's standalone, dashed frequency-section heading."""
+    for index in range(1, len(lines) - 1):
+        if lines[index].strip().upper() != "VIBRATIONAL FREQUENCIES":
+            continue
+        if (
+            _ORCA_SECTION_SEPARATOR.fullmatch(lines[index - 1])
+            and _ORCA_SECTION_SEPARATOR.fullmatch(lines[index + 1])
+        ):
+            return True
+    return False
+
+
 def parse_orca_output(path: str | Path, summary: Mapping[str, Any] | None = None) -> dict[str, Any]:
     source = Path(path)
     text = source.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
+    metadata = dict(summary or {})
     energies = [(i + 1, _number(m.group(1))) for i, line in enumerate(lines)
                 if (m := _ORCA_ENERGY.search(line))]
     frequencies = [(i + 1, _number(m.group(1))) for i, line in enumerate(lines)
                    if (m := _ORCA_FREQ.search(line))]
-    task_markers = []
-    for line in lines:
-        upper = line.upper()
-        if "OPTIMIZATION" in upper:
-            task_markers.append("geometry_optimization")
-        if "FREQUENCIES" in upper or "FREQ" in upper:
-            task_markers.append("frequency")
-        if "SINGLE POINT" in upper:
-            task_markers.append("single_point")
-    converged = any("THE OPTIMIZATION HAS CONVERGED" in line.upper() for line in lines)
+
+    # The producer's task_type is authoritative when it explicitly describes a
+    # static single-point job. This prevents citation/banner prose from
+    # overriding the requested computational stage.
+    static_single_point = (
+        str(metadata.get("task_type", "")).strip().upper() == "STATIC_SINGLE_POINT"
+    )
     terminated = any("ORCA TERMINATED NORMALLY" in line.upper() for line in lines)
+    optimization_converged = any(
+        _ORCA_OPTIMIZATION_CONVERGED.fullmatch(line) for line in lines
+    )
+
+    if static_single_point:
+        task_markers = ["single_point"]
+        converged = terminated
+    else:
+        optimization_cycle_seen = any(
+            _ORCA_OPTIMIZATION_CYCLE.fullmatch(line) for line in lines
+        )
+        frequency_section_seen = _has_orca_frequency_section(lines)
+        task_markers = []
+        if optimization_cycle_seen or optimization_converged:
+            task_markers.append("geometry_optimization")
+        if frequency_section_seen:
+            task_markers.append("frequency")
+        if not task_markers and energies:
+            task_markers.append("single_point")
+        converged = (
+            optimization_converged
+            if "geometry_optimization" in task_markers
+            else terminated
+        )
+
     result = {
         "engine_name": "orca",
         "task_types": sorted(set(task_markers)),
-        "converged": converged if "geometry_optimization" in task_markers else terminated,
+        "converged": converged,
         "terminated_normally": terminated,
         "total_energy_hartree": energies[-1][1] if energies else None,
         "energy_records": [{"line": line, "energy_hartree": value} for line, value in energies],
