@@ -1239,3 +1239,47 @@ def _restore_response(project_root: Path, run_path: Path, request: Mapping[str, 
         "evidence_package": evidence, "warnings": list(run.get("warnings", [])),
         "provenance": {**dict(scope), "request_fingerprint": fingerprint}, "idempotent_reuse": True,
     }
+
+def analyze(
+    engine_name: str,
+    output_path: str | Path,
+    output_dir: str | Path,
+    summary: Mapping[str, Any] | str | Path | None = None,
+) -> dict[str, Any]:
+    """Explicit ORCA/LAMMPS analyze contract for Computation--pipeline.
+
+    Unknown engines raise EngineResultError. This entry point never delegates
+    to the CP2K reader.
+    """
+    from .engine_postprocess import analyze_engine_results
+
+    return analyze_engine_results(engine_name, output_path, output_dir, summary)
+
+
+def plot(
+    engine_name: str,
+    output_path: str | Path,
+    output_dir: str | Path,
+    *,
+    project_root: str | Path,
+    source_artifact_ids: Sequence[str],
+    summary: Mapping[str, Any] | str | Path | None = None,
+    export_mode: str = "publication",
+) -> dict[str, Any]:
+    """Explicit ORCA/LAMMPS plot contract with registered provenance parents."""
+    from .engine_postprocess import plot_engine_results
+
+    return plot_engine_results(
+        engine_name,
+        output_path,
+        output_dir,
+        project_root=project_root,
+        source_artifact_ids=source_artifact_ids,
+        summary=summary,
+        export_mode=export_mode,
+    )
+
+
+# Verbose aliases are kept for callers that prefer engine-scoped names.
+analyze_engine = analyze
+plot_engine = plot
