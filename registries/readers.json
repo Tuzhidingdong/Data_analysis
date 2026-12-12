@@ -952,6 +952,35 @@
       "capabilities": [
         "XAS/XAFS data handling"
       ]
+    },
+    {
+      "reader_id": "origin_opju",
+      "kind": "optional_python",
+      "status": "implemented",
+      "formats": [
+        "origin_opju",
+        "origin_opj"
+      ],
+      "optional_dependency": "tabular",
+      "platforms": [
+        "Windows",
+        "macOS",
+        "Linux"
+      ],
+      "capabilities": [
+        "CPYUA/CPYA worksheet-column reading",
+        "Burtscher FPC float64 decompression",
+        "fixed-width text and recognized Text & Numeric string-heap cells",
+        "Long Name, Units and Comments where Origin label records are recognized",
+        "standalone and ZIP-wrapped Origin project streams",
+        "XLSX export through existing pandas/openpyxl tabular extra"
+      ],
+      "limits": [
+        "No Origin installation, COM, originpro, pywin32 or liborigin dependency",
+        "No Graph, Matrix, formula tree, complex-column or encrypted-project decoding",
+        "Unknown, damaged and unsupported records are reported rather than substituted with zero values"
+      ],
+      "validation": "synthetic-fixtures-executed; real-vendor-sample-validation-pending"
     }
   ]
 }

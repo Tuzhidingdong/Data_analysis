@@ -42,6 +42,20 @@ _ROLE_FORMATS = {
 }
 
 
+def opju_to_excel(
+    input_path: str | Path,
+    output_path: str | Path | None = None,
+    *,
+    include_metadata_sheet: bool = True,
+) -> dict[str, Any]:
+    """Expose Origin worksheet conversion through the pipeline API."""
+    from .origin_opju import opju_to_excel as convert_origin_project
+
+    return convert_origin_project(
+        input_path, output_path, include_metadata_sheet=include_metadata_sheet
+    )
+
+
 class PipelineJobAnalysisError(ValueError):
     def __init__(self, code: str, message: str, *, details: Mapping[str, Any] | None = None):
         super().__init__(message)

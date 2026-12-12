@@ -1404,6 +1404,27 @@
       "model_required": false,
       "operation_version": "1.0.0",
       "description": "Convert bohr to angstrom, align each profile to its explicit interface reference, orient substrate to negative z' and adsorbate/guest to positive z', fail closed unless the positive-z' side has significant non-zero Δρ, and use globally identical symmetric Δρ and cumulative ΔQ y-axis limits across comparison panels."
+    },
+    {
+      "operation_id": "origin.opju_to_excel",
+      "family": "tabular",
+      "status": "implemented",
+      "inputs": [
+        "CPYUA .opju or CPYA .opj worksheet project",
+        "optional .xlsx output path"
+      ],
+      "outputs": [
+        "one XLSX worksheet per decoded Origin worksheet",
+        "optional _origin_metadata worksheet",
+        "conversion report containing warnings and skipped datasets"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "notes": [
+        "Pure-Python decoding; no Origin, COM, originpro, pywin32 or liborigin dependency.",
+        "Uses only the already-declared optional tabular extra (pandas/openpyxl).",
+        "Unknown or damaged records fail closed and are listed in the conversion report; no fabricated zero values."
+      ]
     }
   ]
 }
