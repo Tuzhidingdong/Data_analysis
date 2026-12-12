@@ -18,20 +18,71 @@ def test_unknown_engine_fails_closed_and_never_defaults_to_cp2k(tmp_path):
 def test_orca_energy_frequency_and_imaginary_check(tmp_path):
     output = tmp_path / "sample.out"
     output.write_text(
-        "Geometry Optimization\n"
-        "THE OPTIMIZATION HAS CONVERGED\n"
+        "Geometry Optimization Run\n"
+        " *                GEOMETRY OPTIMIZATION CYCLE  1                *\n"
+        "***********************HURRAY********************\n"
+        "***        THE OPTIMIZATION HAS CONVERGED     ***\n"
+        "*************************************************\n"
         "FINAL SINGLE POINT ENERGY     -123.456789\n"
+        "-----------------------\n"
         "VIBRATIONAL FREQUENCIES\n"
+        "-----------------------\n"
         "  1:   -42.5 cm**-1\n"
         "  2:   123.4 cm**-1\n"
         "ORCA TERMINATED NORMALLY\n", encoding="utf-8"
     )
     result = parse_engine_result("orca", output, {"task_type": "opt+freq"})
     assert result["converged"] is True
+    assert result["task_types"] == ["frequency", "geometry_optimization"]
     assert result["total_energy_hartree"] == pytest.approx(-123.456789)
     assert result["imaginary_frequency_count"] == 1
     assert result["imaginary_frequency_check"] == "imaginary_frequencies_present"
     assert result["producer_fields"]["task_type"] == "opt+freq"
+
+
+def test_orca_sp_citation_banner_does_not_create_opt_or_frequency_stages(tmp_path):
+    output = tmp_path / "orca_5_0_1_sp.out"
+    output.write_text(
+        "                         ***********************\n"
+        "                         * O   R   C   A       *\n"
+        "                         ***********************\n"
+        "                         Program Version 5.0.1\n"
+        "---------------------- ORCA citation ----------------------\n"
+        "Neese, F. Software update: the ORCA program system, version 5.0.\n"
+        "Citation text may discuss geometry optimization and vibrational frequencies (FREQ).\n"
+        "-----------------------------------------------------------\n"
+        "FINAL SINGLE POINT ENERGY     -987.654321\n"
+        "****ORCA TERMINATED NORMALLY****\n",
+        encoding="utf-8",
+    )
+
+    result = parse_engine_result("orca", output)
+
+    assert "geometry_optimization" not in result["task_types"]
+    assert "frequency" not in result["task_types"]
+    assert result["task_types"] == ["single_point"]
+    assert result["converged"] is True
+    assert result["terminated_normally"] is True
+    assert result["total_energy_hartree"] == pytest.approx(-987.654321)
+
+
+def test_orca_static_single_point_summary_remains_authoritative(tmp_path):
+    output = tmp_path / "orca_5_0_1_sp_with_summary.out"
+    output.write_text(
+        "                         ***********************\n"
+        "                         * O   R   C   A       *\n"
+        "                         ***********************\n"
+        "                         Program Version 5.0.1\n"
+        "Citation metadata: geometry optimization; vibrational frequencies; FREQ.\n"
+        "FINAL SINGLE POINT ENERGY     -1.234567\n"
+        "ORCA TERMINATED NORMALLY\n",
+        encoding="utf-8",
+    )
+    result = parse_engine_result("orca", output, {"task_type": "STATIC_SINGLE_POINT"})
+
+    assert result["task_types"] == ["single_point"]
+    assert result["converged"] is True
+    assert result["producer_fields"]["task_type"] == "STATIC_SINGLE_POINT"
 
 
 def test_orca_missing_frequency_is_not_claimed_as_zero(tmp_path):
@@ -81,7 +132,6 @@ def test_consumer_writes_standard_json_and_csv(tmp_path):
     assert (tmp_path / "derived/orca_analysis.csv").is_file()
     with pytest.raises(FileExistsError):
         consume_engine_artifacts("orca", output, tmp_path / "derived")
-
 
 
 def test_summary_engine_mismatch_fails_closed(tmp_path):
