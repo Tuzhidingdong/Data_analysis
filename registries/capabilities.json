@@ -459,6 +459,44 @@
       "limitations": [
         "A mocked API test cannot satisfy real-sample or vendor verification."
       ]
+    },
+    {
+      "capability_id": "engine_results.orca_lammps.postprocess",
+      "status": "implemented",
+      "description": "Analyze ORCA SP/OPT/FREQ and LAMMPS thermo outputs with explicit engine dispatch; create academic figures with exact CSV Source Data, hash-backed figure Manifest and preflight report; optional RDF/MSD reuse the registered MDAnalysis/ASE operations.",
+      "code_refs": [
+        "src/data_analysis/engine_results.py",
+        "src/data_analysis/engine_postprocess.py",
+        "src/data_analysis/pipeline_api.py",
+        "src/data_analysis/figure_style.py",
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_source_data.py",
+        "src/data_analysis/figure_manifest.py",
+        "src/data_analysis/md_operations.py",
+        "src/data_analysis/md_readers.py"
+      ],
+      "test_refs": [
+        "tests/test_engine_results.py",
+        "tests/test_engine_postprocess.py"
+      ],
+      "runtime_requirements": [
+        "Explicit engine_name='orca' or engine_name='lammps'",
+        "Registered source Artifact IDs for plots",
+        "Data_analysis plotting extra and an authorized figure font",
+        "Registered XYZ trajectory plus explicit cell, PBC, topology, time-step and wrapping metadata for RDF/MSD trajectory calculations"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Unknown engines fail closed; there is no CP2K reader or plotter fallback.",
+        "Missing ORCA frequency data is reported as not_available and is never converted to zero frequencies.",
+        "LAMMPS RDF/MSD are not fabricated when trajectory or precomputed input data is absent.",
+        "MD RDF/MSD retain the existing ASE/MDAnalysis metadata and QC gates; missing topology, periodicity, units or coordinate-wrapping declarations block the operation.",
+        "Figure preflight checks output structure and layout, not scientific validity; QC remains not_assessed."
+      ]
     }
   ]
 }
