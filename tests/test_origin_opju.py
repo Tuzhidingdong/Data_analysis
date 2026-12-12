@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from data_analysis.origin_opju import _FPC_WIDTHS, opju_to_excel, probe_opju, read_opju
+from data_analysis.origin_opju import _FPC_WIDTHS, _label_fields, _opju_labels, opju_to_excel, probe_opju, read_opju
 
 
 def _varint(value: int) -> bytes:
@@ -104,6 +104,20 @@ def _synthetic_opju(values: list[float], name: str = "Book1_A", marker: bytes = 
 
 
 
+
+def _opju_label_record(value: str) -> bytes:
+    encoded = value.encode("utf-8")
+    return bytes((len(encoded) + 2, len(encoded) + 1)) + encoded + b"\x00"
+
+
+def _opju_label_marker() -> bytes:
+    return b"\x10\x80\x03\x01\x00\x09"
+
+
+def _opju_sheet_marker(name: str) -> bytes:
+    return name.encode("ascii") + b"\x0a\x00\x10\x01\x09_SEPD"
+
+
 def _spec(value: float) -> bytes:
     raw = struct.pack("<d", value)
     width = 8
@@ -182,6 +196,61 @@ def test_probe_and_fpc_read_is_bit_exact_with_missing_cleaned(tmp_path: Path) ->
     assert actual[4] == expected[4]
     assert result["skipped_datasets"] == []
 
+
+
+def test_probe_worksheet_estimate_counts_unique_book_sheet_pairs(tmp_path: Path) -> None:
+    path = tmp_path / "worksheet_count.opju"
+    columns = [
+        _synthetic_opju([1.0], name="Book1_A"),
+        _synthetic_opju([2.0], name="Book1_B"),
+        _synthetic_opju([3.0], name="Book1_C"),
+    ]
+    path.write_bytes(columns[0] + b"".join(item.split(b"\n", 1)[1] for item in columns[1:]))
+    probe = probe_opju(path)
+    assert probe["valid"] is True
+    assert probe["worksheets_estimate"] == 1
+
+    second_sheet = _synthetic_opju([4.0], name="Book1_A@2")
+    with_second_sheet = path.read_bytes() + second_sheet.split(b"\n", 1)[1]
+    path.write_bytes(with_second_sheet)
+    assert probe_opju(path)["worksheets_estimate"] == 2
+
+
+def test_opju_labels_skip_leading_preamble_and_reject_labtalk_records() -> None:
+    groups = {
+        ("Book1", 1): [
+            {"name": "Book1_A"},
+            {"name": "Book1_B"},
+            {"name": "Book1_C"},
+        ],
+    }
+    script_after_header = "%A=userplot.text$; plot -x\r\nLabTalk command;"
+    script_only_dollar = "$internal escape directive\r\nnot a column label"
+    script_only_backslash = r"\internal escape directive\r\nnot a column label"
+    data = (
+        b"\x80\x01\x00\x00"
+        + _opju_sheet_marker("Book1")
+        + _opju_label_marker() + _opju_label_record("Binding Energy(eV)")
+        + _opju_label_record(script_after_header)
+        + _opju_label_marker() + _opju_label_record("电压(V)")
+        + _opju_label_marker() + _opju_label_record(script_only_dollar)
+        + _opju_label_marker() + _opju_label_record(script_only_backslash)
+    )
+    groups[("Book1", 1)].append({"name": "Book1_D"})
+    labels, warnings = _opju_labels(data, groups)
+
+    assert warnings == []
+    assert labels["Book1_A"] == {
+        "long_name": "Binding Energy(eV)", "units": "", "comments": "",
+    }
+    assert labels["Book1_B"] == {
+        "long_name": "电压(V)", "units": "", "comments": "",
+    }
+    assert "Book1_C" not in labels
+    assert "Book1_D" not in labels
+    assert _label_fields("电压(V)".encode("utf-8")) == {
+        "long_name": "电压(V)", "units": "", "comments": "",
+    }
 
 def test_xlsx_export_round_trips_and_reserves_metadata_sheet(tmp_path: Path) -> None:
     pytest.importorskip("pandas")

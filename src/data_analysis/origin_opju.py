@@ -156,8 +156,7 @@ def probe_opju(path: str | Path) -> dict[str, Any]:
         candidates = list(dict.fromkeys(candidates))
         result["dataset_candidates"] = candidates[:200]
         result["worksheets_estimate"] = len({
-            (token.rpartition("_")[0], token.rpartition("@")[2] or "1")
-            for token in candidates
+            (book, sheet_id) for book, _, sheet_id in map(_split_name, candidates)
         })
         if not candidates:
             result["warnings"].append("no dataset-name candidates in bounded prefix")
@@ -600,6 +599,8 @@ def _split_name(name: str) -> tuple[str, str, int]:
 
 def _label_fields(raw: bytes) -> dict[str, str]:
     text = raw.decode("utf-8", errors="replace").replace("\x00", "").strip()
+    if "\r\n" not in text:
+        return {"long_name": text, "units": "", "comments": ""}
     parts = text.split("\r\n")
     long_name = parts[0].strip() if parts else ""
     units = parts[1].strip() if len(parts) > 1 else ""
@@ -610,7 +611,32 @@ def _label_fields(raw: bytes) -> dict[str, str]:
             comments, units = units, ""
         except ValueError:
             pass
-    return {"long_name": long_name, "units": units, "comments": comments}
+    return {"long_name": long_name, "units": units, "comments": "" if not units else comments}
+
+
+def _opju_label_text(raw: bytes) -> str | None:
+    """Return clean printable label text, an empty string for scripts, or None for invalid bytes."""
+    if not raw or len(raw) > 1024:
+        return None
+    try:
+        text = raw.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        return None
+    if not text or "\x00" in text:
+        return None
+    if "\r" in text.replace("\r\n", "") or "\n" in text.replace("\r\n", ""):
+        return None
+    if any(char not in "\r\n" and not char.isprintable() for char in text):
+        return None
+
+    folded = text.casefold()
+    script_like = (
+        "%a=" in folded
+        or "userplot." in folded
+        or text.startswith(("$", "\\"))
+        or any(line.rstrip().endswith(";") for line in text.split("\r\n"))
+    )
+    return "" if script_like else text
 
 
 def _opju_labels(data: bytes, groups: dict[tuple[str, int], list[dict[str, Any]]]) -> tuple[dict[str, dict[str, str]], list[str]]:
@@ -625,7 +651,16 @@ def _opju_labels(data: bytes, groups: dict[tuple[str, int], list[dict[str, Any]]
             span = data[anchor:stop]
             markers = list(_LABEL_MARK.finditer(span))
             sheet_markers = list(_SHEET_MARK.finditer(span))
-            bounds = [0] + [m.start() for m in sheet_markers] + [len(span)]
+            has_leading_sheet_labels = bool(
+                sheet_markers
+                and any(marker.start() < sheet_markers[0].start() for marker in markers)
+            )
+            if sheet_markers and not has_leading_sheet_labels:
+                # A leading sheet marker denotes sheet 1; its preamble is not a worksheet.
+                bounds = [marker.start() for marker in sheet_markers] + [len(span)]
+            else:
+                # Preserve legacy projects whose first worksheet labels precede a sheet marker.
+                bounds = [0] + [marker.start() for marker in sheet_markers] + [len(span)]
             for sheet_id, (left, right) in enumerate(zip(bounds, bounds[1:]), start=1):
                 columns = by_sheet.get(sheet_id, [])
                 local = [m for m in markers if left <= m.start() < right]
@@ -650,12 +685,16 @@ def _opju_labels(data: bytes, groups: dict[tuple[str, int], list[dict[str, Any]]
                             candidate = payload[:inner]
                         else:
                             continue
-                        if b"\r\n" in candidate:
-                            label = _label_fields(candidate)
-                    if label:
+                        clean_text = _opju_label_text(candidate)
+                        if clean_text == "":
+                            # A script/control record invalidates this label; do not mine its tail.
+                            break
+                        if clean_text is not None:
+                            label = _label_fields(clean_text.encode("utf-8"))
+                            break
+                    if label and label["long_name"]:
                         labels[columns[index]["name"]] = label
     return labels, warnings
-
 
 def _cpya_blocks(data: bytes) -> list[tuple[int, bytes]]:
     newline = data.find(b"\n")

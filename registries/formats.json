@@ -768,7 +768,7 @@
       "adapter_status": "implemented_bounded_worksheet_reading",
       "inherited_from": "scientific-paper-agent",
       "validation": "synthetic-fixtures-executed; real-vendor-sample-validation-pending",
-      "notes": "Pure-Python worksheet-column reader. Numeric, fixed-width text and recognized Text & Numeric records only. Graphs, matrices, formula trees, encryption, complex columns and unknown storage variants are explicitly reported as unsupported or skipped; no data is replaced with zero values."
+      "notes": "Pure-Python worksheet-column reader. Numeric, fixed-width text and recognized Text & Numeric records only. Graphs, matrices, formula trees, encryption, complex columns and unknown storage variants are explicitly reported as unsupported or skipped; no data is replaced with zero values. Long Name recovery accepts bounded single-line printable UTF-8 and recognized CRLF metadata; LabTalk/control strings are rejected fail-closed. Worksheet identity is keyed by parsed book and sheet suffix."
     },
     {
       "format_id": "panalytical_xrdml",
