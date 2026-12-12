@@ -742,7 +742,7 @@
     },
     {
       "format_id": "origin_opj",
-      "family": "tabular",
+      "family": "origin_project",
       "extensions": [
         ".opj"
       ],
@@ -757,7 +757,7 @@
     },
     {
       "format_id": "origin_opju",
-      "family": "tabular",
+      "family": "origin_project",
       "extensions": [
         ".opju"
       ],

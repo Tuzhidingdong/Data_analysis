@@ -370,6 +370,7 @@ def test_registry_inventory_and_pipeline_registration(tmp_path: Path) -> None:
     origin_formats = {item["format_id"]: item for item in formats["formats"] if item["format_id"] in {"origin_opju", "origin_opj"}}
     assert set(origin_formats) == {"origin_opju", "origin_opj"}
     assert all(item["reader_candidates"] == ["origin_opju"] for item in origin_formats.values())
+    assert all(item["family"] == "origin_project" for item in origin_formats.values())
     assert all(item["adapter_status"] == "implemented_bounded_worksheet_reading" for item in origin_formats.values())
     assert any(item["reader_id"] == "origin_opju" for item in readers["readers"])
     assert any(item["operation_id"] == "origin.opju_to_excel" for item in operations["operations"])
