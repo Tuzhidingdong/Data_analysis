@@ -1,0 +1,8 @@
+{
+  "engine_name": "orca",
+  "task_type": "opt+freq",
+  "engine_version": "fixture",
+  "thermochemistry": {
+    "zero_point_energy_hartree": 0.0123
+  }
+}\n
