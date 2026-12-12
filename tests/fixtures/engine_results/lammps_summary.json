@@ -1,0 +1,18 @@
+{
+  "engine_name": "lammps",
+  "ensemble": "NPT",
+  "compile_packages": [
+    {
+      "name": "KSPACE",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "potential_files": [
+    {
+      "path": "Cu.eam",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "rdf_artifacts": [],
+  "msd_artifacts": []
+}\n

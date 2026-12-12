@@ -1,0 +1,6 @@
+LAMMPS (29 Sep 2021)
+Step Temp Press PotEng TotEng
+0 300 1.0 -10 -8
+100 310 1.5 -11 -9
+200 305 1.2 -10.5 -8.5
+Loop time of 1.0 on 1 procs

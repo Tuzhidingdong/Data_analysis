@@ -46,6 +46,7 @@ da-figure = "data_analysis.figure_preflight:main"
 da-neware-ndax = "data_analysis.neware:main"
 da-crossmodal = "data_analysis.crossmodal:main"
 da-dft = "data_analysis.dft_cli:main"
+da-engine-results = "data_analysis.engine_results:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
