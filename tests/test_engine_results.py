@@ -81,3 +81,11 @@ def test_consumer_writes_standard_json_and_csv(tmp_path):
     assert (tmp_path / "derived/orca_analysis.csv").is_file()
     with pytest.raises(FileExistsError):
         consume_engine_artifacts("orca", output, tmp_path / "derived")
+
+
+
+def test_summary_engine_mismatch_fails_closed(tmp_path):
+    output = tmp_path / "orca.out"
+    output.write_text("FINAL SINGLE POINT ENERGY -1.0\\n")
+    with pytest.raises(EngineResultError, match="conflicts with requested engine_name"):
+        parse_engine_result("orca", output, {"engine_name": "cp2k"})
