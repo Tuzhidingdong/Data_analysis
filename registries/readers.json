@@ -980,7 +980,7 @@
         "No Graph, Matrix, formula tree, complex-column or encrypted-project decoding",
         "Unknown, damaged and unsupported records are reported rather than substituted with zero values"
       ],
-      "validation": "synthetic-fixtures-executed; real-vendor-sample-validation-pending"
+      "validation": "CPYUA: synthetic-fixtures-executed; real-CPYUA-engineering-sample-validated; CPYA: synthetic-fixtures-executed; real-CPYA-vendor-sample-validation-pending"
     }
   ]
 }

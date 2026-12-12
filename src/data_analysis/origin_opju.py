@@ -641,59 +641,77 @@ def _opju_label_text(raw: bytes) -> str | None:
 
 def _opju_labels(data: bytes, groups: dict[tuple[str, int], list[dict[str, Any]]]) -> tuple[dict[str, dict[str, str]], list[str]]:
     labels, warnings = {}, []
-    for book in dict.fromkeys(key[0] for key in groups):
-        by_sheet = {sheet: entries for (name, sheet), entries in groups.items() if name == book}
+    by_book = {
+        book: {
+            sheet: entries
+            for (name, sheet), entries in groups.items()
+            if name == book
+        }
+        for book in dict.fromkeys(key[0] for key in groups)
+    }
+
+    # A window ends at the next anchor from any Book, not merely the next
+    # window belonging to the same Book. Otherwise an earlier Book can absorb
+    # all of the later Book's label markers.
+    anchors = []
+    for book in by_book:
         encoded_book = book.encode("utf-8")
-        anchors = [m.start() for m in _WINDOW_MARK.finditer(data) if data[m.end():m.end() + len(encoded_book)] == encoded_book]
-        if not anchors:
-            continue
-        for anchor, stop in zip(anchors, anchors[1:] + [len(data)]):
-            span = data[anchor:stop]
-            markers = list(_LABEL_MARK.finditer(span))
-            sheet_markers = list(_SHEET_MARK.finditer(span))
-            has_leading_sheet_labels = bool(
-                sheet_markers
-                and any(marker.start() < sheet_markers[0].start() for marker in markers)
-            )
-            if sheet_markers and not has_leading_sheet_labels:
-                # A leading sheet marker denotes sheet 1; its preamble is not a worksheet.
-                bounds = [marker.start() for marker in sheet_markers] + [len(span)]
-            else:
-                # Preserve legacy projects whose first worksheet labels precede a sheet marker.
-                bounds = [0] + [marker.start() for marker in sheet_markers] + [len(span)]
-            for sheet_id, (left, right) in enumerate(zip(bounds, bounds[1:]), start=1):
-                columns = by_sheet.get(sheet_id, [])
-                local = [m for m in markers if left <= m.start() < right]
-                if not columns or not local:
-                    continue
-                if len(local) != len(columns):
-                    warnings.append(f"{book} sheet {sheet_id}: label/data counts differ; labels skipped")
-                    continue
-                for index, marker in enumerate(local):
-                    end = local[index + 1].start() if index + 1 < len(local) else right
-                    segment = span[marker.end():end]
-                    label = None
-                    for p in range(max(0, len(segment) - 2)):
-                        outer, inner = segment[p], segment[p + 1]
-                        limit = p + 1 + outer
-                        if inner < 1 or outer < inner + 1 or limit > len(segment):
-                            continue
-                        payload = segment[p + 2:limit]
-                        if len(payload) == inner and payload[-1:] == b"\x00":
-                            candidate = payload[:-1]
-                        elif len(payload) > inner and payload[inner:] == b"\xc1 \x01\x00":
-                            candidate = payload[:inner]
-                        else:
-                            continue
-                        clean_text = _opju_label_text(candidate)
-                        if clean_text == "":
-                            # A script/control record invalidates this label; do not mine its tail.
-                            break
-                        if clean_text is not None:
-                            label = _label_fields(clean_text.encode("utf-8"))
-                            break
-                    if label and label["long_name"]:
-                        labels[columns[index]["name"]] = label
+        anchors.extend(
+            (match.start(), book)
+            for match in _WINDOW_MARK.finditer(data)
+            if data[match.end():match.end() + len(encoded_book)] == encoded_book
+        )
+    anchors.sort(key=lambda item: item[0])
+
+    for index, (anchor, book) in enumerate(anchors):
+        stop = anchors[index + 1][0] if index + 1 < len(anchors) else len(data)
+        span = data[anchor:stop]
+        by_sheet = by_book[book]
+        markers = list(_LABEL_MARK.finditer(span))
+        sheet_markers = list(_SHEET_MARK.finditer(span))
+        has_leading_sheet_labels = bool(
+            sheet_markers
+            and any(marker.start() < sheet_markers[0].start() for marker in markers)
+        )
+        if sheet_markers and not has_leading_sheet_labels:
+            # A leading sheet marker denotes sheet 1; its preamble is not a worksheet.
+            bounds = [marker.start() for marker in sheet_markers] + [len(span)]
+        else:
+            # Preserve legacy projects whose first worksheet labels precede a sheet marker.
+            bounds = [0] + [marker.start() for marker in sheet_markers] + [len(span)]
+        for sheet_id, (left, right) in enumerate(zip(bounds, bounds[1:]), start=1):
+            columns = by_sheet.get(sheet_id, [])
+            local = [m for m in markers if left <= m.start() < right]
+            if not columns or not local:
+                continue
+            if len(local) != len(columns):
+                warnings.append(f"{book} sheet {sheet_id}: label/data counts differ; labels skipped")
+                continue
+            for column_index, marker in enumerate(local):
+                end = local[column_index + 1].start() if column_index + 1 < len(local) else right
+                segment = span[marker.end():end]
+                label = None
+                for p in range(max(0, len(segment) - 2)):
+                    outer, inner = segment[p], segment[p + 1]
+                    limit = p + 1 + outer
+                    if inner < 1 or outer < inner + 1 or limit > len(segment):
+                        continue
+                    payload = segment[p + 2:limit]
+                    if len(payload) == inner and payload[-1:] == b"\\x00":
+                        candidate = payload[:-1]
+                    elif len(payload) > inner and payload[inner:] == b"\\xc1 \\x01\\x00":
+                        candidate = payload[:inner]
+                    else:
+                        continue
+                    clean_text = _opju_label_text(candidate)
+                    if clean_text == "":
+                        # A script/control record invalidates this label; do not mine its tail.
+                        break
+                    if clean_text is not None:
+                        label = _label_fields(clean_text.encode("utf-8"))
+                        break
+                if label and label["long_name"]:
+                    labels[columns[column_index]["name"]] = label
     return labels, warnings
 
 def _cpya_blocks(data: bytes) -> list[tuple[int, bytes]]:

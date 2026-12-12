@@ -256,6 +256,45 @@ def test_opju_labels_skip_leading_preamble_and_reject_labtalk_records() -> None:
         "long_name": "电压(V)", "units": "", "comments": "",
     }
 
+
+def test_opju_labels_are_bounded_by_the_next_book_window(tmp_path: Path) -> None:
+    pytest.importorskip("pandas")
+    columns = [
+        _synthetic_opju([1.0, 2.0], name="BookA_A"),
+        _synthetic_opju([10.0, 20.0], name="BookA_B"),
+        _synthetic_opju([3.0, 4.0], name="BookB_A"),
+        _synthetic_opju([30.0, 40.0], name="BookB_B"),
+        _synthetic_opju([300.0, 400.0], name="BookB_C"),
+    ]
+    project = columns[0] + b"".join(item.split(b"\\n", 1)[1] for item in columns[1:])
+
+    # Metadata windows are deliberately ordered BookA then BookB. Under the
+    # old per-Book bound, BookA also sees BookB's three label markers (2 + 3).
+    metadata = bytearray()
+    for book, names in (
+        ("BookA", ("Elapsed time (s)", "BookA current (mA)")),
+        ("BookB", ("Potential (V)", "BookB current (mA)", "Temperature (C)")),
+    ):
+        metadata.extend(b"\\x80\\x01\\x00\\x00" + book.encode("ascii"))
+        metadata.extend(_opju_sheet_marker(book))
+        for name in names:
+            metadata.extend(_opju_label_marker())
+            metadata.extend(_opju_label_record(name))
+
+    path = tmp_path / "multi_book.opju"
+    path.write_bytes(project + bytes(metadata))
+    result = read_opju(path)
+
+    sheets = {sheet["book_name"]: sheet for sheet in result["sheets"]}
+    assert set(sheets) == {"BookA", "BookB"}
+    assert [item["long_name"] for item in sheets["BookA"]["columns_meta"]] == [
+        "Elapsed time (s)", "BookA current (mA)",
+    ]
+    assert [item["long_name"] for item in sheets["BookB"]["columns_meta"]] == [
+        "Potential (V)", "BookB current (mA)", "Temperature (C)",
+    ]
+    assert not any("label/data counts differ" in warning for warning in result["warnings"])
+
 def test_xlsx_export_round_trips_and_reserves_metadata_sheet(tmp_path: Path) -> None:
     pytest.importorskip("pandas")
     openpyxl = pytest.importorskip("openpyxl")
@@ -442,6 +481,15 @@ def test_registry_inventory_and_pipeline_registration(tmp_path: Path) -> None:
     assert any(item["format_id"] == "origin_opju" for item in formats["formats"])
     origin_formats = {item["format_id"]: item for item in formats["formats"] if item["format_id"] in {"origin_opju", "origin_opj"}}
     assert set(origin_formats) == {"origin_opju", "origin_opj"}
+    assert origin_formats["origin_opju"]["validation"] == (
+        "synthetic-fixtures-executed; real-CPYUA-engineering-sample-validated"
+    )
+    assert origin_formats["origin_opj"]["validation"] == (
+        "synthetic-fixtures-executed; real-vendor-sample-validation-pending"
+    )
+    origin_reader = next(item for item in readers["readers"] if item["reader_id"] == "origin_opju")
+    assert "real-CPYUA-engineering-sample-validated" in origin_reader["validation"]
+    assert "real-CPYA-vendor-sample-validation-pending" in origin_reader["validation"]
     assert all(item["reader_candidates"] == ["origin_opju"] for item in origin_formats.values())
     assert all(item["family"] == "origin_project" for item in origin_formats.values())
     assert all(item["adapter_status"] == "implemented_bounded_worksheet_reading" for item in origin_formats.values())
