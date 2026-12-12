@@ -697,9 +697,9 @@ def _opju_labels(data: bytes, groups: dict[tuple[str, int], list[dict[str, Any]]
                     if inner < 1 or outer < inner + 1 or limit > len(segment):
                         continue
                     payload = segment[p + 2:limit]
-                    if len(payload) == inner and payload[-1:] == b"\\x00":
+                    if len(payload) == inner and payload[-1:] == b"\x00":
                         candidate = payload[:-1]
-                    elif len(payload) > inner and payload[inner:] == b"\\xc1 \\x01\\x00":
+                    elif len(payload) > inner and payload[inner:] == b"\xc1 \x01\x00":
                         candidate = payload[:inner]
                     else:
                         continue

@@ -266,7 +266,7 @@ def test_opju_labels_are_bounded_by_the_next_book_window(tmp_path: Path) -> None
         _synthetic_opju([30.0, 40.0], name="BookB_B"),
         _synthetic_opju([300.0, 400.0], name="BookB_C"),
     ]
-    project = columns[0] + b"".join(item.split(b"\\n", 1)[1] for item in columns[1:])
+    project = columns[0] + b"".join(item.split(b"\n", 1)[1] for item in columns[1:])
 
     # Metadata windows are deliberately ordered BookA then BookB. Under the
     # old per-Book bound, BookA also sees BookB's three label markers (2 + 3).
@@ -275,7 +275,7 @@ def test_opju_labels_are_bounded_by_the_next_book_window(tmp_path: Path) -> None
         ("BookA", ("Elapsed time (s)", "BookA current (mA)")),
         ("BookB", ("Potential (V)", "BookB current (mA)", "Temperature (C)")),
     ):
-        metadata.extend(b"\\x80\\x01\\x00\\x00" + book.encode("ascii"))
+        metadata.extend(b"\x80\x01\x00\x00" + book.encode("ascii"))
         metadata.extend(_opju_sheet_marker(book))
         for name in names:
             metadata.extend(_opju_label_marker())
