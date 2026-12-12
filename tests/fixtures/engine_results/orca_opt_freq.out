@@ -1,1 +1,10 @@
-                         ***********************\n                         * O   R   C   A     *\n                         ***********************\nGeometry Optimization\nTHE OPTIMIZATION HAS CONVERGED\nFINAL SINGLE POINT ENERGY     -123.456789\nVIBRATIONAL FREQUENCIES\n  1:   -42.5 cm**-1\n  2:   123.4 cm**-1\nORCA TERMINATED NORMALLY\n
+                         ***********************
+                         * O   R   C   A     *
+                         ***********************
+Geometry Optimization
+THE OPTIMIZATION HAS CONVERGED
+FINAL SINGLE POINT ENERGY     -123.456789
+VIBRATIONAL FREQUENCIES
+  1:   -42.5 cm**-1
+  2:   123.4 cm**-1
+ORCA TERMINATED NORMALLY
