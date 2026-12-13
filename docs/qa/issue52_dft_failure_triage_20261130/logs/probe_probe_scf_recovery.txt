@@ -1,0 +1,7 @@
+FAILED_STATUS artifact_recovery_required JOURNAL data/derived/cp2k_scf_convergence/.operations/ART-D858AD6AA9A347F8_0ef9bb0a4187.json
+AFTER_FAULT_RECORDS 2 ['ART-4B4DC3BDCAA24207', 'ART-D858AD6AA9A347F8']
+RECOVERED_STATUS completed
+AFTER_RETRY_RECORDS 3
+  ART-4B4DC3BDCAA24207 generated data/derived/cp2k_scf_convergence/ART-D858AD6AA9A347F8_0ef9bb0a4187/scf_records.json
+  ART-D5297190CBAE48E9 generated data/derived/cp2k_scf_convergence/ART-D858AD6AA9A347F8_0ef9bb0a4187/scf_convergence_a_u.png
+  ART-D858AD6AA9A347F8 original_as_received None

@@ -1,0 +1,9 @@
+{
+  "checked": 158,
+  "expected_blobs": 158,
+  "missing": [],
+  "mismatch": [],
+  "extra": [
+    ".agents/skills/scientific-data-analysis/SKILL.md"
+  ]
+}

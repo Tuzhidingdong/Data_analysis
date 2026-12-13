@@ -1,0 +1,3 @@
+SOURCE_LINE_REPR '            STATE_RESOLVED + "       3   0.300000        0.000000  0.20000000  0.10000000\\\\n",'
+EXTRA_REPR '       3   0.300000        0.000000  0.20000000  0.10000000\\n'
+ERROR non-numeric content at line 7 after the PDOS header

@@ -1,0 +1,47 @@
+[
+  {
+    "probe": "probe_cube_nul.py",
+    "exit_code": 0,
+    "file": "probe_probe_cube_nul.txt"
+  },
+  {
+    "probe": "probe_cube_nul2.py",
+    "exit_code": 0,
+    "file": "probe_probe_cube_nul2.txt"
+  },
+  {
+    "probe": "probe_scf_precision.py",
+    "exit_code": 0,
+    "file": "probe_probe_scf_precision.txt"
+  },
+  {
+    "probe": "probe_reader_alt.py",
+    "exit_code": 0,
+    "file": "probe_probe_reader_alt.txt"
+  },
+  {
+    "probe": "probe_reader_pdos.py",
+    "exit_code": 0,
+    "file": "probe_probe_reader_pdos.txt"
+  },
+  {
+    "probe": "probe_pdos_caps.py",
+    "exit_code": 0,
+    "file": "probe_probe_pdos_caps.txt"
+  },
+  {
+    "probe": "probe_scf_recovery.py",
+    "exit_code": 0,
+    "file": "probe_probe_scf_recovery.txt"
+  },
+  {
+    "probe": "probe_scf_journal.py",
+    "exit_code": 0,
+    "file": "probe_probe_scf_journal.txt"
+  },
+  {
+    "probe": "probe_readers.py",
+    "exit_code": 0,
+    "file": "probe_probe_readers.txt"
+  }
+]

@@ -1,0 +1,763 @@
+......F..................F.............F..........F......F.......F...... [ 66%]
+F.......F....F..F..........F..F.FF.F                                     [100%]
+================================== FAILURES ===================================
+___ test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev ____
+
+    def test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev():
+        content = BROADENED_CURVE.replace("Energy[eV]", "Energy[a.u.]")
+        content = content.replace("-5.00000000", "-0.183746")
+        content = content.replace(" 0.00000000", " 0.00000000")
+        content = content.replace(" 5.00000000", " 0.183746")
+        content = content.replace("  0.10000000  0.04000000  0.06000000", f"  {HARTREE_TO_EV:.8f}  {HARTREE_TO_EV * 0.4:.8f}  {HARTREE_TO_EV * 0.6:.8f}")
+        content = content.replace("  1.00000000  0.40000000  0.60000000", f"  {HARTREE_TO_EV * 2:.8f}  {HARTREE_TO_EV * 0.8:.8f}  {HARTREE_TO_EV * 1.2:.8f}")
+        content = content.replace("  0.20000000  0.10000000  0.10000000", f"  {HARTREE_TO_EV * 0.5:.8f}  {HARTREE_TO_EV * 0.25:.8f}  {HARTREE_TO_EV * 0.25:.8f}")
+>       result = parse_cp2k_pdos_from_text("project-ALPHA_k1-1_0.pdos", content)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_cp2k_pdos.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_cp2k_pdos.py:231: in parse_cp2k_pdos_from_text
+    return parse_cp2k_pdos(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/tmpktaqrh_z/project-ALPHA_k1-1_0.pdos')
+max_rows = 250000, max_source_bytes = 67108864, max_line_bytes = 65536
+max_header_lines = 256, max_columns = 512
+calculation_family = 'ground_state_dft'
+task_family_evidence = {'evidence_type': 'synthetic_test_fixture', 'source_file_name': 'project-ALPHA_k1-1_0.pdos'}
+
+    def parse_cp2k_pdos(
+        path: str | Path,
+        *,
+        max_rows: int = 250_000,
+        max_source_bytes: int = 64 * 1024 * 1024,
+        max_line_bytes: int = 64 * 1024,
+        max_header_lines: int = 256,
+        max_columns: int = 512,
+        calculation_family: str = "unknown",
+        task_family_evidence: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Parse a CP2K PDOS file with bounded, incremental input handling.
+    
+        Numeric candidate energies are retained, but are exposed as a Kohn-Sham
+        energy axis only when ground-state task-family evidence is supplied.
+        """
+        source = Path(path).expanduser().resolve()
+        limits = (max_rows, max_source_bytes, max_line_bytes, max_header_lines, max_columns)
+        if any(value <= 0 for value in limits) or max_rows < 2:
+            raise ValueError("PDOS parser limits must be positive and max_rows must be at least two")
+        if calculation_family not in {"ground_state_dft", "xas_tdp", "unknown"}:
+            raise ValueError("calculation_family must be ground_state_dft, xas_tdp, or unknown")
+        if not source.is_file():
+            raise FileNotFoundError(source)
+    
+        before_stat = source.stat()
+        if before_stat.st_size > max_source_bytes:
+            raise Cp2kPdosParseError(
+                f"PDOS source is {before_stat.st_size} bytes; configured limit is {max_source_bytes} bytes"
+            )
+        digest_before = _sha256(source, max_bytes=max_source_bytes)
+    
+        header_lines: list[str] = []
+        rows: list[dict[str, Any]] = []
+        source_lines: list[int] = []
+        header: dict[str, Any] | None = None
+        expected_columns = 0
+        actual_bytes = 0
+        line_number = 0
+        with source.open("rb") as stream:
+            while True:
+                raw_bytes = stream.readline(max_line_bytes + 1)
+                if not raw_bytes:
+                    break
+                line_number += 1
+                actual_bytes += len(raw_bytes)
+                if len(raw_bytes) > max_line_bytes:
+                    raise Cp2kPdosParseError(
+                        f"PDOS line {line_number} exceeds the configured {max_line_bytes}-byte line limit"
+                    )
+                if actual_bytes > max_source_bytes:
+                    raise Cp2kPdosParseError(
+                        f"PDOS source exceeds the configured {max_source_bytes}-byte safety limit while reading"
+                    )
+                try:
+                    raw_line = raw_bytes.decode("utf-8-sig" if line_number == 1 else "utf-8")
+                except UnicodeDecodeError as exc:
+                    raise Cp2kPdosParseError(f"PDOS source is not valid UTF-8 at line {line_number}") from exc
+                raw_line = raw_line.rstrip("\r\n")
+                is_header_line = raw_line.lstrip().startswith("#") and bool(
+                    re.search(r"\bMO\s+(?:Energy|Eigenvalue)(?:\s*\[[^\]]+\])?\s+Occupation\b", raw_line, re.IGNORECASE)
+                    or re.search(r"\bEnergy\s*\[[^\]]+\]", raw_line, re.IGNORECASE)
+                )
+                if header is None:
+                    header_lines.append(raw_line)
+                    if len(header_lines) > max_header_lines:
+                        raise Cp2kPdosParseError(
+                            f"PDOS header exceeds the configured {max_header_lines}-line limit"
+                        )
+                    if is_header_line:
+                        header = _header(header_lines)
+                        expected_columns = header["fixed_numeric_columns"] + len(header["projection_labels"])
+                        if expected_columns > max_columns:
+                            raise Cp2kPdosParseError(
+                                f"PDOS header declares {expected_columns} columns; configured limit is {max_columns}"
+                            )
+                    continue
+    
+                if is_header_line:
+                    raise Cp2kPdosParseError(
+                        "multiple PDOS data blocks were found; select one CP2K iteration/file before parsing"
+                    )
+                stripped = raw_line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                fields = stripped.split()
+                if len(fields) > max_columns:
+                    raise Cp2kPdosParseError(
+                        f"PDOS row at line {line_number} exceeds the configured {max_columns}-column limit"
+                    )
+                try:
+                    values = [float(item.replace("D", "E").replace("d", "e")) for item in fields]
+                except ValueError as exc:
+                    raise Cp2kPdosParseError(
+                        f"non-numeric content at line {line_number} after the PDOS header"
+                    ) from exc
+                if len(values) != expected_columns:
+                    raise Cp2kPdosParseError(
+                        f"row {line_number} has {len(values)} numeric columns; expected exactly {expected_columns}"
+                    )
+                if not all(math.isfinite(value) for value in values):
+                    raise Cp2kPdosParseError(f"non-finite numeric value at line {line_number}")
+                curve = header["variant"] == "broadened_curve"
+                energy_index = 0 if curve else 1
+                energy = values[energy_index]
+                previous_energy = rows[-1]["energy_raw"] if rows else -math.inf
+                if energy < previous_energy or (curve and energy <= previous_energy):
+                    condition = "strictly increasing" if curve else "non-decreasing"
+                    raise Cp2kPdosParseError(
+                        f"energy values must be {condition}; violation at line {line_number}"
+                    )
+                if not curve:
+                    mo_index = values[0]
+                    if not math.isclose(mo_index, round(mo_index), abs_tol=1e-9) or mo_index < 1:
+                        raise Cp2kPdosParseError(f"invalid molecular-orbital index at line {line_number}")
+                if len(rows) >= max_rows:
+                    raise Cp2kPdosParseError(
+                        f"PDOS exceeds the configured {max_rows}-row safety limit; no partial dataset was emitted"
+                    )
+                rows.append({
+                    "energy_raw": energy,
+                    "occupation": values[2] if not curve else None,
+                    "mo_index": int(round(values[0])) if not curve else None,
+                    "projection_raw": values[3:] if not curve else values[1:],
+                })
+                source_lines.append(line_number)
+    
+        if header is None:
+            raise Cp2kPdosParseError("no recognized CP2K MO-energy or Energy[unit] PDOS column header was found")
+        if len(rows) < 2:
+            raise Cp2kPdosParseError("PDOS contains fewer than two complete numeric data rows")
+        after_stat = source.stat()
+        if actual_bytes != after_stat.st_size or before_stat.st_size != after_stat.st_size:
+            raise Cp2kPdosParseError("source size changed while the PDOS content was being read")
+        digest_after = _sha256(source, max_bytes=max_source_bytes)
+        if digest_before != digest_after:
+            raise Cp2kPdosParseError("source file changed while the PDOS content was being read")
+    
+        variant = header["variant"]
+        filename = _filename_scope(source)
+        scope = _projected_scope(header_lines)
+        if filename["kind_index"] is not None and scope["list_index_from_header"] is not None:
+>           raise Cp2kPdosParseError("filename kind scope conflicts with the PDOS list header")
+E           data_analysis.cp2k_pdos.Cp2kPdosParseError: filename kind scope conflicts with the PDOS list header
+
+src\data_analysis\cp2k_pdos.py:354: Cp2kPdosParseError
+_ test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit] _
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_incremental_parser_enforc3')
+content = '# Projected DOS for atomic kind H at iteration step i = 1\n# E(Fermi) = 0.100000 a.u. = 2.721139 eV\n# E(HOCO)  = 0.0...  2   0.200000        0.000000  0.50000000  0.50000000\n       3   0.300000        0.000000  0.20000000  0.10000000\\n'
+limits = {'max_rows': 2}, message = 'row safety limit'
+
+    @pytest.mark.parametrize(
+        ("content", "limits", "message"),
+        [
+            (STATE_RESOLVED, {"max_line_bytes": 16}, "line 1 exceeds"),
+            (STATE_RESOLVED, {"max_header_lines": 2}, "header exceeds"),
+            (STATE_RESOLVED, {"max_columns": 3}, "columns"),
+            (
+                STATE_RESOLVED + "       3   0.300000        0.000000  0.20000000  0.10000000\\n",
+                {"max_rows": 2},
+                "row safety limit",
+            ),
+        ],
+    )
+    def test_incremental_parser_enforces_line_header_column_and_row_caps(
+        tmp_path: Path, content: str, limits: dict, message: str
+    ):
+        source = _write(tmp_path / "bounded.pdos", content)
+>       with pytest.raises(Cp2kPdosParseError, match=message):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'row safety limit'
+E         Actual message: 'non-numeric content at line 7 after the PDOS header'
+
+tests\test_cp2k_pdos.py:497: AssertionError
+_____________ test_cp2k_output_reader_is_built_in_and_registered ______________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_cp2k_output_reader_is_bui0')
+
+    def test_cp2k_output_reader_is_built_in_and_registered(tmp_path: Path):
+        source = _write(tmp_path / "calc.out", _cp2k())
+        readers = list_dft_readers("cp2k_output")
+        assert readers[0]["reader_id"] == "stdlib-cp2k-out"
+        assert readers[0]["available"] is True
+    
+        result = read_dft_file(source)
+        assert result["status"] == "parsed"
+        assert result["reader_id"] == "stdlib-cp2k-out"
+        assert result["reader_version"] == "1.0.1"
+        assert result["data"]["program_version"] == "CP2K version 2025.2"
+        segment = result["data"]["scf_segments"][0]
+        assert segment["convergence_state"] == "converged"
+        assert segment["reported_converged_steps"] == 2
+        assert segment["energy_unit"] == "a.u."
+        assert segment["iterations"][0]["total_energy"] == pytest.approx(-453.3605987256)
+>       assert segment["iterations"][1]["energy_change"] == pytest.approx(-0.0517469533)
+E       assert -0.0517 == -0.0517469533 ± 5.2e-08
+E         
+E         comparison failed
+E         Obtained: -0.0517
+E         Expected: -0.0517469533 ± 5.2e-08
+
+tests\test_cp2k_scf_convergence.py:54: AssertionError
+________ test_generic_energy_prose_is_not_treated_as_force_eval_energy ________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_generic_energy_prose_is_n0')
+
+    def test_generic_energy_prose_is_not_treated_as_force_eval_energy(tmp_path: Path):
+        source = _write(
+            tmp_path / "prose.out",
+            "CP2K| version string: CP2K version 2025.2\n"
+            "The total energy of the previous step was -123.4 eV.\n"
+            "PROGRAM ENDED AT fixture\n",
+        )
+        result = read_dft_file(source)
+>       assert result["status"] == "parsed"
+E       AssertionError: assert 'unsupported_format' == 'parsed'
+E         
+E         - parsed
+E         + unsupported_format
+
+tests\test_cp2k_scf_convergence.py:190: AssertionError
+_ test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1] _
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001973CD76540>
+fault_point = 'after_first_artifact_registration', expected_registered = 1
+
+    @pytest.mark.parametrize(
+        ("fault_point", "expected_registered"),
+        [
+            ("after_first_artifact_registration", 1),
+            ("after_subsequent_artifact_registration", 2),
+            ("after_analysis_run_persistence", 2),
+        ],
+    )
+    def test_scf_output_commit_is_recoverable_without_dangling_artifacts(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        fault_point: str, expected_registered: int,
+    ):
+        pytest.importorskip("matplotlib")
+        from data_analysis import artifact_store, dft_provenance
+    
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = _write(incoming / "retry.out", _cp2k())
+        manifest = register_inputs(project, source, source_class="computational_output")
+        source_id = manifest["artifact_ids"][0]
+    
+        real_register = artifact_store.register_derived_artifact
+        real_persist = dft_provenance.persist_dft_analysis_run
+        registration_count = 0
+        injected = False
+    
+        def register_with_fault(*args, **kwargs):
+            nonlocal registration_count, injected
+            result = real_register(*args, **kwargs)
+            registration_count += 1
+            target_count = {
+                "after_first_artifact_registration": 1,
+                "after_subsequent_artifact_registration": 2,
+            }.get(fault_point)
+            if not injected and target_count == registration_count:
+                injected = True
+                raise RuntimeError(f"injected fault: {fault_point}")
+            return result
+    
+        def persist_with_fault(*args, **kwargs):
+            nonlocal injected
+            result = real_persist(*args, **kwargs)
+            if fault_point == "after_analysis_run_persistence" and not injected:
+                injected = True
+                raise RuntimeError(f"injected fault: {fault_point}")
+            return result
+    
+        if fault_point == "after_analysis_run_persistence":
+            monkeypatch.setattr(dft_provenance, "persist_dft_analysis_run", persist_with_fault)
+        else:
+            monkeypatch.setattr(artifact_store, "register_derived_artifact", register_with_fault)
+    
+        failed = run_dft_operation(
+            "dft.scf.convergence.plot", project_root=project, source_artifact_id=source_id
+        )
+        assert failed["status"] == "artifact_recovery_required"
+        journal_path = project / failed["recovery_journal_path"]
+        journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        assert journal["status"] == "recovery_required"
+    
+        artifact_dir = project / "registry" / "artifacts"
+        records_before_retry = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in artifact_dir.glob("*.json")
+        ]
+        derived_before_retry = [
+            item for item in records_before_retry if item["artifact_id"] != source_id
+        ]
+        assert len(derived_before_retry) == expected_registered
+        for record in derived_before_retry:
+            stored = project / record["stored_relative_path"]
+            assert stored.is_file()
+            assert hashlib.sha256(stored.read_bytes()).hexdigest() == record["sha256"]
+    
+        events_path = project / "registry" / "events" / "events.jsonl"
+        event_rows = [
+            json.loads(line)
+            for line in events_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        event_ids = {
+            item["artifact_id"] for item in event_rows
+            if item.get("event_type") == "artifact_registered"
+        }
+        assert {item["artifact_id"] for item in derived_before_retry}.issubset(event_ids)
+    
+        if fault_point == "after_analysis_run_persistence":
+            import matplotlib.pyplot as plt
+            monkeypatch.setattr(
+                plt, "subplots",
+                lambda *args, **kwargs: pytest.fail("recovery must reuse staged bytes, not redraw plots"),
+            )
+    
+        monkeypatch.setattr(artifact_store, "register_derived_artifact", real_register)
+        monkeypatch.setattr(dft_provenance, "persist_dft_analysis_run", real_persist)
+        recovered = run_dft_operation(
+            "dft.scf.convergence.plot", project_root=project, source_artifact_id=source_id
+        )
+        assert recovered["status"] == "completed"
+        assert len(recovered["derived_artifacts"]) == 2
+>       assert len(list(artifact_dir.glob("*.json"))) == expected_registered + 1
+E       AssertionError: assert 3 == (1 + 1)
+E        +  where 3 = len([WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')])
+E        +    where [WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco...pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts/ART-F04F174C78A64E9F.json')] = list(<generator object Path.glob at 0x0000019737B2E020>)
+E        +      where <generator object Path.glob at 0x0000019737B2E020> = glob('*.json')
+E        +        where glob = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_scf_output_commit_is_reco0/project/registry/artifacts').glob
+
+tests\test_cp2k_scf_convergence.py:428: AssertionError
+______ test_negative_grid_counts_preserve_angstrom_coordinate_convention ______
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_negative_grid_counts_pres0')
+
+    def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):
+        counts = (2, 3, 4)
+        vectors = ((0.5, 0.0, 0.0), (0.1, 0.6, 0.0), (0.0, 0.2, 0.7))
+        values = np.arange(24, dtype=float).reshape(counts)
+        source = _write(
+            tmp_path / "negative-counts-angstrom.cube",
+            _cube_text(
+                counts=counts, vectors=vectors, values=values,
+                origin=(1.2, -0.5, 2.0), coordinate_unit="angstrom",
+                atom_coordinates=(0.4, 0.5, 0.6),
+            ),
+        )
+    
+        parsed = parse_cube_file(source, coordinate_unit_override="angstrom")
+    
+        np.testing.assert_array_equal(parsed.values, values)
+        assert parsed.metadata["source_coordinate_unit"] == "angstrom"
+        assert parsed.metadata["coordinate_unit_basis"] == "explicit_caller_override"
+        assert parsed.metadata["origin_angstrom"] == pytest.approx([1.2, -0.5, 2.0])
+        np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], vectors)
+>       assert parsed.metadata["atom_positions_angstrom"] == pytest.approx([[0.4, 0.5, 0.6]])
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0
+E         full sequence: [[0.4, 0.5, 0.6]]
+
+tests\test_cp2k_cube.py:131: TypeError
+_______ test_nul_bytes_are_reported_before_ase_and_source_is_unchanged ________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_nul_bytes_are_reported_be0')
+
+    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
+        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
+        source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        with pytest.raises(CubeReadError) as caught:
+            parse_cube_file(source)
+    
+>       assert caught.value.status == "corrupt_input"
+E       AssertionError: assert 'source_unavailable' == 'corrupt_input'
+E         
+E         - corrupt_input
+E         + source_unavailable
+
+tests\test_cp2k_cube.py:232: AssertionError
+______ test_force_table_requires_all_explicit_mapping_and_vector_columns ______
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_force_table_requires_all_0')
+
+    def test_force_table_requires_all_explicit_mapping_and_vector_columns(tmp_path: Path):
+        header = "displacement_id,atom_index,force_x,force_y,force_z,unit\n"
+        assert _detect(tmp_path, "forces.csv", header)["format_id"] == "finite_displacement_force_table"
+>       assert _detect(tmp_path, "forces.txt", "atom,fx,fy,fz\n")["format_id"] == "unknown"
+E       AssertionError: assert 'delimited_text' == 'unknown'
+E         
+E         - unknown
+E         + delimited_text
+
+tests\test_dft.py:41: AssertionError
+_____________ test_resolver_rechecks_sha256_and_rejects_tampering _____________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_resolver_rechecks_sha256_0')
+
+    def test_resolver_rechecks_sha256_and_rejects_tampering(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "parsed.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"parsed": true}\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project, output, source_artifact_ids=[source_id], format_id="json_records"
+        )
+    
+        assert resolve_artifact_path(project, derived["artifact_id"]) == output.resolve()
+        output.write_text('{"parsed": false}\n', encoding="utf-8")
+>       with pytest.raises(ValueError, match="SHA-256 mismatch"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'SHA-256 mismatch'
+E         Actual message: 'artifact size mismatch: expected 18, found 19'
+
+tests\test_dft_artifact_api.py:94: AssertionError
+_ test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts _
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_analysis_run_reje0')
+
+    def test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts(tmp_path: Path):
+        project, source_id = _project_with_input(tmp_path)
+        output = project / "data" / "derived" / "dft" / "partial-result.json"
+        output.parent.mkdir(parents=True)
+        output.write_text('{"status": "partial"}\\n', encoding="utf-8")
+        derived = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[source_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0",
+            parse_status="partial",
+            parse_assurance="structurally_validated",
+            warnings=["Synthetic truncated output fixture"],
+            limitations=["Output ended before a normal-termination marker."],
+            provenance={"fixture": "truncated-output"},
+        )
+    
+        common = {
+            "project_root": str(project),
+            "input_artifact_ids": [source_id],
+            "operation_id": "dft.provenance.package",
+            "operation_version": "1.0.0",
+            "parameters": {"fixture": "truncated"},
+            "software": {"data-analysis": "0.1.0"},
+            "status": "partial",
+            "parser_id": "synthetic-parser",
+            "parser_version": "1.0",
+            "warnings": ["Synthetic truncated output fixture"],
+            "qc_status": "blocked",
+        }
+    
+        with pytest.raises(FileNotFoundError, match="registered Artifact record not found"):
+            create_dft_analysis_run_from_project(
+                **common,
+                output_artifacts=[{
+                    "artifact_id": "ART-NOT-REGISTERED",
+>                   "sha256": _sha(b"forged output"),
+                              ^^^^^^^^^^^^^^^^^^^^^^
+                    "role": "dft_result",
+                }],
+            )
+
+tests\test_dft_artifact_api.py:164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = b'forged output'
+
+    def _sha(path: Path) -> str:
+>       return hashlib.sha256(path.read_bytes()).hexdigest()
+                              ^^^^^^^^^^^^^^^
+E       AttributeError: 'bytes' object has no attribute 'read_bytes'
+
+tests\test_dft_artifact_api.py:15: AttributeError
+___________ test_pdos_reader_uses_registered_cli_and_returns_units ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001974014FBF0>
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_pdos_reader_uses_register1')
+
+    def test_pdos_reader_uses_registered_cli_and_returns_units(monkeypatch, tmp_path: Path):
+        source = _write(tmp_path / "H.pdos", "# Projected DOS for atomic kind H at iteration step i = 1\n")
+        captured = {}
+    
+        def fake_run(command, **kwargs):
+            captured["command"] = command
+            return subprocess.CompletedProcess(
+                command, 0,
+                "Energy_[eV] s p\n-1.0 0.1 0.2\n0.0 0.3 0.4\n",
+                "sigma diagnostic\n",
+            )
+    
+        monkeypatch.setattr("data_analysis.dft_readers.shutil.which", lambda name: "cp2k_pdos" if name == "cp2k_pdos" else None)
+        monkeypatch.setattr("data_analysis.dft_readers.subprocess.run", fake_run)
+        result = read_dft_file(source, pdos_sigma_hartree=0.03)
+>       assert result["status"] == "parsed"
+E       AssertionError: assert 'parse_failed' == 'parsed'
+E         
+E         - parsed
+E         + parse_failed
+
+tests\test_dft_readers.py:182: AssertionError
+___________ test_cp2k_output_tools_is_an_explicit_alternate_reader ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000019756F51400>
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_cp2k_output_tools_is_an_e0')
+
+    def test_cp2k_output_tools_is_an_explicit_alternate_reader(monkeypatch, tmp_path: Path):
+        source = _write(
+            tmp_path / "demo.out",
+            "CP2K| version string: CP2K version 2025.2\n"
+            "GLOBAL| Run type ENERGY\n"
+            "PROGRAM STARTED AT fixture\n"
+            "SCF WAVEFUNCTION OPTIMIZATION\n"
+            "Step Update method Time Convergence Total energy Change\n"
+            "1 Broy./Diag. 0.1 0.2 0.3 -10.0 -1.0\n"
+            "*** SCF run converged in 1 steps ***\n"
+            "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree] -10.0\n"
+            "PROGRAM ENDED AT fixture\n",
+        )
+    
+        def match_program_info(text, *, end=None):
+            return None
+    
+        fake_package = SimpleNamespace(__version__="0.5.0")
+        fake_parser = SimpleNamespace(
+            parse_iter_blocks=lambda content, *, matchers, key_mangling: [
+                SimpleNamespace(data={"run_type": "ENERGY"}, spans=[(0, len(content))])
+            ]
+        )
+        fake_blocks = SimpleNamespace(
+            match_program_info=match_program_info,
+            builtin_matchers=[match_program_info],
+        )
+    
+        def fake_import(name):
+            return {
+                "cp2k_output_tools": fake_package,
+                "cp2k_output_tools.parser": fake_parser,
+                "cp2k_output_tools.blocks": fake_blocks,
+            }[name]
+    
+        monkeypatch.setattr(dft_readers, "_module_available", lambda name: name == "cp2k_output_tools")
+        monkeypatch.setattr(dft_readers.importlib, "import_module", fake_import)
+    
+        default_result = read_dft_file(source)
+>       assert default_result["status"] == "parsed"
+E       AssertionError: assert 'parse_failed' == 'parsed'
+E         
+E         - parsed
+E         + parse_failed
+
+tests\test_dft_readers.py:261: AssertionError
+_ test_project_provenance_verifies_registered_artifact_hash_and_persists_run __
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_provenance_verifi0')
+
+    def test_project_provenance_verifies_registered_artifact_hash_and_persists_run(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "cp2k.inp"
+        payload = b"&GLOBAL\n PROJECT synthetic\n&END GLOBAL\n&FORCE_EVAL\n&END FORCE_EVAL\n"
+        source.write_bytes(payload)
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        output = project / "data" / "derived" / "dft" / "normalized-result.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"synthetic output")
+        output_descriptor = register_derived_artifact(
+            project,
+            output,
+            source_artifact_ids=[artifact_id],
+            format_id="json_records",
+            source_class="other",
+            parser_id="synthetic-parser",
+            parser_version="1.0.0",
+            parse_status="parsed",
+            parse_assurance="structurally_validated",
+            provenance={"fixture": "project Analysis Run output"},
+        )
+    
+>       created = run_dft_operation(
+            "dft.provenance.package",
+            project_root=str(project),
+            input_artifact_ids=[artifact_id],
+            output_artifacts=[output_descriptor],
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            parameters={"run_type":"ENERGY"},
+            software={"cp2k":"2025.2","data-analysis":"0.1.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy":"hartree"},
+            warnings=["synthetic warning"],
+            assumptions=["synthetic fixture"],
+            qc_status="passed_with_warnings",
+        )
+E       TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:41: TypeError
+_________ test_project_provenance_rejects_modified_registered_source __________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_project_provenance_reject0')
+
+    def test_project_provenance_rejects_modified_registered_source(tmp_path: Path):
+        project = tmp_path / "project"
+        incoming = tmp_path / "incoming"
+        incoming.mkdir()
+        source = incoming / "result.out"
+        source.write_text("CP2K VERSION 2025.2\nPROGRAM STARTED\nENERGY|", encoding="utf-8")
+        manifest = register_inputs(project, source, source_class="computational_output")
+        artifact_id = manifest["artifact_ids"][0]
+        record = json.loads(next((project / "registry" / "artifacts").glob("*.json")).read_text(encoding="utf-8"))
+        stored = project / record["stored_relative_path"]
+        stored.write_text("tampered", encoding="utf-8")
+        try:
+>           run_dft_operation(
+            "dft.provenance.package",
+                project_root=str(project), input_artifact_ids=[artifact_id], output_artifacts=[],
+                operation_id="dft.provenance.package", operation_version="1.0.0",
+                parameters={}, software={"cp2k":"2025.2"}, status="partial",
+            )
+E           TypeError: run_dft_operation() got multiple values for argument 'operation_id'
+
+tests\test_dft_provenance_storage.py:102: TypeError
+__ test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance __
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-651/test_combined_dft_md_evidence_0')
+
+    def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tmp_path: Path):
+        dft_run = create_dft_analysis_run(
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            input_artifacts=[{"artifact_id": "ART-DFT-IN", "sha256": _sha("dft-input"), "role": "cp2k_output"}],
+            output_artifacts=[{"artifact_id": "ART-DFT-OUT", "sha256": _sha("dft-output"), "role": "normalized_result"}],
+            parameters={"run_type": "ENERGY_FORCE"},
+            software={"cp2k": "2025.2", "data-analysis": "0.3.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy": "hartree"},
+            warnings=["synthetic DFT fixture"],
+            assumptions=["Synthetic report for contract validation only."],
+            qc_status="not_assessed",
+        )
+        dft_path = tmp_path / "dft_analysis_run.json"
+        dft_path.write_text(json.dumps(dft_run), encoding="utf-8")
+    
+        md_run = {
+            "schema_version": "1.0.0",
+            "analysis_run_id": "MD-RUN-SYNTH-001",
+            "operation_id": "md.rdf",
+            "operation_version": "1.0.0",
+            "input_artifact_ids": ["ART-MD-IN"],
+            "input_hashes": {"ART-MD-IN": _sha("md-input")},
+            "output_artifact_ids": ["ART-MD-OUT"],
+            "output_hashes": {"ART-MD-OUT": _sha("md-output")},
+            "parameters": {"selection_a": "index 0", "selection_b": "index 1"},
+            "software": {"MDAnalysis": "2.x", "data-analysis": "0.3.0"},
+            "status": "completed",
+            "warnings": [],
+            "metadata": {"time_step_ps": 1.0, "units": {"length": "angstrom", "time": "ps"}},
+            "md_provenance": {
+                "qc_status": "not_assessed",
+                "units": {"length": "angstrom", "time": "ps"},
+                "time_step_ps": 1.0,
+                "frame_stride": 1,
+                "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+                "cell_mode": "orthorhombic",
+                "pbc": [True, True, True],
+                "source_artifacts": [
+                    {"artifact_id": "ART-MD-IN", "sha256": _sha("md-input"), "format_id": "xyz", "role": "trajectory"}
+                ],
+                "limitations": ["Synthetic contract fixture; no scientific QC is implied."],
+            },
+        }
+        md_path = tmp_path / "md_analysis_run.json"
+        md_path.write_text(json.dumps(md_run), encoding="utf-8")
+    
+        package = build_evidence_package(
+            dft_analysis_runs=[dft_path],
+            md_analysis_runs=[md_path],
+            question="Validate DFT and MD provenance handoff",
+        )
+        instance_path = tmp_path / "evidence_package.json"
+        instance_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        instance = json.loads(instance_path.read_text(encoding="utf-8"))
+        schema = json.loads(
+            (Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8")
+        )
+        Draft202012Validator.check_schema(schema)
+>       Draft202012Validator(schema).validate(instance)
+
+tests\test_dft_evidence.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\da_issue26_realdata_20261130\venv\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+=========================== short test summary info ===========================
+FAILED tests/test_cp2k_pdos.py::test_curve_hartree_density_is_normalized_reciprocally_to_states_per_ev
+FAILED tests/test_cp2k_pdos.py::test_incremental_parser_enforces_line_header_column_and_row_caps[content3-limits3-row safety limit]
+FAILED tests/test_cp2k_scf_convergence.py::test_cp2k_output_reader_is_built_in_and_registered
+FAILED tests/test_cp2k_scf_convergence.py::test_generic_energy_prose_is_not_treated_as_force_eval_energy
+FAILED tests/test_cp2k_scf_convergence.py::test_scf_output_commit_is_recoverable_without_dangling_artifacts[after_first_artifact_registration-1]
+FAILED tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention
+FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+FAILED tests/test_dft.py::test_force_table_requires_all_explicit_mapping_and_vector_columns
+FAILED tests/test_dft_artifact_api.py::test_resolver_rechecks_sha256_and_rejects_tampering
+FAILED tests/test_dft_artifact_api.py::test_project_analysis_run_rejects_unregistered_or_tampered_output_artifacts
+FAILED tests/test_dft_readers.py::test_pdos_reader_uses_registered_cli_and_returns_units
+FAILED tests/test_dft_readers.py::test_cp2k_output_tools_is_an_explicit_alternate_reader
+FAILED tests/test_dft_provenance_storage.py::test_project_provenance_verifies_registered_artifact_hash_and_persists_run
+FAILED tests/test_dft_provenance_storage.py::test_project_provenance_rejects_modified_registered_source
+FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance
+15 failed, 93 passed in 9.09s

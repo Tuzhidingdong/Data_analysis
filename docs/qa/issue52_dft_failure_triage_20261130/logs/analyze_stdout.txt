@@ -1,0 +1,10 @@
+== file_test_cp2k_pdos ['2 failed, 37 passed in 6.02s'] blocks 2
+== file_test_cp2k_scf_convergence ['3 failed, 21 passed in 2.06s'] blocks 3
+== file_test_cp2k_cube ['2 failed, 13 passed in 1.85s'] blocks 2
+== file_test_dft ['1 failed, 5 passed in 0.10s'] blocks 1
+== file_test_dft_artifact_api ['2 failed, 3 passed in 0.14s'] blocks 2
+== file_test_dft_readers ['2 failed, 13 passed in 0.17s'] blocks 2
+== file_test_dft_provenance_storage ['2 failed in 0.10s'] blocks 2
+== file_test_dft_evidence ['1 failed, 1 passed in 0.21s'] blocks 1
+== combined ['15 failed, 93 passed in 9.09s'] blocks 15
+COMPARISON {"combined_failed_count": 15, "per_file_union_failed_count": 15, "only_in_combined": [], "only_in_per_file": [], "order_dependency_detected": false}

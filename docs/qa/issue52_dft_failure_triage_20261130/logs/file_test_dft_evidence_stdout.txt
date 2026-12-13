@@ -1,0 +1,91 @@
+.F                                                                       [100%]
+================================== FAILURES ===================================
+__ test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance __
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-650/test_combined_dft_md_evidence_0')
+
+    def test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance(tmp_path: Path):
+        dft_run = create_dft_analysis_run(
+            operation_id="dft.provenance.package",
+            operation_version="1.0.0",
+            input_artifacts=[{"artifact_id": "ART-DFT-IN", "sha256": _sha("dft-input"), "role": "cp2k_output"}],
+            output_artifacts=[{"artifact_id": "ART-DFT-OUT", "sha256": _sha("dft-output"), "role": "normalized_result"}],
+            parameters={"run_type": "ENERGY_FORCE"},
+            software={"cp2k": "2025.2", "data-analysis": "0.3.0"},
+            parser_id="cp2k-output-tools",
+            parser_version="0.5.0",
+            units={"energy": "hartree"},
+            warnings=["synthetic DFT fixture"],
+            assumptions=["Synthetic report for contract validation only."],
+            qc_status="not_assessed",
+        )
+        dft_path = tmp_path / "dft_analysis_run.json"
+        dft_path.write_text(json.dumps(dft_run), encoding="utf-8")
+    
+        md_run = {
+            "schema_version": "1.0.0",
+            "analysis_run_id": "MD-RUN-SYNTH-001",
+            "operation_id": "md.rdf",
+            "operation_version": "1.0.0",
+            "input_artifact_ids": ["ART-MD-IN"],
+            "input_hashes": {"ART-MD-IN": _sha("md-input")},
+            "output_artifact_ids": ["ART-MD-OUT"],
+            "output_hashes": {"ART-MD-OUT": _sha("md-output")},
+            "parameters": {"selection_a": "index 0", "selection_b": "index 1"},
+            "software": {"MDAnalysis": "2.x", "data-analysis": "0.3.0"},
+            "status": "completed",
+            "warnings": [],
+            "metadata": {"time_step_ps": 1.0, "units": {"length": "angstrom", "time": "ps"}},
+            "md_provenance": {
+                "qc_status": "not_assessed",
+                "units": {"length": "angstrom", "time": "ps"},
+                "time_step_ps": 1.0,
+                "frame_stride": 1,
+                "cell_dimensions_angstrom": [10.0, 10.0, 10.0, 90.0, 90.0, 90.0],
+                "cell_mode": "orthorhombic",
+                "pbc": [True, True, True],
+                "source_artifacts": [
+                    {"artifact_id": "ART-MD-IN", "sha256": _sha("md-input"), "format_id": "xyz", "role": "trajectory"}
+                ],
+                "limitations": ["Synthetic contract fixture; no scientific QC is implied."],
+            },
+        }
+        md_path = tmp_path / "md_analysis_run.json"
+        md_path.write_text(json.dumps(md_run), encoding="utf-8")
+    
+        package = build_evidence_package(
+            dft_analysis_runs=[dft_path],
+            md_analysis_runs=[md_path],
+            question="Validate DFT and MD provenance handoff",
+        )
+        instance_path = tmp_path / "evidence_package.json"
+        instance_path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        instance = json.loads(instance_path.read_text(encoding="utf-8"))
+        schema = json.loads(
+            (Path(__file__).parents[1] / "schemas" / "evidence_package.schema.json").read_text(encoding="utf-8")
+        )
+        Draft202012Validator.check_schema(schema)
+>       Draft202012Validator(schema).validate(instance)
+
+tests\test_dft_evidence.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Draft202012Validator(schema={'$comment': 'The seven re...er than zero.', '$defs': {'pipelineJobAnalysis': {'additional....], ...}}, '$id': 'https://gith...e.schema.json', '$schema': 'https://json...020-12/schema', ...}, format_checker=None)
+args = ({'schema_version': '1.1.0', 'contract_id': 'scientific-evidence-export', 'contract_version': '1.1.0', 'source_system': 'Data_analysis', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: '1.0.0' was expected
+E           
+E           Failed validating 'const' in schema['properties']['contract_version']:
+E               {'const': '1.0.0'}
+E           
+E           On instance['contract_version']:
+E               '1.1.0'
+
+..\..\da_issue26_realdata_20261130\venv\Lib\site-packages\jsonschema\validators.py:450: ValidationError
+=========================== short test summary info ===========================
+FAILED tests/test_dft_evidence.py::test_combined_dft_md_evidence_is_written_and_validates_as_a_real_instance
+1 failed, 1 passed in 0.21s

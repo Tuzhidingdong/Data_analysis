@@ -1,0 +1,53 @@
+{
+  "exact_head": "873aa220581bcef9f0cda92fa31c96e02f5e6b6f",
+  "tree_root": "<QA_TREE>",
+  "os": "Windows-10-10.0.19044-SP0",
+  "os_release": "10",
+  "python": "3.12.4 | packaged by Anaconda, Inc. | (main, Jun 18 2024, 15:03:56) [MSC v.1929 64 bit (AMD64)]",
+  "pytest": "9.2.0",
+  "packages": {
+    "scientific-data-analysis": "0.3.0",
+    "pytest": "9.2.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2",
+    "ase": "3.30.0",
+    "Pillow": "13.0.0",
+    "openpyxl": "3.1.5",
+    "pandas": "3.1.1",
+    "jsonschema": "4.26.0",
+    "ruff": "0.17.6",
+    "cp2k-output-tools": "NOT_INSTALLED",
+    "cp2k-input-tools": "NOT_INSTALLED",
+    "MDAnalysis": "NOT_INSTALLED",
+    "regex": "NOT_INSTALLED",
+    "lmfit": "NOT_INSTALLED",
+    "pybaselines": "NOT_INSTALLED",
+    "ramanspy": "NOT_INSTALLED"
+  },
+  "modules_from_tree": {
+    "data_analysis": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\__init__.py",
+    "data_analysis.cp2k_pdos": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\cp2k_pdos.py",
+    "data_analysis.cp2k_scf": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\cp2k_scf.py",
+    "data_analysis.cp2k_cube": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\cp2k_cube.py",
+    "data_analysis.dft_readers": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\dft_readers.py",
+    "data_analysis.inventory": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\inventory.py",
+    "data_analysis.artifact_store": "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src\\data_analysis\\artifact_store.py"
+  },
+  "optional_imports": {
+    "cp2k_output_tools": {
+      "ok": false,
+      "error": "ModuleNotFoundError: No module named 'cp2k_output_tools'"
+    },
+    "cp2kinput": {
+      "ok": false,
+      "error": "ModuleNotFoundError: No module named 'cp2kinput'"
+    }
+  },
+  "sys_path_head": [
+    "<WORKSPACE>\\outputs\\da_issue52_triage_20261130\\da\\src",
+    "<WORKSPACE>\\outputs\\da_issue52_triage_20261130",
+    "<LAMMPS>\\LAMMPS 64-bit 4Jul2026 with GUI\\Python",
+    "<PYTHON>\\python312.zip"
+  ]
+}

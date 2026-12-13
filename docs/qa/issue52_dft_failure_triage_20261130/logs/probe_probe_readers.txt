@@ -1,0 +1,2 @@
+cp2k_output ['stdlib-cp2k-out', 'cp2k-output-tools', 'cp2k-parser', 'ase']
+cp2k_pdos ['cp2k-pdos-native', 'cp2k-output-tools']

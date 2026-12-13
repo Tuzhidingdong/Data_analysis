@@ -1,0 +1,55 @@
+..F......F.....                                                          [100%]
+================================== FAILURES ===================================
+______ test_negative_grid_counts_preserve_angstrom_coordinate_convention ______
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-645/test_negative_grid_counts_pres0')
+
+    def test_negative_grid_counts_preserve_angstrom_coordinate_convention(tmp_path: Path):
+        counts = (2, 3, 4)
+        vectors = ((0.5, 0.0, 0.0), (0.1, 0.6, 0.0), (0.0, 0.2, 0.7))
+        values = np.arange(24, dtype=float).reshape(counts)
+        source = _write(
+            tmp_path / "negative-counts-angstrom.cube",
+            _cube_text(
+                counts=counts, vectors=vectors, values=values,
+                origin=(1.2, -0.5, 2.0), coordinate_unit="angstrom",
+                atom_coordinates=(0.4, 0.5, 0.6),
+            ),
+        )
+    
+        parsed = parse_cube_file(source, coordinate_unit_override="angstrom")
+    
+        np.testing.assert_array_equal(parsed.values, values)
+        assert parsed.metadata["source_coordinate_unit"] == "angstrom"
+        assert parsed.metadata["coordinate_unit_basis"] == "explicit_caller_override"
+        assert parsed.metadata["origin_angstrom"] == pytest.approx([1.2, -0.5, 2.0])
+        np.testing.assert_allclose(parsed.metadata["voxel_vectors_angstrom"], vectors)
+>       assert parsed.metadata["atom_positions_angstrom"] == pytest.approx([[0.4, 0.5, 0.6]])
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pytest.approx() does not support nested data structures: [0.4, 0.5, 0.6] at index 0
+E         full sequence: [[0.4, 0.5, 0.6]]
+
+tests\test_cp2k_cube.py:131: TypeError
+_______ test_nul_bytes_are_reported_before_ase_and_source_is_unchanged ________
+
+tmp_path = WindowsPath('<USERPROFILE>/AppData/Local/Temp/pytest-of-<USER>/pytest-645/test_nul_bytes_are_reported_be0')
+
+    def test_nul_bytes_are_reported_before_ase_and_source_is_unchanged(tmp_path: Path):
+        original = _cube_text(counts=(2, 2, 2), values=np.arange(8, dtype=float)).encode("ascii")
+        source = _write(tmp_path / "nul.cube", original.replace(b"0 1 2", b"0\x001 2", 1))
+        before = hashlib.sha256(source.read_bytes()).hexdigest()
+    
+        with pytest.raises(CubeReadError) as caught:
+            parse_cube_file(source)
+    
+>       assert caught.value.status == "corrupt_input"
+E       AssertionError: assert 'source_unavailable' == 'corrupt_input'
+E         
+E         - corrupt_input
+E         + source_unavailable
+
+tests\test_cp2k_cube.py:232: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_cp2k_cube.py::test_negative_grid_counts_preserve_angstrom_coordinate_convention
+FAILED tests/test_cp2k_cube.py::test_nul_bytes_are_reported_before_ase_and_source_is_unchanged
+2 failed, 13 passed in 1.85s
