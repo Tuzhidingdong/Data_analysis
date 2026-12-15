@@ -23,6 +23,7 @@ def test_reacnet_missing_dependency_returns_blocked(monkeypatch, tmp_path):
     result = adapters.analyze_reacnet(source, tmp_path / "out", atom_names=["C", "H"])
     assert result["status"] == "BLOCKED"
     assert result["dependency"] == "reacnetgenerator"
+    assert result["install_extra"] == "reacnet"
     assert "optional Python package" in result["reason"]
     assert not (tmp_path / "out" / "analysis_summary.json").exists()
 
@@ -68,6 +69,7 @@ def test_phonopy_missing_dependency_returns_blocked(monkeypatch, tmp_path):
     result = adapters.analyze_phonopy(yaml, tmp_path / "out")
     assert result["status"] == "BLOCKED"
     assert result["dependency"] == "phonopy"
+    assert result["install_extra"] == "phonopy"
 
 
 def test_phonopy_mock_writes_dos_and_thermodynamic_source_data(monkeypatch, tmp_path):
@@ -103,6 +105,7 @@ def test_phonopy_mock_writes_dos_and_thermodynamic_source_data(monkeypatch, tmp_
         rows = list(csv.DictReader(stream))
     assert sum(row["record_type"] == "phonon_dos" for row in rows) == 3
     assert sum(row["record_type"] == "thermal" for row in rows) == 6
+    assert any(row["label"] == "zero_point_energy" and row["y_unit"] == "kJ/mol" for row in rows)
 
 
 def test_outputs_refuse_overwrite(tmp_path):

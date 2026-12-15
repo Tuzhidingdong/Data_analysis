@@ -246,6 +246,8 @@ def analyze_phonopy(
             ["thermal", "entropy", temperature, "K", ent, "J/K/mol", "Phonopy"],
             ["thermal", "heat_capacity_cv", temperature, "K", capacity, "J/K/mol", "Phonopy"],
         ])
+    if zpe_value is not None:
+        rows.append(["thermal_scalar", "zero_point_energy", "", "", zpe_value, "kJ/mol", "Phonopy"])
     return _write_outputs(
         output_dir,
         "phonopy",
