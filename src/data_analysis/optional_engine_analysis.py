@@ -30,12 +30,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _blocked(engine: str, package: str, reason: str) -> dict[str, Any]:
+def _blocked(engine: str, package: str, reason: str, extra: str) -> dict[str, Any]:
     return {
         "status": "BLOCKED",
         "engine": engine,
         "dependency": package,
-        "dependency_install": f"Install the optional '{package}' package/extra to enable this adapter.",
+        "install_extra": extra,
+        "dependency_install": f"python -m pip install -e '.[{extra}]'",
         "reason": reason,
     }
 
@@ -121,7 +122,7 @@ def analyze_reacnet(
     try:
         from reacnetgenerator import run as run_reacnet
     except ImportError:
-        return _blocked("reacnetgenerator", "reacnetgenerator", "optional Python package is not installed")
+        return _blocked("reacnetgenerator", "reacnetgenerator", "optional Python package is not installed", "reacnet")
 
     target = Path(output_dir).expanduser().resolve()
     target.mkdir(parents=True, exist_ok=True)
@@ -203,7 +204,7 @@ def analyze_phonopy(
     try:
         import phonopy
     except ImportError:
-        return _blocked("phonopy", "phonopy", "optional Python package is not installed")
+        return _blocked("phonopy", "phonopy", "optional Python package is not installed", "phonopy")
 
     load_kwargs: dict[str, Any] = {"phonopy_yaml": str(yaml_path)}
     if force_path is not None:
@@ -211,9 +212,15 @@ def analyze_phonopy(
     phonon = phonopy.load(**load_kwargs)
     phonon.run_mesh(list(mesh))
     dos_result = phonon.run_total_dos()
+    if dos_result is None:  # Compatibility with Phonopy releases exposing result properties.
+        dos_result = getattr(phonon, "total_dos", None)
     thermal_result = phonon.run_thermal_properties(
         t_min=float(temperature_min), t_max=float(temperature_max), t_step=float(temperature_step)
     )
+    if thermal_result is None:
+        thermal_result = getattr(phonon, "thermal_properties", None)
+    if dos_result is None or thermal_result is None:
+        raise OptionalAnalysisError("Phonopy did not expose DOS and thermal-property results")
     frequencies = _as_finite_list(dos_result.frequency_points, "DOS frequency points")
     dos = _as_finite_list(dos_result.dos, "DOS")
     if len(frequencies) != len(dos) or not frequencies:
