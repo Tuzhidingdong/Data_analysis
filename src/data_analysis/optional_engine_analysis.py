@@ -53,6 +53,9 @@ def _write_outputs(
     json_path = target / "analysis_summary.json"
     if csv_path.exists() or json_path.exists():
         raise FileExistsError("refusing to overwrite existing analysis outputs")
+    # Validate serializability before creating either output, avoiding a CSV-only
+    # partial result when optional-engine provenance contains unsupported values.
+    json.dumps(dict(summary), ensure_ascii=False, allow_nan=False)
     with csv_path.open("x", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["record_type", "label", "x", "x_unit", "y", "y_unit", "source"])
@@ -64,10 +67,8 @@ def _write_outputs(
         **dict(summary),
         "source_data": {"path": csv_path.name, "sha256": _sha256(csv_path)},
     }
-    json_path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    with json_path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
     return {
         "status": "completed",
         "engine": engine,
@@ -85,17 +86,23 @@ def _version(package: str) -> str | None:
 
 
 def _reacnet_artifact_path(
-    artifacts: Mapping[str, Any], key: str, base_dir: Path
+    artifacts: Mapping[str, Any], key: str, base_dir: Path, *, required: bool = False
 ) -> Path | None:
     """Resolve an artifact path relative to ReacNetGenerator's output directory."""
     value = artifacts.get(key)
     if value is None:
+        if required:
+            raise OptionalAnalysisError(f"ReacNetGenerator did not return required '{key}' artifact")
         return None
     if not isinstance(value, (str, Path)):
         raise OptionalAnalysisError(f"ReacNetGenerator artifact '{key}' must be a file path")
     path = Path(value).expanduser()
     if not path.is_absolute():
         path = base_dir / path
+    if not path.exists():
+        if required:
+            raise OptionalAnalysisError(f"ReacNetGenerator artifact '{key}' is missing: {path}")
+        return None
     path = path.resolve(strict=True)
     if not path.is_file():
         raise OptionalAnalysisError(f"ReacNetGenerator artifact '{key}' is not a file: {path}")
@@ -131,7 +138,7 @@ def analyze_reacnet(
     if type(step_interval) is not int or step_interval < 1:
         raise OptionalAnalysisError("step_interval must be a positive integer")
     try:
-        from reacnetgenerator import run as run_reacnet
+        from reacnetgenerator import ReacNetGenerator
         from reacnetgenerator.tools import read_reactions, read_species
     except ImportError:
         return _blocked("reacnetgenerator", "reacnetgenerator", "optional Python package or semantic readers are not installed", "reacnet")
@@ -140,30 +147,45 @@ def analyze_reacnet(
     target.mkdir(parents=True, exist_ok=True)
     engine_output_dir = target / "reacnet_artifacts"
     engine_output_dir.mkdir(parents=True, exist_ok=True)
-    result = run_reacnet(
-        input_path=str(source),
-        output_dir=str(engine_output_dir),
-        input_type=input_type,
+
+    # ReacNetGenerator 1.6.x (the published PyPI API) has no run() convenience
+    # wrapper or output_dir argument. Use its stable class interface and direct
+    # every generated file, including temporary files, into our derived folder.
+    file_paths = {
+        "moleculefilename": engine_output_dir / "molecules.moname",
+        "atomroutefilename": engine_output_dir / "atoms.route",
+        "reactionfilename": engine_output_dir / "reactions.reaction",
+        "tablefilename": engine_output_dir / "reactions.table",
+        "imagefilename": engine_output_dir / "network.svg",
+        "speciesfilename": engine_output_dir / "species.species",
+        "resultfilename": engine_output_dir / "report.html",
+        "jsonfilename": engine_output_dir / "report.json",
+        "reactionabcdfilename": engine_output_dir / "reactions.reactionabcd",
+        "originfilename": engine_output_dir / "origin.tmp",
+        "hmmfilename": engine_output_dir / "hmm.tmp",
+        "moleculetempfilename": engine_output_dir / "molecules.tmp",
+        "moleculetemp2filename": engine_output_dir / "molecules_2.tmp",
+    }
+    generator = ReacNetGenerator(
+        inputfiletype=input_type,
+        inputfilename=str(source),
         atomname=list(atom_names),
-        items=("species", "reactions"),
         runHMM=bool(run_hmm),
         stepinterval=step_interval,
+        **{key: str(value) for key, value in file_paths.items()},
     )
-    if not isinstance(result, Mapping):
-        raise OptionalAnalysisError("ReacNetGenerator run() must return an artifact mapping")
-    artifacts = result.get("artifacts", {})
-    if not isinstance(artifacts, Mapping):
-        raise OptionalAnalysisError("ReacNetGenerator result has no artifacts mapping")
-
-    species_path = _reacnet_artifact_path(artifacts, "species", engine_output_dir)
-    reactions_path = _reacnet_artifact_path(artifacts, "reactions", engine_output_dir)
-    if species_path is None or reactions_path is None:
-        raise OptionalAnalysisError(
-            "ReacNetGenerator must return both species and reactions artifact paths"
-        )
+    generator.runanddraw(run=True, draw=False, report=False)
+    artifacts = {
+        "species": file_paths["speciesfilename"],
+        "reaction": file_paths["reactionfilename"],
+        "reactionabcd": file_paths["reactionabcdfilename"],
+    }
 
     # The .species and .reaction files are structured time-series/count tables,
     # not line-oriented species/reaction labels. Use the package's maintained readers.
+    species_path = _reacnet_artifact_path(artifacts, "species", engine_output_dir, required=True)
+    if species_path is None:
+        raise OptionalAnalysisError("ReacNetGenerator did not produce a species artifact")
     step_indices, species_counts = read_species(species_path)
     if not isinstance(species_counts, Mapping) or not species_counts:
         raise OptionalAnalysisError("ReacNetGenerator species reader returned no species records")
@@ -188,29 +210,38 @@ def analyze_reacnet(
                 count, "molecules", "ReacNetGenerator",
             ])
 
-    parsed_reactions = read_reactions(reactions_path)
     reaction_records: list[dict[str, Any]] = []
-    for record in parsed_reactions:
-        if not isinstance(record, Sequence) or len(record) != 3:
-            raise OptionalAnalysisError("ReacNetGenerator reaction reader returned an invalid record")
-        occurrences, reactant_counter, reaction_text = record
-        occurrence_count = _count_values([occurrences], "reaction occurrences")[0]
-        if not isinstance(reactant_counter, Mapping):
-            raise OptionalAnalysisError("ReacNetGenerator reaction reactant counts are not a mapping")
-        reactants = {
-            str(name): _count_values([count], f"reactant count for {name}")[0]
-            for name, count in reactant_counter.items()
+    reaction_artifacts: dict[str, dict[str, str]] = {}
+    for reaction_kind, artifact_key in (("single_reactant", "reaction"),
+                                        ("multi_reactant", "reactionabcd")):
+        reaction_path = _reacnet_artifact_path(artifacts, artifact_key, engine_output_dir)
+        if reaction_path is None:
+            continue
+        reaction_artifacts[artifact_key] = {
+            "path": str(reaction_path), "sha256": _sha256(reaction_path)
         }
-        reaction = {
-            "reaction": str(reaction_text),
-            "occurrences": occurrence_count,
-            "reactants": reactants,
-        }
-        reaction_records.append(reaction)
-        rows.append([
-            "reaction_path", reaction["reaction"], "", "",
-            occurrence_count, "events", "ReacNetGenerator",
-        ])
+        for record in read_reactions(reaction_path):
+            if not isinstance(record, Sequence) or len(record) != 3:
+                raise OptionalAnalysisError("ReacNetGenerator reaction reader returned an invalid record")
+            occurrences, reactant_counter, reaction_text = record
+            occurrence_count = _count_values([occurrences], "reaction occurrences")[0]
+            if not isinstance(reactant_counter, Mapping):
+                raise OptionalAnalysisError("ReacNetGenerator reaction reactant counts are not a mapping")
+            reactants = {
+                str(name).strip(): _count_values([count], f"reactant count for {name}")[0]
+                for name, count in reactant_counter.items()
+            }
+            reaction = {
+                "reaction_type": reaction_kind,
+                "reaction": str(reaction_text),
+                "occurrences": occurrence_count,
+                "reactants": reactants,
+            }
+            reaction_records.append(reaction)
+            rows.append([
+                "reaction_path", reaction["reaction"], "", "",
+                occurrence_count, "events", "ReacNetGenerator",
+            ])
     return _write_outputs(
         target,
         "reacnetgenerator",
@@ -220,7 +251,7 @@ def analyze_reacnet(
             "input": {"path": str(source), "sha256": _sha256(source), "format": input_type},
             "artifacts": {
                 "species": {"path": str(species_path), "sha256": _sha256(species_path)},
-                "reactions": {"path": str(reactions_path), "sha256": _sha256(reactions_path)},
+                **reaction_artifacts,
             },
             "atom_names": list(atom_names),
             "parameters": {"run_hmm": bool(run_hmm), "step_interval": step_interval},
@@ -228,7 +259,13 @@ def analyze_reacnet(
             "species_step_indices": steps,
             "reaction_paths": reaction_records,
             "software_version": _version("reacnetgenerator"),
-            "producer_provenance": result.get("provenance", {}),
+            "producer_provenance": {
+                "input_type": input_type,
+                "input_path": str(source),
+                "atom_names": list(atom_names),
+                "run_hmm": bool(run_hmm),
+                "step_interval": step_interval,
+            },
             "limitations": [
                 "Species abundances are the counts reported by ReacNetGenerator at analyzed steps.",
                 "Reaction occurrence counts reflect the selected HMM setting and ReacNetGenerator semantics.",
@@ -259,7 +296,11 @@ def analyze_phonopy(
 ) -> dict[str, Any]:
     """Calculate phonon DOS and harmonic thermal properties from Phonopy inputs."""
     yaml_path = Path(phonopy_yaml).expanduser().resolve(strict=True)
+    if not yaml_path.is_file():
+        raise OptionalAnalysisError("Phonopy YAML input must be a file")
     force_path = Path(force_sets).expanduser().resolve(strict=True) if force_sets else None
+    if force_path is not None and not force_path.is_file():
+        raise OptionalAnalysisError("FORCE_SETS input must be a file")
     if len(mesh) != 3 or any(type(value) is not int or value < 1 for value in mesh):
         raise OptionalAnalysisError("mesh must contain three positive integers")
     if not all(math.isfinite(float(value)) for value in

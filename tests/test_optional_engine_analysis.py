@@ -18,16 +18,41 @@ def _file(path: Path, content: str = "fixture\n") -> Path:
     return path
 
 
-def _mock_reacnet(monkeypatch, artifacts, *, species_reader=None, reaction_reader=None):
+def _mock_reacnet(
+    monkeypatch,
+    *,
+    species_reader=None,
+    reaction_reader=None,
+    write_species=True,
+    write_simple_reactions=False,
+    write_multi_reactions=True,
+):
     package = types.ModuleType("reacnetgenerator")
     package.__path__ = []
     calls = {}
 
-    def run(**kwargs):
-        calls.update(kwargs)
-        return {"artifacts": artifacts, "provenance": {"mock": True}}
+    class FakeReacNetGenerator:
+        def __init__(self, **kwargs):
+            calls["constructor"] = kwargs
+            self.kwargs = kwargs
 
-    package.run = run
+        def runanddraw(self, **kwargs):
+            calls["runanddraw"] = kwargs
+            outputs = {
+                "speciesfilename": "mock species",
+                "reactionfilename": "mock single reactions",
+                "reactionabcdfilename": "mock multi reactions",
+            }
+            switches = {
+                "speciesfilename": write_species,
+                "reactionfilename": write_simple_reactions,
+                "reactionabcdfilename": write_multi_reactions,
+            }
+            for key, enabled in switches.items():
+                if enabled:
+                    _file(Path(self.kwargs[key]), outputs[key])
+
+    package.ReacNetGenerator = FakeReacNetGenerator
     tools = types.ModuleType("reacnetgenerator.tools")
     tools.read_species = species_reader or (
         lambda path: ([0, 10], {"H2O": [1, 2], "CO2": [0, 1]})
@@ -51,28 +76,37 @@ def test_reacnet_missing_dependency_returns_blocked(monkeypatch, tmp_path):
     assert not (tmp_path / "out" / "analysis_summary.json").exists()
 
 
-def test_reacnet_uses_semantic_readers_and_resolves_relative_artifact_paths(monkeypatch, tmp_path):
+def test_reacnet_uses_published_class_api_and_semantic_readers(monkeypatch, tmp_path):
     source = _file(tmp_path / "bonds.reaxc")
-    artifacts_dir = tmp_path / "out" / "reacnet_artifacts"
-    _file(artifacts_dir / "species.species", "mock species data")
-    _file(artifacts_dir / "reactions.reactionabcd", "mock reaction data")
-    calls = _mock_reacnet(
-        monkeypatch,
-        {"species": "species.species", "reactions": "reactions.reactionabcd"},
-    )
+    calls = _mock_reacnet(monkeypatch)
 
     result = adapters.analyze_reacnet(source, tmp_path / "out", atom_names=["H", "O"])
 
     assert result["status"] == "completed"
-    assert calls["input_type"] == "bond"
-    assert calls["atomname"] == ["H", "O"]
-    assert calls["output_dir"] == str(artifacts_dir.resolve())
+    kwargs = calls["constructor"]
+    output_root = tmp_path / "out" / "reacnet_artifacts"
+    assert kwargs["inputfiletype"] == "bond"
+    assert kwargs["inputfilename"] == str(source.resolve())
+    assert kwargs["atomname"] == ["H", "O"]
+    assert kwargs["runHMM"] is False
+    assert kwargs["stepinterval"] == 1
+    assert calls["runanddraw"] == {"run": True, "draw": False, "report": False}
+    for key in (
+        "moleculefilename", "atomroutefilename", "reactionfilename",
+        "tablefilename", "imagefilename", "speciesfilename",
+        "resultfilename", "jsonfilename", "reactionabcdfilename",
+        "originfilename", "hmmfilename", "moleculetempfilename",
+        "moleculetemp2filename",
+    ):
+        assert Path(kwargs[key]).parent == output_root
+
     summary = json.loads(Path(result["analysis_summary_json"]).read_text())
     assert summary["species"] == [
         {"species": "H2O", "max_count": 2, "total_observations": 3, "observed_steps": 2},
         {"species": "CO2", "max_count": 1, "total_observations": 1, "observed_steps": 1},
     ]
     assert summary["reaction_paths"] == [{
+        "reaction_type": "multi_reactant",
         "reaction": "H2 + O -> H2O",
         "occurrences": 3,
         "reactants": {"H2": 1, "O": 1},
@@ -86,39 +120,27 @@ def test_reacnet_uses_semantic_readers_and_resolves_relative_artifact_paths(monk
     assert reaction_rows[0]["y"] == "3"
 
 
-def test_reacnet_rejects_missing_artifacts_and_invalid_species_series(monkeypatch, tmp_path):
+def test_reacnet_missing_species_output_fails_closed(monkeypatch, tmp_path):
     source = _file(tmp_path / "dump.lammpstrj")
-    first_artifacts_dir = tmp_path / "out" / "reacnet_artifacts"
-    _file(first_artifacts_dir / "species.species")
-    _mock_reacnet(
-        monkeypatch,
-        {"species": str(first_artifacts_dir / "species.species")},
-    )
-    with pytest.raises(adapters.OptionalAnalysisError, match="both species and reactions"):
+    _mock_reacnet(monkeypatch, write_species=False)
+    with pytest.raises(adapters.OptionalAnalysisError, match="species.*missing"):
         adapters.analyze_reacnet(source, tmp_path / "out", atom_names=["C"], input_type="dump")
 
-    artifacts_dir = tmp_path / "out2" / "reacnet_artifacts"
-    _file(artifacts_dir / "species.species")
-    _file(artifacts_dir / "reactions.reaction")
+
+def test_reacnet_rejects_invalid_species_series(monkeypatch, tmp_path):
+    source = _file(tmp_path / "dump.lammpstrj")
     _mock_reacnet(
         monkeypatch,
-        {"species": str(artifacts_dir / "species.species"),
-         "reactions": str(artifacts_dir / "reactions.reaction")},
         species_reader=lambda path: ([0, 1], {"C": [1]}),
     )
     with pytest.raises(adapters.OptionalAnalysisError, match="series length mismatch"):
-        adapters.analyze_reacnet(source, tmp_path / "out2", atom_names=["C"], input_type="dump")
+        adapters.analyze_reacnet(source, tmp_path / "out", atom_names=["C"], input_type="dump")
 
 
 def test_reacnet_rejects_empty_species_catalog(monkeypatch, tmp_path):
     source = _file(tmp_path / "dump.lammpstrj")
-    artifacts_dir = tmp_path / "out" / "reacnet_artifacts"
-    _file(artifacts_dir / "species.species")
-    _file(artifacts_dir / "reactions.reaction")
     _mock_reacnet(
         monkeypatch,
-        {"species": str(artifacts_dir / "species.species"),
-         "reactions": str(artifacts_dir / "reactions.reaction")},
         species_reader=lambda path: ([0, 1], {}),
     )
     with pytest.raises(adapters.OptionalAnalysisError, match="no species records"):
