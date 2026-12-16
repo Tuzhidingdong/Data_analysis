@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6", "jsonschema>=4.20"]
+dev = ["pytest>=8.0", "ruff>=0.6", "jsonschema>=4.20", "PyYAML>=6.0"]
 tabular = ["pandas>=2.0", "openpyxl>=3.1"]
 spectroscopy = ["numpy>=1.26", "scipy>=1.11", "lmfit>=1.2", "pybaselines>=1.1", "ramanspy>=0.2"]
 materials = ["ase>=3.22", "pymatgen>=2024.1"]
@@ -27,6 +27,8 @@ md = [
   "ase>=3.22",
   "chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
 ]
+reacnet = ["reacnetgenerator>=1.6.15,<1.7"]
+phonopy = ["phonopy>=2.20,<5", "PyYAML>=6.0"]
 
 [project.scripts]
 da-inventory = "data_analysis.inventory:main"
@@ -47,6 +49,7 @@ da-neware-ndax = "data_analysis.neware:main"
 da-crossmodal = "data_analysis.crossmodal:main"
 da-dft = "data_analysis.dft_cli:main"
 da-engine-results = "data_analysis.engine_results:main"
+da-optional-engines = "data_analysis.optional_engine_analysis:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
