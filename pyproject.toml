@@ -28,7 +28,7 @@ md = [
   "chem-scitoolkit @ git+https://github.com/Tuzhidingdong/chem-scitoolkit.git@2f5a65d62529ba1477a185dd6d13c9a233fbdf06",
 ]
 reacnet = ["reacnetgenerator>=1.6.15,<1.7"]
-phonopy = ["phonopy>=2.20"]
+phonopy = ["phonopy>=2.20,<5"]
 
 [project.scripts]
 da-inventory = "data_analysis.inventory:main"

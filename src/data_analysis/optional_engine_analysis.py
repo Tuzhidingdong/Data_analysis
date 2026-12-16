@@ -353,10 +353,28 @@ def analyze_phonopy(
     dos = _as_finite_list(dos_result.dos, "DOS")
     if len(frequencies) != len(dos) or not frequencies:
         raise OptionalAnalysisError("Phonopy DOS arrays are empty or have mismatched lengths")
-    temperatures = _as_finite_list(thermal_result.temperatures, "temperatures")
-    free_energy = _as_finite_list(thermal_result.free_energy, "free energy")
-    entropy = _as_finite_list(thermal_result.entropy, "entropy")
-    heat_capacity = _as_finite_list(thermal_result.heat_capacity, "heat capacity")
+    # Phonopy 2.x exposes the four arrays as a tuple; 4.x exposes each array
+    # directly on the returned result object. Support both documented shapes.
+    temperatures_value = getattr(thermal_result, "temperatures", None)
+    free_energy_value = getattr(thermal_result, "free_energy", None)
+    entropy_value = getattr(thermal_result, "entropy", None)
+    heat_capacity_value = getattr(thermal_result, "heat_capacity", None)
+    if any(value is None for value in (
+        temperatures_value, free_energy_value, entropy_value, heat_capacity_value
+    )):
+        legacy_values = getattr(thermal_result, "thermal_properties", None)
+        if callable(legacy_values):
+            legacy_values = legacy_values()
+        if not isinstance(legacy_values, (tuple, list)) or len(legacy_values) != 4:
+            raise OptionalAnalysisError(
+                "Phonopy thermal-property result has neither modern arrays nor the legacy four-array tuple"
+            )
+        (temperatures_value, free_energy_value,
+         entropy_value, heat_capacity_value) = legacy_values
+    temperatures = _as_finite_list(temperatures_value, "temperatures")
+    free_energy = _as_finite_list(free_energy_value, "free energy")
+    entropy = _as_finite_list(entropy_value, "entropy")
+    heat_capacity = _as_finite_list(heat_capacity_value, "heat capacity")
     lengths = {len(temperatures), len(free_energy), len(entropy), len(heat_capacity)}
     if len(lengths) != 1 or not temperatures:
         raise OptionalAnalysisError("Phonopy thermal-property arrays are empty or have mismatched lengths")
@@ -367,15 +385,15 @@ def analyze_phonopy(
 
     rows: list[list[Any]] = []
     for frequency, value in zip(frequencies, dos):
-        rows.append(["phonon_dos", "total_dos", frequency, "THz", value, "states/THz", "Phonopy"])
+        rows.append(["phonon_dos", "total_dos", frequency, "THz", value, "states/THz per primitive cell", "Phonopy"])
     for temperature, free, ent, capacity in zip(temperatures, free_energy, entropy, heat_capacity):
         rows.extend([
-            ["thermal", "helmholtz_free_energy", temperature, "K", free, "kJ/mol", "Phonopy"],
-            ["thermal", "entropy", temperature, "K", ent, "J/K/mol", "Phonopy"],
-            ["thermal", "heat_capacity_cv", temperature, "K", capacity, "J/K/mol", "Phonopy"],
+            ["thermal", "helmholtz_free_energy", temperature, "K", free, "kJ/mol per primitive cell", "Phonopy"],
+            ["thermal", "entropy", temperature, "K", ent, "J/K/mol per primitive cell", "Phonopy"],
+            ["thermal", "heat_capacity_cv", temperature, "K", capacity, "J/K/mol per primitive cell", "Phonopy"],
         ])
     if zpe_value is not None:
-        rows.append(["thermal_scalar", "zero_point_energy", "", "", zpe_value, "kJ/mol", "Phonopy"])
+        rows.append(["thermal_scalar", "zero_point_energy", "", "", zpe_value, "kJ/mol per primitive cell", "Phonopy"])
     return _write_outputs(
         target,
         "phonopy",
@@ -388,15 +406,16 @@ def analyze_phonopy(
                                if force_path else None),
             },
             "mesh": list(mesh),
-            "dos": {"frequency_unit": "THz", "density_unit": "states/THz",
+            "dos": {"frequency_unit": "THz", "density_unit": "states/THz per primitive cell",
                     "point_count": len(frequencies)},
             "thermodynamics": {
                 "temperature_unit": "K",
-                "free_energy_unit": "kJ/mol",
-                "entropy_unit": "J/K/mol",
-                "heat_capacity_unit": "J/K/mol",
+                "molar_basis": "per primitive cell",
+                "free_energy_unit": "kJ/mol per primitive cell",
+                "entropy_unit": "J/K/mol per primitive cell",
+                "heat_capacity_unit": "J/K/mol per primitive cell",
                 "zero_point_energy": zpe_value,
-                "zero_point_energy_unit": "kJ/mol" if zpe_value is not None else None,
+                "zero_point_energy_unit": "kJ/mol per primitive cell" if zpe_value is not None else None,
                 "temperatures": temperatures,
                 "free_energy": free_energy,
                 "entropy": entropy,

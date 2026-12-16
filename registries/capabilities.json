@@ -535,8 +535,8 @@
         "tests/test_optional_engine_analysis.py"
       ],
       "runtime_requirements": [
-        "Install the phonopy optional extra",
-        "phonopy_params.yaml or structure YAML with force constants / FORCE_SETS"
+        "phonopy_params.yaml or structure YAML with force constants / FORCE_SETS",
+        "Install the phonopy optional extra (Phonopy >=2.20,<5)"
       ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
@@ -544,8 +544,8 @@
         "vendor_reference": "not_applicable"
       },
       "limitations": [
-        "Thermodynamic outputs are harmonic constant-volume results and depend on the supplied structure and force constants.",
-        "No real force-constant dataset has been sample-validated; successful numerical execution does not establish physical validity."
+        "No real force-constant dataset has been sample-validated; successful numerical execution does not establish physical validity.",
+        "Thermodynamic outputs are harmonic constant-volume values on a per-primitive-cell molar basis, not necessarily per formula unit; divide by the number of formula units in the primitive cell when needed."
       ]
     }
   ]

@@ -202,7 +202,7 @@ def test_phonopy_mock_writes_dos_and_thermodynamic_source_data(monkeypatch, tmp_
         rows = list(csv.DictReader(stream))
     assert sum(row["record_type"] == "phonon_dos" for row in rows) == 3
     assert sum(row["record_type"] == "thermal" for row in rows) == 6
-    assert any(row["label"] == "zero_point_energy" and row["y_unit"] == "kJ/mol" for row in rows)
+    assert any(row["label"] == "zero_point_energy" and row["y_unit"] == "kJ/mol per primitive cell" for row in rows)
 
 
 def test_phonopy_rejects_mismatched_dos_and_thermal_arrays(monkeypatch, tmp_path):
@@ -221,13 +221,61 @@ def test_phonopy_rejects_mismatched_dos_and_thermal_arrays(monkeypatch, tmp_path
             return Result(frequency_points=[0.0, 1.0], dos=[0.1])
 
         def run_thermal_properties(self, **kwargs):
-            return Result(temperatures=[0.0], free_energy=[1.0],
-                          entropy=[0.0], heat_capacity=[0.0])
+            # Phonopy 2.x exposes a tuple instead of modern per-field arrays.
+            return Result(
+                temperatures=[0.0],
+                thermal_properties=([0.0], [1.0], [0.0], [0.0]),
+                zero_point_energy=0.75,
+            )
 
     fake.load = lambda **kwargs: Phonon()
     monkeypatch.setitem(sys.modules, "phonopy", fake)
     with pytest.raises(adapters.OptionalAnalysisError, match="DOS arrays"):
         adapters.analyze_phonopy(yaml, tmp_path / "out")
+
+
+def test_phonopy_supports_legacy_thermal_properties_tuple(monkeypatch, tmp_path):
+    yaml = _file(tmp_path / "phonopy_params.yaml")
+    fake = types.ModuleType("phonopy")
+    fake.__version__ = "2.20.0"
+
+    class Result:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class Phonon:
+        def run_mesh(self, mesh):
+            pass
+
+        def run_total_dos(self):
+            # In Phonopy 2.20, run_total_dos sets the property and returns None.
+            return None
+
+        @property
+        def total_dos(self):
+            return Result(frequency_points=[0.0, 1.0], dos=[0.2, 0.3])
+
+        def run_thermal_properties(self, **kwargs):
+            return None
+
+        @property
+        def thermal_properties(self):
+            return Result(
+                temperatures=[0.0, 100.0],
+                thermal_properties=([0.0, 100.0], [0.8, 0.4], [0.0, 2.0], [0.0, 3.0]),
+                zero_point_energy=0.6,
+            )
+
+    fake.load = lambda **kwargs: Phonon()
+    monkeypatch.setitem(sys.modules, "phonopy", fake)
+    result = adapters.analyze_phonopy(
+        yaml, tmp_path / "out", temperature_max=100, temperature_step=100
+    )
+    summary = json.loads(Path(result["analysis_summary_json"]).read_text())
+    assert summary["software_version"] == "2.20.0"
+    assert summary["thermodynamics"]["free_energy"] == [0.8, 0.4]
+    assert summary["thermodynamics"]["molar_basis"] == "per primitive cell"
+    assert summary["thermodynamics"]["zero_point_energy"] == pytest.approx(0.6)
 
 
 def test_reacnet_refuses_existing_outputs_before_running_engine(monkeypatch, tmp_path):

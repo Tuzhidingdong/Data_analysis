@@ -69,12 +69,16 @@ result = analyze_phonopy(
 The result contains total DOS and harmonic thermal properties: zero-point energy,
 Helmholtz free energy, entropy, and heat capacity versus temperature. The
 thermodynamic quantities use Phonopy's standard units: free energy and ZPE in
-kJ/mol, entropy and heat capacity in J/K/mol. DOS frequency and density are
-reported in THz and states/THz, respectively.
+kJ/mol, entropy and heat capacity in J/K/mol. Phonopy's molar basis is the
+primitive cell, which is not necessarily one formula unit; divide by the number
+of formula units in the primitive cell when formula-unit-normalized values are
+needed. DOS frequency and density are reported in THz and states/THz per
+primitive cell, respectively.
 
 These are harmonic constant-volume results. Their physical reliability depends
 on the structure, displacement-force data, force constants, mesh, and the
-validity of the harmonic approximation.
+validity of the harmonic approximation. The adapter supports Phonopy 2.x–4.x;
+the optional extra is capped below v5 while the Python API is being restructured.
 
 ## Standardized outputs
 
