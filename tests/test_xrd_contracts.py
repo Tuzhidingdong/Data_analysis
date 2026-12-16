@@ -67,4 +67,41 @@ def test_xrd_schemas_and_minimal_examples_validate(schema_name: str, example: di
 
 
 def test_phase_search_schema_does_not_default_or_assume_confirmed_candidate() -> None:
-    sc
+    schema = json.loads((SCHEMAS / "xrd_phase_search.schema.json").read_text(encoding="utf-8"))
+    example = _schema_examples()["xrd_phase_search.schema.json"]
+    example["candidates"][0].pop("candidate_status")
+    with pytest.raises(Exception):
+        Draft202012Validator(schema).validate(example)
+
+
+def test_instrument_context_requires_explicit_positive_finite_wavelength_and_geometry() -> None:
+    with pytest.raises(ValueError, match="wavelength_angstrom"):
+        InstrumentContext(wavelength_angstrom=0, geometry="reflection")
+    with pytest.raises(ValueError, match="wavelength_angstrom"):
+        InstrumentContext(wavelength_angstrom=float("nan"), geometry="reflection")
+    with pytest.raises(ValueError, match="geometry"):
+        InstrumentContext(wavelength_angstrom=1.5406, geometry=" ")
+    with pytest.raises(TypeError):
+        InstrumentContext(wavelength_angstrom=1.5406)  # type: ignore[call-arg]
+
+
+def test_instrument_profile_flag_is_derived_only_from_an_existing_profile(tmp_path: Path) -> None:
+    context = InstrumentContext(wavelength_angstrom=1.5406, geometry="reflection")
+    assert context.instrument_profile_calibrated is False
+    profile = tmp_path / "instrument.prm"
+    profile.write_text("profile fixture\n", encoding="utf-8")
+    calibrated = InstrumentContext(
+        wavelength_angstrom=1.5406,
+        geometry="reflection",
+        instrument_profile_path=profile,
+    )
+    assert calibrated.instrument_profile_calibrated is True
+
+
+def test_high_accuracy_requires_a_valid_instrument_profile_file(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="high_accuracy"):
+        RefinementConfig(profile_mode=ProfileMode.HIGH_ACCURACY)
+    with pytest.raises(ValueError, match="existing regular file"):
+        RefinementConfig(profile_mode="high_accuracy",
+            profile_mode="high_accuracy",
+            
