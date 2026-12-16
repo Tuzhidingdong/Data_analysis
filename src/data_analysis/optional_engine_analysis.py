@@ -84,22 +84,29 @@ def _version(package: str) -> str | None:
         return None
 
 
-def _read_text_records(path: Path) -> list[str]:
-    if not path.is_file():
-        return []
-    return [line.strip() for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
-            if line.strip() and not line.lstrip().startswith("#")]
-
-
-def _reacnet_artifact_lines(artifacts: Mapping[str, Any], key: str) -> list[str]:
+def _reacnet_artifact_path(
+    artifacts: Mapping[str, Any], key: str, base_dir: Path
+) -> Path | None:
+    """Resolve an artifact path relative to ReacNetGenerator's output directory."""
     value = artifacts.get(key)
     if value is None:
-        return []
-    if isinstance(value, (str, Path)):
-        return _read_text_records(Path(value))
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        return [str(item) for item in value]
-    return []
+        return None
+    if not isinstance(value, (str, Path)):
+        raise OptionalAnalysisError(f"ReacNetGenerator artifact '{key}' must be a file path")
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = base_dir / path
+    path = path.resolve(strict=True)
+    if not path.is_file():
+        raise OptionalAnalysisError(f"ReacNetGenerator artifact '{key}' is not a file: {path}")
+    return path
+
+
+def _count_values(values: Any, label: str) -> list[int]:
+    numeric = _as_finite_list(values, label)
+    if any(value < 0 or not value.is_integer() for value in numeric):
+        raise OptionalAnalysisError(f"ReacNetGenerator returned invalid non-integer {label}")
+    return [int(value) for value in numeric]
 
 
 def analyze_reacnet(
@@ -113,6 +120,10 @@ def analyze_reacnet(
 ) -> dict[str, Any]:
     """Run ReacNetGenerator on one LAMMPS dump or ReaxFF bond-order file."""
     source = Path(input_path).expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise OptionalAnalysisError("ReacNetGenerator input must be a file")
+    if isinstance(atom_names, (str, bytes)) or not atom_names:
+        raise OptionalAnalysisError("atom_names must be a non-empty sequence of element names")
     if input_type not in {"bond", "dump"}:
         raise OptionalAnalysisError("input_type must be 'bond' or 'dump'")
     if not atom_names or any(not isinstance(item, str) or not item.strip() for item in atom_names):
@@ -121,14 +132,17 @@ def analyze_reacnet(
         raise OptionalAnalysisError("step_interval must be a positive integer")
     try:
         from reacnetgenerator import run as run_reacnet
+        from reacnetgenerator.tools import read_reactions, read_species
     except ImportError:
-        return _blocked("reacnetgenerator", "reacnetgenerator", "optional Python package is not installed", "reacnet")
+        return _blocked("reacnetgenerator", "reacnetgenerator", "optional Python package or semantic readers are not installed", "reacnet")
 
     target = Path(output_dir).expanduser().resolve()
     target.mkdir(parents=True, exist_ok=True)
+    engine_output_dir = target / "reacnet_artifacts"
+    engine_output_dir.mkdir(parents=True, exist_ok=True)
     result = run_reacnet(
         input_path=str(source),
-        output_dir=str(target / "reacnet_artifacts"),
+        output_dir=str(engine_output_dir),
         input_type=input_type,
         atomname=list(atom_names),
         items=("species", "reactions"),
@@ -141,18 +155,62 @@ def analyze_reacnet(
     if not isinstance(artifacts, Mapping):
         raise OptionalAnalysisError("ReacNetGenerator result has no artifacts mapping")
 
-    species_lines = _reacnet_artifact_lines(artifacts, "species")
-    reaction_lines = _reacnet_artifact_lines(artifacts, "reactions")
-    if not species_lines and not reaction_lines:
+    species_path = _reacnet_artifact_path(artifacts, "species", engine_output_dir)
+    reactions_path = _reacnet_artifact_path(artifacts, "reactions", engine_output_dir)
+    if species_path is None or reactions_path is None:
         raise OptionalAnalysisError(
-            "ReacNetGenerator produced no semantic species/reactions artifacts; "
-            "refusing to report an empty successful analysis"
+            "ReacNetGenerator must return both species and reactions artifact paths"
         )
+
+    # The .species and .reaction files are structured time-series/count tables,
+    # not line-oriented species/reaction labels. Use the package's maintained readers.
+    step_indices, species_counts = read_species(species_path)
+    if not isinstance(species_counts, Mapping) or not species_counts:
+        raise OptionalAnalysisError("ReacNetGenerator species reader returned no species records")
+    steps = _count_values(step_indices, "step indices")
+    species_records: list[dict[str, Any]] = []
     rows: list[list[Any]] = []
-    for line in species_lines:
-        rows.append(["species", line, "", "", "", "", "ReacNetGenerator"])
-    for line in reaction_lines:
-        rows.append(["reaction_path", line, "", "", "", "", "ReacNetGenerator"])
+    for species_name, raw_counts in species_counts.items():
+        counts = _count_values(raw_counts, f"counts for species {species_name}")
+        if len(counts) != len(steps):
+            raise OptionalAnalysisError(
+                f"ReacNetGenerator species series length mismatch for {species_name}"
+            )
+        species_records.append({
+            "species": str(species_name),
+            "max_count": max(counts, default=0),
+            "total_observations": sum(counts),
+            "observed_steps": sum(value > 0 for value in counts),
+        })
+        for step, count in zip(steps, counts):
+            rows.append([
+                "species_count", str(species_name), step, "analysis_step",
+                count, "molecules", "ReacNetGenerator",
+            ])
+
+    parsed_reactions = read_reactions(reactions_path)
+    reaction_records: list[dict[str, Any]] = []
+    for record in parsed_reactions:
+        if not isinstance(record, Sequence) or len(record) != 3:
+            raise OptionalAnalysisError("ReacNetGenerator reaction reader returned an invalid record")
+        occurrences, reactant_counter, reaction_text = record
+        occurrence_count = _count_values([occurrences], "reaction occurrences")[0]
+        if not isinstance(reactant_counter, Mapping):
+            raise OptionalAnalysisError("ReacNetGenerator reaction reactant counts are not a mapping")
+        reactants = {
+            str(name): _count_values([count], f"reactant count for {name}")[0]
+            for name, count in reactant_counter.items()
+        }
+        reaction = {
+            "reaction": str(reaction_text),
+            "occurrences": occurrence_count,
+            "reactants": reactants,
+        }
+        reaction_records.append(reaction)
+        rows.append([
+            "reaction_path", reaction["reaction"], "", "",
+            occurrence_count, "events", "ReacNetGenerator",
+        ])
     return _write_outputs(
         target,
         "reacnetgenerator",
@@ -160,13 +218,21 @@ def analyze_reacnet(
         {
             "status": "completed",
             "input": {"path": str(source), "sha256": _sha256(source), "format": input_type},
+            "artifacts": {
+                "species": {"path": str(species_path), "sha256": _sha256(species_path)},
+                "reactions": {"path": str(reactions_path), "sha256": _sha256(reactions_path)},
+            },
             "atom_names": list(atom_names),
             "parameters": {"run_hmm": bool(run_hmm), "step_interval": step_interval},
-            "species": species_lines,
-            "reaction_paths": reaction_lines,
-            "software_version": result.get("version") or _version("reacnetgenerator"),
+            "species": species_records,
+            "species_step_indices": steps,
+            "reaction_paths": reaction_records,
+            "software_version": _version("reacnetgenerator"),
             "producer_provenance": result.get("provenance", {}),
-            "limitations": ["Species and reaction records are preserved as emitted by ReacNetGenerator."],
+            "limitations": [
+                "Species abundances are the counts reported by ReacNetGenerator at analyzed steps.",
+                "Reaction occurrence counts reflect the selected HMM setting and ReacNetGenerator semantics.",
+            ],
         },
     )
 
