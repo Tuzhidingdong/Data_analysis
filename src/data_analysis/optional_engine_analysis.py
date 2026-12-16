@@ -115,10 +115,15 @@ def _reacnet_artifact_path(
     return path
 
 
-def _count_values(values: Any, label: str) -> list[int]:
+def _count_values(
+    values: Any, label: str, *, non_negative: bool = True
+) -> list[int]:
     numeric = _as_finite_list(values, label)
-    if any(value < 0 or not value.is_integer() for value in numeric):
-        raise OptionalAnalysisError(f"ReacNetGenerator returned invalid non-integer {label}")
+    if any(not value.is_integer() or (non_negative and value < 0) for value in numeric):
+        qualifier = "non-negative integer" if non_negative else "integer"
+        raise OptionalAnalysisError(
+            f"ReacNetGenerator returned invalid {qualifier} values for {label}"
+        )
     return [int(value) for value in numeric]
 
 
@@ -206,7 +211,7 @@ def analyze_reacnet(
     step_indices, species_counts = read_species(species_path)
     if not isinstance(species_counts, Mapping) or not species_counts:
         raise OptionalAnalysisError("ReacNetGenerator species reader returned no species records")
-    steps = _count_values(step_indices, "step indices")
+    steps = _count_values(step_indices, "step indices", non_negative=False)
     species_records: list[dict[str, Any]] = []
     rows: list[list[Any]] = []
     for species_name, raw_counts in species_counts.items():

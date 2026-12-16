@@ -126,6 +126,17 @@ def test_reacnet_uses_published_class_api_and_semantic_readers(monkeypatch, tmp_
     assert reaction_rows[0]["y"] == "3"
 
 
+def test_reacnet_preserves_negative_integer_step_indices(monkeypatch, tmp_path):
+    source = _file(tmp_path / "bonds.reaxc")
+    calls = _mock_reacnet(
+        monkeypatch,
+        species_reader=lambda path: ([-10, 0], {"H2": [1, 2]}),
+    )
+    result = adapters.analyze_reacnet(source, tmp_path / "out", atom_names=["H"])
+    summary = json.loads(Path(result["analysis_summary_json"]).read_text())
+    assert summary["species_step_indices"] == [-10, 0]
+    assert result["status"] == "completed"
+
 def test_reacnet_missing_species_output_fails_closed(monkeypatch, tmp_path):
     source = _file(tmp_path / "dump.lammpstrj")
     _mock_reacnet(monkeypatch, write_species=False)
