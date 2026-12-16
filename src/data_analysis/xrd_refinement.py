@@ -132,9 +132,11 @@ def refine_xrd(
         instrument_profile_path=instrument_profile_path,
     )
     target = Path(output_dir).expanduser().resolve()
-    target.mkdir(parents=True, exist_ok=True)
-    if any(target.iterdir()):
-        raise FileExistsError(f"refusing to overwrite non-empty output directory: {target}")
+    if target.exists():
+        if not target.is_dir():
+            raise NotADirectoryError(f"refinement output path is not a directory: {target}")
+        if any(target.iterdir()):
+            raise FileExistsError(f"refusing to overwrite non-empty output directory: {target}")
 
     stages = _stages(profile_mode, method, preferred_orientation)
     for stage in stages:
@@ -226,14 +228,15 @@ def refine_xrd(
         "instrument_profile_calibrated": bool(instrument_profile_calibrated),
         "stages": engine_result.get("stage_results", []),
         "converged": bool(engine_result.get("stage_results") and engine_result["stage_results"][-1].get("converged")),
+        "diagnostic_status": diagnostic_report["diagnostic_status"],
         "scientific_qc": diagnostic_report["scientific_qc"],
         "qpa_status": qpa_report["status"],
         "qpa_normalization_basis": qpa_report["normalization_basis"],
         "artifacts": {},
         "warnings": [
-            "converged=True does not imply scientific_qc='passed'; review refinement_diagnostics.json.",
+            "Convergence is numerical only; scientific_qc remains not_assessed until human scientific review.",
             *qpa_report.get("warnings", []),
-            *[item["message"] for item in diagnostic_report.get("findings", []) if item["level"] != "info"],
+            *[item["message"] for item in diagnostic_report.get("findings", []) if item["severity"] != "info"],
         ],
     }
     output_files = {

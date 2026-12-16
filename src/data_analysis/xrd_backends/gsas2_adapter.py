@@ -12,10 +12,13 @@ import json
 import math
 import os
 import subprocess
+import shutil
 import sys
 import threading
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
+
+from .protocols import build_blocked_result
 
 BLOCKED_EXTRA = "xrd-gsas2"
 _PROFILE_COLUMNS = ("two_theta_deg", "y_obs", "y_calc", "y_bkg", "y_diff")
@@ -23,24 +26,18 @@ _PROCESS_ISOLATION_LOCK = threading.RLock()
 
 
 def blocked_result(reason: str = "GSAS-II scripting interface is unavailable") -> dict[str, Any]:
-    """Return the standard optional-engine BLOCKED payload."""
-    return {
-        "status": "BLOCKED",
-        "reason_code": "tool_unavailable",
-        "reason": reason,
-        "engine": "gsas2",
-        "install_extra": BLOCKED_EXTRA,
-        "dependency_install": "Install GSAS-II and configure gsas2_path or gsas2_python.",
-    }
+    """Return the shared machine-readable optional-engine BLOCKED payload."""
+    return build_blocked_result("gsas2", "GSAS-II", BLOCKED_EXTRA, reason)
 
 
 def _check_empty_output(output_dir: Path) -> Path:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    if any(output_dir.iterdir()):
-        raise FileExistsError(f"refusing to overwrite non-empty output directory: {output_dir}")
-    refinement_dir = output_dir / "refinement"
-    refinement_dir.mkdir()
-    return refinement_dir
+    """Validate output location without creating directories or files."""
+    if output_dir.exists():
+        if not output_dir.is_dir():
+            raise NotADirectoryError(f"refinement output path is not a directory: {output_dir}")
+        if any(output_dir.iterdir()):
+            raise FileExistsError(f"refusing to overwrite non-empty output directory: {output_dir}")
+    return output_dir / "refinement"
 
 
 def _resolve_scriptable(gsas2_path: str | Path | None = None) -> Any:
@@ -484,8 +481,6 @@ for stage in request["stages"]:
         for rec, phase in phases:
             atoms={atom.label:"U" for atom in phase.atoms()}
             if atoms: phase.set_refinements({"Atoms":atoms})
-    if stage.get("hap"):
-        for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
     if stage.get("preferred_orientation"):
         for rec, phase in phases:
             phase.set_HAP_refinements({"Pref.Ori.":True}); phase.HAPvalue("PO", 1)
@@ -597,62 +592,103 @@ def run_gsas2_refinement(
     gsas2_python: str | Path | None = None,
     runner: Callable[[Mapping[str, Any], Path], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Run GSAS-II directly, in its own interpreter, or through an offline mock.
+    """Run GSAS-II without leaving output directories when the backend is blocked.
 
-    ``runner`` is an explicit injection point for deterministic offline tests. It
-    has the same request/result contract as the real engine but does not bypass
-    output validation or artifact hashing performed by the orchestration layer.
+    Output-path checks and backend probes are read-only. The refinement
+    directory is created only after a runner or GSAS-II runtime is available.
     """
     target = Path(output_dir).expanduser().resolve()
     refinement_dir = _check_empty_output(target)
     normalized = _validate_request(request)
     normalized["gsas2_path"] = str(gsas2_path) if gsas2_path else None
     normalized["refinement_dir"] = str(refinement_dir)
+
     if runner is not None:
+        refinement_dir.mkdir(parents=True, exist_ok=False)
         result = dict(runner(normalized, refinement_dir))
     elif gsas2_python is not None:
         executable = Path(gsas2_python).expanduser()
+        bridge_executable = (
+            str(executable.resolve())
+            if executable.is_absolute() or executable.parent != Path(".")
+            else shutil.which(str(gsas2_python)) or str(gsas2_python)
+        )
         bridge_unavailable: str | None = None
-        if executable.is_absolute() and not executable.is_file():
+        if (executable.is_absolute() or executable.parent != Path(".")) and not executable.is_file():
             bridge_unavailable = f"configured gsas2_python does not exist: {executable}"
         else:
             try:
-                completed = subprocess.run(
-                    [str(gsas2_python), "-c", _SUBPROCESS_SCRIPT],
-                    input=json.dumps(normalized, ensure_ascii=False), text=True,
-                    capture_output=True, cwd=refinement_dir, check=False,
-                    env={**os.environ, "TMPDIR": str(refinement_dir), "TEMP": str(refinement_dir), "TMP": str(refinement_dir)},
+                probe = subprocess.run(
+                    [
+                        bridge_executable,
+                        "-c",
+                        (
+                            "import os, sys; from pathlib import Path; "
+                            "root = os.environ.get('GSAS2_PATH'); "
+                            "package_root = Path(root).resolve() if root else None; "
+                            "package_root = (package_root.parent if package_root and "
+                            "package_root.name == 'GSASII' else package_root); "
+                            "sys.path.insert(0, str(package_root)) if package_root else None; "
+                            "import GSASII.GSASIIscriptable"
+                        ),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    cwd=Path.cwd(),
+                    check=False,
+                    env={
+                        **os.environ,
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                        "GSAS2_PATH": str(gsas2_path) if gsas2_path else "",
+                    },
                 )
             except OSError as exc:
                 bridge_unavailable = str(exc)
             else:
-                missing_module = (
-                    "No module named 'GSASII'" in completed.stderr
-                    or 'No module named "GSASII"' in completed.stderr
-                )
-                if completed.returncode != 0 and missing_module:
-                    bridge_unavailable = completed.stderr.strip()
-                elif completed.returncode != 0:
-                    raise RuntimeError(f"GSAS-II subprocess failed: {completed.stderr.strip()}")
-                else:
-                    try:
-                        result = json.loads(completed.stdout.strip().splitlines()[-1])
-                    except (ValueError, IndexError) as exc:
-                        raise RuntimeError("GSAS-II subprocess did not return valid JSON") from exc
+                if probe.returncode != 0:
+                    bridge_unavailable = probe.stderr.strip() or "GSAS-II import probe failed"
+
         if bridge_unavailable is not None:
             try:
                 g2 = _resolve_scriptable(gsas2_path)
             except (ImportError, ModuleNotFoundError, OSError) as exc:
-                return blocked_result(f"subprocess bridge unavailable ({bridge_unavailable}); current interpreter unavailable ({exc})")
+                return blocked_result(
+                    "subprocess bridge unavailable "
+                    f"({bridge_unavailable}); current interpreter unavailable ({exc})"
+                )
+            refinement_dir.mkdir(parents=True, exist_ok=False)
             result = _run_direct_isolated(g2, normalized, refinement_dir)
+        else:
+            refinement_dir.mkdir(parents=True, exist_ok=False)
+            completed = subprocess.run(
+                [bridge_executable, "-c", _SUBPROCESS_SCRIPT],
+                input=json.dumps(normalized, ensure_ascii=False),
+                text=True,
+                capture_output=True,
+                cwd=refinement_dir,
+                check=False,
+                env={
+                    **os.environ,
+                    "TMPDIR": str(refinement_dir),
+                    "TEMP": str(refinement_dir),
+                    "TMP": str(refinement_dir),
+                },
+            )
+            if completed.returncode != 0:
+                raise RuntimeError(f"GSAS-II subprocess failed: {completed.stderr.strip()}")
+            try:
+                result = json.loads(completed.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError) as exc:
+                raise RuntimeError("GSAS-II subprocess did not return valid JSON") from exc
     else:
         try:
             g2 = _resolve_scriptable(gsas2_path)
         except (ImportError, ModuleNotFoundError, OSError) as exc:
             return blocked_result(str(exc))
-        # GSAS-II sometimes emits sidecar/temporary files relative to cwd;
-        # isolate those together with the project, backups, and tempfile output.
+        refinement_dir.mkdir(parents=True, exist_ok=False)
+        # GSAS-II sidecars and temporary files are confined with the project.
         result = _run_direct_isolated(g2, normalized, refinement_dir)
+
     result.setdefault("engine", "gsas2")
     result.setdefault("project_path", str(refinement_dir / "project.gpx"))
     result.setdefault("profile_path", str(refinement_dir / "calculated_profile.csv"))

@@ -9,16 +9,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from .protocols import build_blocked_result
+
 
 def _blocked() -> dict[str, str]:
-    return {
-        "status": "BLOCKED",
-        "reason_code": "tool_unavailable",
-        "dependency": "pymatgen",
-        "install_extra": "materials",
-        "reason": "pymatgen is required for theoretical XRD simulation",
-    }
-
+    return build_blocked_result(
+        "pymatgen",
+        "pymatgen",
+        "materials",
+        "pymatgen is required for theoretical XRD simulation",
+    )
 
 def _finite_positive(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):

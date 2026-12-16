@@ -550,15 +550,15 @@
     },
     {
       "capability_id": "xrd.fit.review",
-      "status": "blocked",
-      "description": "Contract for separate review of refinement residuals, fit diagnostics and scientific limitations.",
+      "status": "implemented",
+      "description": "Deterministic review of refinement residuals, physical constraints, fit diagnostics and limitations; it never substitutes for scientific QC.",
       "code_refs": [
-        "schemas/xrd_diagnostics.schema.json",
-        "schemas/xrd_refinement.schema.json",
-        "src/data_analysis/xrd_models.py"
+        "src/data_analysis/xrd_diagnostics.py",
+        "src/data_analysis/xrd_refinement.py",
+        "schemas/xrd_diagnostics.schema.json"
       ],
       "test_refs": [
-        "tests/test_xrd_contracts.py"
+        "tests/test_xrd_refinement_qpa.py"
       ],
       "runtime_requirements": [
         "Refinement result and source-linked diagnostic artifacts",
@@ -570,19 +570,20 @@
         "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Diagnostics are not a substitute for scientific review; scientific_qc remains not_assessed.",
-        "Phase 0A does not implement automated acceptance thresholds."
+        "Diagnostic findings are automated screening evidence only; scientific_qc remains not_assessed until human scientific review."
       ]
     },
     {
       "capability_id": "xrd.phase.qpa",
-      "status": "blocked",
-      "description": "Contract for quantitative phase analysis on a crystalline-only basis with explicit internal-standard provenance.",
+      "status": "implemented",
+      "description": "Quantitative crystalline phase analysis with explicit crystalline-only normalization or internal-standard absolute normalization and amorphous-content assessment.",
       "code_refs": [
-        "schemas/xrd_qpa.schema.json",
-        "src/data_analysis/xrd_models.py"
+        "src/data_analysis/xrd_qpa.py",
+        "src/data_analysis/xrd_refinement.py",
+        "schemas/xrd_qpa.schema.json"
       ],
       "test_refs": [
+        "tests/test_xrd_refinement_qpa.py",
         "tests/test_xrd_contracts.py"
       ],
       "runtime_requirements": [
@@ -596,21 +597,19 @@
         "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Without an internal standard, results are crystalline-only and amorphous_content_assessed must be false.",
-        "No QPA numerical engine is included in Phase 0A."
+        "Without an internal standard, phase fractions are normalized only among crystalline phases and amorphous content is not assessed.",
+        "Le Bail and Pawley intensities are not reported as validated Rietveld mass fractions."
       ]
     },
     {
       "capability_id": "xrd.phase.review",
-      "status": "blocked",
-      "description": "Contract for explicit human review decisions on XRD phase candidates.",
+      "status": "implemented",
+      "description": "Deterministic evidence review of phase-search candidates; assignments remain unconfirmed pending human decision.",
       "code_refs": [
-        "schemas/xrd_phase_search.schema.json",
-        "schemas/xrd_diagnostics.schema.json",
-        "src/data_analysis/xrd_models.py"
+        "src/data_analysis/xrd_phase_search.py"
       ],
       "test_refs": [
-        "tests/test_xrd_contracts.py"
+        "tests/test_xrd_phase_search.py"
       ],
       "runtime_requirements": [
         "Persisted phase-search candidate report",
@@ -622,21 +621,20 @@
         "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Phase 0A does not provide a review UI or persist author decisions.",
-        "No candidate is confirmed by search score or automatic ranking."
+        "Search results remain candidate hypotheses; explicit human review is required before phase confirmation."
       ]
     },
     {
       "capability_id": "xrd.phase.search",
-      "status": "blocked",
-      "description": "Phase 0A contract for engine-backed XRD phase candidate search; candidates remain unconfirmed until explicit review.",
+      "status": "implemented",
+      "description": "DARA/BGMN multi-hypothesis XRD phase search with candidate-only assignments, source provenance and input-immutability checks.",
       "code_refs": [
-        "schemas/xrd_phase_search.schema.json",
-        "src/data_analysis/xrd_models.py",
+        "src/data_analysis/xrd_phase_search.py",
+        "src/data_analysis/xrd_backends/dara_adapter.py",
         "src/data_analysis/xrd_backends/protocols.py"
       ],
       "test_refs": [
-        "tests/test_xrd_contracts.py"
+        "tests/test_xrd_phase_search.py"
       ],
       "runtime_requirements": [
         "Normalized one-dimensional XRD pattern",
@@ -649,21 +647,20 @@
         "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Phase 0A defines contracts only; no phase-search engine is executed.",
-        "Candidate scores do not confirm phase identity; scientific QC remains not_assessed."
+        "Search results remain candidate hypotheses; explicit human review is required before phase confirmation."
       ]
     },
     {
       "capability_id": "xrd.rietveld.refine",
-      "status": "blocked",
-      "description": "Contract for staged Rietveld/profile refinement through independently selected optional backends.",
+      "status": "implemented",
+      "description": "Staged GSAS-II Rietveld, Le Bail or Pawley profile refinement with isolated outputs, phase-fraction extraction and separate deterministic diagnostics.",
       "code_refs": [
-        "schemas/xrd_refinement.schema.json",
-        "src/data_analysis/xrd_models.py",
-        "src/data_analysis/xrd_backends/protocols.py"
+        "src/data_analysis/xrd_refinement.py",
+        "src/data_analysis/xrd_backends/gsas2_adapter.py",
+        "src/data_analysis/xrd_diagnostics.py"
       ],
       "test_refs": [
-        "tests/test_xrd_contracts.py"
+        "tests/test_xrd_refinement_qpa.py"
       ],
       "runtime_requirements": [
         "Normalized XRD pattern",
@@ -676,8 +673,7 @@
         "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Phase 0A defines protocols and result models only; no refinement backend is bundled or executed.",
-        "A completed numerical refinement does not imply scientific QC passed."
+        "Numerical convergence and deterministic diagnostics do not establish scientific validity; scientific_qc remains not_assessed."
       ]
     }
   ]

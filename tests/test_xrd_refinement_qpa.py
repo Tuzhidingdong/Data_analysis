@@ -90,11 +90,15 @@ def test_missing_gsas2_returns_standard_blocked(monkeypatch, tmp_path: Path):
         geometry="debye_scherrer", profile_mode="fast",
     )
     assert result == {
-        "status": "BLOCKED", "reason_code": "tool_unavailable",
-        "reason": "No module named 'GSASII'", "engine": "gsas2",
+        "status": "BLOCKED",
+        "engine": "gsas2",
+        "dependency": "GSAS-II",
         "install_extra": "xrd-gsas2",
-        "dependency_install": "Install GSAS-II and configure gsas2_path or gsas2_python.",
+        "reason": "No module named 'GSASII'",
+        "reason_code": "tool_unavailable",
+        "dependency_install": "python -m pip install -e '.[xrd-gsas2]'",
     }
+    assert not (tmp_path / "blocked").exists()
 
 
 def test_high_accuracy_requires_instrument_profile(tmp_path: Path):
@@ -137,10 +141,12 @@ def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_pa
     qpa = json.loads((root / "qpa_report.json").read_text(encoding="utf-8"))
     assert qpa["normalization_basis"] == "crystalline_phases_only"
     assert qpa["amorphous_content_assessed"] is False
+    assert qpa["internal_standard_artifact"] is None
     assert NO_STANDARD_WARNING in qpa["warnings"]
     diagnostics = json.loads((root / "refinement_diagnostics.json").read_text(encoding="utf-8"))
     assert diagnostics["converged"] is True
-    assert diagnostics["scientific_qc"] == "review_required"
+    assert diagnostics["diagnostic_status"] == "review_required"
+    assert diagnostics["scientific_qc"] == "not_assessed"
     assert diagnostics["convergence_is_not_scientific_validation"] is True
 
 
@@ -190,7 +196,7 @@ def test_diagnostics_detects_missing_phase_positive_residual_peak(tmp_path: Path
     residual = [0.0] * 101
     residual[50] = 12.0
     result = xrd_diagnostics.diagnose_refinement(y_diff=residual, instrument_profile_calibrated=True)
-    assert any(item["code"] == "positive_residual_peaks" and item["level"] == "warning" for item in result["findings"])
+    assert any(item["code"] == "positive_residual_peaks" and item["severity"] == "warning" for item in result["findings"])
 
 
 def test_diagnostics_detects_negative_biso_and_strong_parameter_correlation():
@@ -202,7 +208,8 @@ def test_diagnostics_detects_negative_biso_and_strong_parameter_correlation():
     codes = {item["code"] for item in result["findings"]}
     assert "negative_biso" in codes
     assert "strong_parameter_correlation" in codes
-    assert result["scientific_qc"] == "failed"
+    assert result["diagnostic_status"] == "failed"
+    assert result["scientific_qc"] == "not_assessed"
 
 
 def test_qpa_without_internal_standard_declares_crystalline_only(tmp_path: Path):
@@ -222,7 +229,7 @@ def test_diagnostics_blocks_absolute_size_and_microstrain_without_calibration(tm
         instrument_profile_calibrated=False, output_dir=tmp_path / "diagnostics",
     )
     finding = next(item for item in result["findings"] if item["code"] == "instrument_profile_not_calibrated")
-    assert finding["level"] == "warning"
+    assert finding["severity"] == "warning"
     assert result["absolute_crystallite_size_permitted"] is False
     assert result["absolute_microstrain_permitted"] is False
     assert (tmp_path / "diagnostics" / "refinement_diagnostics.json").is_file()
@@ -247,6 +254,8 @@ def test_qpa_internal_standard_estimates_amorphous_content(tmp_path: Path):
     )
     assert qpa["normalization_basis"] == "internal_standard_absolute"
     assert qpa["amorphous_content_assessed"] is True
+    assert qpa["internal_standard_artifact"]["path"].endswith("phase.cif")
+    assert len(qpa["internal_standard_artifact"]["sha256"]) == 64
     assert qpa["amorphous_weight_fraction"] == pytest.approx(0.5)
     assert qpa["internal_standard"]["theoretical_weight_fraction"] == pytest.approx(0.10)
     standard_row = next(row for row in qpa["phases"] if row["phase_name"] == "corundum")
@@ -366,3 +375,9 @@ def test_unavailable_child_interpreter_falls_back_to_current_import(monkeypatch,
     assert result["fallback_used"] is True
     assert len(called) == 1
     assert called[0] == tmp_path / "fallback-output" / "refinement"
+
+
+def test_gsas_subprocess_script_has_one_hap_branch():
+    from data_analysis.xrd_backends.gsas2_adapter import _SUBPROCESS_SCRIPT
+
+    assert _SUBPROCESS_SCRIPT.count('if stage.get("hap"):') == 1

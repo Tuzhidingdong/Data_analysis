@@ -25,19 +25,48 @@
   "type": "object",
   "required": [
     "schema_version",
-    "pattern_id",
+    "operation",
+    "converged",
+    "diagnostic_status",
+    "scientific_qc",
+    "finding_count",
     "findings",
-    "input_artifacts",
-    "scientific_qc"
+    "instrument_profile_calibrated",
+    "absolute_crystallite_size_permitted",
+    "absolute_microstrain_permitted"
   ],
   "properties": {
     "schema_version": {
       "type": "string",
       "const": "1.0.0"
     },
+    "operation": {
+      "type": "string",
+      "const": "xrd.refinement_diagnostics"
+    },
     "pattern_id": {
       "type": "string",
       "minLength": 1
+    },
+    "converged": {
+      "type": "boolean"
+    },
+    "diagnostic_status": {
+      "enum": [
+        "clear",
+        "review_required",
+        "failed"
+      ]
+    },
+    "scientific_qc": {
+      "const": "not_assessed"
+    },
+    "convergence_is_not_scientific_validation": {
+      "const": true
+    },
+    "finding_count": {
+      "type": "integer",
+      "minimum": 0
     },
     "findings": {
       "type": "array",
@@ -64,14 +93,60 @@
             "type": "string",
             "minLength": 1
           },
-          "evidence": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "point_indices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "noise_sigma": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "phase_name": {
+            "type": "string"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "relative_shift": {
+            "type": "number"
+          },
+          "before": {
+            "type": "number"
+          },
+          "after": {
+            "type": "number"
+          },
+          "parameter_1": {
+            "type": "string"
+          },
+          "parameter_2": {
+            "type": "string"
+          },
+          "correlation": {
+            "type": "number"
+          },
+          "absolute_crystallite_size_permitted": {
+            "type": "boolean"
+          },
+          "absolute_microstrain_permitted": {
+            "type": "boolean"
+          },
+          "qpa_bias_risk": {
+            "type": "boolean"
+          },
+          "march_dollase": {
+            "type": "number"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": true
       }
     },
     "input_artifacts": {
@@ -80,8 +155,18 @@
         "$ref": "#/$defs/input_artifact"
       }
     },
-    "scientific_qc": {
-      "const": "not_assessed"
+    "instrument_profile_calibrated": {
+      "type": "boolean"
+    },
+    "absolute_crystallite_size_permitted": {
+      "type": "boolean"
+    },
+    "absolute_microstrain_permitted": {
+      "type": "boolean"
+    },
+    "report_path": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "additionalProperties": false

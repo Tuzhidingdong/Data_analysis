@@ -10,17 +10,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator, Sequence
 
+from .protocols import build_blocked_result
+
 
 def _blocked(reason: str) -> dict[str, Any]:
-    return {
-        "status": "BLOCKED",
-        "reason_code": "tool_unavailable",
-        "engine": "dara",
-        "install_extra": "xrd-dara",
-        "dependency_install": "python -m pip install dara-xrd",
-        "reason": reason,
-    }
-
+    return build_blocked_result("dara", "dara", "xrd-dara", reason)
 
 def _resolve_executable(value: str | Path | None) -> Path | None:
     if value is None:

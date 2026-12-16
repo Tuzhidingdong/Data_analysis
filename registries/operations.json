@@ -1429,7 +1429,7 @@
     {
       "operation_id": "xrd.fit.review",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "refinement_result",
         "refinement_diagnostics",
@@ -1449,12 +1449,20 @@
       "notes": [
         "Fit diagnostics and scientific QC are separate states.",
         "A successful refinement is not itself evidence of scientific validity."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_diagnostics.py",
+        "src/data_analysis/xrd_refinement.py",
+        "schemas/xrd_diagnostics.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_xrd_refinement_qpa.py"
       ]
     },
     {
       "operation_id": "xrd.phase.qpa",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "reviewed_phase_candidates",
         "refinement_result",
@@ -1472,14 +1480,24 @@
         "real_sample": "not_provided"
       },
       "notes": [
-        "QPA is reported on a crystalline-only basis.",
-        "Without an internal standard, amorphous_content_assessed is false; no amorphous fraction is inferred."
+        "Without an internal standard, normalization_basis is crystalline_phases_only and amorphous_content_assessed is false.",
+        "With an internal standard, normalization_basis is internal_standard_absolute and amorphous_content_assessed is true.",
+        "Le Bail and Pawley intensities are not reported as validated Rietveld mass fractions."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_qpa.py",
+        "src/data_analysis/xrd_refinement.py",
+        "schemas/xrd_qpa.schema.json"
+      ],
+      "test_refs": [
+        "tests/test_xrd_refinement_qpa.py",
+        "tests/test_xrd_contracts.py"
       ]
     },
     {
       "operation_id": "xrd.phase.review",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "phase_search_report",
         "explicit_reviewer_decisions"
@@ -1496,12 +1514,18 @@
       },
       "notes": [
         "Confirmation requires an explicit reviewer decision; match scores alone cannot confirm a phase."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_phase_search.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_phase_search.py"
       ]
     },
     {
       "operation_id": "xrd.phase.search",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "normalized_xrd_pattern",
         "explicit_instrument_context",
@@ -1521,12 +1545,20 @@
       "notes": [
         "Candidate status is explicit and never defaults to confirmed.",
         "Candidate generation does not establish phase identity or scientific QC."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_phase_search.py",
+        "src/data_analysis/xrd_backends/dara_adapter.py",
+        "src/data_analysis/xrd_backends/protocols.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_phase_search.py"
       ]
     },
     {
       "operation_id": "xrd.rietveld.refine",
       "family": "diffraction",
-      "status": "planned",
+      "status": "implemented",
       "inputs": [
         "normalized_xrd_pattern",
         "reviewed_phase_candidates",
@@ -1547,6 +1579,14 @@
       "notes": [
         "Profile modes are fast, balanced and high_accuracy; high_accuracy requires an existing instrument profile file.",
         "Scientific QC is recorded independently and remains not_assessed unless explicitly evaluated."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_refinement.py",
+        "src/data_analysis/xrd_backends/gsas2_adapter.py",
+        "src/data_analysis/xrd_diagnostics.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_refinement_qpa.py"
       ]
     }
   ]

@@ -107,6 +107,7 @@ def quantitative_phase_analysis(
     amorphous_assessed = False
     amorphous_fraction = None
     standard_record = None
+    internal_standard_artifact = None
     standard_name = None
     known_standard_fraction = None
     known_standard_esd = None
@@ -129,6 +130,11 @@ def quantitative_phase_analysis(
         )
         if not any(item["phase_name"] == standard_name for item in normalized):
             raise ValueError("internal standard phase must be present in the refined phase list")
+        standard_phase = next(item for item in normalized if item["phase_name"] == standard_name)
+        internal_standard_artifact = {
+            "path": standard_phase["cif_path"],
+            "sha256": standard_phase["cif_sha256"],
+        }
         standard_record = {
             "phase_name": standard_name,
             "theoretical_weight_fraction": known_standard_fraction,
@@ -232,6 +238,7 @@ def quantitative_phase_analysis(
         "amorphous_content_assessed": amorphous_assessed,
         "amorphous_weight_fraction": amorphous_fraction,
         "internal_standard": standard_record,
+        "internal_standard_artifact": internal_standard_artifact,
         "phases": rows,
         "phase_fractions_csv": csv_path.name,
         "warnings": warnings,
