@@ -1,0 +1,368 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from data_analysis import xrd_diagnostics
+from data_analysis.xrd_refinement import refine_xrd
+from data_analysis.xrd_qpa import NO_STANDARD_WARNING, quantitative_phase_analysis
+
+
+def _inputs(tmp_path: Path) -> tuple[Path, Path]:
+    profile = tmp_path / "observed.xy"
+    profile.write_text("10 100\n11 150\n12 90\n13 110\n", encoding="utf-8")
+    cif = tmp_path / "phase.cif"
+    cif.write_text(
+        "data_phase\n_space_group_name_H-M_alt 'P 21/c'\n_cell_length_a 5.1\n",
+        encoding="utf-8",
+    )
+    return profile, cif
+
+
+def _fake_runner(request, refinement_dir: Path):
+    project = refinement_dir / "project.gpx"
+    project.write_bytes(b"mock-gsas2-project-readable-placeholder")
+    cif = refinement_dir / "phase_refined.cif"
+    cif.write_text(
+        "data_phase\n_space_group_name_H-M_alt 'P 21/c'\n_cell_length_a 5.1\n",
+        encoding="utf-8",
+    )
+    profile = {
+        "two_theta_deg": [10.0, 11.0, 12.0, 13.0, 14.0],
+        "y_obs": [10.0, 20.0, 30.0, 20.0, 10.0],
+        "y_calc": [9.0, 19.0, 29.0, 19.0, 9.0],
+        "y_bkg": [1.0, 1.0, 1.0, 1.0, 1.0],
+        "y_diff": [1.0, 1.0, 1.0, 1.0, 1.0],
+    }
+    profile_path = refinement_dir / "calculated_profile.csv"
+    with profile_path.open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        columns = ["two_theta_deg", "y_obs", "y_calc", "y_bkg", "y_diff"]
+        writer.writerow(columns)
+        writer.writerows(zip(*(profile[key] for key in columns)))
+    return {
+        "stage_results": [
+            {"stage_name": stage["stage_name"], "r_wp": 8.2, "r_exp": 5.1, "gof": 1.61, "converged": True}
+            for stage in request["stages"]
+        ],
+        "phase_fractions": [{
+            "phase_name": "phase", "weight_fraction": 1.0,
+            "weight_fraction_esd": 0.015, "cif_path": str(cif),
+            "space_group": "P 21/c", "cell": [5.1, 5.2, 7.0, 90.0, 92.0, 90.0],
+        }],
+        "profile": profile,
+        "profile_path": str(profile_path),
+        "project_path": str(project),
+        "cells_before": {"phase": [5.1, 5.2, 7.0, 90.0, 92.0, 90.0]},
+        "cells_after": {"phase": [5.1, 5.2, 7.0, 90.0, 92.0, 90.0]},
+        "parameters": {"Biso": 0.2},
+        "march_dollase": {"phase": 1.0},
+    }
+
+
+def _run(tmp_path: Path, *, runner=_fake_runner, **kwargs):
+    profile, cif = _inputs(tmp_path)
+    defaults = {
+        "wavelength_angstrom": 1.5406,
+        "geometry": "bragg_brentano",
+        "method": "rietveld",
+        "profile_mode": "balanced",
+        "runner": runner,
+    }
+    defaults.update(kwargs)
+    return refine_xrd(profile, [cif], tmp_path / "out", **defaults)
+
+
+def test_missing_gsas2_returns_standard_blocked(monkeypatch, tmp_path: Path):
+    from data_analysis.xrd_backends import gsas2_adapter
+
+    def unavailable(_path=None):
+        raise ModuleNotFoundError("No module named 'GSASII'")
+
+    monkeypatch.setattr(gsas2_adapter, "_resolve_scriptable", unavailable)
+    profile, cif = _inputs(tmp_path)
+    result = refine_xrd(
+        profile, [cif], tmp_path / "blocked", wavelength_angstrom=1.5406,
+        geometry="debye_scherrer", profile_mode="fast",
+    )
+    assert result == {
+        "status": "BLOCKED", "reason_code": "tool_unavailable",
+        "reason": "No module named 'GSASII'", "engine": "gsas2",
+        "install_extra": "xrd-gsas2",
+        "dependency_install": "Install GSAS-II and configure gsas2_path or gsas2_python.",
+    }
+
+
+def test_high_accuracy_requires_instrument_profile(tmp_path: Path):
+    profile, cif = _inputs(tmp_path)
+    with pytest.raises(ValueError, match=r"\.instprm"):
+        refine_xrd(
+            profile, [cif], tmp_path / "high", wavelength_angstrom=1.5406,
+            geometry="debye_scherrer", profile_mode="high_accuracy",
+            runner=_fake_runner,
+        )
+    assert not (tmp_path / "high").exists()
+
+
+def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_path: Path):
+    result = _run(tmp_path)
+    assert result["status"] == "completed"
+    root = tmp_path / "out"
+    refinement = root / "refinement"
+    required = [
+        refinement / "project.gpx",
+        refinement / "refined_structure.cif",
+        refinement / "calculated_profile.csv",
+        root / "refinement_report.json",
+        root / "phase_fractions.csv",
+        root / "qpa_report.json",
+        root / "refinement_diagnostics.json",
+    ]
+    assert all(path.is_file() for path in required)
+    with (refinement / "calculated_profile.csv").open(encoding="utf-8", newline="") as stream:
+        assert next(csv.reader(stream)) == ["two_theta_deg", "y_obs", "y_calc", "y_bkg", "y_diff"]
+    report = json.loads((root / "refinement_report.json").read_text(encoding="utf-8"))
+    assert [stage["stage_name"] for stage in report["stages"]] == [
+        "scale_background", "zero_displacement_lattice", "profile_broadening",
+        "isotropic_displacement_and_texture",
+    ]
+    for key in ("project_gpx", "refined_structure_cif", "calculated_profile_csv", "phase_fractions_csv", "qpa_report_json", "refinement_diagnostics_json"):
+        item = report["artifacts"][key]
+        actual = hashlib.sha256((root / item["path"]).read_bytes()).hexdigest()
+        assert item["sha256"] == actual
+    qpa = json.loads((root / "qpa_report.json").read_text(encoding="utf-8"))
+    assert qpa["normalization_basis"] == "crystalline_phases_only"
+    assert qpa["amorphous_content_assessed"] is False
+    assert NO_STANDARD_WARNING in qpa["warnings"]
+    diagnostics = json.loads((root / "refinement_diagnostics.json").read_text(encoding="utf-8"))
+    assert diagnostics["converged"] is True
+    assert diagnostics["scientific_qc"] == "review_required"
+    assert diagnostics["convergence_is_not_scientific_validation"] is True
+
+
+def test_fast_and_high_accuracy_stage_semantics(tmp_path: Path):
+    profile, cif = _inputs(tmp_path)
+    fast = refine_xrd(
+        profile, [cif], tmp_path / "fast", wavelength_angstrom=1.5406,
+        geometry="debye_scherrer", profile_mode="fast", runner=_fake_runner,
+    )
+    assert len(fast["report"]["stages"]) == 2
+    assert fast["report"]["stages"][0]["stage_name"] == "scale_background"
+
+    instrument = tmp_path / "known.instprm"
+    instrument.write_text("GSAS-II instrument parameters\n", encoding="utf-8")
+    high = refine_xrd(
+        profile, [cif], tmp_path / "high", wavelength_angstrom=1.5406,
+        geometry="debye_scherrer", profile_mode="high_accuracy",
+        instrument_profile_path=instrument, runner=_fake_runner,
+    )
+    assert len(high["report"]["stages"]) == 5
+    assert high["report"]["stages"][3]["stage_name"] == "sample_size_microstrain"
+
+
+def test_output_directory_nonempty_is_rejected_before_engine(tmp_path: Path):
+    profile, cif = _inputs(tmp_path)
+    output = tmp_path / "occupied"
+    output.mkdir()
+    marker = output / "keep.txt"
+    marker.write_text("do not overwrite", encoding="utf-8")
+    called = False
+
+    def should_not_run(_request, _folder):
+        nonlocal called
+        called = True
+        raise AssertionError("engine must not run for an occupied output directory")
+
+    with pytest.raises(FileExistsError, match="non-empty"):
+        refine_xrd(
+            profile, [cif], output, wavelength_angstrom=1.5406,
+            geometry="debye_scherrer", runner=should_not_run,
+        )
+    assert marker.read_text(encoding="utf-8") == "do not overwrite"
+    assert called is False
+
+
+def test_diagnostics_detects_missing_phase_positive_residual_peak(tmp_path: Path):
+    residual = [0.0] * 101
+    residual[50] = 12.0
+    result = xrd_diagnostics.diagnose_refinement(y_diff=residual, instrument_profile_calibrated=True)
+    assert any(item["code"] == "positive_residual_peaks" and item["level"] == "warning" for item in result["findings"])
+
+
+def test_diagnostics_detects_negative_biso_and_strong_parameter_correlation():
+    result = xrd_diagnostics.diagnose_refinement(
+        parameters={"Biso": -0.05},
+        parameter_correlations={"scale": {"zero_shift": 0.96}},
+        instrument_profile_calibrated=True,
+    )
+    codes = {item["code"] for item in result["findings"]}
+    assert "negative_biso" in codes
+    assert "strong_parameter_correlation" in codes
+    assert result["scientific_qc"] == "failed"
+
+
+def test_qpa_without_internal_standard_declares_crystalline_only(tmp_path: Path):
+    _, cif = _inputs(tmp_path)
+    qpa = quantitative_phase_analysis(
+        [{"phase_name": "phase", "weight_fraction": 1.0,
+          "weight_fraction_esd": 0.01, "cif_path": str(cif)}],
+        tmp_path / "qpa",
+    )
+    assert qpa["normalization_basis"] == "crystalline_phases_only"
+    assert qpa["amorphous_content_assessed"] is False
+    assert NO_STANDARD_WARNING in qpa["warnings"]
+
+
+def test_diagnostics_blocks_absolute_size_and_microstrain_without_calibration(tmp_path: Path):
+    result = xrd_diagnostics.diagnose_refinement(
+        instrument_profile_calibrated=False, output_dir=tmp_path / "diagnostics",
+    )
+    finding = next(item for item in result["findings"] if item["code"] == "instrument_profile_not_calibrated")
+    assert finding["level"] == "warning"
+    assert result["absolute_crystallite_size_permitted"] is False
+    assert result["absolute_microstrain_permitted"] is False
+    assert (tmp_path / "diagnostics" / "refinement_diagnostics.json").is_file()
+
+
+def test_preferred_orientation_warns_qpa_bias():
+    result = xrd_diagnostics.diagnose_refinement(
+        march_dollase={"phase-a": 1.24}, instrument_profile_calibrated=True,
+    )
+    assert any(item["code"] == "preferred_orientation_risk" for item in result["findings"])
+
+
+def test_qpa_internal_standard_estimates_amorphous_content(tmp_path: Path):
+    _, cif = _inputs(tmp_path)
+    qpa = quantitative_phase_analysis(
+        [
+            {"phase_name": "corundum", "weight_fraction": 0.2, "weight_fraction_esd": 0.005, "cif_path": str(cif)},
+            {"phase_name": "sample-phase", "weight_fraction": 0.8, "weight_fraction_esd": 0.01, "cif_path": str(cif)},
+        ],
+        tmp_path / "standard-qpa",
+        internal_standard={"phase_name": "corundum", "known_weight_fraction": 0.10},
+    )
+    assert qpa["normalization_basis"] == "internal_standard_absolute"
+    assert qpa["amorphous_content_assessed"] is True
+    assert qpa["amorphous_weight_fraction"] == pytest.approx(0.5)
+    assert qpa["internal_standard"]["theoretical_weight_fraction"] == pytest.approx(0.10)
+    standard_row = next(row for row in qpa["phases"] if row["phase_name"] == "corundum")
+    assert standard_row["absolute_weight_fraction"] == pytest.approx(10.0)
+    assert standard_row["absolute_weight_fraction_esd"] is None
+
+
+def test_gsas_metrics_use_current_scriptable_covariance_contract():
+    from data_analysis.xrd_backends.gsas2_adapter import _extract_metrics
+
+    class Histogram:
+        residuals = {"wR": 7.5}
+
+    class Project:
+        def __getitem__(self, key):
+            assert key == "Covariance"
+            return {"data": {"Rvals": {
+                "Rwp": 7.5, "GOF": 1.5, "Nobs": 1000,
+                "Nvars": 10, "RestraintTerms": 0,
+            }}}
+
+    metrics = _extract_metrics(Histogram(), Project())
+    assert metrics["r_wp"] == pytest.approx(7.5)
+    assert metrics["gof"] == pytest.approx(1.5)
+    assert metrics["r_exp"] == pytest.approx(5.0)
+
+
+def test_gsas2_variable_correlation_uses_scriptable_public_signatures():
+    from data_analysis.xrd_backends.gsas2_adapter import _correlation_payload
+
+    class Histogram:
+        name = "PWDR test"
+
+    class Project:
+        def get_VaryList(self):
+            return ["scale", "zero"]
+
+        def get_Covariance(self, variable_names):
+            assert variable_names == ("scale", "zero")
+            return ([1.0, 2.0], [[1.0, 0.96], [0.96, 1.0]])
+
+    names, correlations = _correlation_payload(Project(), Histogram())
+    assert names == ["scale", "zero"]
+    assert correlations["scale"]["zero"] == pytest.approx(0.96)
+
+
+def test_qpa_without_standard_warns_even_when_method_blocks_qpa(tmp_path: Path):
+    _, cif = _inputs(tmp_path)
+    result = quantitative_phase_analysis(
+        [{"phase_name": "phase", "weight_fraction": None, "cif_path": str(cif)}],
+        tmp_path / "lebail-qpa", method="le_bail",
+    )
+    assert result["status"] == "BLOCKED"
+    assert result["normalization_basis"] == "crystalline_phases_only"
+    assert result["amorphous_content_assessed"] is False
+    assert NO_STANDARD_WARNING in result["warnings"]
+
+
+def test_pawley_reflections_are_created_with_extinction_and_powder_multiplicity(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _prepare_pawley_reflections
+
+    fake_package = ModuleType("GSASII")
+    fake_package.GSASIIspc = SimpleNamespace(
+        GenHKLf=lambda hkl, _symmetry: (hkl == [0, 0, 1], 4)
+    )
+    monkeypatch.setitem(sys.modules, "GSASII", fake_package)
+    monkeypatch.setitem(sys.modules, "GSASII.GSASIIspc", fake_package.GSASIIspc)
+
+    class Phase:
+        data = {"General": {
+            "SGData": {"SpGrp": "P 1"}, "Pawley dmin": 1.0, "Pawley dmax": 10.0,
+        }, "Pawley ref": []}
+
+        def get_cell(self):
+            return [5, 5, 5, 90, 90, 90, 125]
+
+    g2 = SimpleNamespace(GenerateReflections=lambda *_args, **_kwargs: [
+        (1, 0, 0, 5.0), (0, 0, 1, 4.0), (1, 1, 0, 1.5),
+    ])
+    phase = Phase()
+    _prepare_pawley_reflections(g2, phase)
+    assert phase.data["General"]["doPawley"] is True
+    assert phase.data["Pawley ref"] == [
+        [1, 0, 0, 8, 5.0, False, 100.0, 1.0],
+        [1, 1, 0, 8, 1.5, False, 100.0, 1.0],
+    ]
+
+
+def test_unavailable_child_interpreter_falls_back_to_current_import(monkeypatch, tmp_path: Path):
+    from data_analysis.xrd_backends import gsas2_adapter
+
+    profile, cif = _inputs(tmp_path)
+    request = {
+        "observed_profile_path": str(profile),
+        "phases": [str(cif)],
+        "wavelength_angstrom": 1.5406,
+        "geometry": "debye_scherrer",
+        "method": "rietveld",
+        "stages": [],
+    }
+    monkeypatch.setattr(gsas2_adapter, "_resolve_scriptable", lambda _path=None: object())
+    called = []
+
+    def fake_direct(_g2, _request, refinement_dir):
+        called.append(refinement_dir)
+        return {"fallback_used": True}
+
+    monkeypatch.setattr(gsas2_adapter, "_run_with_scriptable", fake_direct)
+    result = gsas2_adapter.run_gsas2_refinement(
+        request,
+        tmp_path / "fallback-output",
+        gsas2_python=tmp_path / "missing-python",
+    )
+    assert result["fallback_used"] is True
+    assert len(called) == 1
+    assert called[0] == tmp_path / "fallback-output" / "refinement"

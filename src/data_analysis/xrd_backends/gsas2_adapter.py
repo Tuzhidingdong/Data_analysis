@@ -1,0 +1,660 @@
+"""Headless, isolated GSAS-II scripting adapter for powder-profile refinement.
+
+GSAS-II is optional and is imported only when an engine run is requested. The
+adapter deliberately writes every GSAS-II project, backup and bridge artifact
+under ``output_dir/refinement``.
+"""
+from __future__ import annotations
+
+import csv
+import importlib
+import json
+import math
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+BLOCKED_EXTRA = "xrd-gsas2"
+_PROFILE_COLUMNS = ("two_theta_deg", "y_obs", "y_calc", "y_bkg", "y_diff")
+_PROCESS_ISOLATION_LOCK = threading.RLock()
+
+
+def blocked_result(reason: str = "GSAS-II scripting interface is unavailable") -> dict[str, Any]:
+    """Return the standard optional-engine BLOCKED payload."""
+    return {
+        "status": "BLOCKED",
+        "reason_code": "tool_unavailable",
+        "reason": reason,
+        "engine": "gsas2",
+        "install_extra": BLOCKED_EXTRA,
+        "dependency_install": "Install GSAS-II and configure gsas2_path or gsas2_python.",
+    }
+
+
+def _check_empty_output(output_dir: Path) -> Path:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if any(output_dir.iterdir()):
+        raise FileExistsError(f"refusing to overwrite non-empty output directory: {output_dir}")
+    refinement_dir = output_dir / "refinement"
+    refinement_dir.mkdir()
+    return refinement_dir
+
+
+def _resolve_scriptable(gsas2_path: str | Path | None = None) -> Any:
+    """Import GSASIIscriptable lazily, optionally prepending an installation root."""
+    if gsas2_path is not None:
+        root = Path(gsas2_path).expanduser().resolve(strict=True)
+        package_root = root.parent if root.name == "GSASII" else root
+        if str(package_root) not in sys.path:
+            sys.path.insert(0, str(package_root))
+    return importlib.import_module("GSASII.GSASIIscriptable")
+
+
+def _normalise_phase_items(phases: Sequence[str | Path | Mapping[str, Any]]) -> list[dict[str, str]]:
+    normalized: list[dict[str, str]] = []
+    if isinstance(phases, (str, Path)):
+        phases = [phases]
+    if not phases:
+        raise ValueError("at least one CIF phase is required")
+    for index, item in enumerate(phases):
+        if isinstance(item, Mapping):
+            cif = Path(str(item.get("cif_path", ""))).expanduser().resolve(strict=True)
+            name = str(item.get("phase_name") or item.get("name") or cif.stem)
+        else:
+            cif = Path(item).expanduser().resolve(strict=True)
+            name = cif.stem
+        if not cif.is_file() or cif.suffix.lower() != ".cif":
+            raise ValueError(f"phase {index} must reference an existing CIF file")
+        if not name.strip() or Path(name).name != name or name in {".", ".."} or "\\" in name:
+            raise ValueError("phase_name must be a non-empty filename-safe label without path separators")
+        normalized.append({"phase_name": name, "cif_path": str(cif)})
+    if len({item["phase_name"] for item in normalized}) != len(normalized):
+        raise ValueError("phase_name values must be unique")
+    return normalized
+
+
+def _validate_request(request: Mapping[str, Any]) -> dict[str, Any]:
+    profile = Path(str(request["observed_profile_path"])).expanduser().resolve(strict=True)
+    if not profile.is_file():
+        raise ValueError("observed_profile_path must be a file")
+    wavelength = float(request["wavelength_angstrom"])
+    if not math.isfinite(wavelength) or wavelength <= 0:
+        raise ValueError("wavelength_angstrom must be a finite positive number")
+    geometry = str(request["geometry"]).strip().lower().replace("-", "_").replace(" ", "_")
+    geometry_map = {
+        "bragg_brentano": "Bragg-Brentano",
+        "debye_scherrer": "Debye-Scherrer",
+        "transmission": "Debye-Scherrer",
+    }
+    if geometry not in geometry_map:
+        raise ValueError("geometry must be bragg_brentano or debye_scherrer")
+    instrument = request.get("instrument_profile_path")
+    if instrument is not None:
+        instrument = Path(str(instrument)).expanduser().resolve(strict=True)
+        if not instrument.is_file() or instrument.suffix.lower() != ".instprm":
+            raise ValueError("instrument_profile_path must reference an existing .instprm file")
+    return {
+        **dict(request),
+        "observed_profile_path": str(profile),
+        "phases": _normalise_phase_items(request["phases"]),
+        "wavelength_angstrom": wavelength,
+        "geometry": geometry_map[geometry],
+        "instrument_profile_path": str(instrument) if instrument else None,
+    }
+
+
+def _extract_metrics(histogram: Any, project: Any = None) -> dict[str, Any]:
+    residuals = getattr(histogram, "residuals", {}) or {}
+    if callable(residuals):
+        residuals = residuals()
+    if not isinstance(residuals, Mapping):
+        residuals = {}
+    def first(*keys: str) -> float | None:
+        for key in keys:
+            value = residuals.get(key)
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value):
+                return value
+        return None
+    covariance_data: Mapping[str, Any] = {}
+    try:
+        covariance_data = project["Covariance"]["data"] if project is not None else {}
+    except (KeyError, TypeError, AttributeError):
+        covariance_data = {}
+    refinement_values = covariance_data.get("Rvals", {}) if isinstance(covariance_data, Mapping) else {}
+    if not isinstance(refinement_values, Mapping):
+        refinement_values = {}
+
+    def from_refinement(*keys: str) -> float | None:
+        for key in keys:
+            try:
+                value = float(refinement_values[key])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if math.isfinite(value):
+                return value
+        return None
+
+    # Current GSAS-II stores wR (reported as Rwp in percentage units) and GOF
+    # in Covariance/Rvals, while the histogram residual accessor exposes wR.
+    rwp = first("Rwp", "Rwp (%)", "wR")
+    if rwp is None:
+        rwp = from_refinement("Rwp")
+    gof = first("GOF", "GoF", "S")
+    if gof is None:
+        gof = from_refinement("GOF")
+    rexp = first("Rexp", "Rexp (%)")
+    if rexp is None:
+        rexp = from_refinement("Rexp")
+    if rexp is None and rwp is not None and gof not in (None, 0.0):
+        # Derive conventional Rexp from GSAS-II GOF, accounting for any
+        # restraint terms included in the reported degrees of freedom.
+        try:
+            n_obs = float(refinement_values["Nobs"])
+            n_vars = float(refinement_values["Nvars"])
+            restraints = float(refinement_values.get("RestraintTerms", 0.0))
+            numerator = n_obs - n_vars
+            denominator = n_obs + restraints - n_vars
+            factor = math.sqrt(numerator / denominator) if numerator > 0 and denominator > 0 else 1.0
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            factor = 1.0
+        rexp = (rwp / gof) * factor
+    return {"r_wp": rwp, "r_exp": rexp, "gof": gof}
+
+
+def _write_calculated_profile(histogram: Any, target: Path) -> dict[str, list[float]]:
+    arrays = {
+        "two_theta_deg": histogram.getdata("X"),
+        "y_obs": histogram.getdata("Yobs"),
+        "y_calc": histogram.getdata("Ycalc"),
+        "y_bkg": histogram.getdata("Background"),
+        "y_diff": histogram.getdata("Residual"),
+    }
+    normalized: dict[str, list[float]] = {}
+    lengths = set()
+    for key, values in arrays.items():
+        items = [float(value) for value in values]
+        if any(not math.isfinite(value) for value in items):
+            raise ValueError(f"GSAS-II returned non-finite values in {key}")
+        normalized[key] = items
+        lengths.add(len(items))
+    if len(lengths) != 1 or not next(iter(lengths), 0):
+        raise ValueError("GSAS-II profile arrays are empty or have inconsistent lengths")
+    with target.open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(_PROFILE_COLUMNS)
+        writer.writerows(zip(*(normalized[key] for key in _PROFILE_COLUMNS)))
+    return normalized
+
+
+def _correlation_payload(project: Any, histogram: Any) -> tuple[list[str], dict[str, dict[str, float]]]:
+    """Convert the latest GSAS-II covariance matrix to parameter correlations."""
+    try:
+        # GSASIIscriptable exposes project-wide get_VaryList() and
+        # get_Covariance(varList); neither method accepts a histogram argument.
+        names = list(project.get_VaryList() or [])
+        covariance_result = project.get_Covariance(tuple(names)) if names else None
+    except (AttributeError, TypeError, ValueError):
+        return [], {}
+    if not covariance_result or len(covariance_result) < 2:
+        return names, {}
+    covariance = covariance_result[1]
+    correlations: dict[str, dict[str, float]] = {}
+    try:
+        for i, first in enumerate(names):
+            correlations[first] = {}
+            for j, second in enumerate(names):
+                if i == j:
+                    continue
+                denominator = math.sqrt(float(covariance[i][i]) * float(covariance[j][j]))
+                if denominator > 0:
+                    value = float(covariance[i][j]) / denominator
+                    if math.isfinite(value):
+                        correlations[first][second] = value
+    except (IndexError, TypeError, ValueError, OverflowError):
+        return names, {}
+    return names, correlations
+
+
+def _prepare_pawley_reflections(g2: Any, phase: Any) -> None:
+    """Create the same Pawley reflection rows as GSAS-II's Pawley Create action."""
+    from GSASII import GSASIIspc
+
+    general = phase.data.get("General", {})
+    general["doPawley"] = True
+    existing = phase.data.get("Pawley ref")
+    if existing:
+        return
+    symmetry = general.get("SGData", {})
+    space_group = symmetry.get("SpGrp")
+    if not space_group:
+        raise ValueError("Pawley refinement requires a valid GSAS-II space-group symbol")
+    cell = list(phase.get_cell())[:6]
+    d_min = float(general.get("Pawley dmin", 1.0))
+    d_max = float(general.get("Pawley dmax", 100.0))
+    if not (math.isfinite(d_min) and math.isfinite(d_max) and 0 < d_min < d_max):
+        raise ValueError("GSAS-II Pawley d-spacing bounds must satisfy 0 < dmin < dmax")
+    generated = g2.GenerateReflections(space_group, cell, dmin=d_min)
+    reflections = []
+    for h, k, l, d_spacing in generated:
+        if float(d_spacing) > d_max:
+            continue
+        extinct, multiplicity = GSASIIspc.GenHKLf([h, k, l], symmetry)[:2]
+        if not extinct:
+            reflections.append([
+                int(h), int(k), int(l), int(multiplicity) * 2,
+                float(d_spacing), False, 100.0, 1.0,
+            ])
+    reflections.sort(key=lambda row: row[4], reverse=True)
+    if not reflections:
+        raise ValueError(
+            "GSAS-II generated no Pawley reflections within the configured d-spacing bounds"
+        )
+    phase.data["Pawley ref"] = reflections
+
+
+def _phase_parameters(phases: Sequence[tuple[Mapping[str, Any], Any]]) -> dict[str, float]:
+    """Report isotropic Uiso as Biso using B = 8*pi^2*U (Angstrom squared)."""
+    parameters: dict[str, float] = {}
+    for phase_record, phase in phases:
+        for atom in phase.atoms():
+            try:
+                adp = atom.ADP
+                if isinstance(adp, (int, float)):
+                    parameters[f"Biso:{phase_record['phase_name']}:{atom.label}"] = 8.0 * math.pi**2 * float(adp)
+            except (AttributeError, TypeError, ValueError):
+                continue
+    return parameters
+
+
+def _march_dollase_values(phases: Sequence[tuple[Mapping[str, Any], Any]], histogram: Any) -> dict[str, float]:
+    values: dict[str, float] = {}
+    for phase_record, phase in phases:
+        try:
+            hap = phase.data.get("Histograms", {}).get(histogram.name, {})
+            preferred = hap.get("Pref.Ori.") if isinstance(hap, Mapping) else None
+            # GSAS-II stores [model, March-Dollase value, refine flag, axis, ...].
+            # Spherical-harmonic coefficients are intentionally not misread as MD.
+            if (isinstance(preferred, (list, tuple)) and len(preferred) > 1
+                    and preferred[0] == "MD"):
+                value = float(preferred[1])
+                if math.isfinite(value):
+                    values[phase_record["phase_name"]] = value
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return values
+
+
+def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Path) -> dict[str, Any]:
+    """Execute a genuine GSASIIscriptable project/refinement using its public API."""
+    project_path = refinement_dir / "project.gpx"
+    project = g2.G2Project(newgpx=str(project_path))
+    histogram = project.add_powder_histogram(
+        request["observed_profile_path"], request.get("instrument_profile_path")
+    )
+    # The geometry and wavelength are caller-owned inputs; never infer Cu K-alpha.
+    histogram.setHistEntryValue(["Sample Parameters", "Type"], request["geometry"])
+    instrument_parameters = histogram.data.get("Instrument Parameters", [None])[0]
+    if not isinstance(instrument_parameters, dict):
+        raise ValueError("GSAS-II histogram has no editable instrument parameter dictionary")
+    lam_value = instrument_parameters.get("Lam")
+    if isinstance(lam_value, (list, tuple)) and len(lam_value) >= 2:
+        instrument_parameters["Lam"] = [request["wavelength_angstrom"], lam_value[1]]
+    else:
+        instrument_parameters["Lam"] = [request["wavelength_angstrom"], False]
+
+    phases = []
+    for phase_record in request["phases"]:
+        phase = project.add_phase(
+            phase_record["cif_path"], phasename=phase_record["phase_name"],
+            histograms=[histogram], fmthint="CIF",
+        )
+        phases.append((phase_record, phase))
+
+    cells_before = {
+        item["phase_name"]: list(phase.get_cell())[:6]
+        for item, phase in phases
+    }
+    method = request["method"]
+    if method == "rietveld":
+        # HAP scale factors encode the relative phase fractions used by QPA.
+        for _, phase in phases:
+            phase.set_HAP_refinements({"Scale": True})
+    if method == "le_bail":
+        for _, phase in phases:
+            phase.set_refinements({"LeBail": True})
+    elif method == "pawley":
+        # Pawley mode is phase-level in GSAS-II and cannot refine histogram scale
+        # simultaneously with Pawley reflection intensities.
+        for _, phase in phases:
+            _prepare_pawley_reflections(g2, phase)
+        histogram.clear_refinements({"Sample Parameters": ["Scale"]})
+
+    stage_results: list[dict[str, Any]] = []
+    for stage in request["stages"]:
+        set_parameters: dict[str, Any] = {}
+        if "Sample Parameters" in stage:
+            set_parameters["Sample Parameters"] = list(stage["Sample Parameters"])
+        if "Background" in stage:
+            set_parameters["Background"] = stage["Background"]
+        if "Instrument Parameters" in stage:
+            set_parameters["Instrument Parameters"] = list(stage["Instrument Parameters"])
+        if set_parameters:
+            histogram.set_refinements(set_parameters)
+        if stage.get("cell"):
+            for _, phase in phases:
+                phase.set_refinements({"Cell": True})
+        if stage.get("uiso"):
+            for _, phase in phases:
+                atom_flags = {atom.label: "U" for atom in phase.atoms()}
+                if atom_flags:
+                    phase.set_refinements({"Atoms": atom_flags})
+        if stage.get("hap"):
+            for _, phase in phases:
+                phase.set_HAP_refinements(stage["hap"])
+        if stage.get("preferred_orientation"):
+            for _, phase in phases:
+                phase.set_HAP_refinements({"Pref.Ori.": True})
+                phase.HAPvalue("PO", 1)
+        project.do_refinements([{}])
+        metrics = _extract_metrics(histogram, project)
+        try:
+            refinement_values = project["Covariance"]["data"].get("Rvals", {})
+        except (KeyError, TypeError, AttributeError):
+            refinement_values = {}
+        converged = bool(refinement_values.get("converged", False)) if isinstance(refinement_values, Mapping) else False
+        stage_results.append({
+            "stage_name": stage["stage_name"],
+            **metrics,
+            "converged": converged,
+        })
+        project.save()
+
+    cif_exports: list[dict[str, str]] = []
+    for phase_record, phase in phases:
+        cif_path = refinement_dir / f"{phase_record['phase_name']}_refined.cif"
+        phase.export_CIF(str(cif_path))
+        cif_exports.append({"phase_name": phase_record["phase_name"], "cif_path": str(cif_path)})
+    if len(cif_exports) == 1:
+        # Stable convenience filename requested by the task.
+        convenience = refinement_dir / "refined_structure.cif"
+        cif_exports[0]["cif_path"] = str(refinement_dir / f"{cif_exports[0]['phase_name']}_refined.cif")
+        (refinement_dir / f"{cif_exports[0]['phase_name']}_refined.cif").replace(convenience)
+        cif_exports[0]["cif_path"] = str(convenience)
+
+    profile = _write_calculated_profile(histogram, refinement_dir / "calculated_profile.csv")
+    mass_fractions = {}
+    if method == "rietveld":
+        try:
+            mass_fractions = histogram.ComputeMassFracs()
+        except Exception:
+            mass_fractions = {}
+    phase_results = []
+    for phase_record, phase in phases:
+        weight, esd = (mass_fractions or {}).get(phase_record["phase_name"], (None, None))
+        cif_match = next(item["cif_path"] for item in cif_exports if item["phase_name"] == phase_record["phase_name"])
+        phase_results.append({
+            "phase_name": phase_record["phase_name"],
+            "weight_fraction": weight,
+            "weight_fraction_esd": esd,
+            "cif_path": cif_match,
+            "space_group": phase.data.get("General", {}).get("SGData", {}).get("SpGrp"),
+            "cell": list(phase.get_cell())[:6],
+        })
+    variable_names, parameter_correlations = _correlation_payload(project, histogram)
+    parameters = _phase_parameters(phases)
+    march_dollase = _march_dollase_values(phases, histogram)
+    project.save(str(project_path))
+    return {
+        "stage_results": stage_results,
+        "profile": profile,
+        "phase_fractions": phase_results,
+        "project_path": str(project_path),
+        "cells_before": cells_before,
+        "cells_after": {item["phase_name"]: item.get("cell") for item in phase_results},
+        "parameter_names": variable_names,
+        "parameter_correlations": parameter_correlations,
+        "parameters": parameters,
+        "march_dollase": march_dollase,
+        "method": method,
+        "engine": "gsas2",
+    }
+
+
+_SUBPROCESS_SCRIPT = r'''import json, math, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+request = json.load(sys.stdin)
+root = request.get("gsas2_path")
+if root:
+    p = Path(root).resolve()
+    sys.path.insert(0, str(p.parent if p.name == "GSASII" else p))
+from GSASII import GSASIIscriptable as g2, GSASIIspc
+out = Path(request["refinement_dir"])
+project_path = out / "project.gpx"
+project = g2.G2Project(newgpx=str(project_path))
+hist = project.add_powder_histogram(request["observed_profile_path"], request.get("instrument_profile_path"))
+hist.setHistEntryValue(["Sample Parameters", "Type"], request["geometry"])
+ip = hist.data.get("Instrument Parameters", [None])[0]
+if not isinstance(ip, dict): raise RuntimeError("No GSAS-II instrument parameter dictionary")
+lam = ip.get("Lam")
+ip["Lam"] = [request["wavelength_angstrom"], lam[1] if isinstance(lam, (list, tuple)) and len(lam)>1 else False]
+phases=[]
+for rec in request["phases"]:
+    phases.append((rec, project.add_phase(rec["cif_path"], phasename=rec["phase_name"], histograms=[hist], fmthint="CIF")))
+cells_before={rec["phase_name"]:list(phase.get_cell())[:6] for rec,phase in phases}
+if request["method"] == "rietveld":
+    for rec, phase in phases: phase.set_HAP_refinements({"Scale":True})
+if request["method"] == "le_bail":
+    for rec, phase in phases: phase.set_refinements({"LeBail": True})
+elif request["method"] == "pawley":
+    for rec, phase in phases:
+        general=phase.data.get("General",{}); general["doPawley"]=True
+        if not phase.data.get("Pawley ref"):
+            symmetry=general.get("SGData",{}); sg=symmetry.get("SpGrp")
+            if not sg: raise RuntimeError("Pawley refinement requires a valid space group")
+            dmin=float(general.get("Pawley dmin",1.0)); dmax=float(general.get("Pawley dmax",100.0))
+            if not (math.isfinite(dmin) and math.isfinite(dmax) and 0<dmin<dmax): raise RuntimeError("Invalid Pawley d-spacing bounds")
+            refs=[]
+            for h,k,l,d in g2.GenerateReflections(sg,list(phase.get_cell())[:6],dmin=dmin):
+                if d>dmax: continue
+                extinct,mul=GSASIIspc.GenHKLf([h,k,l],symmetry)[:2]
+                if not extinct: refs.append([int(h),int(k),int(l),int(mul)*2,float(d),False,100.0,1.0])
+            refs.sort(key=lambda row:row[4],reverse=True)
+            if not refs: raise RuntimeError("No Pawley reflections generated within configured d bounds")
+            phase.data["Pawley ref"]=refs
+    hist.clear_refinements({"Sample Parameters": ["Scale"]})
+stages=[]
+for stage in request["stages"]:
+    pars={}
+    for key in ("Sample Parameters", "Background", "Instrument Parameters"):
+        if key in stage: pars[key] = stage[key]
+    if pars: hist.set_refinements(pars)
+    if stage.get("hap"):
+        for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
+    if stage.get("cell"):
+        for rec, phase in phases: phase.set_refinements({"Cell": True})
+    if stage.get("uiso"):
+        for rec, phase in phases:
+            atoms={atom.label:"U" for atom in phase.atoms()}
+            if atoms: phase.set_refinements({"Atoms":atoms})
+    if stage.get("hap"):
+        for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
+    if stage.get("preferred_orientation"):
+        for rec, phase in phases:
+            phase.set_HAP_refinements({"Pref.Ori.":True}); phase.HAPvalue("PO", 1)
+    project.do_refinements([{}]); project.save()
+    r = getattr(hist, "residuals", {}) or {}
+    if callable(r): r = r()
+    def val(*names):
+        for n in names:
+            try:
+                v=float(r.get(n))
+                if math.isfinite(v): return v
+            except Exception: pass
+        return None
+    try: rv=project["Covariance"]["data"].get("Rvals",{})
+    except Exception: rv={}
+    rw=val("Rwp","Rwp (%)","wR")
+    if rw is None:
+        try: rw=float(rv.get("Rwp"))
+        except (TypeError,ValueError): rw=None
+    re=val("Rexp","Rexp (%)")
+    try: gof=val("GOF","GoF","S") or float(rv.get("GOF"))
+    except (TypeError,ValueError): gof=val("GOF","GoF","S")
+    if re is None and rw is not None and gof not in (None,0):
+        try:
+            nobs=float(rv["Nobs"]); nvars=float(rv["Nvars"])
+            restraints=float(rv.get("RestraintTerms",0.0))
+            numerator=nobs-nvars; denominator=nobs+restraints-nvars
+            factor=math.sqrt(numerator/denominator) if numerator>0 and denominator>0 else 1.0
+        except (KeyError,TypeError,ValueError,ZeroDivisionError):
+            factor=1.0
+        re=(rw/gof)*factor
+    stages.append({"stage_name":stage["stage_name"],"r_wp":rw,"r_exp":re,"gof":gof,"converged":bool(rv.get("converged",False))})
+phase_rows=[]; mass={}
+if request["method"] == "rietveld":
+    try: mass=hist.ComputeMassFracs()
+    except Exception: mass={}
+for rec, phase in phases:
+    cif=out / (rec["phase_name"]+"_refined.cif"); phase.export_CIF(str(cif))
+    w,e=mass.get(rec["phase_name"],(None,None))
+    phase_rows.append({"phase_name":rec["phase_name"],"weight_fraction":w,"weight_fraction_esd":e,"cif_path":str(cif),"space_group":phase.data.get("General",{}).get("SGData",{}).get("SpGrp"),"cell":list(phase.get_cell())[:6]})
+if len(phase_rows)==1:
+    src=Path(phase_rows[0]["cif_path"]); dst=out/"refined_structure.cif"; src.replace(dst); phase_rows[0]["cif_path"]=str(dst)
+profile={k:[float(x) for x in hist.getdata(v)] for k,v in (("two_theta_deg","X"),("y_obs","Yobs"),("y_calc","Ycalc"),("y_bkg","Background"),("y_diff","Residual"))}
+with (out/"calculated_profile.csv").open("x",newline="",encoding="utf-8") as f:
+    import csv
+    w=csv.writer(f); cols=["two_theta_deg","y_obs","y_calc","y_bkg","y_diff"]; w.writerow(cols); w.writerows(zip(*(profile[k] for k in cols)))
+project.save(str(project_path))
+try:
+    vnames=list(project.get_VaryList() or []); cv=project.get_Covariance(tuple(vnames)) if vnames else None
+    cm=cv[1] if cv and len(cv)>1 else None; correlations={}
+    if cm is not None:
+        for i,a in enumerate(vnames):
+            correlations[a]={}
+            for j,b in enumerate(vnames):
+                if i!=j:
+                    den=math.sqrt(float(cm[i][i])*float(cm[j][j]))
+                    if den>0: correlations[a][b]=float(cm[i][j])/den
+except Exception:
+    vnames=[]; correlations={}
+parameters={}
+for rec,phase in phases:
+    for atom in phase.atoms():
+        try:
+            adp=atom.ADP
+            if isinstance(adp,(int,float)): parameters["Biso:"+rec["phase_name"]+":"+atom.label]=8.0*math.pi**2*float(adp)
+        except Exception: pass
+march={}
+for rec,phase in phases:
+    try:
+        pref=phase.data.get("Histograms",{}).get(hist.name,{}).get("Pref.Ori.")
+        if isinstance(pref,(list,tuple)) and len(pref)>1 and pref[0]=="MD":
+            value=float(pref[1])
+            if math.isfinite(value): march[rec["phase_name"]]=value
+    except Exception: pass
+print(json.dumps({"stage_results":stages,"phase_fractions":phase_rows,"project_path":str(project_path),"cells_before":cells_before,"cells_after":{x["phase_name"]:x.get("cell") for x in phase_rows},"parameter_names":vnames,"parameter_correlations":correlations,"parameters":parameters,"march_dollase":march,"method":request["method"],"engine":"gsas2"}))
+'''
+
+
+def _run_direct_isolated(g2: Any, request: Mapping[str, Any], refinement_dir: Path) -> dict[str, Any]:
+    """Run in a private working and temporary directory, restoring globals after."""
+    import tempfile
+
+    with _PROCESS_ISOLATION_LOCK:
+        previous_cwd = Path.cwd()
+        env_keys = ("TMPDIR", "TEMP", "TMP")
+        previous_env = {key: os.environ.get(key) for key in env_keys}
+        previous_tempdir = tempfile.tempdir
+        try:
+            os.chdir(refinement_dir)
+            for key in env_keys:
+                os.environ[key] = str(refinement_dir)
+            tempfile.tempdir = str(refinement_dir)
+            return _run_with_scriptable(g2, request, refinement_dir)
+        finally:
+            os.chdir(previous_cwd)
+            tempfile.tempdir = previous_tempdir
+            for key, value in previous_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
+def run_gsas2_refinement(
+    request: Mapping[str, Any],
+    output_dir: str | Path,
+    *,
+    gsas2_path: str | Path | None = None,
+    gsas2_python: str | Path | None = None,
+    runner: Callable[[Mapping[str, Any], Path], Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Run GSAS-II directly, in its own interpreter, or through an offline mock.
+
+    ``runner`` is an explicit injection point for deterministic offline tests. It
+    has the same request/result contract as the real engine but does not bypass
+    output validation or artifact hashing performed by the orchestration layer.
+    """
+    target = Path(output_dir).expanduser().resolve()
+    refinement_dir = _check_empty_output(target)
+    normalized = _validate_request(request)
+    normalized["gsas2_path"] = str(gsas2_path) if gsas2_path else None
+    normalized["refinement_dir"] = str(refinement_dir)
+    if runner is not None:
+        result = dict(runner(normalized, refinement_dir))
+    elif gsas2_python is not None:
+        executable = Path(gsas2_python).expanduser()
+        bridge_unavailable: str | None = None
+        if executable.is_absolute() and not executable.is_file():
+            bridge_unavailable = f"configured gsas2_python does not exist: {executable}"
+        else:
+            try:
+                completed = subprocess.run(
+                    [str(gsas2_python), "-c", _SUBPROCESS_SCRIPT],
+                    input=json.dumps(normalized, ensure_ascii=False), text=True,
+                    capture_output=True, cwd=refinement_dir, check=False,
+                    env={**os.environ, "TMPDIR": str(refinement_dir), "TEMP": str(refinement_dir), "TMP": str(refinement_dir)},
+                )
+            except OSError as exc:
+                bridge_unavailable = str(exc)
+            else:
+                missing_module = (
+                    "No module named 'GSASII'" in completed.stderr
+                    or 'No module named "GSASII"' in completed.stderr
+                )
+                if completed.returncode != 0 and missing_module:
+                    bridge_unavailable = completed.stderr.strip()
+                elif completed.returncode != 0:
+                    raise RuntimeError(f"GSAS-II subprocess failed: {completed.stderr.strip()}")
+                else:
+                    try:
+                        result = json.loads(completed.stdout.strip().splitlines()[-1])
+                    except (ValueError, IndexError) as exc:
+                        raise RuntimeError("GSAS-II subprocess did not return valid JSON") from exc
+        if bridge_unavailable is not None:
+            try:
+                g2 = _resolve_scriptable(gsas2_path)
+            except (ImportError, ModuleNotFoundError, OSError) as exc:
+                return blocked_result(f"subprocess bridge unavailable ({bridge_unavailable}); current interpreter unavailable ({exc})")
+            result = _run_direct_isolated(g2, normalized, refinement_dir)
+    else:
+        try:
+            g2 = _resolve_scriptable(gsas2_path)
+        except (ImportError, ModuleNotFoundError, OSError) as exc:
+            return blocked_result(str(exc))
+        # GSAS-II sometimes emits sidecar/temporary files relative to cwd;
+        # isolate those together with the project, backups, and tempfile output.
+        result = _run_direct_isolated(g2, normalized, refinement_dir)
+    result.setdefault("engine", "gsas2")
+    result.setdefault("project_path", str(refinement_dir / "project.gpx"))
+    result.setdefault("profile_path", str(refinement_dir / "calculated_profile.csv"))
+    result.setdefault("refinement_dir", str(refinement_dir))
+    return result
