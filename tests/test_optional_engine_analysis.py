@@ -128,7 +128,7 @@ def test_reacnet_uses_published_class_api_and_semantic_readers(monkeypatch, tmp_
 
 def test_reacnet_preserves_negative_integer_step_indices(monkeypatch, tmp_path):
     source = _file(tmp_path / "bonds.reaxc")
-    calls = _mock_reacnet(
+    _mock_reacnet(
         monkeypatch,
         species_reader=lambda path: ([-10, 0], {"H2": [1, 2]}),
     )
