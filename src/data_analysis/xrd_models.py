@@ -350,4 +350,95 @@ class RefinementConfig:
         except ValueError as exc:
             raise ValueError("profile_mode must be fast, balanced or high_accuracy") from exc
         object.__setattr__(self, "profile_mode", mode)
-        if type(self.max_cycles) is not int or self.max_cycles 
+        if type(self.max_cycles) is not int or self.max_cycles < 1:
+            raise ValueError("max_cycles must be a positive integer")
+        tolerance = _finite_number(self.convergence_tolerance, "convergence_tolerance", positive=True)
+        object.__setattr__(self, "convergence_tolerance", tolerance)
+        object.__setattr__(self, "background_model", _non_empty_string(self.background_model, "background_model"))
+        object.__setattr__(self, "peak_shape", _non_empty_string(self.peak_shape, "peak_shape"))
+        profile = _profile_file(self.instrument_profile_path, "instrument_profile_path")
+        if mode is ProfileMode.HIGH_ACCURACY and profile is None:
+            raise ValueError("high_accuracy profile_mode requires a valid instrument_profile_path")
+        object.__setattr__(self, "instrument_profile_path", profile)
+        object.__setattr__(self, "instrument_profile_calibrated", profile is not None)
+
+
+@dataclass(frozen=True, slots=True)
+class RefinementStageRecord:
+    stage: str
+    status: str
+    cycle: int
+    objective_value: float | None = None
+    message: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "stage", _non_empty_string(self.stage, "stage"))
+        object.__setattr__(self, "status", _non_empty_string(self.status, "status"))
+        if type(self.cycle) is not int or self.cycle < 0:
+            raise ValueError("cycle must be a non-negative integer")
+        if self.objective_value is not None:
+            object.__setattr__(self, "objective_value", _finite_number(self.objective_value, "objective_value"))
+        if self.message is not None:
+            object.__setattr__(self, "message", str(self.message))
+
+
+@dataclass(frozen=True, slots=True)
+class RefinementResult:
+    pattern_id: str
+    engine: str
+    status: str
+    profile_mode: ProfileMode
+    stages: tuple[RefinementStageRecord, ...] = ()
+    input_artifacts: tuple[InputArtifact, ...] = ()
+    instrument_profile_calibrated: bool = False
+    scientific_qc: str = "not_assessed"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
+        object.__setattr__(self, "engine", _non_empty_string(self.engine, "engine"))
+        if self.status not in {"completed", "partial", "BLOCKED", "failed"}:
+            raise ValueError("status must be completed, partial, BLOCKED or failed")
+        object.__setattr__(self, "profile_mode", ProfileMode(self.profile_mode))
+        if self.profile_mode is ProfileMode.HIGH_ACCURACY and not self.instrument_profile_calibrated:
+            raise ValueError("high_accuracy refinement results require instrument profile calibration")
+        if type(self.instrument_profile_calibrated) is not bool:
+            raise ValueError("instrument_profile_calibrated must be a boolean")
+        if self.scientific_qc != "not_assessed":
+            raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
+        object.__setattr__(self, "stages", tuple(self.stages))
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
+
+
+@dataclass(frozen=True, slots=True)
+class QPAEntry:
+    phase_id: str
+    formula: str
+    weight_percent: float
+    uncertainty_percent: float | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "phase_id", _non_empty_string(self.phase_id, "phase_id"))
+        object.__setattr__(self, "formula", _non_empty_string(self.formula, "formula"))
+        weight = _finite_number(self.weight_percent, "weight_percent")
+        if not 0 <= weight <= 100:
+            raise ValueError("weight_percent must be between 0 and 100")
+        object.__setattr__(self, "weight_percent", weight)
+        if self.uncertainty_percent is not None:
+            uncertainty = _finite_number(self.uncertainty_percent, "uncertainty_percent")
+            if uncertainty < 0:
+                raise ValueError("uncertainty_percent must be non-negative")
+            object.__setattr__(self, "uncertainty_percent", uncertainty)
+
+
+@dataclass(frozen=True, slots=True)
+class QPAResult:
+    pattern_id: str
+    phases: tuple[QPAEntry, ...]
+    crystalline_only_basis: bool = True
+    internal_standard_artifact: InputArtifact | None = None
+    amorphous_content_assessed: bool = False
+    input_artifacts: tuple[InputArtifact, ...] = ()
+    scientific_qc: str = "not_assessed"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
