@@ -299,4 +299,55 @@ class PhaseCandidate:
         if self.match_score is not None:
             score = _finite_number(self.match_score, "match_score")
             if score < 0:
-                raise
+                raise ValueError("match_score must be non-negative")
+            object.__setattr__(self, "match_score", score)
+        if self.reference_id is not None:
+            object.__setattr__(self, "reference_id", _non_empty_string(self.reference_id, "reference_id"))
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseSearchResult:
+    pattern_id: str
+    candidates: tuple[PhaseCandidate, ...]
+    search_engine: str
+    status: str = "completed"
+    input_artifacts: tuple[InputArtifact, ...] = ()
+    scientific_qc: str = "not_assessed"
+    instrument_profile_calibrated: bool = False
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
+        object.__setattr__(self, "search_engine", _non_empty_string(self.search_engine, "search_engine"))
+        if self.status not in {"completed", "partial", "BLOCKED", "failed"}:
+            raise ValueError("status must be completed, partial, BLOCKED or failed")
+        if self.scientific_qc != "not_assessed":
+            raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
+        if type(self.instrument_profile_calibrated) is not bool:
+            raise ValueError("instrument_profile_calibrated must be a boolean")
+        object.__setattr__(self, "candidates", tuple(self.candidates))
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
+
+
+class ProfileMode(str, Enum):
+    FAST = "fast"
+    BALANCED = "balanced"
+    HIGH_ACCURACY = "high_accuracy"
+
+
+@dataclass(frozen=True, slots=True)
+class RefinementConfig:
+    profile_mode: ProfileMode = ProfileMode.BALANCED
+    instrument_profile_path: Path | str | None = None
+    max_cycles: int = 20
+    convergence_tolerance: float = 1e-6
+    background_model: str = "chebyshev"
+    peak_shape: str = "pseudo_voigt"
+    instrument_profile_calibrated: bool = field(init=False)
+
+    def __post_init__(self) -> None:
+        try:
+            mode = ProfileMode(self.profile_mode)
+        except ValueError as exc:
+            raise ValueError("profile_mode must be fast, balanced or high_accuracy") from exc
+        object.__setattr__(self, "profile_mode", mode)
+        if type(self.max_cycles) is not int or self.max_cycles 
