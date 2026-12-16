@@ -358,7 +358,7 @@ def test_phonopy_accepts_embedded_force_constants_without_cwd_lookup(monkeypatch
 def test_phonopy_yaml_force_data_scanner_handles_first_atoms_forces(monkeypatch, tmp_path):
     yaml = _file(
         tmp_path / "phonopy_disp.yaml",
-        "dataset:\\n  first_atoms:\\n  - number: 1\\n    displacement: [0.01, 0.0, 0.0]\\n    forces:\\n    - [0.1, 0.0, 0.0]\\n",
+        "dataset:\n  first_atoms:\n  - number: 1\n    displacement: [0.01, 0.0, 0.0]\n    forces:\n    - [0.1, 0.0, 0.0]\n",
     )
     assert adapters._phonopy_yaml_has_force_data(yaml) is True
 
