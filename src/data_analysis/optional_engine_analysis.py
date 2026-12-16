@@ -296,6 +296,7 @@ def _phonopy_yaml_has_force_data(path: Path) -> bool:
     try:
         import yaml
         from yaml.tokens import (
+            BlockEntryToken,
             BlockSequenceStartToken,
             FlowSequenceStartToken,
             KeyToken,
@@ -322,7 +323,7 @@ def _phonopy_yaml_has_force_data(path: Path) -> bool:
                     expecting_value = True
                 elif expecting_value:
                     if pending_key in {"force_constants", "forces"} and isinstance(
-                        token, (BlockSequenceStartToken, FlowSequenceStartToken)
+                        token, (BlockSequenceStartToken, BlockEntryToken, FlowSequenceStartToken)
                     ):
                         return True
                     expecting_value = False
