@@ -217,4 +217,38 @@ class XRDPatternData:
         if axis_values is None or signal_values is None:
             csv_value = scan.get("csv_path")
             if not isinstance(csv_value, (str, Path)) or not str(csv_value).strip():
-                raise ValueError("XRD scan needs axis_values/signal_value
+                raise ValueError("XRD scan needs axis_values/signal_values or a csv_path")
+            csv_path = Path(csv_value).expanduser()
+            if not csv_path.is_absolute():
+                if csv_base_dir is None:
+                    raise ValueError("csv_base_dir is required for a relative csv_path")
+                csv_path = Path(csv_base_dir).expanduser() / csv_path
+            csv_path = csv_path.resolve(strict=True)
+            if not csv_path.is_file():
+                raise ValueError("csv_path must reference a regular file")
+            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                reader = csv.DictReader(stream)
+                if not reader.fieldnames or len(reader.fieldnames) < 2:
+                    raise ValueError("XRD scan CSV must have at least two named columns")
+                axis_column = reader.fieldnames[0]
+                channels = scan.get("channels")
+                signal_column = None
+                if isinstance(channels, Sequence) and not isinstance(channels, (str, bytes)):
+                    for channel in channels:
+                        if isinstance(channel, Mapping) and channel.get("name") == scan.get("signal_name"):
+                            signal_column = channel.get("csv_column")
+                            break
+                if signal_column not in reader.fieldnames:
+                    requested = scan.get("signal_name")
+                    signal_column = requested if requested in reader.fieldnames else reader.fieldnames[1]
+                rows = list(reader)
+            try:
+                axis_values = [float(row[axis_column]) for row in rows]
+                signal_values = [float(row[signal_column]) for row in rows]
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError("XRD scan CSV contains missing or non-numeric values") from exc
+            artifact_path = str(csv_path)
+            output_hashes = report.get("output_hashes", {})
+            if isinstance(output_hashes, Mapping):
+                artifact_sha = output_hashes.get(str(scan.get("csv_path")))
+                if artifact_sha 
