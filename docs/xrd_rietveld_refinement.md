@@ -1,0 +1,50 @@
+# GSAS-II 无 GUI 粉末衍射精修
+
+本阶段新增的后端通过 `GSASIIscriptable` 调用 GSAS-II，不启动 GUI。GSAS-II 的 `.gpx` 工程可在 GUI 中打开并继续检查/编辑。适配器支持主 Python 环境延迟导入、显式 `gsas2_path`，以及通过 `gsas2_python` 指向独立解释器的子进程模式。
+
+## 输入与调用
+
+调用方必须显式提供观测粉末谱、一个或多个结构 CIF、X 射线波长（Å）和几何类型。适配器不会推断 Cu Kα。可选的 GSAS-II 仪器参数文件应为 `.instprm`；`high_accuracy` 模式强制要求它。若输入谱文件本身不包含可读仪器信息，fast/balanced 模式也必须提供匹配的仪器参数文件，否则 GSAS-II 无法建立有效的 profile model。
+
+```python
+from data_analysis.xrd_refinement import refine_xrd
+
+result = refine_xrd(
+    "scan.xy",
+    ["phase_a.cif", "phase_b.cif"],
+    "derived/refinement_run_01",
+    wavelength_angstrom=1.5406,
+    geometry="bragg_brentano",  # or debye_scherrer
+    method="rietveld",          # rietveld, le_bail, pawley
+    profile_mode="balanced",    # fast, balanced, high_accuracy
+    instrument_profile_path="instrument.instprm",
+    gsas2_python="/opt/gsas2/bin/python",  # optional isolated interpreter
+)
+```
+
+当 GSAS-II 不可用且未指定可用的独立解释器时，返回 `status="BLOCKED"`、`reason_code="tool_unavailable"`、`engine="gsas2"` 和 `install_extra="xrd-gsas2"`。主环境与 GSAS-II 的 NumPy/SciPy 依赖不兼容时，优先使用独立解释器，不要在主环境中强制替换科学计算栈。
+
+## 阶段策略
+
+- `fast`：Background + Scale，随后放开 Zero、样品位移和晶胞参数。适合先检查峰位/尺度和输入质量。
+- `balanced`（默认）：先 Scale/Background，再 Zero/样品位移/晶胞，然后仪器峰形展宽，最后 Rietveld 的原子各向同性 Debye–Waller 参数及可选择优取向。
+- `high_accuracy`：使用 balanced 阶段，并在最后的位移参数阶段前增加晶粒尺寸/微应变展宽阶段；强制提供 `.instprm`。此模式不自动保证仪器 profile 已标定；校准状态必须单独通过 `instrument_profile_calibrated=True` 声明。
+
+各阶段记录 `stage_name`、`r_wp`、`r_exp`、`gof`、`converged`。其中 `converged` 取 GSAS-II 最后一个最小二乘步骤的收敛标志；`Rexp` 在 GSAS-II 未直接提供时按其 GOF、观测点数、变量数及 restraint 项数推导。GSAS-II 的原子 Uiso/Debye–Waller refinement flag 是其脚本接口支持的各向同性位移参数；其与 Biso 的换算关系为 `Biso = 8π² Uiso`（单位按 Å²）。报告不把 Uiso 数值误标为 Biso。
+
+`pawley` 是 Pawley 强度精修，GSAS-II 中不能同时精修 histogram scale 和 Pawley reflection intensities；适配器因此清除 histogram Scale flag。Le Bail/Pawley 的自由反射强度不被本实现冒充为 Rietveld 相尺度，因此 QPA 会明确标记为 BLOCKED，不输出伪质量分数。
+
+## 文件安全与输出
+
+调用前输出目录必须为空。全部 GSAS-II 工程、`.bak`、中间和临时文件固定在 `output_dir/refinement/`。主要文件：
+
+- `refinement/project.gpx`：可由 GSAS-II GUI 打开的精修项目。
+- `refinement/refined_structure.cif`：结构导出（多相时为包含全部独立 `data_` 数据块的多块 CIF，并同时保留各相独立 CIF）。
+- `refinement/calculated_profile.csv`：`two_theta_deg, y_obs, y_calc, y_bkg, y_diff`。
+- `refinement_report.json`：逐阶段指标及输出文件 SHA-256。
+
+所有产物使用独占创建语义，拒绝覆盖已有输出。输出目录应当为每次独立精修创建新的目录。
+
+## 科学限制
+
+精修成功或数值收敛不能单独证明模型正确。背景模型、仪器 profile、吸收/微吸收、粒度、择优取向、相模型完整性和试样制备都会影响结果。残余峰、异常晶胞、负位移参数或高度相关参数必须人工复核。未经仪器 profile 标定，不报告绝对晶粒尺寸或微应变。
