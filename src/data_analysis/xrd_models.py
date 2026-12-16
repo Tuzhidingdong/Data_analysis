@@ -281,7 +281,7 @@ class ProfileMode(str, Enum):
 @dataclass(frozen=True, slots=True)
 class RefinementConfig:
     profile_mode: ProfileMode = ProfileMode.BALANCED
-    instrument_profile_path: Path | str | None
+    instrument_profile_path: Path | str | None = None
     max_cycles: int = 20
     convergence_tolerance: float = 1e-6
     background_model: str = "chebyshev"
