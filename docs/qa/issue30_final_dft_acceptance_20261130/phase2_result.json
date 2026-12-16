@@ -1,0 +1,1190 @@
+{
+  "phase": 2,
+  "integration_sha": "5964f68f1b365b55467366646556ea6525b0f60b",
+  "p0": {
+    "attempts": [
+      {
+        "source_files": [
+          "aimd_pdos-ALPHA_k1-1.pdos",
+          "aimd_pdos-BETA_k1-1.pdos"
+        ],
+        "artifact_ids": [
+          "ART-MNG-A1948BCAC6FD77FB84A8",
+          "ART-MNG-05C02E3B63FEB9D8E7C5"
+        ],
+        "parameters": {
+          "energy_reference": "auto",
+          "export_mode": "draft",
+          "calculation_family": "ground_state_dft (tester assertion from PDOS header; no linked CP2K input Artifact)"
+        },
+        "direct_reader": {
+          "status": "parse_failed",
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit"
+        },
+        "operation": {
+          "status": "EXCEPTION",
+          "error_type": "ValueError",
+          "error": "CP2K PDOS parse failed for Artifact ART-MNG-A1948BCAC6FD77FB84A8: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "traceback": "Traceback (most recent call last):\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\acceptance\\phase2.py\", line 50, in <module>\n    out = run_dft_operation(\"dft.pdos.plot\", project_root=PROJECT, artifact_ids=ids,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_operations.py\", line 49, in run_dft_operation\n    return run_cp2k_pdos_plot(**parameters)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 1172, in run_cp2k_pdos_plot\n    result = _run_cp2k_pdos_plot_impl(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 503, in _run_cp2k_pdos_plot_impl\n    raise ValueError(\nValueError: CP2K PDOS parse failed for Artifact ART-MNG-A1948BCAC6FD77FB84A8: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit\n"
+        }
+      },
+      {
+        "source_files": [
+          "aimd_pdos-ALPHA_list1-1.pdos"
+        ],
+        "artifact_ids": [
+          "ART-MNG-24109ABE48FCE2C79710"
+        ],
+        "parameters": {
+          "energy_reference": "auto",
+          "export_mode": "draft",
+          "calculation_family": "ground_state_dft (tester assertion from PDOS header; no linked CP2K input Artifact)"
+        },
+        "direct_reader": {
+          "status": "parse_failed",
+          "error": "Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit"
+        },
+        "operation": {
+          "status": "EXCEPTION",
+          "error_type": "ValueError",
+          "error": "CP2K PDOS parse failed for Artifact ART-MNG-24109ABE48FCE2C79710: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit",
+          "traceback": "Traceback (most recent call last):\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\acceptance\\phase2.py\", line 50, in <module>\n    out = run_dft_operation(\"dft.pdos.plot\", project_root=PROJECT, artifact_ids=ids,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_operations.py\", line 49, in run_dft_operation\n    return run_cp2k_pdos_plot(**parameters)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 1172, in run_cp2k_pdos_plot\n    result = _run_cp2k_pdos_plot_impl(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<WORKSPACE>\\outputs\\da_issue30_final_20261130\\da\\src\\data_analysis\\dft_pdos_plot.py\", line 503, in _run_cp2k_pdos_plot_impl\n    raise ValueError(\nValueError: CP2K PDOS parse failed for Artifact ART-MNG-24109ABE48FCE2C79710: Cp2kPdosParseError: PDOS header exceeds the configured 256-line limit\n"
+        }
+      }
+    ]
+  },
+  "p1": {
+    "reader": {
+      "status": "parsed",
+      "reader_id": "stdlib-cp2k-out",
+      "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+      "summary_keys": [
+        "errors",
+        "force_eval_energies",
+        "limitations",
+        "missing_fields",
+        "parser_id",
+        "parser_version",
+        "program_version",
+        "run_contexts",
+        "scf_segments",
+        "termination_state",
+        "warnings"
+      ],
+      "scf_iteration_count": 0,
+      "energy_record_count": 0,
+      "segment_count": 0,
+      "warnings": []
+    },
+    "operation": {
+      "status": "completed",
+      "operation_id": "dft.scf.convergence.plot",
+      "operation_version": "1.0.0",
+      "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+      "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+      "scf_segment_count": 1,
+      "skipped_segments": [],
+      "derived_artifacts": [
+        {
+          "artifact_id": "ART-5B7948508C954F7D",
+          "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+          "role": "derived_output",
+          "format_id": "json_records",
+          "source_locator": {
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+            "original_name": "scf_records.json"
+          },
+          "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+          "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+          "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-5B7948508C954F7D.json",
+          "artifact": {
+            "schema_version": "1.0.0",
+            "artifact_id": "ART-5B7948508C954F7D",
+            "custody_class": "generated",
+            "storage_mode": "local_copy",
+            "source_class": "computational_output",
+            "original_name": "scf_records.json",
+            "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+            "size_bytes": 17899,
+            "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+            "format": {
+              "format_id": "json_records",
+              "confidence": "extension_candidate",
+              "method": "extension_or_container",
+              "adapter_status": "unregistered",
+              "notes": [],
+              "declared_by": "register_derived_artifact"
+            },
+            "format_id": "json_records",
+            "receipt_time": "2026-11-30T12:30:30.188466+00:00",
+            "received_from": "Data_analysis derived output registration",
+            "parent_artifact_ids": [
+              "ART-MNG-4A44F491CE9543F97345"
+            ],
+            "derived_from_artifact_ids": [
+              "ART-MNG-4A44F491CE9543F97345"
+            ],
+            "parser_id": "stdlib-cp2k-out",
+            "parser_version": "1.0.1",
+            "parse_status": "parsed",
+            "parse_assurance": "structurally_validated",
+            "quality_status": "not_assessed",
+            "analysis_eligibility": "not_assessed",
+            "use_status": "undecided",
+            "warnings": [],
+            "limitations": [
+              "SCF iteration energies are sourced only from the labelled SCF table.",
+              "ENERGY| Total FORCE_EVAL is a separate summary record, never an SCF iteration.",
+              "SCF table energies use CP2K atomic units; ENERGY_UNIT on the separate Total FORCE_EVAL summary is preserved independently.",
+              "SCF blocks and appended restart runs remain separate; iteration resets create separate series.",
+              "No scientific QC or convergence-threshold judgment is performed."
+            ],
+            "provenance": {
+              "operation_id": "dft.scf.convergence.plot",
+              "operation_version": "1.0.0",
+              "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+              "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+              "parser_id": "stdlib-cp2k-out",
+              "parser_version": "1.0.1",
+              "source_locators": [
+                {
+                  "segment_id": "run-001-scf-001",
+                  "iteration_line_numbers": [
+                    157,
+                    158,
+                    159,
+                    160,
+                    161,
+                    162,
+                    163,
+                    164,
+                    165,
+                    166,
+                    167,
+                    168,
+                    169,
+                    170,
+                    171,
+                    172,
+                    173,
+                    174,
+                    175,
+                    176,
+                    177,
+                    178,
+                    179,
+                    180,
+                    181
+                  ],
+                  "energy_line_numbers": [
+                    291
+                  ]
+                }
+              ],
+              "parameters": {
+                "dpi": 180
+              }
+            }
+          }
+        },
+        {
+          "artifact_id": "ART-4FC629C12A9A4391",
+          "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+          "role": "derived_output",
+          "format_id": "png_image",
+          "source_locator": {
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+            "original_name": "scf_convergence_a_u.png"
+          },
+          "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+          "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+          "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-4FC629C12A9A4391.json",
+          "artifact": {
+            "schema_version": "1.0.0",
+            "artifact_id": "ART-4FC629C12A9A4391",
+            "custody_class": "generated",
+            "storage_mode": "local_copy",
+            "source_class": "computational_output",
+            "original_name": "scf_convergence_a_u.png",
+            "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+            "stored_relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+            "size_bytes": 101536,
+            "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+            "format": {
+              "format_id": "png_image",
+              "confidence": "content_signature",
+              "method": "magic_bytes",
+              "notes": [],
+              "declared_by": "register_derived_artifact"
+            },
+            "format_id": "png_image",
+            "receipt_time": "2026-11-30T12:30:30.194471+00:00",
+            "received_from": "Data_analysis derived output registration",
+            "parent_artifact_ids": [
+              "ART-MNG-4A44F491CE9543F97345"
+            ],
+            "derived_from_artifact_ids": [
+              "ART-MNG-4A44F491CE9543F97345"
+            ],
+            "parser_id": "data_analysis.cp2k_scf_convergence",
+            "parser_version": "1.0.0",
+            "parse_status": "not_attempted",
+            "parse_assurance": "not_applicable",
+            "quality_status": "not_assessed",
+            "analysis_eligibility": "not_assessed",
+            "use_status": "undecided",
+            "warnings": [],
+            "limitations": [
+              "Diagnostic plot; scientific QC is not assessed."
+            ],
+            "provenance": {
+              "operation_id": "dft.scf.convergence.plot",
+              "operation_version": "1.0.0",
+              "source_artifact_id": "ART-MNG-4A44F491CE9543F97345",
+              "source_sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+              "parser_id": "stdlib-cp2k-out",
+              "parser_version": "1.0.1",
+              "source_locators": [
+                {
+                  "segment_id": "run-001-scf-001",
+                  "iteration_line_numbers": [
+                    157,
+                    158,
+                    159,
+                    160,
+                    161,
+                    162,
+                    163,
+                    164,
+                    165,
+                    166,
+                    167,
+                    168,
+                    169,
+                    170,
+                    171,
+                    172,
+                    173,
+                    174,
+                    175,
+                    176,
+                    177,
+                    178,
+                    179,
+                    180,
+                    181
+                  ],
+                  "energy_line_numbers": [
+                    291
+                  ]
+                }
+              ],
+              "parameters": {
+                "dpi": 180
+              },
+              "energy_unit": "a.u."
+            }
+          }
+        }
+      ],
+      "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-3B2A249282F469E1.json",
+      "warnings": [],
+      "quality_status": "not_assessed",
+      "limitations": [
+        "SCF iteration energies are sourced only from the labelled SCF table.",
+        "ENERGY| Total FORCE_EVAL is a separate summary record, never an SCF iteration.",
+        "SCF table energies use CP2K atomic units; ENERGY_UNIT on the separate Total FORCE_EVAL summary is preserved independently.",
+        "SCF blocks and appended restart runs remain separate; iteration resets create separate series.",
+        "No scientific QC or convergence-threshold judgment is performed."
+      ]
+    }
+  },
+  "p2": {
+    "electron_density": {
+      "source_file": "electron_density",
+      "artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+      "read": {
+        "status": "parsed",
+        "reader_id": "ase.io.cube.read_cube",
+        "reader_version": "3.30.0",
+        "source_artifact_id": "ART-MNG-A2A788BE0EBE9A93AB91",
+        "source_sha256": "1c3f7f3ab1267eaa6ae3cf3baab950bd052a0de6508cd1c32647024f040d481e",
+        "data": {
+          "shape": [
+            63,
+            63,
+            135
+          ],
+          "voxel_count": 535815,
+          "origin_angstrom": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "voxel_vectors_angstrom": [
+            [
+              0.16310405819440824,
+              0.0,
+              0.0
+            ],
+            [
+              -0.08155202909720412,
+              0.141252214461385,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.16416294179274651
+            ]
+          ],
+          "parsed_composition": {
+            "Cu": 48
+          },
+          "field": {
+            "role": "unknown",
+            "name": "unknown",
+            "unit": "unknown",
+            "identity_basis": "unknown"
+          },
+          "storage": {
+            "format": "NumPy NPY",
+            "path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.values.npy",
+            "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+            "size_bytes": 4286648,
+            "dtype": "float64",
+            "shape": [
+              63,
+              63,
+              135
+            ],
+            "memory_mappable": true
+          },
+          "volume_artifact_id": "ART-CE5E28A04D0047B7",
+          "metadata_artifact_id": "ART-465BAB7B644B470B"
+        },
+        "warnings": [
+          "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+        ],
+        "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-CAD010F1B5ADF03E.json"
+      },
+      "slice": {
+        "status": "completed",
+        "operation_id": "dft.cube.slice.plot",
+        "operation_version": "1.0.0",
+        "volume_artifact_id": "ART-CE5E28A04D0047B7",
+        "slice": {
+          "axis": "Z",
+          "index": 67,
+          "requested_coordinate_angstrom": null,
+          "selected_coordinate_angstrom": 10.998917100114017,
+          "plane_normal": [
+            0.0,
+            -0.0,
+            1.0
+          ],
+          "plane_origin_angstrom": [
+            0.0,
+            0.0,
+            10.998917100114017
+          ],
+          "in_plane_axes": [
+            "X",
+            "Y"
+          ],
+          "shape": [
+            63,
+            63
+          ]
+        },
+        "preflight": {
+          "schema_version": "1.0.0",
+          "status": "PASS",
+          "checks": [
+            {
+              "id": "fixed_canvas",
+              "status": "PASS",
+              "message": "Figure canvas has a finite, positive physical size.",
+              "width_in": 6.929133858267717,
+              "height_in": 2.7559055118110236
+            },
+            {
+              "id": "layout_engine",
+              "status": "PASS",
+              "message": "Constrained layout is active on the fixed canvas."
+            },
+            {
+              "id": "layout_within_canvas",
+              "status": "PASS",
+              "message": "Text and axis decorations fit inside the fixed canvas.",
+              "overflow_inches": 0.0
+            },
+            {
+              "id": "axes_area_0",
+              "status": "PASS",
+              "message": "Plotting area is usable.",
+              "width_fraction": 0.495925528406419,
+              "height_fraction": 0.7198969469618055
+            },
+            {
+              "id": "axis_units",
+              "status": "PASS",
+              "message": "All axes declare quantity labels and units.",
+              "missing": []
+            },
+            {
+              "id": "dimensionless_axis_label",
+              "status": "PASS",
+              "message": "Dimensionless axes do not display fake unit suffixes.",
+              "issues": []
+            },
+            {
+              "id": "font_resolution",
+              "status": "PASS",
+              "message": "Resolved figure font: Arial.",
+              "requested_font": "Arial",
+              "resolved_font": "Arial",
+              "font_path": "C:\\Windows\\Fonts\\arial.ttf"
+            },
+            {
+              "id": "output_formats",
+              "status": "PASS",
+              "message": "Figure exports contain SVG, TIFF.",
+              "expected_formats": [
+                "svg",
+                "tiff"
+              ],
+              "actual_formats": [
+                "svg",
+                "tiff"
+              ]
+            },
+            {
+              "id": "asset_exists_tiff",
+              "status": "PASS",
+              "message": "Exported TIFF asset exists."
+            },
+            {
+              "id": "tiff_lzw_tiff",
+              "status": "PASS",
+              "message": "TIFF uses LZW compression."
+            },
+            {
+              "id": "icc_profile_tiff",
+              "status": "PASS",
+              "message": "TIFF embeds an ICC colour profile."
+            },
+            {
+              "id": "raster_rgb_tiff",
+              "status": "PASS",
+              "message": "TIFF output is RGB."
+            },
+            {
+              "id": "raster_dpi_tiff",
+              "status": "PASS",
+              "message": "Raster DPI metadata matches the export profile."
+            },
+            {
+              "id": "physical_size_tiff",
+              "status": "PASS",
+              "message": "Raster dimensions match the fixed physical canvas.",
+              "pixel_width": 2078,
+              "pixel_height": 826,
+              "dpi": 300.0,
+              "actual_width_cm": 17.593733333333333,
+              "actual_height_cm": 6.993466666666667,
+              "width_error_cm": 0.006266666666668641,
+              "height_error_cm": 0.006533333333332614
+            },
+            {
+              "id": "effective_ppi_tiff",
+              "status": "PASS",
+              "message": "Raster matches Matplotlib's integer 300-DPI pixel grid; sub-pixel canvas quantization is accepted.",
+              "effective_ppi": 299.72,
+              "minimum_ppi": 300,
+              "target_dpi": 300.0,
+              "embedded_dpi": [
+                300.0,
+                300.0
+              ],
+              "expected_pixel_width": 2078,
+              "expected_pixel_height": 826,
+              "pixel_width": 2078,
+              "pixel_height": 826,
+              "dpi_metadata_valid": true,
+              "pixel_grid_valid": true,
+              "target_meets_minimum": true
+            },
+            {
+              "id": "asset_exists_svg",
+              "status": "PASS",
+              "message": "Exported SVG asset exists."
+            },
+            {
+              "id": "svg_document",
+              "status": "PASS",
+              "message": "SVG document root is present."
+            },
+            {
+              "id": "svg_editable_text",
+              "status": "PASS",
+              "message": "SVG retains editable text elements."
+            },
+            {
+              "id": "svg_vector_content",
+              "status": "PASS",
+              "message": "SVG contains vector path elements."
+            },
+            {
+              "id": "curve_collision",
+              "status": "PASS",
+              "message": "No legend/annotation overlap above the configured threshold."
+            }
+          ],
+          "issues": [],
+          "summary": {
+            "pass_count": 20,
+            "warning_count": 0,
+            "failure_count": 0
+          }
+        },
+        "output_artifacts": {
+          "png": {
+            "artifact_id": "ART-7A4F133DFE74472B",
+            "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+            "role": "derived_output",
+            "format_id": "png_image",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png"
+            },
+            "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+            "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-7A4F133DFE74472B.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-7A4F133DFE74472B",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+              "size_bytes": 135332,
+              "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+              "format": {
+                "format_id": "png_image",
+                "confidence": "content_signature",
+                "method": "magic_bytes",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "png_image",
+              "receipt_time": "2026-11-30T12:30:31.594164+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "parser_id": "dft.cube.slice.plot",
+              "parser_version": "1.0.0",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [
+                "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+              ],
+              "limitations": [
+                "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                "Successful parsing is structural only and does not imply scientific quality or validity."
+              ],
+              "provenance": {
+                "operation_id": "dft.cube.slice.plot",
+                "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                "metadata_artifact_id": "ART-465BAB7B644B470B",
+                "slice": {
+                  "axis": "Z",
+                  "index": 67,
+                  "requested_coordinate_angstrom": null,
+                  "selected_coordinate_angstrom": 10.998917100114017,
+                  "plane_normal": [
+                    0.0,
+                    -0.0,
+                    1.0
+                  ],
+                  "plane_origin_angstrom": [
+                    0.0,
+                    0.0,
+                    10.998917100114017
+                  ],
+                  "in_plane_axes": [
+                    "X",
+                    "Y"
+                  ],
+                  "shape": [
+                    63,
+                    63
+                  ]
+                }
+              }
+            }
+          },
+          "tiff": {
+            "artifact_id": "ART-A0E2D51370E143E7",
+            "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+            "role": "derived_output",
+            "format_id": "tiff_image",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff"
+            },
+            "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+            "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-A0E2D51370E143E7.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-A0E2D51370E143E7",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+              "size_bytes": 329194,
+              "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+              "format": {
+                "format_id": "tiff_image",
+                "confidence": "content_signature",
+                "method": "magic_bytes",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "tiff_image",
+              "receipt_time": "2026-11-30T12:30:31.611160+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "parser_id": "dft.cube.slice.plot",
+              "parser_version": "1.0.0",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [
+                "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+              ],
+              "limitations": [
+                "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                "Successful parsing is structural only and does not imply scientific quality or validity."
+              ],
+              "provenance": {
+                "operation_id": "dft.cube.slice.plot",
+                "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                "metadata_artifact_id": "ART-465BAB7B644B470B",
+                "slice": {
+                  "axis": "Z",
+                  "index": 67,
+                  "requested_coordinate_angstrom": null,
+                  "selected_coordinate_angstrom": 10.998917100114017,
+                  "plane_normal": [
+                    0.0,
+                    -0.0,
+                    1.0
+                  ],
+                  "plane_origin_angstrom": [
+                    0.0,
+                    0.0,
+                    10.998917100114017
+                  ],
+                  "in_plane_axes": [
+                    "X",
+                    "Y"
+                  ],
+                  "shape": [
+                    63,
+                    63
+                  ]
+                }
+              }
+            }
+          },
+          "svg": {
+            "artifact_id": "ART-FFECFB768FC5464C",
+            "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+            "role": "derived_output",
+            "format_id": "svg_document",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg"
+            },
+            "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+            "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-FFECFB768FC5464C.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-FFECFB768FC5464C",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+              "size_bytes": 53821,
+              "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+              "format": {
+                "format_id": "svg_document",
+                "confidence": "unknown",
+                "method": "none",
+                "notes": [
+                  "No registered signature or safe extension candidate"
+                ],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "svg_document",
+              "receipt_time": "2026-11-30T12:30:31.628159+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "parser_id": "dft.cube.slice.plot",
+              "parser_version": "1.0.0",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [
+                "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+              ],
+              "limitations": [
+                "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                "Successful parsing is structural only and does not imply scientific quality or validity."
+              ],
+              "provenance": {
+                "operation_id": "dft.cube.slice.plot",
+                "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                "metadata_artifact_id": "ART-465BAB7B644B470B",
+                "slice": {
+                  "axis": "Z",
+                  "index": 67,
+                  "requested_coordinate_angstrom": null,
+                  "selected_coordinate_angstrom": 10.998917100114017,
+                  "plane_normal": [
+                    0.0,
+                    -0.0,
+                    1.0
+                  ],
+                  "plane_origin_angstrom": [
+                    0.0,
+                    0.0,
+                    10.998917100114017
+                  ],
+                  "in_plane_axes": [
+                    "X",
+                    "Y"
+                  ],
+                  "shape": [
+                    63,
+                    63
+                  ]
+                }
+              }
+            }
+          },
+          "slice_metadata": {
+            "artifact_id": "ART-98C2C4B3DC484E2E",
+            "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+            "role": "derived_output",
+            "format_id": "dft_cube_slice_metadata",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json"
+            },
+            "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+            "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-98C2C4B3DC484E2E.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-98C2C4B3DC484E2E",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+              "size_bytes": 2523,
+              "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+              "format": {
+                "format_id": "dft_cube_slice_metadata",
+                "confidence": "extension_candidate",
+                "method": "extension_or_container",
+                "adapter_status": "unregistered",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "dft_cube_slice_metadata",
+              "receipt_time": "2026-11-30T12:30:31.647186+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "parser_id": "dft.cube.slice.plot",
+              "parser_version": "1.0.0",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [
+                "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+              ],
+              "limitations": [
+                "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                "Successful parsing is structural only and does not imply scientific quality or validity."
+              ],
+              "provenance": {
+                "operation_id": "dft.cube.slice.plot",
+                "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                "metadata_artifact_id": "ART-465BAB7B644B470B",
+                "slice": {
+                  "axis": "Z",
+                  "index": 67,
+                  "requested_coordinate_angstrom": null,
+                  "selected_coordinate_angstrom": 10.998917100114017,
+                  "plane_normal": [
+                    0.0,
+                    -0.0,
+                    1.0
+                  ],
+                  "plane_origin_angstrom": [
+                    0.0,
+                    0.0,
+                    10.998917100114017
+                  ],
+                  "in_plane_axes": [
+                    "X",
+                    "Y"
+                  ],
+                  "shape": [
+                    63,
+                    63
+                  ]
+                }
+              }
+            }
+          },
+          "preflight": {
+            "artifact_id": "ART-BC248596344A4E75",
+            "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+            "role": "derived_output",
+            "format_id": "figure_preflight_report",
+            "source_locator": {
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json"
+            },
+            "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+            "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+            "record_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\artifacts\\ART-BC248596344A4E75.json",
+            "artifact": {
+              "schema_version": "1.0.0",
+              "artifact_id": "ART-BC248596344A4E75",
+              "custody_class": "generated",
+              "storage_mode": "local_copy",
+              "source_class": "computational_output",
+              "original_name": "cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "stored_relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+              "size_bytes": 3879,
+              "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+              "format": {
+                "format_id": "figure_preflight_report",
+                "confidence": "extension_candidate",
+                "method": "extension_or_container",
+                "adapter_status": "unregistered",
+                "notes": [],
+                "declared_by": "register_derived_artifact"
+              },
+              "format_id": "figure_preflight_report",
+              "receipt_time": "2026-11-30T12:30:31.665900+00:00",
+              "received_from": "Data_analysis derived output registration",
+              "parent_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "derived_from_artifact_ids": [
+                "ART-MNG-A2A788BE0EBE9A93AB91",
+                "ART-CE5E28A04D0047B7",
+                "ART-465BAB7B644B470B"
+              ],
+              "parser_id": "dft.cube.slice.plot",
+              "parser_version": "1.0.0",
+              "parse_status": "parsed",
+              "parse_assurance": "structurally_validated",
+              "quality_status": "not_assessed",
+              "analysis_eligibility": "not_assessed",
+              "use_status": "undecided",
+              "warnings": [
+                "The scalar field role and unit are shown as unknown unless explicitly supplied in source metadata.",
+                "A Figure Engine preflight is not scientific QC or validation of the underlying calculation."
+              ],
+              "limitations": [
+                "Scalar-field identity and physical units are unknown unless explicitly supplied by caller metadata.",
+                "Multi-dataset Cube files are rejected rather than selecting one dataset silently.",
+                "Parsed composition is kept separate from external sample metadata; a mismatch is a warning, not an automatic sample reassignment.",
+                "Successful parsing is structural only and does not imply scientific quality or validity."
+              ],
+              "provenance": {
+                "operation_id": "dft.cube.slice.plot",
+                "volume_artifact_id": "ART-CE5E28A04D0047B7",
+                "metadata_artifact_id": "ART-465BAB7B644B470B",
+                "slice": {
+                  "axis": "Z",
+                  "index": 67,
+                  "requested_coordinate_angstrom": null,
+                  "selected_coordinate_angstrom": 10.998917100114017,
+                  "plane_normal": [
+                    0.0,
+                    -0.0,
+                    1.0
+                  ],
+                  "plane_origin_angstrom": [
+                    0.0,
+                    0.0,
+                    10.998917100114017
+                  ],
+                  "in_plane_axes": [
+                    "X",
+                    "Y"
+                  ],
+                  "shape": [
+                    63,
+                    63
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "analysis_run_path": "<WORKSPACE>\\outputs\\da_issue30_final_20261130\\project\\registry\\analysis_runs\\RUN-DFT-48B0BE429598936D.json",
+        "scientific_qc_status": "not_assessed"
+      }
+    },
+    "corrupt_candidate": {
+      "source_file": "corrupt_candidate",
+      "artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+      "read": {
+        "status": "corrupt_input",
+        "source_artifact_id": "ART-MNG-13B323A1A6A6A9ADB07E",
+        "failure_stage": "nul_byte_preflight",
+        "error": "Cube source contains NUL bytes; ASE parsing was not attempted and source bytes were not modified",
+        "diagnostics": {
+          "nul_byte_count": 1294336,
+          "first_nul_byte_offsets": [
+            638976,
+            638977,
+            638978,
+            638979,
+            638980,
+            638981,
+            638982,
+            638983,
+            638984,
+            638985,
+            638986,
+            638987,
+            638988,
+            638989,
+            638990,
+            638991,
+            638992,
+            638993,
+            638994,
+            638995,
+            638996,
+            638997,
+            638998,
+            638999,
+            639000,
+            639001,
+            639002,
+            639003,
+            639004,
+            639005,
+            639006,
+            639007
+          ],
+          "source_size_bytes": 4898816,
+          "source_sha256": "76dd4c9e86c8286364bbe79bd29e72bc6da57da93991e03111afc0c17ec41895"
+        },
+        "data": null,
+        "warnings": []
+      }
+    }
+  },
+  "derived_artifacts": [
+    {
+      "artifact_id": "ART-465BAB7B644B470B",
+      "format_id": "dft_cube_volume_metadata",
+      "relative_path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.metadata.json",
+      "sha256": "63dbd9d73c2a7d5ce2f01a6fb637aaec2103829f42c72610f1064724d2830f3c",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7"
+      ],
+      "parser_id": "ase.io.cube.read_cube",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.read"
+    },
+    {
+      "artifact_id": "ART-4FC629C12A9A4391",
+      "format_id": "png_image",
+      "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_convergence_a_u.png",
+      "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+      "parent_artifact_ids": [
+        "ART-MNG-4A44F491CE9543F97345"
+      ],
+      "parser_id": "data_analysis.cp2k_scf_convergence",
+      "parse_status": "not_attempted",
+      "provenance_operation": "dft.scf.convergence.plot"
+    },
+    {
+      "artifact_id": "ART-5B7948508C954F7D",
+      "format_id": "json_records",
+      "relative_path": "data/derived/cp2k_scf_convergence/ART-MNG-4A44F491CE9543F97345_f8103855af5f/scf_records.json",
+      "sha256": "c887f82b0a80767b4f4951dd8d71ec42487474200c5f9817c3e8c75f75fae032",
+      "parent_artifact_ids": [
+        "ART-MNG-4A44F491CE9543F97345"
+      ],
+      "parser_id": "stdlib-cp2k-out",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.scf.convergence.plot"
+    },
+    {
+      "artifact_id": "ART-7A4F133DFE74472B",
+      "format_id": "png_image",
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.png",
+      "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7",
+        "ART-465BAB7B644B470B"
+      ],
+      "parser_id": "dft.cube.slice.plot",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.slice.plot"
+    },
+    {
+      "artifact_id": "ART-98C2C4B3DC484E2E",
+      "format_id": "dft_cube_slice_metadata",
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.metadata.json",
+      "sha256": "892f9ee45e5f340ad93f1a7bcaa9497e69cde20c1797e7b7e2fbec852eae2eeb",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7",
+        "ART-465BAB7B644B470B"
+      ],
+      "parser_id": "dft.cube.slice.plot",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.slice.plot"
+    },
+    {
+      "artifact_id": "ART-A0E2D51370E143E7",
+      "format_id": "tiff_image",
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.tiff",
+      "sha256": "048af3aa0598395ae716adb39f4e7776ec6992aae20f821b45daea38cced5a6c",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7",
+        "ART-465BAB7B644B470B"
+      ],
+      "parser_id": "dft.cube.slice.plot",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.slice.plot"
+    },
+    {
+      "artifact_id": "ART-BC248596344A4E75",
+      "format_id": "figure_preflight_report",
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.preflight.json",
+      "sha256": "291e8ec9037dc619189dacbafd7fce26eb014aaa1ca259ea81d5a84167a993fc",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7",
+        "ART-465BAB7B644B470B"
+      ],
+      "parser_id": "dft.cube.slice.plot",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.slice.plot"
+    },
+    {
+      "artifact_id": "ART-CE5E28A04D0047B7",
+      "format_id": "dft_cube_volume_npy",
+      "relative_path": "data/derived/cube_volumes/aimd-ELECTRON_DENSITY-1_0-1c3f7f3ab126.values.npy",
+      "sha256": "f37044d4d8c04f12121bda77f95800404a5e65d8ea4f45bdd2012ae0df268b30",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91"
+      ],
+      "parser_id": "ase.io.cube.read_cube",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.read"
+    },
+    {
+      "artifact_id": "ART-FFECFB768FC5464C",
+      "format_id": "svg_document",
+      "relative_path": "data/derived/cube_slices/cube-slice-ART-CE5E28A04D0047B7-z-67-10p998917.svg",
+      "sha256": "33f45313e0055625c421e922389b69752d007628369ac82753ccab9f10e1ac12",
+      "parent_artifact_ids": [
+        "ART-MNG-A2A788BE0EBE9A93AB91",
+        "ART-CE5E28A04D0047B7",
+        "ART-465BAB7B644B470B"
+      ],
+      "parser_id": "dft.cube.slice.plot",
+      "parse_status": "parsed",
+      "provenance_operation": "dft.cube.slice.plot"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Commands (exact execution)
+# <PY> = F:/cp2k practical/outputs/da_issue26_realdata_20261130/venv/Scripts/python.exe (venv)
+# <QA> = isolated acceptance directory; integration src placed first on sys.path
+curl -H "Authorization: Bearer <TOKEN>" https://api.github.com/repos/Tuzhidingdong/Data_analysis/issues/30   -> HTTP 200
+curl -H "Authorization: Bearer <TOKEN>" https://api.github.com/repos/Tuzhidingdong/Data_analysis/tarball/5964f68f1b365b55467366646556ea6525b0f60b -> HTTP 200
+curl -H "Authorization: Bearer <TOKEN>" https://api.github.com/repos/Tuzhidingdong/Data_analysis/git/trees/5964f68f1b365b55467366646556ea6525b0f60b?recursive=1 -> HTTP 200, 174 entries, 158 blobs
+<PY> <QA>/acceptance/setup_project.py                 -> exit 0
+<PY> <QA>/acceptance/phase1.py                        -> exit 0
+<PY> <QA>/acceptance/phase2.py                        -> exit 0
+<PY> <QA>/acceptance/verify_outputs.py                -> exit 0
+<PY> <QA>/acceptance/finalize_checks.py               -> exit 0
+<PY> <QA>/acceptance/cli_probe.py operations          -> exit 0
+<PY> <QA>/acceptance/cli_probe.py readers             -> exit 0
+<PY> <QA>/acceptance/cli_probe.py capabilities        -> exit 0
+<PY> -m pytest -q tests/test_cp2k_pdos.py tests/test_cp2k_scf_convergence.py tests/test_cp2k_cube.py tests/test_dft.py tests/test_dft_artifact_api.py tests/test_dft_readers.py tests/test_dft_provenance_storage.py tests/test_dft_evidence.py -> exit 1 (15 failed, 91 passed)
+git clone / git fetch origin refs/pull/49/head        -> failed: Empty reply from server / Could not connect to github.com:443 (network); API archive used instead

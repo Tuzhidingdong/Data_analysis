@@ -1,0 +1,1110 @@
+{
+  "scf": {
+    "top_level_keys": [
+      "force_eval_energies",
+      "limitations",
+      "missing_fields",
+      "operation_id",
+      "operation_version",
+      "parameters",
+      "parser",
+      "plots",
+      "scf_segments",
+      "schema_version",
+      "source_artifact_id",
+      "source_locator",
+      "source_sha256",
+      "warnings"
+    ],
+    "numeric_series_sample": [
+      [
+        "force_eval_energies[0].locator.line_number",
+        291.0
+      ],
+      [
+        "force_eval_energies[0].run_index",
+        1.0
+      ],
+      [
+        "force_eval_energies[0].source_line_number",
+        291.0
+      ],
+      [
+        "force_eval_energies[0].value",
+        -2309.7802616518466
+      ],
+      [
+        "parameters.dpi",
+        180.0
+      ],
+      [
+        "plots[0].segments[0].series_index",
+        1.0
+      ],
+      [
+        "plots[0].segments[0].source_line_numbers[0]",
+        157.0
+      ],
+      [
+        "plots[0].segments[0].source_line_numbers[1]",
+        158.0
+      ]
+    ],
+    "numeric_count": 241,
+    "scf_segments": {
+      "count": 1,
+      "first": {
+        "calculation_stage": "ENERGY",
+        "convergence_state": "converged",
+        "end_line_number": null,
+        "energy_unit": "a.u.",
+        "energy_unit_status": "cp2k_scf_table_atomic_units",
+        "force_eval_energies": [
+          {
+            "energy_definition": "Total FORCE_EVAL energy",
+            "force_eval_label": "( QS ) energy",
+            "locator": {
+              "line_number": 291
+            },
+            "run_index": 1,
+            "scf_segment_id": "run-001-scf-001",
+            "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+            "source_line_number": 291,
+            "unit": "hartree",
+            "value": -2309.7802616518466
+          }
+        ],
+        "implicit_start": false,
+        "iteration_count": 25,
+        "iterations": [
+          {
+            "convergence": 0.18931166,
+            "energy_change": -2310.0,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 1,
+            "locator": {
+              "line_number": 157
+            },
+            "record_index": 1,
+            "series_index": 1,
+            "source_line": "1 NoMix/Diag. 0.10E+00    3.6     0.18931166     -2310.2689271845 -2.31E+03",
+            "source_line_number": 157,
+            "total_energy": -2310.2689271845,
+            "update_method": "NoMix/Diag."
+          },
+          {
+            "convergence": 0.05905382,
+            "energy_change": -68.5,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 2,
+            "locator": {
+              "line_number": 158
+            },
+            "record_index": 2,
+            "series_index": 1,
+            "source_line": "2 Broy./Diag. 0.10E+00    6.3     0.05905382     -2378.8018590916 -6.85E+01",
+            "source_line_number": 158,
+            "total_energy": -2378.8018590916,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.0500741,
+            "energy_change": 34.4,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 3,
+            "locator": {
+              "line_number": 159
+            },
+            "record_index": 3,
+            "series_index": 1,
+            "source_line": "3 Broy./Diag. 0.10E+00    6.7     0.05007410     -2344.3526153927  3.44E+01",
+            "source_line_number": 159,
+            "total_energy": -2344.3526153927,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.01229343,
+            "energy_change": 26.7,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 4,
+            "locator": {
+              "line_number": 160
+            },
+            "record_index": 4,
+            "series_index": 1,
+            "source_line": "4 Broy./Diag. 0.10E+00    6.5     0.01229343     -2317.6093498385  2.67E+01",
+            "source_line_number": 160,
+            "total_energy": -2317.6093498385,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00643966,
+            "energy_change": 8.07,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 5,
+            "locator": {
+              "line_number": 161
+            },
+            "record_index": 5,
+            "series_index": 1,
+            "source_line": "5 Broy./Diag. 0.10E+00    6.6     0.00643966     -2309.5378704311  8.07E+00",
+            "source_line_number": 161,
+            "total_energy": -2309.5378704311,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00782078,
+            "energy_change": 0.0995,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 6,
+            "locator": {
+              "line_number": 162
+            },
+            "record_index": 6,
+            "series_index": 1,
+            "source_line": "6 Broy./Diag. 0.10E+00    6.8     0.00782078     -2309.4383473578  9.95E-02",
+            "source_line_number": 162,
+            "total_energy": -2309.4383473578,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00285389,
+            "energy_change": -0.532,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 7,
+            "locator": {
+              "line_number": 163
+            },
+            "record_index": 7,
+            "series_index": 1,
+            "source_line": "7 Broy./Diag. 0.10E+00    6.6     0.00285389     -2309.9703511934 -5.32E-01",
+            "source_line_number": 163,
+            "total_energy": -2309.9703511934,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00172458,
+            "energy_change": -0.0468,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 8,
+            "locator": {
+              "line_number": 164
+            },
+            "record_index": 8,
+            "series_index": 1,
+            "source_line": "8 Broy./Diag. 0.10E+00    6.6     0.00172458     -2310.0171570589 -4.68E-02",
+            "source_line_number": 164,
+            "total_energy": -2310.0171570589,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00046098,
+            "energy_change": 0.353,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 9,
+            "locator": {
+              "line_number": 165
+            },
+            "record_index": 9,
+            "series_index": 1,
+            "source_line": "9 Broy./Diag. 0.10E+00    6.5     0.00046098     -2309.6643942729  3.53E-01",
+            "source_line_number": 165,
+            "total_energy": -2309.6643942729,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00029085,
+            "energy_change": -0.0624,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 10,
+            "locator": {
+              "line_number": 166
+            },
+            "record_index": 10,
+            "series_index": 1,
+            "source_line": "10 Broy./Diag. 0.10E+00    6.6     0.00029085     -2309.7267956350 -6.24E-02",
+            "source_line_number": 166,
+            "total_energy": -2309.726795635,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00058273,
+            "energy_change": 0.00692,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 11,
+            "locator": {
+              "line_number": 167
+            },
+            "record_index": 11,
+            "series_index": 1,
+            "source_line": "11 Broy./Diag. 0.10E+00    6.8     0.00058273     -2309.7198798631  6.92E-03",
+            "source_line_number": 167,
+            "total_energy": -2309.7198798631,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00017515,
+            "energy_change": -0.017,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 12,
+            "locator": {
+              "line_number": 168
+            },
+            "record_index": 12,
+            "series_index": 1,
+            "source_line": "12 Broy./Diag. 0.10E+00    6.6     0.00017515     -2309.7369086059 -1.70E-02",
+            "source_line_number": 168,
+            "total_energy": -2309.7369086059,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00023503,
+            "energy_change": 0.0103,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 13,
+            "locator": {
+              "line_number": 169
+            },
+            "record_index": 13,
+            "series_index": 1,
+            "source_line": "13 Broy./Diag. 0.10E+00    6.6     0.00023503     -2309.7265992223  1.03E-02",
+            "source_line_number": 169,
+            "total_energy": -2309.7265992223,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00038488,
+            "energy_change": -0.00223,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 14,
+            "locator": {
+              "line_number": 170
+            },
+            "record_index": 14,
+            "series_index": 1,
+            "source_line": "14 Broy./Diag. 0.10E+00    6.9     0.00038488     -2309.7288330946 -2.23E-03",
+            "source_line_number": 170,
+            "total_energy": -2309.7288330946,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00029058,
+            "energy_change": -0.0188,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 15,
+            "locator": {
+              "line_number": 171
+            },
+            "record_index": 15,
+            "series_index": 1,
+            "source_line": "15 Broy./Diag. 0.10E+00    6.8     0.00029058     -2309.7476176523 -1.88E-02",
+            "source_line_number": 171,
+            "total_energy": -2309.7476176523,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00038552,
+            "energy_change": -0.0111,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 16,
+            "locator": {
+              "line_number": 172
+            },
+            "record_index": 16,
+            "series_index": 1,
+            "source_line": "16 Broy./Diag. 0.10E+00    6.8     0.00038552     -2309.7586980125 -1.11E-02",
+            "source_line_number": 172,
+            "total_energy": -2309.7586980125,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00018053,
+            "energy_change": -0.00876,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 17,
+            "locator": {
+              "line_number": 173
+            },
+            "record_index": 17,
+            "series_index": 1,
+            "source_line": "17 Broy./Diag. 0.10E+00    6.6     0.00018053     -2309.7674622859 -8.76E-03",
+            "source_line_number": 173,
+            "total_energy": -2309.7674622859,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00010225,
+            "energy_change": -0.00419,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 18,
+            "locator": {
+              "line_number": 174
+            },
+            "record_index": 18,
+            "series_index": 1,
+            "source_line": "18 Broy./Diag. 0.10E+00    6.6     0.00010225     -2309.7716524926 -4.19E-03",
+            "source_line_number": 174,
+            "total_energy": -2309.7716524926,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 8.945e-05,
+            "energy_change": -0.00646,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 19,
+            "locator": {
+              "line_number": 175
+            },
+            "record_index": 19,
+            "series_index": 1,
+            "source_line": "19 Broy./Diag. 0.10E+00    6.6     0.00008945     -2309.7781098635 -6.46E-03",
+            "source_line_number": 175,
+            "total_energy": -2309.7781098635,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 3.333e-05,
+            "energy_change": -0.000314,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 20,
+            "locator": {
+              "line_number": 176
+            },
+            "record_index": 20,
+            "series_index": 1,
+            "source_line": "20 Broy./Diag. 0.10E+00    6.8     0.00003333     -2309.7784240591 -3.14E-04",
+            "source_line_number": 176,
+            "total_energy": -2309.7784240591,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 4.049e-05,
+            "energy_change": 0.00241,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 21,
+            "locator": {
+              "line_number": 177
+            },
+            "record_index": 21,
+            "series_index": 1,
+            "source_line": "21 Broy./Diag. 0.10E+00    6.6     0.00004049     -2309.7760143930  2.41E-03",
+            "source_line_number": 177,
+            "total_energy": -2309.776014393,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 2.546e-05,
+            "energy_change": 0.000867,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 22,
+            "locator": {
+              "line_number": 178
+            },
+            "record_index": 22,
+            "series_index": 1,
+            "source_line": "22 Broy./Diag. 0.10E+00    6.8     0.00002546     -2309.7751478212  8.67E-04",
+            "source_line_number": 178,
+            "total_energy": -2309.7751478212,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 1.995e-05,
+            "energy_change": -0.00382,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 23,
+            "locator": {
+              "line_number": 179
+            },
+            "record_index": 23,
+            "series_index": 1,
+            "source_line": "23 Broy./Diag. 0.10E+00    6.4     0.00001995     -2309.7789632935 -3.82E-03",
+            "source_line_number": 179,
+            "total_energy": -2309.7789632935,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 3.382e-05,
+            "energy_change": -0.00187,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 24,
+            "locator": {
+              "line_number": 180
+            },
+            "record_index": 24,
+            "series_index": 1,
+            "source_line": "24 Broy./Diag. 0.10E+00    6.8     0.00003382     -2309.7808327656 -1.87E-03",
+            "source_line_number": 180,
+            "total_energy": -2309.7808327656,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 7.41e-06,
+            "energy_change": 0.000571,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 25,
+            "locator": {
+              "line_number": 181
+            },
+            "record_index": 25,
+            "series_index": 1,
+            "source_line": "25 Broy./Diag. 0.10E+00    6.6     0.00000741     -2309.7802616518  5.71E-04",
+            "source_line_number": 181,
+            "total_energy": -2309.7802616518,
+            "update_method": "Broy./Diag."
+          }
+        ],
+        "missing_fields": [],
+        "reported_converged_steps": 25,
+        "run_index": 1,
+        "scf_block_index": 1,
+        "segment_id": "run-001-scf-001",
+        "start_line_number": 153,
+        "table_header_line_number": 155,
+        "termination_state": "normal_termination"
+      },
+      "last": {
+        "calculation_stage": "ENERGY",
+        "convergence_state": "converged",
+        "end_line_number": null,
+        "energy_unit": "a.u.",
+        "energy_unit_status": "cp2k_scf_table_atomic_units",
+        "force_eval_energies": [
+          {
+            "energy_definition": "Total FORCE_EVAL energy",
+            "force_eval_label": "( QS ) energy",
+            "locator": {
+              "line_number": 291
+            },
+            "run_index": 1,
+            "scf_segment_id": "run-001-scf-001",
+            "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+            "source_line_number": 291,
+            "unit": "hartree",
+            "value": -2309.7802616518466
+          }
+        ],
+        "implicit_start": false,
+        "iteration_count": 25,
+        "iterations": [
+          {
+            "convergence": 0.18931166,
+            "energy_change": -2310.0,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 1,
+            "locator": {
+              "line_number": 157
+            },
+            "record_index": 1,
+            "series_index": 1,
+            "source_line": "1 NoMix/Diag. 0.10E+00    3.6     0.18931166     -2310.2689271845 -2.31E+03",
+            "source_line_number": 157,
+            "total_energy": -2310.2689271845,
+            "update_method": "NoMix/Diag."
+          },
+          {
+            "convergence": 0.05905382,
+            "energy_change": -68.5,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 2,
+            "locator": {
+              "line_number": 158
+            },
+            "record_index": 2,
+            "series_index": 1,
+            "source_line": "2 Broy./Diag. 0.10E+00    6.3     0.05905382     -2378.8018590916 -6.85E+01",
+            "source_line_number": 158,
+            "total_energy": -2378.8018590916,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.0500741,
+            "energy_change": 34.4,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 3,
+            "locator": {
+              "line_number": 159
+            },
+            "record_index": 3,
+            "series_index": 1,
+            "source_line": "3 Broy./Diag. 0.10E+00    6.7     0.05007410     -2344.3526153927  3.44E+01",
+            "source_line_number": 159,
+            "total_energy": -2344.3526153927,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.01229343,
+            "energy_change": 26.7,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 4,
+            "locator": {
+              "line_number": 160
+            },
+            "record_index": 4,
+            "series_index": 1,
+            "source_line": "4 Broy./Diag. 0.10E+00    6.5     0.01229343     -2317.6093498385  2.67E+01",
+            "source_line_number": 160,
+            "total_energy": -2317.6093498385,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00643966,
+            "energy_change": 8.07,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 5,
+            "locator": {
+              "line_number": 161
+            },
+            "record_index": 5,
+            "series_index": 1,
+            "source_line": "5 Broy./Diag. 0.10E+00    6.6     0.00643966     -2309.5378704311  8.07E+00",
+            "source_line_number": 161,
+            "total_energy": -2309.5378704311,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00782078,
+            "energy_change": 0.0995,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 6,
+            "locator": {
+              "line_number": 162
+            },
+            "record_index": 6,
+            "series_index": 1,
+            "source_line": "6 Broy./Diag. 0.10E+00    6.8     0.00782078     -2309.4383473578  9.95E-02",
+            "source_line_number": 162,
+            "total_energy": -2309.4383473578,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00285389,
+            "energy_change": -0.532,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 7,
+            "locator": {
+              "line_number": 163
+            },
+            "record_index": 7,
+            "series_index": 1,
+            "source_line": "7 Broy./Diag. 0.10E+00    6.6     0.00285389     -2309.9703511934 -5.32E-01",
+            "source_line_number": 163,
+            "total_energy": -2309.9703511934,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00172458,
+            "energy_change": -0.0468,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 8,
+            "locator": {
+              "line_number": 164
+            },
+            "record_index": 8,
+            "series_index": 1,
+            "source_line": "8 Broy./Diag. 0.10E+00    6.6     0.00172458     -2310.0171570589 -4.68E-02",
+            "source_line_number": 164,
+            "total_energy": -2310.0171570589,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00046098,
+            "energy_change": 0.353,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 9,
+            "locator": {
+              "line_number": 165
+            },
+            "record_index": 9,
+            "series_index": 1,
+            "source_line": "9 Broy./Diag. 0.10E+00    6.5     0.00046098     -2309.6643942729  3.53E-01",
+            "source_line_number": 165,
+            "total_energy": -2309.6643942729,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00029085,
+            "energy_change": -0.0624,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 10,
+            "locator": {
+              "line_number": 166
+            },
+            "record_index": 10,
+            "series_index": 1,
+            "source_line": "10 Broy./Diag. 0.10E+00    6.6     0.00029085     -2309.7267956350 -6.24E-02",
+            "source_line_number": 166,
+            "total_energy": -2309.726795635,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00058273,
+            "energy_change": 0.00692,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 11,
+            "locator": {
+              "line_number": 167
+            },
+            "record_index": 11,
+            "series_index": 1,
+            "source_line": "11 Broy./Diag. 0.10E+00    6.8     0.00058273     -2309.7198798631  6.92E-03",
+            "source_line_number": 167,
+            "total_energy": -2309.7198798631,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00017515,
+            "energy_change": -0.017,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 12,
+            "locator": {
+              "line_number": 168
+            },
+            "record_index": 12,
+            "series_index": 1,
+            "source_line": "12 Broy./Diag. 0.10E+00    6.6     0.00017515     -2309.7369086059 -1.70E-02",
+            "source_line_number": 168,
+            "total_energy": -2309.7369086059,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00023503,
+            "energy_change": 0.0103,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 13,
+            "locator": {
+              "line_number": 169
+            },
+            "record_index": 13,
+            "series_index": 1,
+            "source_line": "13 Broy./Diag. 0.10E+00    6.6     0.00023503     -2309.7265992223  1.03E-02",
+            "source_line_number": 169,
+            "total_energy": -2309.7265992223,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00038488,
+            "energy_change": -0.00223,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 14,
+            "locator": {
+              "line_number": 170
+            },
+            "record_index": 14,
+            "series_index": 1,
+            "source_line": "14 Broy./Diag. 0.10E+00    6.9     0.00038488     -2309.7288330946 -2.23E-03",
+            "source_line_number": 170,
+            "total_energy": -2309.7288330946,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00029058,
+            "energy_change": -0.0188,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 15,
+            "locator": {
+              "line_number": 171
+            },
+            "record_index": 15,
+            "series_index": 1,
+            "source_line": "15 Broy./Diag. 0.10E+00    6.8     0.00029058     -2309.7476176523 -1.88E-02",
+            "source_line_number": 171,
+            "total_energy": -2309.7476176523,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00038552,
+            "energy_change": -0.0111,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 16,
+            "locator": {
+              "line_number": 172
+            },
+            "record_index": 16,
+            "series_index": 1,
+            "source_line": "16 Broy./Diag. 0.10E+00    6.8     0.00038552     -2309.7586980125 -1.11E-02",
+            "source_line_number": 172,
+            "total_energy": -2309.7586980125,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00018053,
+            "energy_change": -0.00876,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 17,
+            "locator": {
+              "line_number": 173
+            },
+            "record_index": 17,
+            "series_index": 1,
+            "source_line": "17 Broy./Diag. 0.10E+00    6.6     0.00018053     -2309.7674622859 -8.76E-03",
+            "source_line_number": 173,
+            "total_energy": -2309.7674622859,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 0.00010225,
+            "energy_change": -0.00419,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 18,
+            "locator": {
+              "line_number": 174
+            },
+            "record_index": 18,
+            "series_index": 1,
+            "source_line": "18 Broy./Diag. 0.10E+00    6.6     0.00010225     -2309.7716524926 -4.19E-03",
+            "source_line_number": 174,
+            "total_energy": -2309.7716524926,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 8.945e-05,
+            "energy_change": -0.00646,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 19,
+            "locator": {
+              "line_number": 175
+            },
+            "record_index": 19,
+            "series_index": 1,
+            "source_line": "19 Broy./Diag. 0.10E+00    6.6     0.00008945     -2309.7781098635 -6.46E-03",
+            "source_line_number": 175,
+            "total_energy": -2309.7781098635,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 3.333e-05,
+            "energy_change": -0.000314,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 20,
+            "locator": {
+              "line_number": 176
+            },
+            "record_index": 20,
+            "series_index": 1,
+            "source_line": "20 Broy./Diag. 0.10E+00    6.8     0.00003333     -2309.7784240591 -3.14E-04",
+            "source_line_number": 176,
+            "total_energy": -2309.7784240591,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 4.049e-05,
+            "energy_change": 0.00241,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 21,
+            "locator": {
+              "line_number": 177
+            },
+            "record_index": 21,
+            "series_index": 1,
+            "source_line": "21 Broy./Diag. 0.10E+00    6.6     0.00004049     -2309.7760143930  2.41E-03",
+            "source_line_number": 177,
+            "total_energy": -2309.776014393,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 2.546e-05,
+            "energy_change": 0.000867,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 22,
+            "locator": {
+              "line_number": 178
+            },
+            "record_index": 22,
+            "series_index": 1,
+            "source_line": "22 Broy./Diag. 0.10E+00    6.8     0.00002546     -2309.7751478212  8.67E-04",
+            "source_line_number": 178,
+            "total_energy": -2309.7751478212,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 1.995e-05,
+            "energy_change": -0.00382,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 23,
+            "locator": {
+              "line_number": 179
+            },
+            "record_index": 23,
+            "series_index": 1,
+            "source_line": "23 Broy./Diag. 0.10E+00    6.4     0.00001995     -2309.7789632935 -3.82E-03",
+            "source_line_number": 179,
+            "total_energy": -2309.7789632935,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 3.382e-05,
+            "energy_change": -0.00187,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 24,
+            "locator": {
+              "line_number": 180
+            },
+            "record_index": 24,
+            "series_index": 1,
+            "source_line": "24 Broy./Diag. 0.10E+00    6.8     0.00003382     -2309.7808327656 -1.87E-03",
+            "source_line_number": 180,
+            "total_energy": -2309.7808327656,
+            "update_method": "Broy./Diag."
+          },
+          {
+            "convergence": 7.41e-06,
+            "energy_change": 0.000571,
+            "energy_change_source": "cp2k_change_column",
+            "energy_unit": "a.u.",
+            "iteration": 25,
+            "locator": {
+              "line_number": 181
+            },
+            "record_index": 25,
+            "series_index": 1,
+            "source_line": "25 Broy./Diag. 0.10E+00    6.6     0.00000741     -2309.7802616518  5.71E-04",
+            "source_line_number": 181,
+            "total_energy": -2309.7802616518,
+            "update_method": "Broy./Diag."
+          }
+        ],
+        "missing_fields": [],
+        "reported_converged_steps": 25,
+        "run_index": 1,
+        "scf_block_index": 1,
+        "segment_id": "run-001-scf-001",
+        "start_line_number": 153,
+        "table_header_line_number": 155,
+        "termination_state": "normal_termination"
+      },
+      "first_keys": [
+        "calculation_stage",
+        "convergence_state",
+        "end_line_number",
+        "energy_unit",
+        "energy_unit_status",
+        "force_eval_energies",
+        "implicit_start",
+        "iteration_count",
+        "iterations",
+        "missing_fields",
+        "reported_converged_steps",
+        "run_index",
+        "scf_block_index",
+        "segment_id",
+        "start_line_number",
+        "table_header_line_number",
+        "termination_state"
+      ]
+    },
+    "force_eval_energies": {
+      "count": 1,
+      "first": {
+        "energy_definition": "Total FORCE_EVAL energy",
+        "force_eval_label": "( QS ) energy",
+        "locator": {
+          "line_number": 291
+        },
+        "run_index": 1,
+        "scf_segment_id": "run-001-scf-001",
+        "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+        "source_line_number": 291,
+        "unit": "hartree",
+        "value": -2309.7802616518466
+      },
+      "last": {
+        "energy_definition": "Total FORCE_EVAL energy",
+        "force_eval_label": "( QS ) energy",
+        "locator": {
+          "line_number": 291
+        },
+        "run_index": 1,
+        "scf_segment_id": "run-001-scf-001",
+        "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+        "source_line_number": 291,
+        "unit": "hartree",
+        "value": -2309.7802616518466
+      },
+      "first_keys": [
+        "energy_definition",
+        "force_eval_label",
+        "locator",
+        "run_index",
+        "scf_segment_id",
+        "source_line",
+        "source_line_number",
+        "unit",
+        "value"
+      ]
+    }
+  },
+  "cube": {
+    "metadata_keys": [
+      "ase_spacing_angstrom_in_header_axis_order",
+      "atom_atomic_numbers",
+      "atom_cell_angstrom_in_header_axis_order",
+      "atom_chemical_symbols",
+      "atom_count",
+      "atom_positions_angstrom",
+      "atom_records",
+      "castep_boundary_trim",
+      "coordinate_unit_basis",
+      "data_axis_order",
+      "dataset_labels",
+      "dataset_type",
+      "dataset_value_count",
+      "dtype",
+      "external_composition_mismatch",
+      "external_sample_metadata",
+      "field",
+      "finite_value_count",
+      "grid_counts_absolute",
+      "grid_counts_in_header",
+      "limitations",
+      "normalized_coordinate_unit",
+      "origin_angstrom",
+      "parsed_composition",
+      "parser",
+      "raw_grid_vectors_in_source_units",
+      "raw_origin_in_source_units",
+      "schema_version",
+      "shape",
+      "source_coordinate_unit",
+      "source_path",
+      "source_sha256",
+      "source_size_bytes",
+      "storage",
+      "volume_artifact_id",
+      "volume_artifact_sha256",
+      "voxel_count",
+      "voxel_vectors_angstrom",
+      "warnings"
+    ],
+    "shape": [
+      63,
+      63,
+      135
+    ],
+    "origin_angstrom": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "voxel_vectors_angstrom": [
+      [
+        0.16310405819440824,
+        0.0,
+        0.0
+      ],
+      [
+        -0.08155202909720412,
+        0.141252214461385,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.16416294179274651
+      ]
+    ],
+    "field": {
+      "identity_basis": "unknown",
+      "name": "unknown",
+      "role": "unknown",
+      "unit": "unknown"
+    },
+    "parsed_composition": {
+      "Cu": 48
+    },
+    "external_sample_metadata": {
+      "sample_id_raw": "UO2 slab 111",
+      "test_type_raw": "CP2K slab calculation (external)"
+    },
+    "warnings": [
+      "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+    ],
+    "array_shape": [
+      63,
+      63,
+      135
+    ],
+    "array_dtype": "float64",
+    "finite_count": 535815,
+    "voxel_count": 535815,
+    "min": -2.3632e-08,
+    "max": 2.6568,
+    "mean": 0.0392542499196147,
+    "std": 0.1916803929815959,
+    "nonzero_count": 535815
+  },
+  "p1_scf": {
+    "artifact_id": "ART-4FC629C12A9A4391",
+    "source_sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+    "size": [
+      1512,
+      1296
+    ],
+    "thumbnail": {
+      "name": "derived_p1_scf.png",
+      "sha256": "c20c7314bb135b0c48a553d8b53b44973dbd58eb7f835cfc60594c576f0ffcc2",
+      "size_bytes": 53143
+    }
+  },
+  "p2_cube_slice": {
+    "artifact_id": "ART-7A4F133DFE74472B",
+    "source_sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+    "size": [
+      2078,
+      826
+    ],
+    "thumbnail": {
+      "name": "derived_p2_cube_slice.png",
+      "sha256": "921f67a2f5fd46f4faf00cd86397836a3bc3860bdd6cd6656e3b5e34ad8c4b29",
+      "size_bytes": 68888
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "source_file_count": 29,
+  "source_files_changed": [],
+  "source_custody": "PASS",
+  "commit_tree_blobs": 158,
+  "archive_missing": [],
+  "archive_mismatched": [],
+  "archive_integrity": "PASS",
+  "ui_candidate_paths": [],
+  "ui_present": false
+}
