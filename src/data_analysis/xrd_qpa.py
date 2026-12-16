@@ -130,11 +130,6 @@ def quantitative_phase_analysis(
         )
         if not any(item["phase_name"] == standard_name for item in normalized):
             raise ValueError("internal standard phase must be present in the refined phase list")
-        standard_phase = next(item for item in normalized if item["phase_name"] == standard_name)
-        internal_standard_artifact = {
-            "path": standard_phase["cif_path"],
-            "sha256": standard_phase["cif_sha256"],
-        }
         standard_record = {
             "phase_name": standard_name,
             "theoretical_weight_fraction": known_standard_fraction,
@@ -210,6 +205,11 @@ def quantitative_phase_analysis(
                 row["absolute_weight_fraction_esd"] = sigma_absolute * 100.0
                 row["normalization_basis"] = "internal_standard_absolute"
                 row["is_internal_standard"] = row["phase_name"] == standard_name
+            standard_phase = next(item for item in normalized if item["phase_name"] == standard_name)
+            internal_standard_artifact = {
+                "path": standard_phase["cif_path"],
+                "sha256": standard_phase["cif_sha256"],
+            }
             normalization_basis = "internal_standard_absolute"
             amorphous_assessed = True
             standard_record.update({

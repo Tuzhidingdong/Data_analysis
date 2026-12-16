@@ -381,3 +381,30 @@ def test_gsas_subprocess_script_has_one_hap_branch():
     from data_analysis.xrd_backends.gsas2_adapter import _SUBPROCESS_SCRIPT
 
     assert _SUBPROCESS_SCRIPT.count('if stage.get("hap"):') == 1
+
+
+def test_blocked_non_rietveld_qpa_does_not_claim_internal_standard_normalization(
+    tmp_path: Path,
+):
+    _, cif = _inputs(tmp_path)
+    result = quantitative_phase_analysis(
+        [
+            {
+                "phase_name": "standard",
+                "weight_fraction": 0.2,
+                "weight_fraction_esd": 0.01,
+                "cif_path": str(cif),
+            }
+        ],
+        tmp_path / "blocked-standard-qpa",
+        internal_standard={
+            "phase_name": "standard",
+            "known_weight_fraction": 0.10,
+        },
+        method="le_bail",
+    )
+
+    assert result["status"] == "BLOCKED"
+    assert result["normalization_basis"] == "crystalline_phases_only"
+    assert result["amorphous_content_assessed"] is False
+    assert result["internal_standard_artifact"] is None
