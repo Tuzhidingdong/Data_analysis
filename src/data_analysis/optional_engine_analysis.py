@@ -297,12 +297,14 @@ def analyze_reacnet(
 
 
 def _phonopy_yaml_has_force_data(path: Path) -> bool:
-    """Stream YAML tokens to detect embedded force constants or displacement forces."""
+    """Stream YAML tokens to detect non-empty embedded force arrays."""
     try:
         import yaml
         from yaml.tokens import (
             BlockEntryToken,
+            BlockEndToken,
             BlockSequenceStartToken,
+            FlowSequenceEndToken,
             FlowSequenceStartToken,
             KeyToken,
             ScalarToken,
@@ -314,6 +316,7 @@ def _phonopy_yaml_has_force_data(path: Path) -> bool:
     pending_key: str | None = None
     expecting_key = False
     expecting_value = False
+    active_force_sequence = False
     with path.open("r", encoding="utf-8") as stream:
         try:
             for token in yaml.scan(stream):
@@ -324,18 +327,30 @@ def _phonopy_yaml_has_force_data(path: Path) -> bool:
                 elif expecting_key and isinstance(token, ScalarToken):
                     pending_key = token.value
                     expecting_key = False
-                elif isinstance(token, ValueToken) and pending_key is not None:
+                elif isinstance(token, ValueToken) and pending_key in {"force_constants", "forces"}:
                     expecting_value = True
                 elif expecting_value:
-                    if pending_key in {"force_constants", "forces"} and isinstance(
-                        token, (BlockSequenceStartToken, BlockEntryToken, FlowSequenceStartToken)
-                    ):
+                    if isinstance(token, (
+                        BlockSequenceStartToken, BlockEntryToken, FlowSequenceStartToken
+                    )):
+                        active_force_sequence = True
+                        expecting_value = False
+                    elif isinstance(token, ScalarToken):
+                        expecting_value = False
+                        pending_key = None
+                elif active_force_sequence:
+                    if isinstance(token, ScalarToken):
+                        try:
+                            float(token.value)
+                        except ValueError:
+                            continue
                         return True
-                    expecting_value = False
-                    pending_key = None
+                    if isinstance(token, (FlowSequenceEndToken, BlockEndToken)):
+                        active_force_sequence = False
         except yaml.YAMLError as exc:
             raise OptionalAnalysisError(f"invalid Phonopy YAML: {path}") from exc
     return False
+
 
 def _as_finite_list(values: Any, label: str) -> list[float]:
     try:

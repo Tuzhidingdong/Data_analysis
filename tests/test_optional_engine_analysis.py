@@ -362,6 +362,15 @@ def test_phonopy_yaml_force_data_scanner_handles_first_atoms_forces(monkeypatch,
     )
     assert adapters._phonopy_yaml_has_force_data(yaml) is True
 
+def test_phonopy_yaml_scanner_rejects_empty_force_arrays(tmp_path):
+    yaml = _file(tmp_path / "phonopy.yaml", "force_constants: []\n")
+    assert adapters._phonopy_yaml_has_force_data(yaml) is False
+
+
+def test_phonopy_yaml_scanner_rejects_null_force_data(tmp_path):
+    yaml = _file(tmp_path / "phonopy.yaml", "force_constants: null\n")
+    assert adapters._phonopy_yaml_has_force_data(yaml) is False
+
 def test_outputs_refuse_overwrite(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
