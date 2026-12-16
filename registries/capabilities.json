@@ -25,6 +25,56 @@
   },
   "capabilities": [
     {
+      "capability_id": "analysis.phonopy.adapter",
+      "status": "implemented",
+      "description": "Analyze Phonopy YAML and optional FORCE_SETS inputs to export total phonon DOS and harmonic zero-point energy, Helmholtz free energy, entropy and heat capacity versus temperature.",
+      "code_refs": [
+        "src/data_analysis/optional_engine_analysis.py"
+      ],
+      "test_refs": [
+        "tests/test_optional_engine_analysis.py"
+      ],
+      "runtime_requirements": [
+        "phonopy_params.yaml or structure YAML with force constants / FORCE_SETS",
+        "Install the phonopy optional extra (Phonopy >=2.20,<5)"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "No real force-constant dataset has been sample-validated; successful numerical execution does not establish physical validity.",
+        "Thermodynamic outputs are harmonic constant-volume values on a per-primitive-cell molar basis, not necessarily per formula unit; divide by the number of formula units in the primitive cell when needed."
+      ]
+    },
+    {
+      "capability_id": "analysis.reacnetgenerator.adapter",
+      "status": "implemented",
+      "description": "Analyze LAMMPS dump or ReaxFF bond-order inputs with the optional ReacNetGenerator engine; normalize frame-resolved species counts and reaction occurrence records into source_data.csv and analysis_summary.json.",
+      "code_refs": [
+        "src/data_analysis/optional_engine_analysis.py"
+      ],
+      "test_refs": [
+        "tests/test_optional_engine_analysis.py"
+      ],
+      "runtime_requirements": [
+        "Install the reacnet optional extra",
+        "LAMMPS dump or ReaxFF bonds input",
+        "Explicit ordered atom_names matching the input atom types"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Uses ReacNetGenerator's published class API and semantic read_species/read_reactions readers.",
+        "HMM filtering is disabled by default for species-count fidelity; users may explicitly enable it.",
+        "Reaction occurrence counts inherit ReacNetGenerator's sampling and HMM semantics; a successful parse is not scientific validation."
+      ]
+    },
+    {
       "capability_id": "artifact.derived.register",
       "status": "implemented",
       "description": "Register an already-persisted derived file with verified parent Artifact IDs, SHA-256, and parent-child provenance.",
@@ -209,6 +259,44 @@
         "The general Figure Engine still defaults to TIFF and SVG; this PDOS operation explicitly selects its PNG+SVG export pair without changing other operations.",
         "Energy alignment requires compatible source declarations; absolute Kohn-Sham axes do not imply vacuum/electrostatic-potential alignment.",
         "Figure preflight checks output integrity/layout, not scientific validity; Analysis Run QC remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "engine_results.orca_lammps.postprocess",
+      "status": "implemented",
+      "description": "Analyze ORCA SP/OPT/FREQ and LAMMPS thermo outputs with explicit engine dispatch; create academic figures with exact CSV Source Data, hash-backed figure Manifest and preflight report; optional RDF/MSD reuse the registered MDAnalysis/ASE operations.",
+      "code_refs": [
+        "src/data_analysis/engine_results.py",
+        "src/data_analysis/engine_postprocess.py",
+        "src/data_analysis/pipeline_api.py",
+        "src/data_analysis/figure_style.py",
+        "src/data_analysis/figure_plotting.py",
+        "src/data_analysis/figure_source_data.py",
+        "src/data_analysis/figure_manifest.py",
+        "src/data_analysis/md_operations.py",
+        "src/data_analysis/md_readers.py"
+      ],
+      "test_refs": [
+        "tests/test_engine_results.py",
+        "tests/test_engine_postprocess.py"
+      ],
+      "runtime_requirements": [
+        "Explicit engine_name='orca' or engine_name='lammps'",
+        "Registered source Artifact IDs for plots",
+        "Data_analysis plotting extra and an authorized figure font",
+        "Registered XYZ trajectory plus explicit cell, PBC, topology, time-step and wrapping metadata for RDF/MSD trajectory calculations"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Unknown engines fail closed; there is no CP2K reader or plotter fallback.",
+        "Missing ORCA frequency data is reported as not_available and is never converted to zero frequencies.",
+        "LAMMPS RDF/MSD are not fabricated when trajectory or precomputed input data is absent.",
+        "MD RDF/MSD retain the existing ASE/MDAnalysis metadata and QC gates; missing topology, periodicity, units or coordinate-wrapping declarations block the operation.",
+        "Figure preflight checks output structure and layout, not scientific validity; QC remains not_assessed."
       ]
     },
     {
@@ -461,91 +549,135 @@
       ]
     },
     {
-      "capability_id": "engine_results.orca_lammps.postprocess",
-      "status": "implemented",
-      "description": "Analyze ORCA SP/OPT/FREQ and LAMMPS thermo outputs with explicit engine dispatch; create academic figures with exact CSV Source Data, hash-backed figure Manifest and preflight report; optional RDF/MSD reuse the registered MDAnalysis/ASE operations.",
+      "capability_id": "xrd.fit.review",
+      "status": "blocked",
+      "description": "Contract for separate review of refinement residuals, fit diagnostics and scientific limitations.",
       "code_refs": [
-        "src/data_analysis/engine_results.py",
-        "src/data_analysis/engine_postprocess.py",
-        "src/data_analysis/pipeline_api.py",
-        "src/data_analysis/figure_style.py",
-        "src/data_analysis/figure_plotting.py",
-        "src/data_analysis/figure_source_data.py",
-        "src/data_analysis/figure_manifest.py",
-        "src/data_analysis/md_operations.py",
-        "src/data_analysis/md_readers.py"
+        "schemas/xrd_diagnostics.schema.json",
+        "schemas/xrd_refinement.schema.json",
+        "src/data_analysis/xrd_models.py"
       ],
       "test_refs": [
-        "tests/test_engine_results.py",
-        "tests/test_engine_postprocess.py"
+        "tests/test_xrd_contracts.py"
       ],
       "runtime_requirements": [
-        "Explicit engine_name='orca' or engine_name='lammps'",
-        "Registered source Artifact IDs for plots",
-        "Data_analysis plotting extra and an authorized figure font",
-        "Registered XYZ trajectory plus explicit cell, PBC, topology, time-step and wrapping metadata for RDF/MSD trajectory calculations"
+        "Refinement result and source-linked diagnostic artifacts",
+        "Explicit review of warnings and fit limitations"
       ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
         "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
+        "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Unknown engines fail closed; there is no CP2K reader or plotter fallback.",
-        "Missing ORCA frequency data is reported as not_available and is never converted to zero frequencies.",
-        "LAMMPS RDF/MSD are not fabricated when trajectory or precomputed input data is absent.",
-        "MD RDF/MSD retain the existing ASE/MDAnalysis metadata and QC gates; missing topology, periodicity, units or coordinate-wrapping declarations block the operation.",
-        "Figure preflight checks output structure and layout, not scientific validity; QC remains not_assessed."
+        "Diagnostics are not a substitute for scientific review; scientific_qc remains not_assessed.",
+        "Phase 0A does not implement automated acceptance thresholds."
       ]
     },
     {
-      "capability_id": "analysis.reacnetgenerator.adapter",
-      "status": "implemented",
-      "description": "Analyze LAMMPS dump or ReaxFF bond-order inputs with the optional ReacNetGenerator engine; normalize frame-resolved species counts and reaction occurrence records into source_data.csv and analysis_summary.json.",
+      "capability_id": "xrd.phase.qpa",
+      "status": "blocked",
+      "description": "Contract for quantitative phase analysis on a crystalline-only basis with explicit internal-standard provenance.",
       "code_refs": [
-        "src/data_analysis/optional_engine_analysis.py"
+        "schemas/xrd_qpa.schema.json",
+        "src/data_analysis/xrd_models.py"
       ],
       "test_refs": [
-        "tests/test_optional_engine_analysis.py"
+        "tests/test_xrd_contracts.py"
       ],
       "runtime_requirements": [
-        "Install the reacnet optional extra",
-        "LAMMPS dump or ReaxFF bonds input",
-        "Explicit ordered atom_names matching the input atom types"
+        "Reviewed phase identities",
+        "Refinement result from a compatible backend",
+        "Explicit internal-standard artifact before amorphous-content assessment"
       ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
         "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
+        "vendor_reference": "not_provided"
       },
       "limitations": [
-        "Uses ReacNetGenerator's published class API and semantic read_species/read_reactions readers.",
-        "HMM filtering is disabled by default for species-count fidelity; users may explicitly enable it.",
-        "Reaction occurrence counts inherit ReacNetGenerator's sampling and HMM semantics; a successful parse is not scientific validation."
+        "Without an internal standard, results are crystalline-only and amorphous_content_assessed must be false.",
+        "No QPA numerical engine is included in Phase 0A."
       ]
     },
     {
-      "capability_id": "analysis.phonopy.adapter",
-      "status": "implemented",
-      "description": "Analyze Phonopy YAML and optional FORCE_SETS inputs to export total phonon DOS and harmonic zero-point energy, Helmholtz free energy, entropy and heat capacity versus temperature.",
+      "capability_id": "xrd.phase.review",
+      "status": "blocked",
+      "description": "Contract for explicit human review decisions on XRD phase candidates.",
       "code_refs": [
-        "src/data_analysis/optional_engine_analysis.py"
+        "schemas/xrd_phase_search.schema.json",
+        "schemas/xrd_diagnostics.schema.json",
+        "src/data_analysis/xrd_models.py"
       ],
       "test_refs": [
-        "tests/test_optional_engine_analysis.py"
+        "tests/test_xrd_contracts.py"
       ],
       "runtime_requirements": [
-        "phonopy_params.yaml or structure YAML with force constants / FORCE_SETS",
-        "Install the phonopy optional extra (Phonopy >=2.20,<5)"
+        "Persisted phase-search candidate report",
+        "Explicit reviewer decision for each accepted or rejected candidate"
       ],
       "validation": {
         "automated_tests": "authored_not_verified_on_current_head",
         "real_sample": "not_provided",
-        "vendor_reference": "not_applicable"
+        "vendor_reference": "not_provided"
       },
       "limitations": [
-        "No real force-constant dataset has been sample-validated; successful numerical execution does not establish physical validity.",
-        "Thermodynamic outputs are harmonic constant-volume values on a per-primitive-cell molar basis, not necessarily per formula unit; divide by the number of formula units in the primitive cell when needed."
+        "Phase 0A does not provide a review UI or persist author decisions.",
+        "No candidate is confirmed by search score or automatic ranking."
+      ]
+    },
+    {
+      "capability_id": "xrd.phase.search",
+      "status": "blocked",
+      "description": "Phase 0A contract for engine-backed XRD phase candidate search; candidates remain unconfirmed until explicit review.",
+      "code_refs": [
+        "schemas/xrd_phase_search.schema.json",
+        "src/data_analysis/xrd_models.py",
+        "src/data_analysis/xrd_backends/protocols.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_contracts.py"
+      ],
+      "runtime_requirements": [
+        "Normalized one-dimensional XRD pattern",
+        "Explicit instrument wavelength and geometry",
+        "A separately installed and validated phase-search backend"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Phase 0A defines contracts only; no phase-search engine is executed.",
+        "Candidate scores do not confirm phase identity; scientific QC remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "xrd.rietveld.refine",
+      "status": "blocked",
+      "description": "Contract for staged Rietveld/profile refinement through independently selected optional backends.",
+      "code_refs": [
+        "schemas/xrd_refinement.schema.json",
+        "src/data_analysis/xrd_models.py",
+        "src/data_analysis/xrd_backends/protocols.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_contracts.py"
+      ],
+      "runtime_requirements": [
+        "Normalized XRD pattern",
+        "Explicit instrument context",
+        "A compatible refinement backend; high_accuracy additionally requires a valid instrument profile file"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Phase 0A defines protocols and result models only; no refinement backend is bundled or executed.",
+        "A completed numerical refinement does not imply scientific QC passed."
       ]
     }
   ]
