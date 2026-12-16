@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/xrd_refinement.schema.json",
+  "title": "XRD Rietveld/profile refinement result contract",
+  "$defs": {
+    "input_artifact": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pattern_id",
+    "engine",
+    "status",
+    "profile_mode",
+    "instrument_profile_calibrated",
+    "stages",
+    "input_artifacts",
+    "scientific_qc"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "pattern_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "engine": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "BLOCKED",
+        "failed"
+      ]
+    },
+    "profile_mode": {
+      "enum": [
+        "fast",
+        "balanced",
+        "high_accuracy"
+      ]
+    },
+    "instrument_profile_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "instrument_profile_calibrated": {
+      "type": "boolean"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "status",
+          "cycle"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cycle": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "objective_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "input_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/input_artifact"
+      }
+    },
+    "scientific_qc": {
+      "const": "not_assessed"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "profile_mode": {
+            "const": "high_accuracy"
+          }
+        },
+        "required": [
+          "profile_mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "instrument_profile_path"
+        ],
+        "properties": {
+          "instrument_profile_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "instrument_profile_calibrated": {
+            "const": true
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}
