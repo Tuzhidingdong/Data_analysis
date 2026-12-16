@@ -486,4 +486,50 @@ class QPAResult:
     scientific_qc: str = "not_assessed"
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))))
+        if self.crystalline_only_basis is not True:
+            raise ValueError("QPA results in this contract must be on a crystalline-only basis")
+        if self.internal_standard_artifact is None and self.amorphous_content_assessed:
+            raise ValueError("amorphous_content_assessed cannot be true without an internal standard")
+        if type(self.amorphous_content_assessed) is not bool:
+            raise ValueError("amorphous_content_assessed must be a boolean")
+        if self.scientific_qc != "not_assessed":
+            raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
+        object.__setattr__(self, "phases", tuple(self.phases))
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
+
+
+class FindingSeverity(str, Enum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosticFinding:
+    code: str
+    severity: FindingSeverity
+    message: str
+    evidence: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "code", _non_empty_string(self.code, "code"))
+        object.__setattr__(self, "message", _non_empty_string(self.message, "message"))
+        object.__setattr__(self, "severity", FindingSeverity(self.severity))
+        if self.evidence is not None:
+            object.__setattr__(self, "evidence", str(self.evidence))
+
+
+@dataclass(frozen=True, slots=True)
+class RefinementDiagnostics:
+    pattern_id: str
+    findings: tuple[DiagnosticFinding, ...]
+    scientific_qc: str = "not_assessed"
+    input_artifacts: tuple[InputArtifact, ...] = ()
+
+    def __post_init__(self) -> None:
         object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
+        if self.scientific_qc != "not_assessed":
+            raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
+        object.__setattr__(self, "findings", tuple(self.findings))
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
