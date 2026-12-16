@@ -1425,6 +1425,129 @@
         "Uses only the already-declared optional tabular extra (pandas/openpyxl).",
         "Unknown or damaged records fail closed and are listed in the conversion report; no fabricated zero values."
       ]
+    },
+    {
+      "operation_id": "xrd.fit.review",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "refinement_result",
+        "refinement_diagnostics",
+        "explicit_review_criteria"
+      ],
+      "outputs": [
+        "fit_review_findings",
+        "review_record",
+        "scientific_qc_state"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Fit diagnostics and scientific QC are separate states.",
+        "A successful refinement is not itself evidence of scientific validity."
+      ]
+    },
+    {
+      "operation_id": "xrd.phase.qpa",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "reviewed_phase_candidates",
+        "refinement_result",
+        "explicit_qpa_config",
+        "optional_internal_standard_artifact"
+      ],
+      "outputs": [
+        "crystalline_phase_weight_percent",
+        "qpa_report"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "QPA is reported on a crystalline-only basis.",
+        "Without an internal standard, amorphous_content_assessed is false; no amorphous fraction is inferred."
+      ]
+    },
+    {
+      "operation_id": "xrd.phase.review",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "phase_search_report",
+        "explicit_reviewer_decisions"
+      ],
+      "outputs": [
+        "reviewed_phase_candidates",
+        "phase_review_record"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Confirmation requires an explicit reviewer decision; match scores alone cannot confirm a phase."
+      ]
+    },
+    {
+      "operation_id": "xrd.phase.search",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "normalized_xrd_pattern",
+        "explicit_instrument_context",
+        "phase_search_parameters"
+      ],
+      "outputs": [
+        "phase_candidate_list",
+        "phase_search_report",
+        "source_linked_input_artifacts"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Candidate status is explicit and never defaults to confirmed.",
+        "Candidate generation does not establish phase identity or scientific QC."
+      ]
+    },
+    {
+      "operation_id": "xrd.rietveld.refine",
+      "family": "diffraction",
+      "status": "planned",
+      "inputs": [
+        "normalized_xrd_pattern",
+        "reviewed_phase_candidates",
+        "explicit_instrument_context",
+        "refinement_config"
+      ],
+      "outputs": [
+        "refinement_result",
+        "refinement_stage_records",
+        "refinement_diagnostics"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Profile modes are fast, balanced and high_accuracy; high_accuracy requires an existing instrument profile file.",
+        "Scientific QC is recorded independently and remains not_assessed unless explicitly evaluated."
+      ]
     }
   ]
 }

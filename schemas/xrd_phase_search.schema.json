@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/xrd_phase_search.schema.json",
+  "title": "XRD phase-search result contract",
+  "$defs": {
+    "input_artifact": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "phase_candidate": {
+      "type": "object",
+      "required": [
+        "phase_id",
+        "formula",
+        "candidate_status"
+      ],
+      "properties": {
+        "phase_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "formula": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_status": {
+          "enum": [
+            "candidate",
+            "review_required",
+            "confirmed",
+            "rejected",
+            "indeterminate"
+          ]
+        },
+        "match_score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reference_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pattern_id",
+    "search_engine",
+    "status",
+    "candidates",
+    "input_artifacts",
+    "instrument_profile_calibrated",
+    "scientific_qc"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "pattern_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "search_engine": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "BLOCKED",
+        "failed"
+      ]
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/phase_candidate"
+      }
+    },
+    "input_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/input_artifact"
+      }
+    },
+    "instrument_profile_calibrated": {
+      "type": "boolean"
+    },
+    "scientific_qc": {
+      "const": "not_assessed"
+    }
+  },
+  "additionalProperties": false
+}
