@@ -511,7 +511,7 @@ def _check_output_location(
     cif_source: str | Path | Sequence[str | Path],
     cif_paths: Sequence[Path],
 ) -> None:
-    if input_path is not None and (target == input_path or target == input_path.parent or input_path.parent in target.parents):
+    if input_path is not None and (target == input_path or target == input_path.parent):
         raise ValueError("output_dir must be separate from the source pattern and its parent")
     if any(part.casefold() in {"raw", "original_received"} for part in target.parts):
         raise ValueError("derived XRD outputs must not be written inside raw/original_received")
