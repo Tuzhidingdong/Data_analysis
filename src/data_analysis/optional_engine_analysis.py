@@ -291,6 +291,46 @@ def analyze_reacnet(
     )
 
 
+def _phonopy_yaml_has_force_data(path: Path) -> bool:
+    """Stream YAML tokens to detect embedded force constants or displacement forces."""
+    try:
+        import yaml
+        from yaml.tokens import (
+            BlockSequenceStartToken,
+            FlowSequenceStartToken,
+            KeyToken,
+            ScalarToken,
+            ValueToken,
+        )
+    except ImportError as exc:
+        raise OptionalAnalysisError("PyYAML is required to validate embedded Phonopy force data") from exc
+
+    pending_key: str | None = None
+    expecting_key = False
+    expecting_value = False
+    with path.open("r", encoding="utf-8") as stream:
+        try:
+            for token in yaml.scan(stream):
+                if isinstance(token, KeyToken):
+                    pending_key = None
+                    expecting_key = True
+                    expecting_value = False
+                elif expecting_key and isinstance(token, ScalarToken):
+                    pending_key = token.value
+                    expecting_key = False
+                elif isinstance(token, ValueToken) and pending_key is not None:
+                    expecting_value = True
+                elif expecting_value:
+                    if pending_key in {"force_constants", "forces"} and isinstance(
+                        token, (BlockSequenceStartToken, FlowSequenceStartToken)
+                    ):
+                        return True
+                    expecting_value = False
+                    pending_key = None
+        except yaml.YAMLError as exc:
+            raise OptionalAnalysisError(f"invalid Phonopy YAML: {path}") from exc
+    return False
+
 def _as_finite_list(values: Any, label: str) -> list[float]:
     try:
         result = [float(value) for value in values]
@@ -329,6 +369,15 @@ def analyze_phonopy(
         import phonopy
     except ImportError:
         return _blocked("phonopy", "phonopy", "optional Python package is not installed", "phonopy")
+
+    # Phonopy may search the process CWD for FORCE_SETS / FORCE_CONSTANTS
+    # when the YAML carries no force data. Require an explicit sidecar path
+    # in that case so an unrelated calculation is never consumed.
+    if force_path is None and not _phonopy_yaml_has_force_data(yaml_path):
+        raise OptionalAnalysisError(
+            "Phonopy YAML has no embedded force_constants or displacement forces; "
+            "pass force_sets= with the matching FORCE_SETS file"
+        )
 
     target = Path(output_dir).expanduser().resolve()
     target.mkdir(parents=True, exist_ok=True)

@@ -50,7 +50,7 @@ engine's frame-sampling and filtering semantics.
 ## Phonopy
 
 The adapter accepts a Phonopy YAML file that already contains the required force
-data, or a structure/settings YAML together with `FORCE_SETS`:
+data, or a structure/settings YAML together with an explicitly supplied `FORCE_SETS` file:
 
 ```python
 from data_analysis.optional_engine_analysis import analyze_phonopy
@@ -58,7 +58,7 @@ from data_analysis.optional_engine_analysis import analyze_phonopy
 result = analyze_phonopy(
     "phonopy_params.yaml",
     "derived/phonopy",
-    force_sets="FORCE_SETS",  # omit when force data is embedded in the YAML
+    force_sets="FORCE_SETS",  # omit only when force data is embedded in this YAML
     mesh=(20, 20, 20),
     temperature_min=0,
     temperature_max=1000,
@@ -66,7 +66,7 @@ result = analyze_phonopy(
 )
 ```
 
-The result contains total DOS and harmonic thermal properties: zero-point energy,
+The adapter never searches the process working directory for default `FORCE_SETS` or `FORCE_CONSTANTS`; supply `force_sets` explicitly unless the YAML itself embeds force data. PyYAML is used in a streaming token pass to verify embedded force data without materializing large force-constant arrays.\n\nThe result contains total DOS and harmonic thermal properties: zero-point energy,
 Helmholtz free energy, entropy, and heat capacity versus temperature. The
 thermodynamic quantities use Phonopy's standard units: free energy and ZPE in
 kJ/mol, entropy and heat capacity in J/K/mol. Phonopy's molar basis is the

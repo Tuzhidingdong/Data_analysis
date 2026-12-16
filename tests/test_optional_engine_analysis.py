@@ -230,12 +230,13 @@ def test_phonopy_rejects_mismatched_dos_and_thermal_arrays(monkeypatch, tmp_path
 
     fake.load = lambda **kwargs: Phonon()
     monkeypatch.setitem(sys.modules, "phonopy", fake)
+    force_sets = _file(tmp_path / "FORCE_SETS")
     with pytest.raises(adapters.OptionalAnalysisError, match="DOS arrays"):
-        adapters.analyze_phonopy(yaml, tmp_path / "out")
+        adapters.analyze_phonopy(yaml, tmp_path / "out", force_sets=force_sets)
 
 
 def test_phonopy_supports_legacy_thermal_properties_tuple(monkeypatch, tmp_path):
-    yaml = _file(tmp_path / "phonopy_params.yaml")
+    yaml = _file(tmp_path / "phonopy_params.yaml", "force_constants:\n  - [[[1.0, 0.0, 0.0]]]\n")
     fake = types.ModuleType("phonopy")
     fake.__version__ = "2.20.0"
 
@@ -298,6 +299,50 @@ def test_reacnet_refuses_existing_engine_artifacts(monkeypatch, tmp_path):
         adapters.analyze_reacnet(source, output, atom_names=["H"])
     assert "constructor" not in calls
 
+
+def test_phonopy_requires_explicit_force_sets_instead_of_cwd_fallback(monkeypatch, tmp_path):
+    yaml = _file(tmp_path / "phonopy.yaml", "unit_cell: {}\n")
+    unrelated = _file(tmp_path / "FORCE_SETS", "unrelated calculation\n")
+    monkeypatch.chdir(tmp_path)
+    fake = types.ModuleType("phonopy")
+    calls = {}
+    fake.load = lambda **kwargs: calls.update(kwargs)
+    monkeypatch.setitem(sys.modules, "phonopy", fake)
+    with pytest.raises(adapters.OptionalAnalysisError, match="pass force_sets="):
+        adapters.analyze_phonopy(yaml, tmp_path / "out")
+    assert calls == {}
+    assert unrelated.read_text(encoding="utf-8") == "unrelated calculation\n"
+
+
+def test_phonopy_accepts_embedded_force_constants_without_cwd_lookup(monkeypatch, tmp_path):
+    yaml = _file(tmp_path / "phonopy_params.yaml", "force_constants:\n  - [[[1.0, 0.0, 0.0]]]\n")
+    fake = types.ModuleType("phonopy")
+    calls = {}
+
+    class Result:
+        frequency_points = [0.0, 1.0]
+        dos = [0.1, 0.2]
+        temperatures = [0.0]
+        free_energy = [1.0]
+        entropy = [0.0]
+        heat_capacity = [0.0]
+        zero_point_energy = 0.5
+
+    class Phonon:
+        def run_mesh(self, mesh):
+            pass
+
+        def run_total_dos(self):
+            return Result()
+
+        def run_thermal_properties(self, **kwargs):
+            return Result()
+
+    fake.load = lambda **kwargs: (calls.update(kwargs) or Phonon())
+    monkeypatch.setitem(sys.modules, "phonopy", fake)
+    result = adapters.analyze_phonopy(yaml, tmp_path / "out")
+    assert result["status"] == "completed"
+    assert calls == {"phonopy_yaml": str(yaml.resolve())}
 
 def test_outputs_refuse_overwrite(tmp_path):
     out = tmp_path / "out"
