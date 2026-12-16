@@ -41,6 +41,12 @@ def _blocked(engine: str, package: str, reason: str, extra: str) -> dict[str, An
     }
 
 
+def _ensure_output_available(target: Path) -> None:
+    """Fail before an engine runs if standardized outputs already exist."""
+    if (target / "source_data.csv").exists() or (target / "analysis_summary.json").exists():
+        raise FileExistsError("refusing to overwrite existing analysis outputs")
+
+
 def _write_outputs(
     output_dir: str | Path,
     engine: str,
@@ -131,6 +137,8 @@ def analyze_reacnet(
         raise OptionalAnalysisError("ReacNetGenerator input must be a file")
     if isinstance(atom_names, (str, bytes)) or not atom_names:
         raise OptionalAnalysisError("atom_names must be a non-empty sequence of element names")
+    if type(run_hmm) is not bool:
+        raise OptionalAnalysisError("run_hmm must be a boolean")
     if input_type not in {"bond", "dump"}:
         raise OptionalAnalysisError("input_type must be 'bond' or 'dump'")
     if any(not isinstance(item, str) or not item.strip() for item in atom_names):
@@ -145,7 +153,10 @@ def analyze_reacnet(
 
     target = Path(output_dir).expanduser().resolve()
     target.mkdir(parents=True, exist_ok=True)
+    _ensure_output_available(target)
     engine_output_dir = target / "reacnet_artifacts"
+    if engine_output_dir.exists() and any(engine_output_dir.iterdir()):
+        raise FileExistsError("refusing to overwrite existing ReacNetGenerator artifacts")
     engine_output_dir.mkdir(parents=True, exist_ok=True)
 
     # ReacNetGenerator 1.6.x (the published PyPI API) has no run() convenience
@@ -319,6 +330,10 @@ def analyze_phonopy(
     except ImportError:
         return _blocked("phonopy", "phonopy", "optional Python package is not installed", "phonopy")
 
+    target = Path(output_dir).expanduser().resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    _ensure_output_available(target)
+
     load_kwargs: dict[str, Any] = {"phonopy_yaml": str(yaml_path)}
     if force_path is not None:
         load_kwargs["force_sets_filename"] = str(force_path)
@@ -362,7 +377,7 @@ def analyze_phonopy(
     if zpe_value is not None:
         rows.append(["thermal_scalar", "zero_point_energy", "", "", zpe_value, "kJ/mol", "Phonopy"])
     return _write_outputs(
-        output_dir,
+        target,
         "phonopy",
         rows,
         {

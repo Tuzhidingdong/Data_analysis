@@ -230,6 +230,27 @@ def test_phonopy_rejects_mismatched_dos_and_thermal_arrays(monkeypatch, tmp_path
         adapters.analyze_phonopy(yaml, tmp_path / "out")
 
 
+def test_reacnet_refuses_existing_outputs_before_running_engine(monkeypatch, tmp_path):
+    source = _file(tmp_path / "bonds.reaxc")
+    output = tmp_path / "out"
+    output.mkdir()
+    _file(output / "analysis_summary.json", "{}")
+    calls = _mock_reacnet(monkeypatch)
+    with pytest.raises(FileExistsError, match="refusing to overwrite"):
+        adapters.analyze_reacnet(source, output, atom_names=["H"])
+    assert "constructor" not in calls
+
+
+def test_reacnet_refuses_existing_engine_artifacts(monkeypatch, tmp_path):
+    source = _file(tmp_path / "bonds.reaxc")
+    output = tmp_path / "out"
+    _file(output / "reacnet_artifacts" / "existing.txt", "preserve me")
+    calls = _mock_reacnet(monkeypatch)
+    with pytest.raises(FileExistsError, match="existing ReacNetGenerator artifacts"):
+        adapters.analyze_reacnet(source, output, atom_names=["H"])
+    assert "constructor" not in calls
+
+
 def test_outputs_refuse_overwrite(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
