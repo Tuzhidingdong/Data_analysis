@@ -441,4 +441,49 @@ class QPAResult:
     scientific_qc: str = "not_assessed"
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))artial", "BLOCKED", "failed"}:
+            raise ValueError("status must be completed, partial, BLOCKED or failed")
+        object.__setattr__(self, "profile_mode", ProfileMode(self.profile_mode))
+        if self.profile_mode is ProfileMode.HIGH_ACCURACY and not self.instrument_profile_calibrated:
+            raise ValueError("high_accuracy refinement results require instrument profile calibration")
+        if type(self.instrument_profile_calibrated) is not bool:
+            raise ValueError("instrument_profile_calibrated must be a boolean")
+        if self.scientific_qc != "not_assessed":
+            raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
+        object.__setattr__(self, "stages", tuple(self.stages))
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
+
+
+@dataclass(frozen=True, slots=True)
+class QPAEntry:
+    phase_id: str
+    formula: str
+    weight_percent: float
+    uncertainty_percent: float | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "phase_id", _non_empty_string(self.phase_id, "phase_id"))
+        object.__setattr__(self, "formula", _non_empty_string(self.formula, "formula"))
+        weight = _finite_number(self.weight_percent, "weight_percent")
+        if not 0 <= weight <= 100:
+            raise ValueError("weight_percent must be between 0 and 100")
+        object.__setattr__(self, "weight_percent", weight)
+        if self.uncertainty_percent is not None:
+            uncertainty = _finite_number(self.uncertainty_percent, "uncertainty_percent")
+            if uncertainty < 0:
+                raise ValueError("uncertainty_percent must be non-negative")
+            object.__setattr__(self, "uncertainty_percent", uncertainty)
+
+
+@dataclass(frozen=True, slots=True)
+class QPAResult:
+    pattern_id: str
+    phases: tuple[QPAEntry, ...]
+    crystalline_only_basis: bool = True
+    internal_standard_artifact: InputArtifact | None = None
+    amorphous_content_assessed: bool = False
+    input_artifacts: tuple[InputArtifact, ...] = ()
+    scientific_qc: str = "not_assessed"
+
+    def __post_init__(self) -> None:
         object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
