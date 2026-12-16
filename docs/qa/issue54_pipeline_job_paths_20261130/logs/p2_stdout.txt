@@ -1,0 +1,26 @@
+{
+  "first_status": "completed",
+  "replay_status": "completed",
+  "first_run_id": "RUN-DFT-301E5AADA5713681",
+  "replay_run_id": "RUN-DFT-301E5AADA5713681",
+  "idempotent_reuse": true,
+  "same_run": true,
+  "same_derived_ids": true,
+  "no_duplicate_side_effects": true,
+  "state_counts": {
+    "before_slice": {
+      "artifacts": 32,
+      "events": 4
+    },
+    "after_first": {
+      "artifacts": 38,
+      "events": 11
+    },
+    "after_replay": {
+      "artifacts": 38,
+      "events": 11
+    }
+  }
+}
+DERIVED [('ART-5246211561784BD9', 'png_image', '8e3a775cc90d'), ('ART-1D444564E26146CE', 'tiff_image', '2224bab51aa8'), ('ART-1E393B40B9FB45F3', 'svg_document', '2e78627af4fb'), ('ART-EDC29118098449B2', 'dft_cube_slice_metadata', '14af0f9fc222'), ('ART-22FD497C0C9B4CC8', 'figure_preflight_report', '291e8ec9037d'), ('ART-96051AD0761746E7', 'json_records', 'eaf02c578087')]
+SLICE {"axis": "Z", "index": 67, "selected_coordinate_angstrom": 10.998917100114017, "in_plane_axes": ["X", "Y"], "shape": [63, 63], "keys": ["field", "figure", "limitations", "metadata_artifact_id", "metadata_sha256", "operation_id", "operation_version", "schema_version", "scientific_qc_status", "slice", "source_artifact_ids", "volume_artifact_id", "volume_sha256", "warnings"]}

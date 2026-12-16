@@ -1,0 +1,145 @@
+{
+  "p1": {
+    "source_artifact": {
+      "artifact_id": "ART-MNG-4A44F491CE9543F97345",
+      "sha256": "f8103855af5fec7b9622cbb53e161ee728b05f68e0473950223b930284f3f110",
+      "size_bytes": 33526,
+      "resolved_path": "<EXTERNAL_MANAGED_REFERENCE>",
+      "relative_name": "slurm-11561824.out"
+    },
+    "segment_count": 1,
+    "segment_id": "run-001-scf-001",
+    "iteration_count": 25,
+    "source_line_numbers": [
+      157,
+      158,
+      159,
+      "...",
+      181
+    ],
+    "energy_unit": "a.u.",
+    "energy_unit_status": "cp2k_scf_table_atomic_units",
+    "convergence_state": "converged",
+    "reported_converged_steps": 25,
+    "termination_state": null,
+    "force_eval_energies": [
+      {
+        "energy_definition": "Total FORCE_EVAL energy",
+        "force_eval_label": "( QS ) energy",
+        "locator": {
+          "line_number": 291
+        },
+        "run_index": 1,
+        "scf_segment_id": "run-001-scf-001",
+        "source_line": "ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -2309.780261651846558",
+        "source_line_number": 291,
+        "unit": "hartree",
+        "value": -2309.7802616518466
+      }
+    ],
+    "change_sources": [
+      "cp2k_change_column"
+    ],
+    "missing_fields": [],
+    "warnings": []
+  },
+  "p2": {
+    "shape": [
+      63,
+      63,
+      135
+    ],
+    "dtype": "float64",
+    "finite_count": 535815,
+    "voxel_count": 535815,
+    "min": -2.3632e-08,
+    "max": 2.6568,
+    "origin_angstrom": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "voxel_vectors_angstrom": [
+      [
+        0.16310405819440824,
+        0.0,
+        0.0
+      ],
+      [
+        -0.08155202909720412,
+        0.141252214461385,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.16416294179274651
+      ]
+    ],
+    "axis_order": null,
+    "field": {
+      "identity_basis": "unknown",
+      "name": "unknown",
+      "role": "unknown",
+      "unit": "unknown"
+    },
+    "parsed_composition": {
+      "Cu": 48
+    },
+    "external_sample_metadata": {},
+    "warnings": [
+      "Cube syntax does not identify whether the scalar field is electron density, electrostatic potential or another quantity."
+    ],
+    "slice_details": {
+      "axis": "Z",
+      "index": 67,
+      "selected_coordinate_angstrom": 10.998917100114017,
+      "in_plane_axes": [
+        "X",
+        "Y"
+      ],
+      "shape": [
+        63,
+        63
+      ],
+      "keys": [
+        "field",
+        "figure",
+        "limitations",
+        "metadata_artifact_id",
+        "metadata_sha256",
+        "operation_id",
+        "operation_version",
+        "schema_version",
+        "scientific_qc_status",
+        "slice",
+        "source_artifact_ids",
+        "volume_artifact_id",
+        "volume_sha256",
+        "warnings"
+      ]
+    }
+  },
+  "p1_scf_figure": {
+    "artifact_id": "ART-F9EACC5E24944357",
+    "sha256": "914043079132993aa8105400e69f2f72163f9f8f9f345ff6f05957df75f48680",
+    "size": [
+      1512,
+      1296
+    ],
+    "thumbnail_name": "p1_scf.png",
+    "thumbnail_sha256": "c20c7314bb135b0c48a553d8b53b44973dbd58eb7f835cfc60594c576f0ffcc2",
+    "thumbnail_bytes": 53143
+  },
+  "p2_cube_slice_figure": {
+    "artifact_id": "ART-5246211561784BD9",
+    "sha256": "8e3a775cc90d7cd71a31b9a7435f1b0de90c4cd269bf526b8a976212be9d4d57",
+    "size": [
+      2078,
+      826
+    ],
+    "thumbnail_name": "p2_cube_slice.png",
+    "thumbnail_sha256": "921f67a2f5fd46f4faf00cd86397836a3bc3860bdd6cd6656e3b5e34ad8c4b29",
+    "thumbnail_bytes": 68888
+  }
+}
