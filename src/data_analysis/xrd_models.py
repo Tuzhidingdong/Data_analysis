@@ -251,4 +251,52 @@ class XRDPatternData:
             output_hashes = report.get("output_hashes", {})
             if isinstance(output_hashes, Mapping):
                 artifact_sha = output_hashes.get(str(scan.get("csv_path")))
-                if artifact_sha 
+                if artifact_sha stance(axis_values, (str, bytes)):
+                raise ValueError("axis_values must be a numeric sequence")
+            if not instance(signal_values, Sequence) or isinstance(signal_values, (str, bytes)):
+                raise ValueError("signal_values must be a numeric sequence")
+
+        if artifact_path is not None and artifact_sha is not None:
+            artifacts = (InputArtifact(artifact_path, str(artifact_sha)),)
+        else:
+            artifacts = ()
+        pattern_id = str(scan.get("scan_id") or scan.get("pattern_id") or "XRD-PATTERN-001"
+        axis_name = scan.get("axis_name") or scan.get("axis_label") or "unknown"
+        signal_name = scan.get("signal_name") or scan.get("signal_label") or "intensity"
+        wavelength = scan.get("wavelength_angstrom")
+        metadata = scan.get("metadata", {})
+        metadata_items = tuple((str(k), str(v)) for k, v in metadata.items()) if isinstance(metadata, Mapping) else ()
+        return cls(
+            pattern_id=pattern_id,
+            x_values=tuple(axis_values),
+            y_values=tuple(signal_values),
+            axis_name=str(axis_name),
+            signal_name=str(signal_name),
+            axis_unit=scan.get("axis_unit"),
+            signal_unit=scan.get("signal_unit"),
+            wavelength_angstrom=wavelength,
+            input_artifacts=artifacts,
+            metadata=metadata_items,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseCandidate:
+    phase_id: str
+    formula: str
+    candidate_status: CandidateStatus = CandidateStatus.CANDIDATE
+    match_score: float | None = None
+    reference_id: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "phase_id", _non_empty_string(self.phase_id, "phase_id"))
+        object.__setattr__(self, "formula", _non_empty_string(self.formula, "formula"))
+        try:
+            status = CandidateStatus(self.candidate_status)
+        except ValueError as exc:
+            raise ValueError("candidate_status is not a supported state") from exc
+        object.__setattr__(self, "candidate_status", status)
+        if self.match_score is not None:
+            score = _finite_number(self.match_score, "match_score")
+            if score < 0:
+                raise
