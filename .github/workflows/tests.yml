@@ -59,6 +59,8 @@ jobs:
           tests/test_capabilities.py
           tests/test_figure_engine.py
           tests/test_neware.py
+          src/data_analysis/optional_engine_analysis.py
+          tests/test_optional_engine_analysis.py
       - name: Focused interoperability and scientific workflow tests
         run: >-
           python -m pytest -q
@@ -86,6 +88,7 @@ jobs:
           tests/test_pipeline_job_analysis_api.py
           tests/test_cp2k_trajectory_format_contract.py
           tests/test_chem_scitoolkit_unified_pin.py
+          tests/test_optional_engine_analysis.py
       - name: Compile all package modules after focused acceptance
         run: python -m compileall -q src
       - name: Full test suite
