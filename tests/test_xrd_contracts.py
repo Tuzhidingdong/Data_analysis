@@ -132,6 +132,7 @@ def test_qpa_schema_accepts_internal_standard_absolute_mode() -> None:
     schema = json.loads((ROOT / "schemas" / "xrd_qpa.schema.json").read_text(encoding="utf-8"))
     sample = examples()["xrd_qpa.schema.json"]
     sample["normalization_basis"] = "internal_standard_absolute"
+    sample["internal_standard_artifact"] = artifact()
     sample["amorphous_content_assessed"] = True
     Draft202012Validator(schema).validate(sample)
 
@@ -140,6 +141,7 @@ def test_qpa_schema_rejects_absolute_mode_without_amorphous_assessment() -> None
     schema = json.loads((ROOT / "schemas" / "xrd_qpa.schema.json").read_text(encoding="utf-8"))
     sample = examples()["xrd_qpa.schema.json"]
     sample["normalization_basis"] = "internal_standard_absolute"
+    sample["internal_standard_artifact"] = artifact()
     with pytest.raises(Exception):
         Draft202012Validator(schema).validate(sample)
 
