@@ -562,12 +562,28 @@ def run_phase_search(
         if not profile_source.is_file() or profile_source.suffix.casefold() != ".geq":
             raise ValueError("instrument_profile_path must be an existing .geq file")
 
-    # Dependency probing is before target/work directory creation.
+    # Reject existing products before any engine probing or invocation. This
+    # check is read-only and therefore preserves side-effect-free BLOCKED returns.
+    _ensure_output_available(target)
     probe = probe_dara(bgmn_executable)
     if probe["status"] == "BLOCKED":
         return probe
 
-    _ensure_output_available(target)
+    if profile_source is None and getattr(probe["module"], "__file__", None):
+        devices_dir = (
+            Path(probe["module"].__file__).resolve().parent
+            / "data"
+            / "BGMN-Templates"
+            / "Devices"
+        )
+        profile_name = Path(geometry_name).name.removesuffix(".geq")
+        if not (devices_dir / f"{profile_name}.geq").is_file():
+            raise ValueError(
+                "geometry must identify an installed DARA instrument-profile name "
+                "when instrument_profile_path is omitted; pass a calibrated .geq "
+                "instrument_profile_path for other geometries."
+            )
+
     target.mkdir(parents=True, exist_ok=True)
     work_dir = target / "dara_work"
     work_dir.mkdir()
