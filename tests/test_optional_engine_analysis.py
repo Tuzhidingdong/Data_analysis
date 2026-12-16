@@ -38,6 +38,12 @@ def _mock_reacnet(
 
         def runanddraw(self, **kwargs):
             calls["runanddraw"] = kwargs
+            calls["temporary_paths"] = {
+                key: getattr(self, key) for key in (
+                    "originfilename", "hmmfilename",
+                    "moleculetempfilename", "moleculetemp2filename",
+                )
+            }
             outputs = {
                 "speciesfilename": "mock species",
                 "reactionfilename": "mock single reactions",
@@ -95,10 +101,10 @@ def test_reacnet_uses_published_class_api_and_semantic_readers(monkeypatch, tmp_
         "moleculefilename", "atomroutefilename", "reactionfilename",
         "tablefilename", "imagefilename", "speciesfilename",
         "resultfilename", "jsonfilename", "reactionabcdfilename",
-        "originfilename", "hmmfilename", "moleculetempfilename",
-        "moleculetemp2filename",
     ):
         assert Path(kwargs[key]).parent == output_root
+    for path in calls["temporary_paths"].values():
+        assert Path(path).parent == output_root
 
     summary = json.loads(Path(result["analysis_summary_json"]).read_text())
     assert summary["species"] == [

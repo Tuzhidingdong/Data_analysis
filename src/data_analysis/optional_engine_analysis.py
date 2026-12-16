@@ -133,7 +133,7 @@ def analyze_reacnet(
         raise OptionalAnalysisError("atom_names must be a non-empty sequence of element names")
     if input_type not in {"bond", "dump"}:
         raise OptionalAnalysisError("input_type must be 'bond' or 'dump'")
-    if not atom_names or any(not isinstance(item, str) or not item.strip() for item in atom_names):
+    if any(not isinstance(item, str) or not item.strip() for item in atom_names):
         raise OptionalAnalysisError("atom_names must be a non-empty sequence of element names")
     if type(step_interval) is not int or step_interval < 1:
         raise OptionalAnalysisError("step_interval must be a positive integer")
@@ -161,6 +161,10 @@ def analyze_reacnet(
         "resultfilename": engine_output_dir / "report.html",
         "jsonfilename": engine_output_dir / "report.json",
         "reactionabcdfilename": engine_output_dir / "reactions.reactionabcd",
+    }
+    # The 1.6.x constructor whitelist omits its documented intermediate-file
+    # attributes. Set these public instance attributes after construction.
+    temporary_paths = {
         "originfilename": engine_output_dir / "origin.tmp",
         "hmmfilename": engine_output_dir / "hmm.tmp",
         "moleculetempfilename": engine_output_dir / "molecules.tmp",
@@ -174,6 +178,8 @@ def analyze_reacnet(
         stepinterval=step_interval,
         **{key: str(value) for key, value in file_paths.items()},
     )
+    for key, value in temporary_paths.items():
+        setattr(generator, key, str(value))
     generator.runanddraw(run=True, draw=False, report=False)
     artifacts = {
         "species": file_paths["speciesfilename"],
