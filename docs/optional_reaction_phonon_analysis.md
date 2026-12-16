@@ -66,7 +66,9 @@ result = analyze_phonopy(
 )
 ```
 
-The adapter never searches the process working directory for default `FORCE_SETS` or `FORCE_CONSTANTS`; supply `force_sets` explicitly unless the YAML itself embeds force data. PyYAML is used in a streaming token pass to verify embedded force data without materializing large force-constant arrays.\n\nThe result contains total DOS and harmonic thermal properties: zero-point energy,
+The adapter never searches the process working directory for default `FORCE_SETS` or `FORCE_CONSTANTS`; supply `force_sets` explicitly unless the YAML itself embeds force data. PyYAML is used in a streaming token pass to verify embedded force data without materializing large force-constant arrays.
+
+The result contains total DOS and harmonic thermal properties: zero-point energy,
 Helmholtz free energy, entropy, and heat capacity versus temperature. The
 thermodynamic quantities use Phonopy's standard units: free energy and ZPE in
 kJ/mol, entropy and heat capacity in J/K/mol. Phonopy's molar basis is the
