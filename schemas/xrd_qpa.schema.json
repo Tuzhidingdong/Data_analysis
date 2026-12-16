@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/xrd_qpa.schema.json",
+  "title": "XRD crystalline quantitative phase analysis contract",
+  "$defs": {
+    "input_artifact": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pattern_id",
+    "phases",
+    "crystalline_only_basis",
+    "amorphous_content_assessed",
+    "input_artifacts",
+    "scientific_qc"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "pattern_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "phase_id",
+          "formula",
+          "weight_percent"
+        ],
+        "properties": {
+          "phase_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weight_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "uncertainty_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "crystalline_only_basis": {
+      "const": true
+    },
+    "internal_standard_artifact": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/input_artifact"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "amorphous_content_assessed": {
+      "type": "boolean"
+    },
+    "input_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/input_artifact"
+      }
+    },
+    "scientific_qc": {
+      "const": "not_assessed"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "internal_standard_artifact": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "internal_standard_artifact"
+        ]
+      },
+      "then": {
+        "properties": {
+          "amorphous_content_assessed": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "internal_standard_artifact"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "amorphous_content_assessed": {
+            "const": false
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}
