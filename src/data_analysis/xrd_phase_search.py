@@ -511,7 +511,7 @@ def _check_output_location(
     cif_source: str | Path | Sequence[str | Path],
     cif_paths: Sequence[Path],
 ) -> None:
-    if input_path is not None and (target == input_path or target == input_path.parent):
+    if input_path is not None and (target == input_path or target == input_path.parent or input_path.parent in target.parents):
         raise ValueError("output_dir must be separate from the source pattern and its parent")
     if any(part.casefold() in {"raw", "original_received"} for part in target.parts):
         raise ValueError("derived XRD outputs must not be written inside raw/original_received")
@@ -723,9 +723,11 @@ def run_phase_search(
             "dara_wavelength_nm": wavelength / 10.0,
             "geometry": geometry_name,
             "instrument_profile_path": str(profile_source) if profile_source else None,
+            "instrument_profile_sha256": _sha256(profile_source) if profile_source else None,
             "allowed_elements": list(allowed_elements) if allowed_elements is not None else None,
             "max_phases": max_phases,
             "bgmn_executable": str(probe["bgmn_executable"]),
+            "bgmn_executable_sha256": _sha256(probe["bgmn_executable"]),
         },
         "candidate_count": len(candidates),
         "candidates": candidates,
