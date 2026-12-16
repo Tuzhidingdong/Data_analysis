@@ -17,7 +17,7 @@ def _blocked(reason: str) -> dict[str, Any]:
         "reason_code": "tool_unavailable",
         "engine": "dara",
         "install_extra": "xrd-dara",
-        "dependency_install": "python -m pip install -e '.[xrd-dara]'",
+        "dependency_install": "python -m pip install dara-xrd",
         "reason": reason,
     }
 
