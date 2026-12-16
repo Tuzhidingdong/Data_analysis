@@ -350,7 +350,7 @@ class RefinementResult:
         if self.scientific_qc != "not_assessed":
             raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
         object.__setattr__(self, "stages", tuple(self.stages))
-        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts)
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
 
 
 @dataclass(frozen=True, slots=True)
@@ -431,5 +431,4 @@ class RefinementDiagnostics:
         if self.scientific_qc != "not_assessed":
             raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
         object.__setattr__(self, "findings", tuple(self.findings))
-        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts)
-)
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
