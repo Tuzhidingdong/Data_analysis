@@ -239,13 +239,13 @@ def _prepare_pawley_reflections(g2: Any, phase: Any) -> None:
         raise ValueError("GSAS-II Pawley d-spacing bounds must satisfy 0 < dmin < dmax")
     generated = g2.GenerateReflections(space_group, cell, dmin=d_min)
     reflections = []
-    for h, k, l, d_spacing in generated:
+    for h, k, l_index, d_spacing in generated:
         if float(d_spacing) > d_max:
             continue
-        extinct, multiplicity = GSASIIspc.GenHKLf([h, k, l], symmetry)[:2]
+        extinct, multiplicity = GSASIIspc.GenHKLf([h, k, l_index], symmetry)[:2]
         if not extinct:
             reflections.append([
-                int(h), int(k), int(l), int(multiplicity) * 2,
+                int(h), int(k), int(l_index), int(multiplicity) * 2,
                 float(d_spacing), False, 100.0, 1.0,
             ])
     reflections.sort(key=lambda row: row[4], reverse=True)
