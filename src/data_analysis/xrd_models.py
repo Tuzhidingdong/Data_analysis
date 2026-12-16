@@ -75,4 +75,71 @@ class InstrumentContext:
         object.__setattr__(self, "geometry", _non_empty_string(self.geometry, "geometry"))
         profile = _profile_file(self.instrument_profile_path, "instrument_profile_path")
         object.__setattr__(self, "instrument_profile_path", profile)
-        object.__setattr__(self, "instrument_profile_calibr
+        object.__setattr__(self, "instrument_profile_calibrated", profile is not None)
+
+
+class CandidateStatus(str, Enum):
+    CANDIDATE = "candidate"
+    REVIEW_REQUIRED = "review_required"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+    INDETERMINATE = "indeterminate"
+
+
+@dataclass(frozen=True, slots=True)
+class XRDPatternData:
+    """An immutable one-dimensional diffraction pattern, preserving source order."""
+
+    pattern_id: str
+    x_values: tuple[float, ...]
+    y_values: tuple[float, ...]
+    axis_name: str
+    signal_name: str
+    axis_unit: str | None = None
+    signal_unit: str | None = None
+    wavelength_angstrom: float | None = None
+    input_artifacts: tuple[InputArtifact, ...] = ()
+    metadata: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
+        object.__setattr__(self, "axis_name", _non_empty_string(self.axis_name, "axis_name"))
+        object.__setattr__(self, "signal_name", _non_empty_string(self.signal_name, "signal_name"))
+        xs = tuple(_finite_number(v, "x_values[]") for v in self.x_values)
+        ys = tuple(_finite_number(v, "y_values[]") for v in self.y_values)
+        if len(xs) < 3 or len(xs) != len(ys):
+            raise ValueError("x_values and y_values must have equal lengths of at least three")
+        if any(right <= left for left, right in zip(xs, xs[1:])):
+            raise ValueError("x_values must remain strictly increasing; implicit sorting is forbidden")
+        object.__setattr__(self, "x_values", xs)
+        object.__setattr__(self, "y_values", ys)
+        if self.wavelength_angstrom is not None:
+            object.__setattr__(
+                self, "wavelength_angstrom", _finite_number(
+                    self.wavelength_angstrom, "wavelength_angstrom", positive=True
+                )
+            )
+        object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
+        object.__setattr__(self, "metadata", tuple((str(k), str(v)) for k, v in self.metadata))
+
+    @classmethod
+    def from_xrd_scan_dict(
+        cls,
+        scan_or_report: Mapping[str, Any],
+        *,
+        scan_id: str | None = None,
+        csv_base_dir: str | Path | None = None,
+    ) -> "XRDPatternData":
+        """Adapt `parse_xrd_file` manifests or in-memory `parse_xrdml` scan records.
+
+        For a multi-scan manifest, callers must identify `scan_id`. CSV manifests
+        require `csv_base_dir` when `csv_path` is relative; source order is retained.
+        """
+        report: Mapping[str, Any] = scan_or_report
+        scans_value = scan_or_report.get("scans")
+        if isinstance(scans_value, Sequence) and not isinstance(scans_value, (str, bytes)):
+            scans = [item for item in scans_value if isinstance(item, Mapping)]
+            if scan_id is not None:
+                matching = [item for item in scans if item.get("scan_id") == scan_id]
+                if len(matching) != 1:
+                    raise ValueError(f"scan_id {s
