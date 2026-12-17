@@ -317,10 +317,12 @@ def _load_side(
 ) -> tuple[dict[str, Any], Path | None, dict[str, str]]:
     report, root, digest = _read_input(source, label)
     hashes = {"refinement_report": digest}
-    for key in ("qpa_report_json", "refinement_diagnostics_json", "refined_structure_cif"):
-        path = _safe_artifact(root, report, key)
-        if path is not None:
-            hashes[key] = _sha256(path)
+    artifacts = report.get("artifacts") or {}
+    if isinstance(artifacts, Mapping):
+        for key in sorted(artifacts):
+            path = _safe_artifact(root, report, str(key))
+            if path is not None and path.is_file():
+                hashes[str(key)] = _sha256(path)
     return report, root, hashes
 
 
@@ -392,6 +394,13 @@ def compare_refinement_runs(
         })
 
     all_cell_phases = sorted(set(primary_cells) | set(secondary_cells))
+    if not primary_cells or not secondary_cells:
+        discrepancies.append({
+            "code": "cell_comparison_unavailable",
+            "primary_has_cells": bool(primary_cells),
+            "secondary_has_cells": bool(secondary_cells),
+            "message": "Both refinements must provide comparable unit-cell parameters.",
+        })
     for phase in all_cell_phases:
         if phase not in primary_cells or phase not in secondary_cells:
             missing_side = "primary" if phase not in primary_cells else "secondary"
@@ -429,6 +438,13 @@ def compare_refinement_runs(
                 })
 
     all_qpa_phases = sorted(set(primary_qpa) | set(secondary_qpa))
+    if not primary_qpa or not secondary_qpa:
+        discrepancies.append({
+            "code": "qpa_comparison_unavailable",
+            "primary_has_qpa": bool(primary_qpa),
+            "secondary_has_qpa": bool(secondary_qpa),
+            "message": "Both refinements must provide comparable phase mass fractions.",
+        })
     for phase in all_qpa_phases:
         if phase not in primary_qpa or phase not in secondary_qpa:
             missing_side = "primary" if phase not in primary_qpa else "secondary"
@@ -484,6 +500,13 @@ def compare_refinement_runs(
                 "secondary_rwp_percent": right,
                 "absolute_difference_percentage_points": difference,
                 "threshold_percentage_points": threshold,
+            })
+        elif difference is None:
+            discrepancies.append({
+                "code": f"{metric}_comparison_unavailable",
+                "primary_present": left is not None,
+                "secondary_present": right is not None,
+                "message": f"Both refinements must report {metric.upper()} to compare fit metrics.",
             })
 
     overlap = sorted(primary_diagnostics & secondary_diagnostics)
