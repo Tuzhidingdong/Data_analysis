@@ -8,6 +8,14 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+from data_analysis.xrd_backends.protocols import build_blocked_result
+from data_analysis.xrd_backends.pyfai_adapter import integrate_2d_frame, integrate_2d_series
+from data_analysis.xrd_series import (
+    analyze_xrd_series,
+    plot_xrd_series_heatmap,
+    run_batch_xrd_workflow,
+)
+
 from data_analysis.xrd_cif_library import index_cif_library
 from data_analysis.xrd_diagnostics import diagnose_refinement
 from data_analysis.xrd_phase_search import review_phase_search, run_phase_search
@@ -36,6 +44,50 @@ def _json_file(path: Path, label: str) -> Any:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read {label} JSON from {path}: {exc}") from exc
+
+
+def _json_list(payload: Any, field: str, label: str) -> list[Any]:
+    values = payload.get(field) if isinstance(payload, dict) else payload
+    if not isinstance(values, list):
+        raise ValueError(f"{label} JSON must be a list or contain a {field} list")
+    return values
+
+
+def _azimuth_range(value: str) -> tuple[float, float]:
+    try:
+        lower_text, upper_text = value.split(",", maxsplit=1)
+        lower, upper = float(lower_text), float(upper_text)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError("azimuth range must be LOWER,UPPER") from exc
+    if not (-180.0 <= lower < upper <= 180.0):
+        raise argparse.ArgumentTypeError(
+            "azimuth range must satisfy -180 <= LOWER < UPPER <= 180"
+        )
+    return lower, upper
+
+
+def _calibration_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    if args.poni_file is not None:
+        return {"poni_file": args.poni_file}
+    calibration = _json_file(args.calibration_json, "pyFAI calibration")
+    if not isinstance(calibration, dict):
+        raise ValueError("pyFAI calibration JSON must contain an object")
+    return {"calibration": calibration}
+
+
+def _add_2d_options(command: argparse.ArgumentParser) -> None:
+    calibration = command.add_mutually_exclusive_group(required=True)
+    calibration.add_argument("--poni-file", type=Path)
+    calibration.add_argument("--calibration-json", type=Path)
+    command.add_argument("--npt", type=int, default=2000)
+    command.add_argument(
+        "--radial-unit", choices=("2th_deg", "q_A^-1", "q_nm^-1"), default="2th_deg"
+    )
+    command.add_argument("--mask-file", type=Path)
+    command.add_argument("--dark-file", type=Path)
+    command.add_argument("--flat-file", type=Path)
+    command.add_argument("--polarization-factor", type=float)
+    command.add_argument("--azimuth-range", type=_azimuth_range)
 
 
 def _emit(result: Any) -> int:
@@ -147,12 +199,54 @@ def _parser() -> argparse.ArgumentParser:
     evidence.add_argument("--figure-manifest-json", type=Path)
     evidence.add_argument("--cross-modal-links-json", type=Path)
 
+    batch = sub.add_parser(
+        "batch", help="run explicitly configured per-sample XRD workflows"
+    )
+    batch.add_argument("--samples-json", required=True, type=Path)
+    batch.add_argument("--output-dir", required=True, type=Path)
+
+    series = sub.add_parser(
+        "series", help="track explicit ordered in-situ XRD frames and ROIs"
+    )
+    series.add_argument("--frames-json", required=True, type=Path)
+    series.add_argument("--roi-json", required=True, type=Path)
+    series.add_argument("--output-dir", required=True, type=Path)
+    series.add_argument("--wavelength-angstrom", required=True, type=float)
+    series.add_argument("--state-variable", required=True)
+    series.add_argument("--state-unit", required=True)
+    series.add_argument("--peak-match-tolerance-deg", type=float, default=0.15)
+    series.add_argument("--peak-prominence-threshold", type=float, default=0.0)
+    series.add_argument("--instrument-profile-calibrated", action="store_true")
+
+    heatmap = sub.add_parser(
+        "series-heatmap", help="export the heatmap from a serialized series result"
+    )
+    heatmap.add_argument("--series-result-json", required=True, type=Path)
+    heatmap.add_argument("--output-dir", required=True, type=Path)
+    heatmap.add_argument("--title")
+    heatmap.add_argument("--intensity-unit", default="counts")
+
+    integrate = sub.add_parser(
+        "integrate-2d", help="integrate one explicitly calibrated detector image"
+    )
+    integrate.add_argument("--frame", required=True, type=Path)
+    integrate.add_argument("--output-dir", required=True, type=Path)
+    _add_2d_options(integrate)
+
+    integrate_series = sub.add_parser(
+        "integrate-2d-series", help="integrate an explicit list of detector images"
+    )
+    integrate_series.add_argument("--frames-json", required=True, type=Path)
+    integrate_series.add_argument("--output-dir", required=True, type=Path)
+    _add_2d_options(integrate_series)
+
     return parser
 
 
 _NEW_SUBCOMMANDS = frozenset({
     "cif-index", "simulate", "phase-search", "phase-review", "refine", "qpa", "diagnose",
     "rietx-refine", "cross-validate", "plot-rietveld", "plot-phase-comparison", "export-evidence",
+    "batch", "series", "series-heatmap", "integrate-2d", "integrate-2d-series",
 })
 
 
@@ -325,6 +419,91 @@ def main(argv: Sequence[str] | None = None) -> int:
                 figure_manifest_json=args.figure_manifest_json,
                 cross_modal_links=args.cross_modal_links_json,
             ))
+
+        if args.command == "batch":
+            payload = _json_file(args.samples_json, "sample-list")
+            samples = _json_list(payload, "samples", "sample-list")
+            workflow = payload.get("workflow") if isinstance(payload, dict) else None
+            if not isinstance(workflow, dict) or workflow.get("type") != "phase-search":
+                return _emit(build_blocked_result(
+                    "xrd.batch.workflow", "configured built-in workflow", "materials",
+                    "No supported built-in workflow was configured; select workflow.type='phase-search'.",
+                    reason_code="workflow_not_configured",
+                ))
+            cif_database_dir = workflow.get("cif_database_dir")
+            if not cif_database_dir:
+                raise ValueError("phase-search workflow requires an explicit cif_database_dir")
+
+            def sample_runner(sample, sample_output_dir):
+                parameters = sample["parameters"]
+                supported = (
+                    "allowed_elements", "max_phases",
+                    "instrument_profile_path", "bgmn_executable",
+                )
+                options = {
+                    key: parameters.get(key, workflow.get(key))
+                    for key in supported
+                    if parameters.get(key, workflow.get(key)) is not None
+                }
+                return run_phase_search(
+                    sample["pattern_path"], sample_output_dir,
+                    cif_database_dir=cif_database_dir,
+                    wavelength_angstrom=sample["wavelength_angstrom"],
+                    geometry=sample["geometry"], **options,
+                )
+
+            return _emit(run_batch_xrd_workflow(
+                samples, args.output_dir, sample_runner=sample_runner
+            ))
+
+        if args.command == "series":
+            frames = _json_list(
+                _json_file(args.frames_json, "series-frames"), "frames", "series-frames"
+            )
+            rois = _json_list(
+                _json_file(args.roi_json, "series-ROI"), "roi_windows", "series-ROI"
+            )
+            return _emit(analyze_xrd_series(
+                frames, args.output_dir,
+                wavelength_angstrom=args.wavelength_angstrom,
+                state_variable=args.state_variable, state_unit=args.state_unit,
+                roi_windows=rois,
+                instrument_profile_calibrated=args.instrument_profile_calibrated,
+                peak_match_tolerance_deg=args.peak_match_tolerance_deg,
+                peak_prominence_threshold=args.peak_prominence_threshold,
+            ))
+
+        if args.command == "series-heatmap":
+            series_result = _json_file(args.series_result_json, "series-result")
+            if not isinstance(series_result, dict):
+                raise ValueError("series-result JSON must contain an object")
+            return _emit(plot_xrd_series_heatmap(
+                series_result, args.output_dir,
+                title=args.title, intensity_unit=args.intensity_unit,
+            ))
+
+        if args.command == "integrate-2d":
+            options = _calibration_kwargs(args)
+            options.update({
+                "npt": args.npt, "radial_unit": args.radial_unit,
+                "mask_file": args.mask_file, "dark_file": args.dark_file,
+                "flat_file": args.flat_file, "polarization_factor": args.polarization_factor,
+                "azimuth_range": args.azimuth_range,
+            })
+            return _emit(integrate_2d_frame(args.frame, args.output_dir, **options))
+
+        if args.command == "integrate-2d-series":
+            frames = _json_list(
+                _json_file(args.frames_json, "2D frame-list"), "frames", "2D frame-list"
+            )
+            options = _calibration_kwargs(args)
+            options.update({
+                "npt": args.npt, "radial_unit": args.radial_unit,
+                "mask_file": args.mask_file, "dark_file": args.dark_file,
+                "flat_file": args.flat_file, "polarization_factor": args.polarization_factor,
+                "azimuth_range": args.azimuth_range,
+            })
+            return _emit(integrate_2d_series(frames, args.output_dir, **options))
 
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"da-xrd: {exc}", file=sys.stderr)

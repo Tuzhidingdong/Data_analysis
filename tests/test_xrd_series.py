@@ -60,7 +60,7 @@ def test_batch_isolates_three_samples_and_records_blocked_and_failed(
         if spec["sample_id"] == "sample_C":
             raise RuntimeError("isolated sample failure")
         return {
-            "status": "COMPLETED",
+            "status": "completed",
             "key_metrics": {"peak_count": 4},
             "warnings": [],
         }
@@ -68,11 +68,11 @@ def test_batch_isolates_three_samples_and_records_blocked_and_failed(
     result = xrd_series.run_batch_xrd_workflow(
         specs, output, sample_runner=runner
     )
-    assert result["status"] == "PARTIAL"
+    assert result["status"] == "partial"
     assert [item["status"] for item in result["samples"]] == [
-        "COMPLETED",
+        "completed",
         "BLOCKED",
-        "FAILED",
+        "failed",
     ]
     assert {item.name for item in output.iterdir() if item.is_dir()} == {
         "sample_A",
@@ -98,12 +98,14 @@ def test_batch_isolates_three_samples_and_records_blocked_and_failed(
     ) as stream:
         rows = list(csv.DictReader(stream))
     assert [row["status"] for row in rows] == [
-        "COMPLETED",
+        "completed",
         "BLOCKED",
-        "FAILED",
+        "failed",
     ]
     assert all(row["scientific_qc"] == "not_assessed" for row in rows)
     assert rows[1]["error"] == "optional backend missing"
+    assert manifest["status"] == "partial"
+    assert manifest["samples"][0]["runner_result"]["status"] == "completed"
     assert "isolated sample failure" in rows[2]["error"]
 
 
@@ -347,7 +349,7 @@ def test_heatmap_exports_four_files_when_matplotlib_is_available(
     )
     output = tmp_path / "heatmap"
     figure = xrd_series.plot_xrd_series_heatmap(result, output)
-    assert figure["status"] == "COMPLETED"
+    assert figure["status"] == "completed"
     assert figure["dpi"] == 600
     assert {path.name for path in output.iterdir()} == {
         "xrd_series_heatmap.png",
@@ -360,3 +362,57 @@ def test_heatmap_exports_four_files_when_matplotlib_is_available(
     )
     assert manifest["export"]["png_dpi"] == 600
     assert manifest["scientific_qc"] == "not_assessed"
+
+
+@pytest.mark.parametrize(
+    "state_values",
+    [
+        [300.0, 350.0, 325.0, 375.0, 400.0],
+        [300.0, 325.0, 325.0, 350.0, 375.0],
+    ],
+)
+def test_heatmap_uses_frame_index_for_non_monotonic_or_repeated_state_values(
+    tmp_path: Path, state_values: list[float]
+):
+    pytest.importorskip("matplotlib")
+    frames = _synthetic_frames()
+    for frame, value in zip(frames, state_values):
+        frame["state_value"] = value
+    result = xrd_series.analyze_xrd_series(
+        frames, tmp_path / "series", wavelength_angstrom=1.5406,
+        state_variable="temperature", state_unit="K", roi_windows=_ROIS,
+    )
+    output = tmp_path / "heatmap"
+    xrd_series.plot_xrd_series_heatmap(
+        result, output, title="Thermal cycle", intensity_unit="a.u."
+    )
+    manifest = json.loads(
+        (output / "figure_manifest.json").read_text(encoding="utf-8")
+    )
+    y_axis = manifest["axis_metadata"]["y"]
+    assert y_axis["mode"] == "frame_index"
+    assert y_axis["tick_positions"] == [0, 1, 2, 3, 4]
+    assert y_axis["tick_labels"] == [str(value) for value in state_values]
+    assert manifest["axis_metadata"]["colour"]["unit"] == "a.u."
+    assert manifest["export"]["title"] == "Thermal cycle"
+
+
+def test_heatmap_keeps_strictly_decreasing_state_axis_and_default_title_is_empty(
+    tmp_path: Path,
+):
+    pytest.importorskip("matplotlib")
+    frames = _synthetic_frames()
+    for index, frame in enumerate(frames):
+        frame["state_value"] = 500.0 - index * 25.0
+    result = xrd_series.analyze_xrd_series(
+        frames, tmp_path / "series", wavelength_angstrom=1.5406,
+        state_variable="temperature", state_unit="K", roi_windows=_ROIS,
+    )
+    output = tmp_path / "heatmap"
+    xrd_series.plot_xrd_series_heatmap(result, output)
+    manifest = json.loads(
+        (output / "figure_manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["axis_metadata"]["y"]["mode"] == "state_value"
+    assert manifest["axis_metadata"]["y"]["tick_labels"] is None
+    assert manifest["export"]["title"] is None

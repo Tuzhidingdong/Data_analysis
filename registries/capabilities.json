@@ -796,6 +796,102 @@
         "Scientific QC remains not_assessed; phase-search assignments remain candidate_screening_only.",
         "Without a valid internal standard, amorphous content is not assessed."
       ]
+    },
+    {
+      "capability_id": "xrd.batch.workflow",
+      "status": "implemented",
+      "description": "Run declared independent XRD samples in isolated output folders with source hashes and per-sample status capture.",
+      "code_refs": [
+        "src/data_analysis/xrd_series.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py",
+        "tests/test_xrd_cli.py"
+      ],
+      "runtime_requirements": [
+        "Explicit sample manifest with IDs, input paths, wavelength, geometry and parameters",
+        "Configured built-in workflow or caller-supplied sample runner"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "BLOCKED samples remain blocked; completed execution does not establish scientific QC."
+      ]
+    },
+    {
+      "capability_id": "xrd.series.track",
+      "status": "implemented",
+      "description": "Track labelled diffraction ROIs over explicitly ordered in-situ XRD frames with peak shifts, d-spacing, apparent width and candidate-only transition events.",
+      "code_refs": [
+        "src/data_analysis/xrd_series.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py"
+      ],
+      "runtime_requirements": [
+        "Explicit ordered frames, wavelength, state variable/unit and ROI windows"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "No phase transition is confirmed; noisy real spectra require an explicit peak prominence threshold."
+      ]
+    },
+    {
+      "capability_id": "xrd.series.heatmap",
+      "status": "implemented",
+      "description": "Export a source-linked publication-style in-situ XRD heatmap with frame-index fallback for non-monotonic state values.",
+      "code_refs": [
+        "src/data_analysis/xrd_series.py",
+        "src/data_analysis/figure_style.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py"
+      ],
+      "runtime_requirements": [
+        "In-memory series result with frame profiles",
+        "Matplotlib and the shared publication-style profile"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Heatmap interpolation is a display operation and does not establish scientific QC."
+      ]
+    },
+    {
+      "capability_id": "xrd.2d.integrate",
+      "status": "implemented",
+      "description": "Reduce explicitly calibrated area-detector XRD frames to traceable one-dimensional profiles through optional pyFAI and FabIO.",
+      "code_refs": [
+        "src/data_analysis/xrd_backends/pyfai_adapter.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_pyfai_2d.py",
+        "tests/test_xrd_cli.py"
+      ],
+      "runtime_requirements": [
+        "Explicit .poni calibration or complete explicit geometry",
+        "Optional pyFAI and FabIO packages from the xrd-2d extra"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Radial axes must match before aggregation; detector integration does not establish scientific QC."
+      ]
     }
   ]
 }

@@ -1751,6 +1751,139 @@
       "test_refs": [
         "tests/test_xrd_evidence.py"
       ]
+    },
+    {
+      "operation_id": "xrd.batch.workflow",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "explicit_sample_manifest",
+        "configured_builtin_workflow_or_sample_runner"
+      ],
+      "outputs": [
+        "batch_manifest_json",
+        "batch_summary_csv",
+        "isolated_per_sample_outputs"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Each sample is isolated and retains its input SHA-256 and status.",
+        "Missing workflow configuration returns BLOCKED; execution does not establish scientific QC."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_series.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py",
+        "tests/test_xrd_cli.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.series.track",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "explicit_ordered_frame_list",
+        "wavelength_angstrom",
+        "state_variable_and_unit",
+        "labelled_roi_windows"
+      ],
+      "outputs": [
+        "series_tracking_csv",
+        "series_report_json",
+        "candidate_transition_events"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Peak transitions remain candidate events only.",
+        "Real noisy spectra should provide an explicit peak_prominence_threshold; scientific QC remains not_assessed."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_series.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.series.heatmap",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "in_memory_xrd_series_result",
+        "publication_figure_style_profile"
+      ],
+      "outputs": [
+        "xrd_series_heatmap_png",
+        "xrd_series_heatmap_svg",
+        "source_data_csv",
+        "figure_manifest_json"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Non-monotonic or repeated state values use frame_index as the y-axis and state_value as tick labels.",
+        "A null title suppresses the internal figure title."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_series.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_series.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.2d.integrate",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "explicit_detector_frame_paths",
+        "explicit_poni_calibration_or_geometry",
+        "integration_parameters"
+      ],
+      "outputs": [
+        "one_dimensional_xy_profiles",
+        "integration_csv",
+        "integration_report_json",
+        "source_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "pyFAI and FabIO are optional dependencies; absence returns BLOCKED.",
+        "Multi-frame aggregation requires sum or mean and identical radial axes."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_backends/pyfai_adapter.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_pyfai_2d.py",
+        "tests/test_xrd_cli.py"
+      ]
     }
   ]
 }

@@ -144,13 +144,15 @@ def _preflight_empty_output(
 
 def _normalise_status(value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
-        return "COMPLETED"
+        return "completed"
     status = value.strip().upper()
     if status in {"SUCCESS", "SUCCEEDED", "OK", "COMPLETE", "COMPLETED"}:
-        return "COMPLETED"
+        return "completed"
     if status in {"ERROR", "EXCEPTION", "FAIL", "FAILED"}:
-        return "FAILED"
-    return status
+        return "failed"
+    if status == "BLOCKED":
+        return "BLOCKED"
+    return status.lower()
 
 
 def _default_sample_runner(
@@ -297,7 +299,7 @@ def run_batch_xrd_workflow(
     for spec in prepared:
         sample_output_dir = target / spec["sample_id"]
         sample_output_dir.mkdir(mode=0o700)
-        status = "FAILED"
+        status = "failed"
         error: str | None = None
         result_payload: dict[str, Any] = {}
         try:
@@ -308,7 +310,8 @@ def run_batch_xrd_workflow(
                 returned, f"sample_runner[{spec['sample_id']}].result"
             )
             status = _normalise_status(result_payload.get("status"))
-            if status == "FAILED":
+            result_payload["status"] = status
+            if status == "failed":
                 error = str(
                     result_payload.get("error")
                     or result_payload.get("reason")
@@ -320,9 +323,9 @@ def run_batch_xrd_workflow(
                 )
                 error = str(blocked_reason or "sample runner returned BLOCKED")
         except Exception as exc:
-            status = "FAILED"
+            status = "failed"
             error = f"{type(exc).__name__}: {exc}"
-            result_payload = {"status": "FAILED", "error": error}
+            result_payload = {"status": "failed", "error": error}
 
         metrics = result_payload.get(
             "key_metrics", result_payload.get("metrics", {})
@@ -362,9 +365,13 @@ def run_batch_xrd_workflow(
         "operation_id": "xrd.batch.workflow",
         "operation_version": OPERATION_VERSION,
         "status": (
-            "COMPLETED"
-            if all(item["status"] == "COMPLETED" for item in sample_records)
-            else "PARTIAL"
+            "completed"
+            if all(item["status"] == "completed" for item in sample_records)
+            else "BLOCKED"
+            if all(item["status"] == "BLOCKED" for item in sample_records)
+            else "failed"
+            if all(item["status"] == "failed" for item in sample_records)
+            else "partial"
         ),
         "sample_count": len(sample_records),
         "samples": sample_records,
@@ -944,7 +951,7 @@ def analyze_xrd_series(
         "schema_version": SCHEMA_VERSION,
         "operation_id": "xrd.series.track",
         "operation_version": OPERATION_VERSION,
-        "status": "COMPLETED",
+        "status": "completed",
         "frame_count": len(frame_records),
         "state_variable": state_variable.strip(),
         "state_unit": state_unit.strip(),
@@ -1031,7 +1038,7 @@ def analyze_xrd_series(
         for frame in prepared_frames
     ]
     return {
-        "status": "COMPLETED",
+        "status": "completed",
         "report": report,
         "report_path": str(report_path),
         "tracking_path": str(tracking_path),
@@ -1076,8 +1083,16 @@ def _interpolate(x: Sequence[float], y: Sequence[float], position: float) -> flo
 def plot_xrd_series_heatmap(
     series_result: Mapping[str, Any],
     output_dir: str | Path,
+    *,
+    title: str | None = None,
+    intensity_unit: str = "counts",
 ) -> dict[str, Any]:
     """Export a publication-style 2theta/state/intensity heatmap for an analysis result."""
+    if title is not None and (not isinstance(title, str) or not title.strip()):
+        raise ValueError("title must be None or a non-empty string")
+    if not isinstance(intensity_unit, str) or not intensity_unit.strip():
+        raise ValueError("intensity_unit must be a non-empty string")
+    intensity_unit = intensity_unit.strip()
     mpl_result, blocked = _load_matplotlib()
     if blocked is not None:
         return blocked
@@ -1148,6 +1163,20 @@ def plot_xrd_series_heatmap(
     ]
     state_variable = str(report["state_variable"])
     state_unit = str(report["state_unit"])
+    frame_indices = list(range(len(prepared)))
+    increasing = all(right > left for left, right in zip(state_values, state_values[1:]))
+    decreasing = all(right < left for left, right in zip(state_values, state_values[1:]))
+    state_is_strictly_monotonic = increasing or decreasing
+    y_axis_mode = "state_value" if state_is_strictly_monotonic else "frame_index"
+    y_coordinates = state_values if state_is_strictly_monotonic else frame_indices
+    y_axis_label = (
+        f"{state_variable} ({state_unit})"
+        if state_is_strictly_monotonic
+        else "Frame index"
+    )
+    state_value_tick_labels = (
+        None if state_is_strictly_monotonic else [str(value) for value in state_values]
+    )
 
     from .figure_style import (
         default_style_path,
@@ -1173,17 +1202,20 @@ def plot_xrd_series_heatmap(
             )
             mesh = ax.pcolormesh(
                 grid,
-                state_values,
+                y_coordinates,
                 intensity,
                 shading="auto",
                 cmap="viridis",
             )
             ax.set_facecolor("#FFFFFF")
             ax.set_xlabel("2θ (°)")
-            ax.set_ylabel(f"{state_variable} ({state_unit})")
+            ax.set_ylabel(y_axis_label)
+            if not state_is_strictly_monotonic:
+                ax.set_yticks(frame_indices, state_value_tick_labels)
             colorbar = fig.colorbar(mesh, ax=ax)
-            colorbar.set_label("Intensity (counts)")
-            ax.set_title("In-situ XRD series", loc="left")
+            colorbar.set_label(f"Intensity ({intensity_unit})")
+            if title is not None:
+                ax.set_title(title, loc="left")
             for extension in ("png", "svg"):
                 path = target / f"xrd_series_heatmap.{extension}"
                 with path.open("xb") as stream:
@@ -1216,7 +1248,8 @@ def plot_xrd_series_heatmap(
                             "state_value": state_values[frame_index],
                             "state_unit": state_unit,
                             "two_theta_deg": x_value,
-                            "intensity_counts": y_value,
+                            "intensity": y_value,
+                            "intensity_unit": intensity_unit,
                             "input_sha256": frame["input"]["sha256"],
                         }
                     )
@@ -1229,7 +1262,8 @@ def plot_xrd_series_heatmap(
                     "state_value",
                     "state_unit",
                     "two_theta_deg",
-                    "intensity_counts",
+                    "intensity",
+                    "intensity_unit",
                     "input_sha256",
                 ),
                 source_rows,
@@ -1272,14 +1306,18 @@ def plot_xrd_series_heatmap(
                         "label": "2θ (°)",
                     },
                     "y": {
-                        "quantity": state_variable,
-                        "unit": state_unit,
-                        "label": f"{state_variable} ({state_unit})",
+                        "quantity": state_variable if state_is_strictly_monotonic else "Frame index",
+                        "unit": state_unit if state_is_strictly_monotonic else "index",
+                        "label": y_axis_label,
+                        "mode": y_axis_mode,
+                        "tick_positions": frame_indices,
+                        "state_values": state_values,
+                        "tick_labels": state_value_tick_labels,
                     },
                     "colour": {
                         "quantity": "Diffraction intensity",
-                        "unit": "counts",
-                        "label": "Intensity (counts)",
+                        "unit": intensity_unit,
+                        "label": f"Intensity ({intensity_unit})",
                     },
                 },
                 "interpolation": {
@@ -1309,6 +1347,8 @@ def plot_xrd_series_heatmap(
                     "formats": ["png", "svg"],
                     "png_dpi": DPI,
                     "white_background": True,
+                    "title": title,
+                    "intensity_unit": intensity_unit,
                 },
                 "software": {
                     "python": platform.python_version(),
@@ -1336,7 +1376,7 @@ def plot_xrd_series_heatmap(
             pyplot.close(fig)
 
     return {
-        "status": "COMPLETED",
+        "status": "completed",
         "figure_id": "xrd.series.heatmap",
         "png_path": str(target / "xrd_series_heatmap.png"),
         "svg_path": str(target / "xrd_series_heatmap.svg"),
