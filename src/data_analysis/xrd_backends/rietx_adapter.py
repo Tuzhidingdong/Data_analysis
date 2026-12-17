@@ -106,6 +106,20 @@ def _validate_request(request: Mapping[str, Any]) -> dict[str, Any]:
             "geometry must be bragg_brentano, debye_scherrer, or transmission"
         )
 
+    goniometer_radius = request.get("goniometer_radius_mm")
+    if geometry_map[geometry] == "bragg_brentano":
+        if goniometer_radius is None:
+            raise ValueError(
+                "goniometer_radius_mm must be explicitly supplied for bragg_brentano geometry"
+            )
+        goniometer_radius = _finite_number(
+            goniometer_radius, "goniometer_radius_mm"
+        )
+        if goniometer_radius <= 0:
+            raise ValueError("goniometer_radius_mm must be finite and positive")
+    elif goniometer_radius is not None:
+        raise ValueError("goniometer_radius_mm is only valid for bragg_brentano geometry")
+
     profile_raw = request.get("observed_profile_path") or request.get("pattern_path")
     if profile_raw is None:
         raise ValueError("observed_profile_path is required")
@@ -290,7 +304,10 @@ def _run_rietx_api(request: Mapping[str, Any], work_dir: Path) -> dict[str, Any]
     structure = rx.Structure(phases=phases)
 
     source = rx.Source(lines=[rx.EmissionLine(wavelength=request["wavelength_angstrom"])])
-    geometry = rx.Geometry(kind=request["geometry"])
+    geometry_kwargs: dict[str, Any] = {"kind": request["geometry"]}
+    if request.get("goniometer_radius_mm") is not None:
+        geometry_kwargs["goniometer_radius_mm"] = request["goniometer_radius_mm"]
+    geometry = rx.Geometry(**geometry_kwargs)
     instrument = rx.Instrument(source=source, geometry=geometry)
     history_path = work_dir / "rietx_history.jsonl"
     refinement = rx.Refinement(
@@ -653,6 +670,9 @@ def run_rietx_refinement(
                 "TMPDIR": str(work_dir),
                 "TEMP": str(work_dir),
                 "TMP": str(work_dir),
+                "NUMBA_CACHE_DIR": str(work_dir / "numba_cache"),
+                "MPLCONFIGDIR": str(work_dir / "mplconfig"),
+                "XDG_CACHE_HOME": str(work_dir / "cache"),
             },
         )
         if completed.returncode != 0:
