@@ -352,6 +352,7 @@ def test_backend_reduce_frames_rejects_mismatched_radial_axes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     files = _inputs(tmp_path, frames=2)
+    _fake_runtime(monkeypatch)
     counter = {"index": 0}
 
     def changing_axis_runner(image_data, integrator, kwargs):
