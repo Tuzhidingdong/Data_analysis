@@ -48,6 +48,7 @@ result = run_rietx_refinement(
         "phases": [{"phase_name": "quartz", "cif_path": "phases/quartz.cif"}],
         "wavelength_angstrom": 1.5406,
         "geometry": "bragg_brentano",
+        "goniometer_radius_mm": 217.5,
         "method": "rietveld",
     },
     "derived/rietx-check",
@@ -56,7 +57,9 @@ result = run_rietx_refinement(
 \`\`\`
 
 The wavelength and geometry are mandatory inputs; the adapter never invents a
-Cu K-alpha wavelength or infers the sample geometry. Every rietx project,
+Cu K-alpha wavelength or infers the sample geometry. Bragg-Brentano geometry
+also requires an explicit instrument-specific `goniometer_radius_mm`; it is
+not guessed from a generic laboratory default. Every rietx project,
 history, refined CIF, calculated profile, and intermediate artifact is confined
 to \`output_dir/rietx_work\`. The standardized \`refinement_report.json\` is written
 at \`output_dir\`, matching the report-directory convention used by the main
