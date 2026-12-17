@@ -17,15 +17,6 @@ from typing import Any
 
 _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
 _NO_AMORPHOUS = "crystalline phases only; amorphous content not assessed"
-_XRD_INPUT_ROLES = (
-    "phase_search",
-    "refinement",
-    "qpa",
-    "diagnostics",
-    "figure_manifest",
-)
-
-
 def _canonical(value: Any) -> str:
     return json.dumps(
         value,
@@ -897,7 +888,7 @@ def _build_evidence_package(
     input_report_hashes: Sequence[str],
 ):
     xrd_report_base = {
-        "analysis_run_id": None,
+        "analysis_run_id": (xrd_summary["analysis_run_ids"][0] if xrd_summary["analysis_run_ids"] else None),
         "operation_id": "xrd.evidence_export",
         "source_sha256": xrd_summary["source_sha256"],
         "summary_sha256": "",
@@ -1060,6 +1051,10 @@ def build_xrd_evidence_package(
         raise ValueError("Evidence Package outputs must be outside raw/original_received")
 
     manifest = _read_scan_manifest(scan_manifest)
+    if manifest is not None:
+        manifest_sample = manifest["payload"].get("sample_id")
+        if manifest_sample is not None and manifest_sample != sample_id:
+            raise ValueError("scan_manifest sample_id must match the function sample_id")
     supplied = {
         "phase_search": phase_search_json,
         "refinement": refinement_report_json,
