@@ -661,8 +661,19 @@ class PyFAIBackend:
             axis_column = next((key for key in header if key.startswith(("two_theta_deg", "q "))), None)
             if axis_column is None:
                 raise ValueError("integrated CSV does not contain a supported radial axis")
-            x_values = [_finite_number(row[axis_column], "integrated radial coordinate") for row in rows]
-            y_values = [_finite_number(row["intensity [counts]"], "integrated intensity") for row in rows]
+            try:
+                x_values = [
+                    _finite_number(float(row[axis_column]), "integrated radial coordinate")
+                    for row in rows
+                ]
+                y_values = [
+                    _finite_number(float(row["intensity [counts]"]), "integrated intensity")
+                    for row in rows
+                ]
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    "integrated CSV radial coordinates and intensities must be finite numbers"
+                ) from exc
             profiles.append((x_values, y_values))
 
         reference_x = profiles[0][0]
