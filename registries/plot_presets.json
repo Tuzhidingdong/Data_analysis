@@ -25,6 +25,103 @@
       "error_bar_policy": "not_applicable_single_frequency_sweep",
       "default_legend_mode": "none",
       "internal_title": false
+    },
+    "xrd_rietveld_fit": {
+      "operation_id": "xrd.rietveld.fit",
+      "figure_kind": "xrd_rietveld_fit",
+      "required_columns": [
+        "two_theta_deg",
+        "y_obs",
+        "y_calc",
+        "y_bkg",
+        "y_diff"
+      ],
+      "x_axis": {
+        "column": "two_theta_deg",
+        "quantity": "Scattering angle 2theta",
+        "label": "2θ (°)",
+        "unit": "degree"
+      },
+      "y_axes": [
+        {
+          "quantity": "Diffraction intensity",
+          "label": "Intensity (counts)",
+          "unit": "counts"
+        },
+        {
+          "quantity": "Observed minus calculated intensity",
+          "formula": "y_obs - y_calc",
+          "label": "Obs. − calc. (counts)",
+          "unit": "counts"
+        }
+      ],
+      "series_semantics": "observed hollow points, calculated solid curve, background dashed curve, residual panel and caller-supplied phase-coloured Bragg ticks",
+      "residual_formula": "y_obs - y_calc",
+      "bragg_position_source": "explicit_caller_input_only",
+      "error_bar_policy": "not_applicable_profile_fit",
+      "default_legend_mode": "inside",
+      "internal_title": false,
+      "export": {
+        "formats": [
+          "png",
+          "svg"
+        ],
+        "png_dpi": 600,
+        "background": "#FFFFFF"
+      },
+      "typography": {
+        "font_family": "Arial",
+        "authorized_equivalents": [
+          "Liberation Sans",
+          "DejaVu Sans"
+        ],
+        "font_size_pt": 8
+      }
+    },
+    "xrd_phase_comparison": {
+      "operation_id": "xrd.phase.comparison",
+      "figure_kind": "xrd_phase_comparison",
+      "required_columns": [
+        "two_theta_deg",
+        "intensity"
+      ],
+      "x_axis": {
+        "column": "two_theta_deg",
+        "quantity": "Scattering angle 2theta",
+        "label": "2θ (°)",
+        "unit": "degree"
+      },
+      "y_axis": {
+        "column": "intensity",
+        "quantity": "Diffraction intensity",
+        "label": "Intensity (counts)",
+        "unit": "counts"
+      },
+      "candidate_series": "simulated_patterns[].peaks",
+      "candidate_status": "candidate_reference_only",
+      "candidate_disclaimer": "candidate reference only, not confirmed",
+      "unmatched_peak_marker": "x",
+      "unmatched_peak_tolerance_deg": 0.15,
+      "series_semantics": "experimental profile with candidate theoretical phase stick patterns aligned on a shared two-theta axis; unmatched experimental local maxima are marked",
+      "error_bar_policy": "not_applicable_single_pattern",
+      "default_legend_mode": "inside",
+      "internal_title": false,
+      "export": {
+        "formats": [
+          "png",
+          "svg"
+        ],
+        "png_dpi": 600,
+        "background": "#FFFFFF"
+      },
+      "typography": {
+        "font_family": "Arial",
+        "authorized_equivalents": [
+          "Liberation Sans",
+          "DejaVu Sans"
+        ],
+        "font_size_pt": 8
+      }
     }
   }
 }
