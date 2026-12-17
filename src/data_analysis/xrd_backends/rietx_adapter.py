@@ -166,11 +166,9 @@ def _probe_current_interpreter() -> tuple[bool, str]:
             f"rietx requires Python >= 3.11; current interpreter is "
             f"{sys.version_info[0]}.{sys.version_info[1]}"
         )
-    try:
-        importlib.import_module("rietx")
-    except Exception as exc:
-        return False, f"rietx is not importable in the current interpreter: {exc}"
-    return True, ""
+    # Probe in a short-lived process so importing a working rietx installation
+    # cannot write bytecode or cache files into the application's environment.
+    return _probe_external_interpreter(sys.executable)
 
 
 def _resolve_executable(raw: str | Path) -> str:
@@ -257,6 +255,8 @@ def _phase_cell(phase: Any) -> list[float]:
     lengths_angles = getattr(cell, "lengths_angles", None)
     if callable(lengths_angles):
         values = lengths_angles()
+    elif isinstance(cell, Sequence) and not isinstance(cell, (str, bytes)):
+        values = list(cell)
     else:
         values = [
             _model_field(cell, name)
@@ -602,14 +602,17 @@ def _run_direct_isolated(request: Mapping[str, Any], work_dir: Path) -> dict[str
         env_keys = tuple(cache_env)
         previous_env = {key: os.environ.get(key) for key in env_keys}
         previous_tempdir = tempfile.tempdir
+        previous_dont_write_bytecode = sys.dont_write_bytecode
         try:
             os.chdir(work_dir)
             os.environ.update(cache_env)
             tempfile.tempdir = str(work_dir)
+            sys.dont_write_bytecode = True
             return _run_rietx_api(request, work_dir)
         finally:
             os.chdir(previous_cwd)
             tempfile.tempdir = previous_tempdir
+            sys.dont_write_bytecode = previous_dont_write_bytecode
             for key, value in previous_env.items():
                 if value is None:
                     os.environ.pop(key, None)
@@ -693,15 +696,13 @@ def run_rietx_refinement(
             raise RuntimeError("rietx subprocess did not return valid JSON") from exc
     else:
         try:
-            importlib.import_module("rietx")
-        except Exception as exc:
-            # The import was successfully probed just before the work directory
-            # was created, but it may still fail during the actual load.
+            raw_result = _run_direct_isolated(normalized, work_dir)
+        except (ImportError, ModuleNotFoundError) as exc:
+            # A dependency can disappear after its read-only subprocess probe.
             shutil.rmtree(work_dir, ignore_errors=True)
             if target.exists() and not any(target.iterdir()):
                 target.rmdir()
             return blocked_result(f"rietx import failed after probe: {exc}")
-        raw_result = _run_direct_isolated(normalized, work_dir)
 
     if not isinstance(raw_result, Mapping):
         raise TypeError("rietx runner must return a mapping")
