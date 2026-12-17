@@ -15,7 +15,9 @@ from data_analysis.xrd_backends.pymatgen_sim import (
 
 SI_CIF = """data_silicon
 _chemical_formula_sum 'Si'
-_space_group_name_H-M_alt 'F d -3 m :2'
+_space_group_name_H-M_alt 'F d -3 m'
+_space_group_name_Hall 'F 4d 2 3 -1d'
+_space_group_name_H-M_alt_description 'International Tables origin choice 1'
 _cell_length_a 5.4309
 _cell_length_b 5.4309
 _cell_length_c 5.4309
@@ -30,7 +32,7 @@ _atom_site_type_symbol
 _atom_site_fract_x
 _atom_site_fract_y
 _atom_site_fract_z
-Si1 Si 0.12500 0.12500 0.12500
+Si1 Si 0.00000 0.00000 0.00000
 """
 
 
@@ -165,14 +167,14 @@ def test_real_pymatgen_si_calculation_when_installed(tmp_path: Path):
     assert len(structure) == 8
     assert structure.composition.reduced_formula == "Si"
     expected_sites = {
-        (0.125, 0.125, 0.125),
-        (0.125, 0.625, 0.625),
-        (0.625, 0.125, 0.625),
-        (0.625, 0.625, 0.125),
-        (0.875, 0.875, 0.875),
-        (0.875, 0.375, 0.375),
-        (0.375, 0.875, 0.375),
-        (0.375, 0.375, 0.875),
+        (0.0, 0.0, 0.0),
+        (0.0, 0.5, 0.5),
+        (0.5, 0.0, 0.5),
+        (0.5, 0.5, 0.0),
+        (0.75, 0.25, 0.75),
+        (0.75, 0.75, 0.25),
+        (0.25, 0.25, 0.25),
+        (0.25, 0.75, 0.75),
     }
     actual_sites = {
         tuple(round(float(value) % 1.0, 6) for value in site.frac_coords)
