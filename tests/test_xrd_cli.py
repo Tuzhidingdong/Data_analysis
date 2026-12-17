@@ -10,6 +10,7 @@ from data_analysis import xrd, xrd_cli
 
 
 _NEW_COMMANDS = (
+    "cif-fetch",
     "rietx-refine",
     "cross-validate",
     "plot-rietveld",
@@ -204,3 +205,27 @@ def test_batch_without_builtin_workflow_returns_blocked_exit_code_two(
     ])
     assert code == 2
     assert json.loads(capsys.readouterr().out)["status"] == "BLOCKED"
+
+
+def test_cif_fetch_blocked_uses_exit_code_two(monkeypatch, tmp_path: Path, capsys):
+    monkeypatch.setattr(xrd_cli, "fetch_cifs_online", lambda *_args, **_kwargs: {
+        "status": "BLOCKED",
+        "reason_code": "network_unavailable",
+        "operation_id": "xrd.cif.fetch",
+    })
+
+    code = xrd_cli.main([
+        "cif-fetch",
+        "--output-dir", str(tmp_path / "cif-cache"),
+        "--allowed-elements", "Mn", "O", "H",
+    ])
+
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["reason_code"] == "network_unavailable"
+
+
+def test_json_file_accepts_utf8_bom(tmp_path: Path):
+    payload = tmp_path / "bom.json"
+    payload.write_bytes(b"\xef\xbb\xbf" + b'{"frames": []}')
+
+    assert xrd_cli._json_file(payload, "test") == {"frames": []}

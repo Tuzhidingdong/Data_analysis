@@ -34,13 +34,19 @@ Before indexing CIFs or invoking a search/refinement engine, confirm and record:
 
 **Stop with an explicit metadata gap** when wavelength or geometry is unresolved. Never guess Cu Kα or any other radiation. Do not proceed to a calculation that requires missing acquisition context. An `.instprm` file and a `.geq` file serve different engine paths; do not substitute one for the other.
 
-## 3. Stage B — local CIF screening and theoretical peak preflight
+## 3. Stage B — CIF screening and theoretical peak preflight
 
-1. Use only a researcher-designated local CIF directory or explicit CIF file list. Do not download or silently expand a reference database.
-2. Obtain the allowed element set from the confirmed sample/formula/context. Apply `da-xrd cif-index --cif-dir ... --allowed-elements ...` (or explicit `--cif-file` arguments). Exclude incompatible elemental systems conservatively.
-3. Inspect CIF paths, file hashes, formula/element metadata and space groups. A text-only or incomplete CIF index is not proof that the crystal structure is valid.
-4. Run `da-xrd simulate --cif ... --wavelength-angstrom ... --two-theta-range ...` for candidate structures. Confirm the supplied wavelength and angular range; compare theoretical peak positions as a preflight only.
-5. Keep simulated patterns separate from observed data. Peak overlap or agreement in a plot is not a phase assignment.
+1. First inspect the project for a researcher-designated local CIF directory or explicit CIF file list. Reuse it read-only when it is available and relevant. Do not overwrite, silently expand, or modify an existing CIF library.
+2. **Do not ask the user to manually find or download CIF files from the internet.** When no relevant local CIF directory is available, obtain the allowed element set from the already-confirmed sample composition or project context. If the element system is genuinely unknown, ask only for the sample's chemical element composition; do not infer it from scan filenames, peak positions, or an assumed phase.
+3. Fetch bounded candidates directly from the public Crystallography Open Database (COD) using a new, unused derived output directory. For example, for a confirmed Mn–O–H sample system, run:
+
+       da-xrd cif-fetch --source cod --allowed-elements Mn O H --output-dir derived/xrd/cif_cache/run_001
+
+   Pass the complete confirmed element list to --allowed-elements. Add --include-elements only when the analysis specifically requires all listed elements to occur in each candidate, and --exclude-elements only for an explicit exclusion decision. Keep the default download bound (--max-cifs 50, --max-per-phase 2) unless a documented reason supports a narrower bound. Do not use an unbounded or all-database query.
+4. The fetch operation locally verifies that every candidate formula contains only elements from allowed_elements; it also applies the requested include/exclude constraints, removes duplicate COD IDs, groups equivalent normalized formulas and space groups, and prefers records with a valid space group and lower R-factor or more complete metadata. Retain fetch_manifest.json, COD IDs, query provenance and SHA-256 values with the downloaded CIFs. If the result is BLOCKED (for example, network_unavailable), record that state and do not ask the user to perform a manual web download. Materials Project (--source mp) is optional and must not be used unless an MP_API_KEY is already configured or explicitly supplied through an authorized workflow.
+5. Index the fetched cache with da-xrd cif-index --cif-dir ... --allowed-elements ...; preserve the fetch manifest alongside the index so that each candidate remains traceable to its COD ID and SHA-256. Then continue the ordinary preflight in sequence: run da-xrd simulate --cif ... --wavelength-angstrom ... --two-theta-range ... for candidate structures, assemble the candidate simulations for da-xrd plot-phase-comparison, and pass the same bounded local cache to da-xrd phase-search and later da-xrd refine only after the acquisition context and candidate review gates are satisfied.
+6. An online CIF is only a provenance-tracked candidate reference. It does not establish that a phase is present, does not confirm the structure's suitability for the sample, and does not pass scientific QC. Check CIF contents and structural metadata; keep scientific_qc: "not_assessed" and evidence_level: "candidate_screening_only". Continue to inspect all high-intensity unmatched experimental peaks and retain unexplained peaks, warnings and limitations in the reports.
+7. Keep simulated patterns separate from observed data. Peak overlap or agreement in a plot is a theoretical preflight only, never a phase assignment.
 
 ## 4. Stage C — multi-phase candidate search and review
 

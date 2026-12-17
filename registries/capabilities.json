@@ -892,6 +892,34 @@
       "limitations": [
         "Radial axes must match before aggregation; detector integration does not establish scientific QC."
       ]
+    },
+    {
+      "capability_id": "xrd.cif.fetch",
+      "status": "implemented",
+      "description": "Fetch a bounded, element-constrained set of traceable candidate CIF structures from COD or optionally Materials Project, with strict local composition filtering and SHA-256 provenance.",
+      "code_refs": [
+        "src/data_analysis/xrd_cif_fetch.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_cif_fetch.py",
+        "tests/test_xrd_cli.py"
+      ],
+      "runtime_requirements": [
+        "Explicit non-empty IUPAC allowed_elements list",
+        "Network access to the selected structure database",
+        "MP_API_KEY only when source=mp"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_applicable"
+      },
+      "limitations": [
+        "Online CIFs are candidate references only; scientific_qc remains not_assessed.",
+        "COD results are strictly filtered locally to ensure their complete element set is a subset of allowed_elements.",
+        "Network or credential BLOCKED results do not create output directories."
+      ]
     }
   ]
 }
