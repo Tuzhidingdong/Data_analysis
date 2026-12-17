@@ -257,6 +257,8 @@ def _phase_cell(phase: Any) -> list[float]:
         values = lengths_angles()
     elif isinstance(cell, Sequence) and not isinstance(cell, (str, bytes)):
         values = list(cell)
+    elif isinstance(cell, Sequence) and not isinstance(cell, (str, bytes)):
+        values = list(cell)
     else:
         values = [
             _model_field(cell, name)
