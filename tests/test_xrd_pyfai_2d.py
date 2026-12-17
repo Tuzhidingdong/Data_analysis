@@ -68,9 +68,30 @@ def _fake_runtime(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, object], l
         calls["opened"].append((path, image))
         return image
 
+    def fake_load(path: str) -> FakeIntegrator:
+        calls["loads"].append(path)
+        return integrator
+
+    def fake_detector_factory(name: str, config: dict | None = None):
+        detector = SimpleNamespace(name=name, config=config or {})
+        calls.setdefault("detectors", []).append(detector)
+        return detector
+
+    def fake_azimuthal_integrator(**geometry):
+        calls.setdefault("geometry", []).append(dict(geometry))
+        result = FakeIntegrator()
+        result.dist = geometry["dist"]
+        result.poni1 = geometry["poni1"]
+        result.poni2 = geometry["poni2"]
+        result.wavelength = geometry["wavelength"]
+        result.detector = geometry["detector"]
+        return result
+
     fake_pyfai = SimpleNamespace(
         __version__="mock-pyFAI-2026.1",
-        load=lambda path: calls["loads"].append(path) or integrator,
+        load=fake_load,
+        detector_factory=fake_detector_factory,
+        AzimuthalIntegrator=fake_azimuthal_integrator,
     )
     fake_fabio = SimpleNamespace(__version__="mock-fabio-2026.1", open=fake_open)
 
@@ -208,6 +229,37 @@ def test_single_frame_outputs_hashes_and_keeps_scientific_qc_unassessed(
     assert len(calls["opened"]) == 4
     assert all(image.closed for _, image in calls["opened"])
     assert not any("nan" in line.lower() for line in xy_path.read_text().splitlines())
+
+
+def test_complete_explicit_geometry_is_passed_to_pyfai(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    files = _inputs(tmp_path)
+    calls, _ = _fake_runtime(monkeypatch)
+    output = tmp_path / "geometry-output"
+    geometry = {
+        "dist": 0.25,
+        "poni1": -0.002,
+        "poni2": 0.003,
+        "wavelength": 1.5406e-10,
+        "detector": {"name": "Eiger", "config": {"pixel1": 75e-6, "pixel2": 75e-6}},
+    }
+
+    result = adapter.integrate_2d_frame(
+        files["frames"][0],
+        output,
+        calibration=geometry,
+        runner=calls["runner"],
+    )
+
+    received = calls["geometry"][0]
+    assert received["dist"] == pytest.approx(0.25)
+    assert received["poni1"] == pytest.approx(-0.002)
+    assert received["wavelength"] == pytest.approx(1.5406e-10)
+    assert received["detector"].name == "Eiger"
+    report = json.loads(Path(result["integration_report"]).read_text(encoding="utf-8"))
+    assert report["effective_geometry"]["poni1"] == pytest.approx(-0.002)
+    assert report["effective_geometry"]["wavelength_angstrom"] == pytest.approx(1.5406)
 
 
 def test_series_isolates_frames_and_passes_azimuth_range(

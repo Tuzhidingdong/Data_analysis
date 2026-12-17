@@ -117,7 +117,7 @@ def _validate_geometry(
 def _validate_azimuth_range(value: Sequence[float] | None) -> tuple[float, float] | None:
     if value is None:
         return None
-    if isinstance(value, (str, bytes)) or len(value) != 2:
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or len(value) != 2:
         raise ValueError("azimuth_range must contain two finite degree bounds")
     lower, upper = (_finite_number(item, "azimuth_range bound") for item in value)
     if not (-180.0 <= lower < upper <= 180.0):

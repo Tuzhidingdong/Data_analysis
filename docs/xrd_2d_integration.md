@@ -20,7 +20,7 @@ Supply exactly one of:
 
 For an explicit geometry mapping, the distance, PONI coordinates and
 wavelength use pyFAI's native metre units. The distance and wavelength must be
-positive; PONI coordinates must be finite. A detector identifier or
+positive; PONI coordinates must be non-negative. A detector identifier or
 explicit detector object/configuration is required. The adapter does not infer
 sample-detector distance, beam centre, detector model, or Cu Kα wavelength.
 Missing or invalid calibration is rejected before an engine is invoked.
