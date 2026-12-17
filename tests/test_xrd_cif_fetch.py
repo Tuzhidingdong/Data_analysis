@@ -116,7 +116,7 @@ def test_existing_output_directory_is_never_overwritten(tmp_path: Path):
         ({"allowed_elements": ["Mn", "Xx"]}, "invalid IUPAC"),
         ({"allowed_elements": "Mn O"}, "not a string"),
         ({"allowed_elements": ["Mn"], "include_elements": ["O"]}, "subset"),
-        ({"allowed_elements": ["Mn"], "exclude_elements": ["Mn"]}, "must not overlap"),
+        ({"allowed_elements": ["Mn"], "include_elements": ["Mn"], "exclude_elements": ["Mn"]}, "must not overlap"),
     ],
 )
 def test_element_constraints_are_validated(kwargs, message: str, tmp_path: Path):
