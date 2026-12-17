@@ -223,6 +223,15 @@ def _collect_hash_values(payload: Any, *, include_path_hashes: bool = False) -> 
         source_hashes = item.get("source_hashes")
         if isinstance(source_hashes, list):
             values.extend(value for value in source_hashes if isinstance(value, str))
+        for key, hash_values in item.items():
+            if not str(key).endswith("_hashes") or key == "source_hashes":
+                continue
+            if isinstance(hash_values, Mapping):
+                values.extend(
+                    value for value in hash_values.values() if isinstance(value, str)
+                )
+            elif isinstance(hash_values, list):
+                values.extend(value for value in hash_values if isinstance(value, str))
         if include_path_hashes:
             if isinstance(item.get("path"), str) and isinstance(item.get("sha256"), str):
                 values.append(item["sha256"])
@@ -708,6 +717,12 @@ def _external_modality_summary(link: Mapping[str, Any]) -> dict[str, Any]:
     modality = link["modality"]
     artifact = link["report"]
     payload = artifact["payload"]
+    if modality in {"xanes", "eis"}:
+        source_digest = payload.get("source_sha256")
+        if not isinstance(source_digest, str) or not _SHA256.fullmatch(source_digest):
+            raise ValueError(
+                f"{modality.upper()} cross-modal report requires a valid source_sha256"
+            )
     common = {
         "analysis_run_id": payload.get("analysis_run_id"),
         "operation_id": payload.get("operation_id"),
