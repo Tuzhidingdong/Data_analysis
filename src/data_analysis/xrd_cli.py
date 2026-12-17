@@ -111,6 +111,9 @@ def _parser() -> argparse.ArgumentParser:
     cif_fetch.add_argument("--source", choices=("cod", "mp"), default="cod")
     cif_fetch.add_argument("--max-cifs", type=int, default=50)
     cif_fetch.add_argument("--max-per-phase", type=int, default=2)
+    cif_fetch.add_argument("--retries", type=int, default=3)
+    cif_fetch.add_argument("--cod-base-url", default="https://www.crystallography.net/cod")
+    cif_fetch.add_argument("--allow-http-fallback", action="store_true")
 
     cif = sub.add_parser("cif-index", help="index an explicitly supplied local CIF library (read-only)")
     cif_source = cif.add_mutually_exclusive_group(required=True)
@@ -287,6 +290,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 source=args.source,
                 max_cifs=args.max_cifs,
                 max_per_phase=args.max_per_phase,
+                retries=args.retries,
+                cod_base_url=args.cod_base_url,
+                allow_http_fallback=args.allow_http_fallback,
             ))
 
         if args.command == "cif-index":

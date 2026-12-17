@@ -3,8 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from http.client import RemoteDisconnected
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -76,7 +77,7 @@ def test_network_failure_is_blocked_without_creating_output_directory(tmp_path: 
         raise URLError("offline")
 
     result = fetch_cifs_online(
-        output, allowed_elements=["Mn", "O"], fetcher=unavailable
+        output, allowed_elements=["Mn", "O"], retries=0, backoff_s=0.0, fetcher=unavailable
     )
 
     assert result["status"] == "BLOCKED"
@@ -133,7 +134,7 @@ def test_all_cod_cif_network_failures_remove_created_output_directory(tmp_path: 
 
     output = tmp_path / "failed-download"
     result = fetch_cifs_online(
-        output, allowed_elements=["Mn", "O"], fetcher=cif_failure
+        output, allowed_elements=["Mn", "O"], retries=0, backoff_s=0.0, fetcher=cif_failure
     )
     assert result["status"] == "BLOCKED"
     assert result["reason_code"] == "network_unavailable"
@@ -247,4 +248,106 @@ def test_cod_exact_subset_query_count_above_32_fails_closed_before_network(
         )
 
     assert not called
+    assert not output.exists()
+
+
+
+def test_transient_connection_reset_retries_then_succeeds(tmp_path: Path):
+    attempts: dict[str, int] = {}
+
+    def flaky(url: str, **_kwargs):
+        attempts[url] = attempts.get(url, 0) + 1
+        if attempts[url] < 3:
+            raise ConnectionResetError("connection reset")
+        return []
+
+    result = fetch_cifs_online(
+        tmp_path / "retry-cache", allowed_elements=["Mn"],
+        retries=2, backoff_s=0.0, fetcher=flaky,
+    )
+    assert result["status"] == "completed"
+    assert len(attempts) == 1
+    assert next(iter(attempts.values())) == 3
+
+
+def test_cod_https_failure_falls_back_to_http_and_records_manifest(tmp_path: Path):
+    requested: list[str] = []
+
+    def https_unavailable(url: str, **_kwargs):
+        requested.append(url)
+        if url.startswith("https://"):
+            raise ConnectionResetError("TLS peer reset")
+        return []
+
+    output = tmp_path / "http-fallback-cache"
+    result = fetch_cifs_online(
+        output, allowed_elements=["Mn"], allow_http_fallback=True,
+        retries=1, backoff_s=0.0, fetcher=https_unavailable,
+    )
+    manifest = json.loads((output / "fetch_manifest.json").read_text(encoding="utf-8"))
+    assert result["status"] == "completed"
+    assert any(url.startswith("https://") for url in requested)
+    assert any(url.startswith("http://") for url in requested)
+    assert manifest["transport_used"] == "http_fallback"
+    assert any("非加密 HTTP 回退" in warning and "SHA-256" in warning for warning in manifest["warnings"])
+
+
+def test_partial_cod_subset_failures_keep_successful_cifs_and_record_failed_query(tmp_path: Path):
+    rows_by_subset = {
+        frozenset({"Mn"}): [{"file": "3000001", "formula": "Mn"}],
+        frozenset({"Mn", "O"}): [{"file": "3000002", "formula": "Mn O"}],
+        frozenset({"Mn", "H"}): [{"file": "3000003", "formula": "Mn H"}],
+    }
+
+    def partial_fetcher(url: str, **_kwargs):
+        if "/result?" in url:
+            query = parse_qs(urlsplit(url).query)
+            symbols = frozenset(
+                query[key][0] for key in query
+                if key.startswith("el") and key[2:].isdigit()
+            )
+            if symbols == frozenset({"Mn", "O", "H"}):
+                raise RemoteDisconnected("COD reset the connection")
+            return rows_by_subset[symbols]
+        cod_id = url.rsplit("/", maxsplit=1)[-1].removesuffix(".cif")
+        return f"data_cod_{cod_id}\n".encode("utf-8")
+
+    output = tmp_path / "partial-cache"
+    result = fetch_cifs_online(
+        output, allowed_elements=["Mn", "O", "H"], include_elements=["Mn"],
+        retries=3, backoff_s=0.0, fetcher=partial_fetcher,
+    )
+    manifest = json.loads((output / "fetch_manifest.json").read_text(encoding="utf-8"))
+    assert result["status"] == "partial"
+    assert {entry["cod_id"] for entry in manifest["downloaded_cifs"]} == {
+        "3000001", "3000002", "3000003",
+    }
+    assert len(list(output.glob("*.cif"))) == 3
+    assert len(manifest["failed_queries"]) == 1
+    assert "url" in manifest["failed_queries"][0]
+    assert "Mn" in manifest["failed_queries"][0]["url"]
+    assert "reset" in manifest["failed_queries"][0]["reason"]
+
+
+def test_all_cod_subset_queries_failing_remains_blocked_without_output_dir(tmp_path: Path):
+    def unavailable(_url: str, **_kwargs):
+        raise ConnectionResetError("connection reset by peer")
+
+    output = tmp_path / "all-subsets-unavailable"
+    result = fetch_cifs_online(
+        output, allowed_elements=["Mn", "O"], retries=0,
+        backoff_s=0.0, fetcher=unavailable,
+    )
+    assert result["status"] == "BLOCKED"
+    assert result["reason_code"] == "network_unavailable"
+    assert not output.exists()
+
+
+def test_cod_base_url_rejects_non_http_scheme_without_side_effects(tmp_path: Path):
+    output = tmp_path / "invalid-base-url"
+    with pytest.raises(ValueError, match="http:// or https://"):
+        fetch_cifs_online(
+            output, allowed_elements=["Mn"],
+            cod_base_url="file:///tmp/cod", fetcher=_fake_cod_fetcher,
+        )
     assert not output.exists()
