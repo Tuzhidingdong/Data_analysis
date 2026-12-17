@@ -85,6 +85,8 @@ def _xrd_fixtures(root: Path) -> dict[str, Path]:
             "limitations": ["refinement limitation"],
         },
     )
+    cif_file = root / "reports" / "refined_ZnO.cif"
+    cif_file.write_text("data_ZnO\\n_chemical_formula_sum 'Zn O'\\n", encoding="utf-8")
     qpa = _write_json(
         root / "reports" / "qpa_report.json",
         {
@@ -98,6 +100,8 @@ def _xrd_fixtures(root: Path) -> dict[str, Path]:
             "phases": [
                 {
                     "phase_name": "ZnO",
+                    "cif_path": str(cif_file),
+                    "cif_sha256": _sha(cif_file),
                     "weight_fraction": 100.0,
                     "weight_fraction_esd": 1.2,
                     "space_group": "P63mc",
