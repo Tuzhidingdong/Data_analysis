@@ -8,6 +8,7 @@ scientific phase validation is performed here.
 from __future__ import annotations
 
 import hashlib
+from itertools import combinations
 import json
 import math
 import os
@@ -66,7 +67,9 @@ def _formula_counts(formula: str) -> dict[str, float]:
     """Parse a conventional chemical formula, including nested () or [] groups."""
     if not isinstance(formula, str) or not formula.strip():
         raise ValueError("chemical formula is missing")
-    compact = re.sub(r"\s+", "", formula.strip().strip("'\""))
+    stripped = formula.strip().strip("'\"")
+    stripped = re.sub(r"^\s*-\s*|\s*-\s*$", "", stripped).strip()
+    compact = re.sub(r"\s+", "", stripped)
     compact = compact.replace("[", "(").replace("]", ")").replace("·", ".")
     if "." in compact:
         raise ValueError(f"hydrate/adduct formula is not supported for strict parsing: {formula!r}")
@@ -164,7 +167,7 @@ def _r_factor(record: Mapping[str, Any]) -> float | None:
 def _cod_entry(record: Mapping[str, Any]) -> dict[str, Any] | None:
     raw_id = _first(record, ("file", "cod_id", "id"))
     raw_formula = _first(record, (
-        "formula", "formula_sum", "chemical_formula_sum", "sum", "formula_reduced",
+        "formula", "calcformula", "formula_sum", "chemical_formula_sum", "sum", "formula_reduced",
     ))
     if raw_id is None or raw_formula is None:
         return None
@@ -245,11 +248,54 @@ def _result_rows(payload: Any) -> list[Mapping[str, Any]]:
     return [row for row in rows if isinstance(row, Mapping)] if isinstance(rows, list) else []
 
 
-def _cod_query_urls(elements: Sequence[str]) -> list[str]:
-    return [
-        f"{COD_BASE_URL}/result?{urlencode({'el1': element, 'format': 'json'})}"
-        for element in elements
+def _cod_query_urls(
+    allowed_elements: Sequence[str],
+    include_elements: Sequence[str],
+    exclude_elements: Sequence[str],
+) -> list[str]:
+    """Build bounded COD queries for every permitted exact element subset.
+
+    COD uses el1..el8 to require elements and strictmin/strictmax to constrain
+    the number of distinct elements. Its nel1..nel4 parameters are element
+    exclusions, not element-count fields.
+    """
+    required = set(include_elements)
+    excluded = set(exclude_elements)
+    optional = [
+        element for element in allowed_elements
+        if element not in required and element not in excluded
     ]
+    subset_count = (2 ** len(optional)) - (0 if required else 1)
+    if subset_count > 32:
+        raise ValueError(
+            f"COD exact-subset search would generate {subset_count} queries (limit 32); "
+            "add --include-elements or shrink --allowed-elements"
+        )
+    if subset_count < 1:
+        raise ValueError("COD exact-subset search has no non-empty permitted element subsets")
+
+    query_urls: list[str] = []
+    for optional_count in range(len(optional) + 1):
+        for extra_elements in combinations(optional, optional_count):
+            selected = required.union(extra_elements)
+            if not selected:
+                continue
+            elements = [
+                element for element in allowed_elements
+                if element in selected
+            ]
+            element_count = len(elements)
+            params = [
+                (f"el{index}", element)
+                for index, element in enumerate(elements, start=1)
+            ]
+            params.extend((
+                ("strictmin", str(element_count)),
+                ("strictmax", str(element_count)),
+                ("format", "json"),
+            ))
+            query_urls.append(f"{COD_BASE_URL}/result?{urlencode(params)}")
+    return query_urls
 
 
 def _candidate_entries(
@@ -592,7 +638,7 @@ def fetch_cifs_online(
         _write_manifest(target, manifest)
         return {"status": "completed", "operation_id": "xrd.cif.fetch", **manifest, "output_dir": str(target)}
 
-    query_urls = _cod_query_urls(allowed)
+    query_urls = _cod_query_urls(allowed, include, exclude)
     all_rows: list[Mapping[str, Any]] = []
     try:
         for query_url in query_urls:
