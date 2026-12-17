@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +118,38 @@ def test_bragg_brentano_requires_explicit_goniometer_radius(tmp_path: Path) -> N
         rietx_adapter.run_rietx_refinement(request, output, runner=lambda *_: {})
 
     assert not output.exists()
+
+
+def test_current_runtime_isolation_restores_process_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    work_dir = tmp_path / "rietx_work"
+    work_dir.mkdir()
+    env_keys = (
+        "TMPDIR", "TEMP", "TMP", "PYTHONDONTWRITEBYTECODE",
+        "NUMBA_CACHE_DIR", "MPLCONFIGDIR", "XDG_CACHE_HOME",
+    )
+    for key in env_keys:
+        monkeypatch.setenv(key, f"before-{key}")
+    original_env = {key: os.environ.get(key) for key in env_keys}
+    original_cwd = Path.cwd()
+    original_tempdir = tempfile.tempdir
+    original_bytecode = sys.dont_write_bytecode
+
+    def fake_engine(_request: dict[str, Any], isolated_dir: Path) -> dict[str, bool]:
+        assert Path.cwd() == isolated_dir
+        assert tempfile.tempdir == str(isolated_dir)
+        assert sys.dont_write_bytecode is True
+        for key in env_keys:
+            assert os.environ[key] != original_env[key]
+        return {"isolated": True}
+
+    monkeypatch.setattr(rietx_adapter, "_run_rietx_api", fake_engine)
+    assert rietx_adapter._run_direct_isolated({}, work_dir) == {"isolated": True}
+    assert Path.cwd() == original_cwd
+    assert tempfile.tempdir == original_tempdir
+    assert sys.dont_write_bytecode is original_bytecode
+    assert {key: os.environ.get(key) for key in env_keys} == original_env
 
 
 def test_runner_writes_isolated_profile_and_standard_refinement_report(
@@ -280,6 +314,22 @@ def test_cross_validation_flags_cell_and_qpa_deviations_over_threshold(
         "rietx_specific_warning"
     ]
     assert report["scientific_qc"] == "not_assessed"
+
+
+def test_cross_validation_requires_diagnostics_from_both_engines(
+    tmp_path: Path,
+) -> None:
+    primary = _cross_report("gsas2")
+    primary.pop("diagnostics")
+    result = xrd_cross_validate.compare_refinement_runs(
+        primary,
+        _cross_report("rietx"),
+        tmp_path / "missing-diagnostics",
+    )
+    codes = {item["code"] for item in result["report"]["discrepancies"]}
+    assert result["report"]["agreement_status"] == "discrepancy_review_required"
+    assert "diagnostic_comparison_unavailable" in codes
+    assert result["report"]["scientific_qc"] == "not_assessed"
 
 
 def test_cross_validation_rejects_nonempty_output_directory(tmp_path: Path) -> None:
