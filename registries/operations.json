@@ -1884,6 +1884,42 @@
         "tests/test_xrd_pyfai_2d.py",
         "tests/test_xrd_cli.py"
       ]
+    },
+    {
+      "operation_id": "xrd.cif.fetch",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "explicit_allowed_element_list",
+        "optional_include_exclude_element_constraints",
+        "selected_database_source",
+        "bounded_download_limits"
+      ],
+      "outputs": [
+        "candidate_cif_files",
+        "fetch_manifest_json",
+        "cif_sha256_provenance"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "operation_version": "1.0.0",
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "COD queries are locally filtered so each candidate's complete composition is a subset of allowed_elements.",
+        "Records are deduplicated by COD ID and grouped by normalized formula and space group with a bounded per-phase selection.",
+        "Network and missing-credential conditions return BLOCKED without creating an output directory; scientific_qc remains not_assessed."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_cif_fetch.py",
+        "src/data_analysis/xrd_cli.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_cif_fetch.py",
+        "tests/test_xrd_cli.py"
+      ]
     }
   ]
 }
