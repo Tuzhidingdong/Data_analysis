@@ -77,8 +77,29 @@ def _validate_declared_hashes(payload: Any, source: str) -> None:
     for location, item in _walk_mappings(payload):
         for key, value in item.items():
             key_text = str(key).casefold()
-            if "sha256" in key_text and value is not None:
-                values = value if key_text.endswith("hashes") and isinstance(value, list) else [value]
+            if value is None:
+                continue
+            if "sha256" in key_text:
+                if isinstance(value, Mapping):
+                    values = list(value.values())
+                elif isinstance(value, list):
+                    values = value
+                else:
+                    values = [value]
+                for digest in values:
+                    if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+                        raise ValueError(
+                            f"invalid SHA-256 value at {source}:{location}.{key}"
+                        )
+            elif key_text.endswith("_hashes") or key_text == "source_hashes":
+                if isinstance(value, Mapping):
+                    values = list(value.values())
+                elif isinstance(value, list):
+                    values = value
+                else:
+                    raise ValueError(
+                        f"hash collection must be an array or object at {source}:{location}.{key}"
+                    )
                 for digest in values:
                     if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
                         raise ValueError(
