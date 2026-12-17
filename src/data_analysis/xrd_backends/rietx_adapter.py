@@ -292,7 +292,7 @@ def _run_rietx_api(request: Mapping[str, Any], work_dir: Path) -> dict[str, Any]
     """Run rietx using its public Python API; called in the selected runtime."""
     rx = importlib.import_module("rietx")
     data = rx.read_pattern(request["observed_profile_path"])
-    if getattr(data, "axis", "two_theta") != "two_theta":
+    if _model_field(data, "two_theta") is None:
         raise ValueError("rietx refinement adapter requires a two-theta powder pattern")
 
     phases = []
