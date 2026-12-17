@@ -14,10 +14,12 @@ import math
 import os
 import re
 import shutil
+import time
+from http.client import RemoteDisconnected
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 COD_BASE_URL = "https://www.crystallography.net/cod"
@@ -36,6 +38,10 @@ _FETCHER = Callable[..., bytes | str | Mapping[str, Any] | Sequence[Any]]
 
 class _NetworkFailure(Exception):
     """Internal marker for a network failure that must not leave an output directory."""
+
+
+class _RetryableNetworkFailure(_NetworkFailure):
+    """Transient transport failure eligible for retry and optional COD fallback."""
 
 
 def _elements(values: Sequence[str] | None, label: str, *, required: bool = False) -> list[str] | None:
@@ -225,8 +231,71 @@ def _fetch_body(
         request = Request(url, headers=request_headers)
         with urlopen(request, timeout=timeout_s) as response:
             return response.read()
-    except (URLError, HTTPError, TimeoutError, OSError) as exc:
-        raise _NetworkFailure(f"request failed for {url}: {exc}") from exc
+    except HTTPError as exc:
+        message = f"request failed for {url}: HTTP {exc.code} {exc.reason}"
+        if exc.code in {429, 502, 503, 504}:
+            raise _RetryableNetworkFailure(message) from exc
+        raise _NetworkFailure(message) from exc
+    except (URLError, RemoteDisconnected, ConnectionResetError, TimeoutError, OSError) as exc:
+        raise _RetryableNetworkFailure(f"request failed for {url}: {exc}") from exc
+
+
+def _fetch_body_with_retries(
+    url: str,
+    *,
+    timeout_s: float,
+    fetcher: _FETCHER | None,
+    retries: int,
+    backoff_s: float,
+    headers: Mapping[str, str] | None = None,
+) -> bytes:
+    """Fetch a body, retrying only transient transport failures."""
+    for attempt in range(retries + 1):
+        try:
+            return _fetch_body(
+                url, timeout_s=timeout_s, fetcher=fetcher, headers=headers
+            )
+        except _RetryableNetworkFailure:
+            if attempt >= retries:
+                raise
+            delay = backoff_s * (2 ** attempt)
+            if delay:
+                time.sleep(delay)
+    raise AssertionError("retry loop ended without a response or exception")
+
+
+def _fetch_cod_body(
+    url: str,
+    *,
+    timeout_s: float,
+    fetcher: _FETCHER | None,
+    retries: int,
+    backoff_s: float,
+    allow_http_fallback: bool,
+) -> tuple[bytes, str, bool]:
+    """Fetch COD content and optionally retry HTTPS failures over HTTP."""
+    scheme = urlsplit(url).scheme.lower()
+    try:
+        body = _fetch_body_with_retries(
+            url, timeout_s=timeout_s, fetcher=fetcher,
+            retries=retries, backoff_s=backoff_s,
+        )
+        return body, scheme, False
+    except _RetryableNetworkFailure as https_error:
+        if not allow_http_fallback or scheme != "https":
+            raise
+        fallback_url = urlsplit(url)._replace(scheme="http").geturl()
+        try:
+            body = _fetch_body_with_retries(
+                fallback_url, timeout_s=timeout_s, fetcher=fetcher,
+                retries=retries, backoff_s=backoff_s,
+            )
+        except _NetworkFailure as fallback_error:
+            raise _RetryableNetworkFailure(
+                f"HTTPS request failed after retries ({url}: {https_error}); "
+                f"HTTP fallback also failed ({fallback_url}: {fallback_error})"
+            ) from fallback_error
+        return body, "http_fallback", True
 
 
 def _json_body(body: bytes, label: str) -> Any:
@@ -252,6 +321,7 @@ def _cod_query_urls(
     allowed_elements: Sequence[str],
     include_elements: Sequence[str],
     exclude_elements: Sequence[str],
+    cod_base_url: str = COD_BASE_URL,
 ) -> list[str]:
     """Build bounded COD queries for every permitted exact element subset.
 
@@ -294,7 +364,7 @@ def _cod_query_urls(
                 ("strictmax", str(element_count)),
                 ("format", "json"),
             ))
-            query_urls.append(f"{COD_BASE_URL}/result?{urlencode(params)}")
+            query_urls.append(f"{cod_base_url}/result?{urlencode(params)}")
     return query_urls
 
 
@@ -488,6 +558,8 @@ def _fetch_mp_candidates(
     timeout_s: float,
     fetcher: _FETCHER | None,
     api_key: str,
+    retries: int,
+    backoff_s: float,
 ) -> tuple[list[dict[str, Any]], str]:
     chemsys = "-".join(sorted(allowed_elements))
     query_url = (
@@ -499,7 +571,10 @@ def _fetch_mp_candidates(
         })
     )
     payload = _json_body(
-        _fetch_body(query_url, timeout_s=timeout_s, fetcher=fetcher, headers={"X-API-KEY": api_key}),
+        _fetch_body_with_retries(
+            query_url, timeout_s=timeout_s, fetcher=fetcher,
+            headers={"X-API-KEY": api_key}, retries=retries, backoff_s=backoff_s,
+        ),
         "Materials Project summary",
     )
     allowed = set(allowed_elements)
@@ -528,6 +603,22 @@ def _fetch_mp_candidates(
     return selected[:max_cifs], query_url
 
 
+def _validate_cod_base_url(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("cod_base_url must be a non-empty HTTP or HTTPS URL")
+    parsed = urlsplit(value.strip())
+    if (
+        parsed.scheme.lower() not in {"http", "https"}
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("cod_base_url must use http:// or https:// and contain no credentials, query, or fragment")
+    return value.strip().rstrip("/")
+
+
 def fetch_cifs_online(
     output_dir: str | Path,
     *,
@@ -540,13 +631,18 @@ def fetch_cifs_online(
     timeout_s: float = 30.0,
     fetcher: _FETCHER | None = None,
     api_key: str | None = None,
+    retries: int = 3,
+    backoff_s: float = 0.5,
+    cod_base_url: str = COD_BASE_URL,
+    allow_http_fallback: bool = False,
 ) -> dict[str, Any]:
-    """Fetch a bounded, element-constrained candidate CIF set from COD or Materials Project.
+    """Fetch bounded CIF candidates with transient retries and optional COD HTTP fallback.
 
     The offline-test hook is called as fetcher(url, timeout=..., headers=...).
     It may return bytes, text, decoded JSON data, or a readable response object.
     The output directory must not already exist. Network and credential BLOCKED
-    results are returned before creating that directory.
+    results are returned before creating that directory. retries counts retries
+    after the initial request; exponential backoff starts at backoff_s.
     """
     allowed = _elements(allowed_elements, "allowed_elements", required=True)
     include = _elements(include_elements, "include_elements") or []
@@ -562,6 +658,13 @@ def fetch_cifs_online(
         raise ValueError("max_per_phase must be a positive integer")
     if not isinstance(timeout_s, (int, float)) or isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ValueError("timeout_s must be finite and positive")
+    if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
+        raise ValueError("retries must be a non-negative integer")
+    if not isinstance(backoff_s, (int, float)) or isinstance(backoff_s, bool) or not math.isfinite(backoff_s) or backoff_s < 0:
+        raise ValueError("backoff_s must be finite and non-negative")
+    if not isinstance(allow_http_fallback, bool):
+        raise ValueError("allow_http_fallback must be a boolean")
+    cod_base = _validate_cod_base_url(cod_base_url)
     if not set(include) <= set(allowed):
         raise ValueError("include_elements must be a subset of allowed_elements")
     if not set(exclude) <= set(allowed):
@@ -588,6 +691,8 @@ def fetch_cifs_online(
                 timeout_s=float(timeout_s),
                 fetcher=fetcher,
                 api_key=token.strip(),
+                retries=retries,
+                backoff_s=float(backoff_s),
             )
         except _NetworkFailure as exc:
             return _blocked(source, "network_unavailable", str(exc))
@@ -596,14 +701,16 @@ def fetch_cifs_online(
         target.mkdir(parents=True)
         downloaded: list[dict[str, Any]] = []
         failures: list[dict[str, str]] = []
+        network_failure_count = 0
         for entry in candidates:
             material_id = entry["material_id"]
             structure_url = f"{MP_BASE_URL}/materials/{material_id}/structure"
             try:
                 payload = _json_body(
-                    _fetch_body(
+                    _fetch_body_with_retries(
                         structure_url, timeout_s=float(timeout_s), fetcher=fetcher,
                         headers={"X-API-KEY": token.strip()},
+                        retries=retries, backoff_s=float(backoff_s),
                     ),
                     "Materials Project structure",
                 )
@@ -621,10 +728,11 @@ def fetch_cifs_online(
                     "sha256": _sha256(encoded),
                 })
             except _NetworkFailure as exc:
+                network_failure_count += 1
                 failures.append({"material_id": material_id, "reason": str(exc)})
             except (ValueError, TypeError, OSError) as exc:
                 failures.append({"material_id": material_id, "reason": str(exc)})
-        if candidates and not downloaded and failures and all("request failed" in item["reason"] for item in failures):
+        if candidates and not downloaded and failures and network_failure_count == len(failures):
             shutil.rmtree(target, ignore_errors=True)
             return _blocked(source, "network_unavailable", "All Materials Project structure downloads failed; no output was retained.")
         manifest = _manifest(
@@ -632,25 +740,50 @@ def fetch_cifs_online(
             query_url=query_url, allowed=allowed, include=include, exclude=exclude,
             before=len(candidates), after=len(candidates), selected=len(candidates),
             downloaded=downloaded, skipped=[], failures=failures,
+            transport_used="https",
         )
         if failures:
             manifest["warnings"].append("One or more Materials Project structure downloads failed.")
         _write_manifest(target, manifest)
-        return {"status": "completed", "operation_id": "xrd.cif.fetch", **manifest, "output_dir": str(target)}
+        status = "partial" if failures else "completed"
+        return {"status": status, "operation_id": "xrd.cif.fetch", **manifest, "output_dir": str(target)}
 
-    query_urls = _cod_query_urls(allowed, include, exclude)
+    query_urls = _cod_query_urls(allowed, include, exclude, cod_base)
     all_rows: list[Mapping[str, Any]] = []
-    try:
-        for query_url in query_urls:
-            payload = _json_body(
-                _fetch_body(query_url, timeout_s=float(timeout_s), fetcher=fetcher),
-                "COD search",
+    failed_queries: list[dict[str, str]] = []
+    query_errors_were_network: list[bool] = []
+    successful_queries = 0
+    transport_used = urlsplit(cod_base).scheme.lower()
+    fallback_used = False
+    for query_url in query_urls:
+        try:
+            body, request_transport, used_fallback = _fetch_cod_body(
+                query_url, timeout_s=float(timeout_s), fetcher=fetcher,
+                retries=retries, backoff_s=float(backoff_s),
+                allow_http_fallback=allow_http_fallback,
             )
-            all_rows.extend(_result_rows(payload))
-    except _NetworkFailure as exc:
-        return _blocked(source, "network_unavailable", str(exc))
-    except (ValueError, TypeError) as exc:
-        return _blocked(source, "network_unavailable", f"COD search response could not be read: {exc}")
+            payload = _json_body(body, "COD search")
+        except (_NetworkFailure, ValueError, TypeError) as exc:
+            failed_queries.append({"url": query_url, "reason": str(exc)})
+            query_errors_were_network.append(isinstance(exc, _NetworkFailure))
+            continue
+        successful_queries += 1
+        all_rows.extend(_result_rows(payload))
+        if used_fallback:
+            fallback_used = True
+        transport_used = request_transport
+
+    if successful_queries == 0:
+        all_network = bool(query_errors_were_network) and all(query_errors_were_network)
+        reason_code = "network_unavailable" if all_network else "response_invalid"
+        reason = (
+            "All COD element-subset queries failed because the network was unavailable; no output was created."
+            if all_network else
+            "All COD element-subset queries failed because responses could not be read; no output was created."
+        )
+        if failed_queries:
+            reason += " " + "; ".join(item["reason"] for item in failed_queries[:3])
+        return _blocked(source, reason_code, reason)
 
     candidates, unique_count = _candidate_entries(
         all_rows, allowed=set(allowed), include=set(include), exclude=set(exclude)
@@ -660,14 +793,22 @@ def fetch_cifs_online(
     downloaded = []
     skipped = []
     failures = []
+    network_failure_count = 0
     for entry in selected:
         cod_id = entry["cod_id"]
         filename = f"{cod_id}_{_safe_formula(entry['normalized_formula'])}.cif"
-        cif_url = f"{COD_BASE_URL}/{cod_id}.cif"
+        cif_url = f"{cod_base}/{cod_id}.cif"
         try:
-            encoded = _fetch_body(cif_url, timeout_s=float(timeout_s), fetcher=fetcher)
+            encoded, request_transport, used_fallback = _fetch_cod_body(
+                cif_url, timeout_s=float(timeout_s), fetcher=fetcher,
+                retries=retries, backoff_s=float(backoff_s),
+                allow_http_fallback=allow_http_fallback,
+            )
+            if used_fallback:
+                fallback_used = True
+            transport_used = request_transport
             cif_text = encoded.decode("utf-8-sig")
-            if not cif_text.strip() or not re.search(r"(?m)^\s*data_\S+", cif_text):
+            if not cif_text.strip() or not re.search(r"(?m)^\\s*data_\\S+", cif_text):
                 skipped.append({"cod_id": cod_id, "reason": "CIF content is empty or has no data_ block"})
                 continue
             _write_cif(target, filename, encoded)
@@ -680,19 +821,15 @@ def fetch_cifs_online(
                 "sha256": _sha256(encoded),
             })
         except _NetworkFailure as exc:
+            network_failure_count += 1
             failures.append({"cod_id": cod_id, "reason": str(exc)})
         except (UnicodeDecodeError, OSError, ValueError) as exc:
             failures.append({"cod_id": cod_id, "reason": str(exc)})
 
-    if selected and not downloaded and failures and all("request failed" in item["reason"] for item in failures):
+    if selected and not downloaded and failures and network_failure_count == len(failures):
         shutil.rmtree(target, ignore_errors=True)
         return _blocked(source, "network_unavailable", "All selected COD CIF downloads failed; no output was retained.")
 
-    warnings = []
-    if failures:
-        warnings.append("One or more CIF downloads failed; inspect the failures list.")
-    if skipped:
-        warnings.append("One or more downloaded records did not contain a valid CIF data_ block.")
     manifest = _manifest(
         source=source,
         license_name="CC0",
@@ -701,10 +838,24 @@ def fetch_cifs_online(
         before=len(all_rows), after=len(candidates), selected=len(selected),
         downloaded=downloaded, skipped=skipped, failures=failures,
         unique_records=unique_count,
+        failed_queries=failed_queries,
+        transport_used="http_fallback" if fallback_used else transport_used,
     )
-    manifest["warnings"].extend(warnings)
+    if failed_queries:
+        manifest["warnings"].append(
+            "One or more COD element-subset queries failed; only successful query subsets were used."
+        )
+    if fallback_used:
+        manifest["warnings"].append(
+            "使用了非加密 HTTP 回退，已通过 SHA-256 记录下载字节"
+        )
+    if failures:
+        manifest["warnings"].append("One or more CIF downloads failed; inspect the failures list.")
+    if skipped:
+        manifest["warnings"].append("One or more downloaded records did not contain a valid CIF data_ block.")
+    status = "partial" if failed_queries or failures or skipped else "completed"
     _write_manifest(target, manifest)
-    return {"status": "completed", "operation_id": "xrd.cif.fetch", **manifest, "output_dir": str(target)}
+    return {"status": status, "operation_id": "xrd.cif.fetch", **manifest, "output_dir": str(target)}
 
 
 def _write_cif(target: Path, filename: str, content: bytes) -> None:
@@ -728,12 +879,16 @@ def _manifest(
     skipped: list[dict[str, str]],
     failures: list[dict[str, str]],
     unique_records: int | None = None,
+    failed_queries: list[dict[str, str]] | None = None,
+    transport_used: str = "https",
 ) -> dict[str, Any]:
     return {
         "schema_version": "1.0.0",
         "source": source,
         "license": license_name,
         "query_url": query_url,
+        "transport_used": transport_used,
+        "failed_queries": failed_queries or [],
         "element_constraints": {
             "allowed_elements": allowed,
             "include_elements": include or None,

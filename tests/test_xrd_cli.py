@@ -229,3 +229,26 @@ def test_json_file_accepts_utf8_bom(tmp_path: Path):
     payload.write_bytes(b"\xef\xbb\xbf" + b'{"frames": []}')
 
     assert xrd_cli._json_file(payload, "test") == {"frames": []}
+
+
+
+def test_cif_fetch_accepts_resilience_options_and_partial_exits_zero(
+    monkeypatch, tmp_path: Path, capsys
+):
+    captured = {}
+
+    def partial_fetch(*_args, **kwargs):
+        captured.update(kwargs)
+        return {"status": "partial", "failed_queries": [{"url": "https://cod.invalid/result"}]}
+
+    monkeypatch.setattr(xrd_cli, "fetch_cifs_online", partial_fetch)
+    code = xrd_cli.main([
+        "cif-fetch", "--output-dir", str(tmp_path / "partial-cache"),
+        "--allowed-elements", "Mn", "O", "--retries", "1",
+        "--cod-base-url", "https://cod.example/cod", "--allow-http-fallback",
+    ])
+    assert code == 0
+    assert captured["retries"] == 1
+    assert captured["cod_base_url"] == "https://cod.example/cod"
+    assert captured["allow_http_fallback"] is True
+    assert json.loads(capsys.readouterr().out)["status"] == "partial"
