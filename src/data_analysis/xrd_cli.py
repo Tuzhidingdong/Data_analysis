@@ -17,6 +17,7 @@ from data_analysis.xrd_series import (
 )
 
 from data_analysis.xrd_cif_library import index_cif_library
+from data_analysis.xrd_cif_fetch import fetch_cifs_online
 from data_analysis.xrd_diagnostics import diagnose_refinement
 from data_analysis.xrd_phase_search import review_phase_search, run_phase_search
 from data_analysis.xrd_qpa import quantitative_phase_analysis
@@ -41,7 +42,7 @@ def _range(value: str) -> tuple[float, float]:
 
 def _json_file(path: Path, label: str) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read {label} JSON from {path}: {exc}") from exc
 
@@ -101,6 +102,15 @@ def _parser() -> argparse.ArgumentParser:
         description="Unified XRD CIF indexing, simulation, phase search, refinement and diagnostics.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    cif_fetch = sub.add_parser("cif-fetch", help="fetch bounded candidate CIFs from COD or Materials Project")
+    cif_fetch.add_argument("--output-dir", required=True, type=Path)
+    cif_fetch.add_argument("--allowed-elements", required=True, nargs="+")
+    cif_fetch.add_argument("--include-elements", nargs="+")
+    cif_fetch.add_argument("--exclude-elements", nargs="+")
+    cif_fetch.add_argument("--source", choices=("cod", "mp"), default="cod")
+    cif_fetch.add_argument("--max-cifs", type=int, default=50)
+    cif_fetch.add_argument("--max-per-phase", type=int, default=2)
 
     cif = sub.add_parser("cif-index", help="index an explicitly supplied local CIF library (read-only)")
     cif_source = cif.add_mutually_exclusive_group(required=True)
@@ -244,7 +254,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 _NEW_SUBCOMMANDS = frozenset({
-    "cif-index", "simulate", "phase-search", "phase-review", "refine", "qpa", "diagnose",
+    "cif-index", "cif-fetch", "simulate", "phase-search", "phase-review", "refine", "qpa", "diagnose",
     "rietx-refine", "cross-validate", "plot-rietveld", "plot-phase-comparison", "export-evidence",
     "batch", "series", "series-heatmap", "integrate-2d", "integrate-2d-series",
 })
@@ -268,6 +278,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(arguments)
     try:
+        if args.command == "cif-fetch":
+            return _emit(fetch_cifs_online(
+                args.output_dir,
+                allowed_elements=args.allowed_elements,
+                include_elements=args.include_elements,
+                exclude_elements=args.exclude_elements,
+                source=args.source,
+                max_cifs=args.max_cifs,
+                max_per_phase=args.max_per_phase,
+            ))
+
         if args.command == "cif-index":
             index = index_cif_library(
                 args.cif_dir,
