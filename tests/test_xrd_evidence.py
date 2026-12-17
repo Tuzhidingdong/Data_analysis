@@ -294,6 +294,8 @@ def test_explicit_xanes_eis_dft_links_include_report_and_source_hashes(tmp_path:
     assert group["condition_id"] == "pristine"
     assert group["modalities_present"] == ["dft", "eis", "xanes", "xrd"]
     assert group["cross_modal_match"] is True
+    assert group["replicate_alignment_asserted"] is False
+    assert "not supplied" in group["replicate_note"]
     dft_summary = next(
         record["summary"]["summary"]
         for record in group["records"]
@@ -375,3 +377,37 @@ def test_skill_has_valid_frontmatter_and_scientific_guardrails():
         "overwrite",
     ):
         assert phrase.casefold() in body.casefold(), phrase
+
+
+def test_cross_modal_rejects_condition_not_matching_the_xrd_scan(tmp_path: Path):
+    files = _xrd_fixtures(tmp_path)
+    xanes = _write_json(
+        tmp_path / "modalities" / "xanes.json",
+        {
+            "analysis_run_id": "XANES-02",
+            "operation_id": "xas.xanes_normalization",
+            "source_sha256": "f" * 64,
+            "edge_energy_eV": 7112.0,
+            "edge_step": 1.0,
+        },
+    )
+    links = {
+        "study_id": "study-02",
+        "sample_id": "SAMPLE-01",
+        "xrd_condition_id": "pristine",
+        "records": [
+            {
+                "record_id": "xanes-cycled",
+                "modality": "xanes",
+                "condition_id": "cycled",
+                "report_json": str(xanes),
+            }
+        ],
+    }
+    with pytest.raises(ValueError, match="condition_id does not match"):
+        build_xrd_evidence_package(
+            tmp_path / "condition-mismatch",
+            sample_id="SAMPLE-01",
+            scan_manifest=files["manifest"],
+            cross_modal_links=links,
+        )
