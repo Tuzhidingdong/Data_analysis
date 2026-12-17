@@ -552,12 +552,7 @@ def _build_xrd_summary(
     limitations: list[str],
 ):
     phase_search = artifacts["phase_search"]["payload"] if artifacts["phase_search"] else None
-    refinement = artifacts["refinement"]["payload"] if artifacts["refinement"] else None
     qpa = artifacts["qpa"]["payload"] if artifacts["qpa"] else None
-    diagnostics = artifacts["diagnostics"]["payload"] if artifacts["diagnostics"] else None
-    figure_manifest = (
-        artifacts["figure_manifest"]["payload"] if artifacts["figure_manifest"] else None
-    )
 
     phase_claims = _candidate_phase_claims(phase_search)
     qpa_phase_claims = _qpa_claims(qpa)

@@ -675,6 +675,127 @@
       "limitations": [
         "Numerical convergence and deterministic diagnostics do not establish scientific validity; scientific_qc remains not_assessed."
       ]
+    },
+    {
+      "capability_id": "xrd.rietx.refine",
+      "status": "implemented",
+      "description": "Run rietx profile refinement in the current Python 3.11+ runtime or an explicitly selected isolated interpreter, with source-linked outputs and fail-closed runtime checks.",
+      "code_refs": [
+        "src/data_analysis/xrd_backends/rietx_adapter.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_rietx_adapter.py"
+      ],
+      "runtime_requirements": [
+        "Explicit refinement request and instrument context",
+        "Python >=3.11 with rietx, or an explicitly selected isolated Python >=3.11 environment"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "A blocked runtime is not replaced by another engine.",
+        "Numerical completion is not scientific validation; scientific_qc remains not_assessed."
+      ]
+    },
+    {
+      "capability_id": "xrd.refinement.cross_validate",
+      "status": "implemented",
+      "description": "Compare persisted independent-engine refinement reports for cells, QPA fractions, fit metrics and diagnostic codes without rerunning either engine.",
+      "code_refs": [
+        "src/data_analysis/xrd_cross_validate.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_rietx_adapter.py"
+      ],
+      "runtime_requirements": [
+        "Two persisted source-linked refinement reports",
+        "Explicit output directory and comparison tolerances"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Agreement is an engineering comparison screen, not proof of correctness or scientific QC.",
+        "Missing diagnostics or comparable quantities remain explicit discrepancies."
+      ]
+    },
+    {
+      "capability_id": "xrd.rietveld.fit",
+      "status": "implemented",
+      "description": "Export publication-grade observed/calculated/background Rietveld profiles, residuals and explicitly supplied phase Bragg ticks with source-data and hash manifests.",
+      "code_refs": [
+        "src/data_analysis/xrd_plotting.py",
+        "src/data_analysis/figure_style.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_plotting.py"
+      ],
+      "runtime_requirements": [
+        "Calculated-profile CSV with required columns",
+        "Matplotlib and project-authorized publication font"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Reflection positions are caller-supplied; they are never guessed.",
+        "A converged fit and a publication figure do not establish scientific validity."
+      ]
+    },
+    {
+      "capability_id": "xrd.phase.comparison",
+      "status": "implemented",
+      "description": "Render observed XRD patterns against simulated candidate peak references while retaining unmatched experimental peaks and candidate-only interpretation.",
+      "code_refs": [
+        "src/data_analysis/xrd_plotting.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_plotting.py"
+      ],
+      "runtime_requirements": [
+        "Experimental pattern and simulated candidate peak records",
+        "Explicit wavelength and Matplotlib publication environment"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Candidate references are not phase confirmations.",
+        "Unmatched-peak screening is a visual review aid, not an identification threshold."
+      ]
+    },
+    {
+      "capability_id": "xrd.evidence.export",
+      "status": "implemented",
+      "description": "Build a source-linked XRD Evidence Package and optional explicitly associated XANES/EIS/DFT evidence without modifying source reports.",
+      "code_refs": [
+        "src/data_analysis/xrd_evidence.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_evidence.py"
+      ],
+      "runtime_requirements": [
+        "Explicit sample ID and at least one persisted scan manifest or XRD report",
+        "All referenced files and declared SHA-256 values must resolve and verify"
+      ],
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided",
+        "vendor_reference": "not_provided"
+      },
+      "limitations": [
+        "Scientific QC remains not_assessed; phase-search assignments remain candidate_screening_only.",
+        "Without a valid internal standard, amorphous content is not assessed."
+      ]
     }
   ]
 }

@@ -1588,6 +1588,169 @@
       "test_refs": [
         "tests/test_xrd_refinement_qpa.py"
       ]
+    },
+    {
+      "operation_id": "xrd.rietx.refine",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "normalized_xrd_pattern",
+        "reviewed_phase_models",
+        "explicit_instrument_context",
+        "rietx_runtime_or_python_3_11_interpreter"
+      ],
+      "outputs": [
+        "rietx_refinement_report",
+        "calculated_profile",
+        "diagnostic_records",
+        "source_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "rietx runs only in Python >=3.11; an explicitly selected isolated interpreter is supported.",
+        "Runtime unavailability returns BLOCKED and does not silently substitute another engine.",
+        "Successful execution does not establish scientific QC."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_backends/rietx_adapter.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_rietx_adapter.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.refinement.cross_validate",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "primary_refinement_report",
+        "secondary_refinement_report",
+        "explicit_comparison_tolerances"
+      ],
+      "outputs": [
+        "cross_validation_report",
+        "cross_validation_summary_csv",
+        "source_hashes"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Compares persisted reports and does not rerun refinement engines.",
+        "Agreement/discrepancy findings are not a scientific QC decision."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_cross_validate.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_rietx_adapter.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.rietveld.fit",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "calculated_profile_csv",
+        "optional_refinement_report",
+        "optional_explicit_bragg_positions"
+      ],
+      "outputs": [
+        "rietveld_fit_png",
+        "rietveld_fit_svg",
+        "source_data_csv",
+        "figure_manifest"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "The calculated profile must contain two_theta_deg,y_obs,y_calc,y_bkg,y_diff.",
+        "Bragg positions are only rendered when explicitly supplied; output files are never overwritten."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_plotting.py",
+        "src/data_analysis/figure_style.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_plotting.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.phase.comparison",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "experimental_xrd_pattern",
+        "simulated_candidate_peak_records",
+        "explicit_wavelength"
+      ],
+      "outputs": [
+        "phase_comparison_png",
+        "phase_comparison_svg",
+        "source_data_csv",
+        "figure_manifest",
+        "unmatched_peak_records"
+      ],
+      "deterministic": true,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Candidate peak references remain candidate-only and are not phase confirmations.",
+        "Unmatched experimental peaks remain visible for human review."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_plotting.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_plotting.py"
+      ]
+    },
+    {
+      "operation_id": "xrd.evidence.export",
+      "family": "diffraction",
+      "status": "implemented",
+      "inputs": [
+        "explicit_sample_id",
+        "persisted_scan_manifest_or_xrd_reports",
+        "optional_cross_modal_link_manifest"
+      ],
+      "outputs": [
+        "xrd_evidence_package_json",
+        "optional_cross_modal_xrd_evidence_json",
+        "verified_source_hashes"
+      ],
+      "deterministic": false,
+      "model_required": false,
+      "validation": {
+        "automated_tests": "authored_not_verified_on_current_head",
+        "real_sample": "not_provided"
+      },
+      "notes": [
+        "Source reports are read-only; declared file and output hashes are verified.",
+        "scientific_qc remains not_assessed and phase-search evidence remains candidate_screening_only.",
+        "Without a valid internal standard, amorphous content is not assessed."
+      ],
+      "code_refs": [
+        "src/data_analysis/xrd_evidence.py"
+      ],
+      "test_refs": [
+        "tests/test_xrd_evidence.py"
+      ]
     }
   ]
 }

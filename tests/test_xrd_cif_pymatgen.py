@@ -15,13 +15,16 @@ from data_analysis.xrd_backends.pymatgen_sim import (
 
 SI_CIF = """data_silicon
 _chemical_formula_sum 'Si'
-_space_group_name_H-M_alt 'Fd-3m'
+_space_group_name_H-M_alt 'F d -3 m'
+_space_group_name_Hall 'F 4d 2 3 -1d'
+_space_group_name_H-M_alt_description 'International Tables origin choice 1'
 _cell_length_a 5.4309
 _cell_length_b 5.4309
 _cell_length_c 5.4309
 _cell_angle_alpha 90
 _cell_angle_beta 90
 _cell_angle_gamma 90
+_space_group_IT_number 227
 _symmetry_Int_Tables_number 227
 loop_
 _atom_site_label
@@ -30,13 +33,6 @@ _atom_site_fract_x
 _atom_site_fract_y
 _atom_site_fract_z
 Si1 Si 0.00000 0.00000 0.00000
-Si2 Si 0.00000 0.50000 0.50000
-Si3 Si 0.50000 0.00000 0.50000
-Si4 Si 0.50000 0.50000 0.00000
-Si5 Si 0.25000 0.25000 0.25000
-Si6 Si 0.25000 0.75000 0.75000
-Si7 Si 0.75000 0.25000 0.75000
-Si8 Si 0.75000 0.75000 0.25000
 """
 
 
@@ -162,8 +158,29 @@ def test_mocked_si_pattern_has_expected_111_220_311_peaks(
 
 def test_real_pymatgen_si_calculation_when_installed(tmp_path: Path):
     pytest.importorskip("pymatgen.core")
+    from pymatgen.core import Structure
+
     cif = tmp_path / "silicon.cif"
     cif.write_text(SI_CIF, encoding="utf-8")
+
+    structure = Structure.from_file(str(cif))
+    assert len(structure) == 8
+    assert structure.composition.reduced_formula == "Si"
+    expected_sites = {
+        (0.0, 0.0, 0.0),
+        (0.0, 0.5, 0.5),
+        (0.5, 0.0, 0.5),
+        (0.5, 0.5, 0.0),
+        (0.75, 0.25, 0.75),
+        (0.75, 0.75, 0.25),
+        (0.25, 0.25, 0.25),
+        (0.25, 0.75, 0.75),
+    }
+    actual_sites = {
+        tuple(round(float(value) % 1.0, 6) for value in site.frac_coords)
+        for site in structure
+    }
+    assert actual_sites == expected_sites
 
     result = simulate_pattern(
         cif, wavelength_angstrom=1.5406, two_theta_range=(20, 65)

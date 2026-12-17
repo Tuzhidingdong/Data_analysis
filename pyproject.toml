@@ -22,6 +22,7 @@ neware = ["openreadout==0.4.0"]
 xrd-vendor = ["openreadout==0.4.0"]
 xrd-dara = ["dara-xrd>=1.0"]
 xrd-gsas2 = []  # GSAS-II runs in an independent environment/subprocess.
+xrd-rietx = []  # rietx requires Python >=3.11 in an isolated environment/subprocess.
 xrd-2d = ["pyFAI>=2024.1", "fabio>=2024.1"]
 science-analysis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8"]
 dft = ["cp2k-input-tools==0.9.3", "cp2k-output-tools==0.5.0"]
