@@ -310,8 +310,10 @@ def _blocked(source: str, reason_code: str, reason: str) -> dict[str, Any]:
         "operation_id": "xrd.cif.fetch",
         "engine": source,
         "dependency": "network access" if reason_code == "network_unavailable" else "MP_API_KEY",
+        "install_extra": "none",
         "reason": reason,
         "reason_code": reason_code,
+        "dependency_install": "No package installation is required; resolve the network or credential prerequisite and retry.",
         "scientific_qc": "not_assessed",
     }
 
