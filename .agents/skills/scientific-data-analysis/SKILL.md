@@ -1,6 +1,6 @@
 ---
 name: scientific-data-analysis
-description: Script-first intake, parsing, standardization, quality control and analysis of researcher-supplied experimental, computational and machine-learning data, with LLM-based scientific synthesis only after deterministic extraction.
+description: Script-first intake, parsing, standardization, quality control and analysis of researcher-supplied experimental, computational and machine-learning data, with LLM-based scientific synthesis only after deterministic extraction; also supports an optional read-only mode for direct analysis of a user-specified Data_manager formal archive directory without handoff or import.
 ---
 
 # Scientific Data Analysis
@@ -17,6 +17,8 @@ Before using an LLM, ask whether the work can be performed by a deterministic sc
 
 Do not send full files, large arrays, full spectra, trajectories, microscopy pixels or repetitive calculation logs to an LLM. Send concise metadata, calculated summaries, selected source-linked ranges and explicit warnings.
 
+In addition to the default author-supplied file-import workflow (sections 3–10), this Skill supports an optional **read-only external archive-directory mode** (section 3A) for analyzing files directly inside a user-specified Data_manager formal archive folder. Section 3A adds an input mode; it does not change the default workflow.
+
 ## 2. Scope and supported data families
 
 Consult registries/formats.json before routing. The intended coverage includes:
@@ -24,7 +26,7 @@ Consult registries/formats.json before routing. The intended coverage includes:
 - General tables and records: CSV, TSV, delimited text, Excel, JSON, JSONL, XML, YAML, HDF5/NeXus, NetCDF and database exports.
 - Diffraction and scattering: powder XRD, single-crystal/reciprocal-space data, instrument exports, diffraction images and total-scattering/PDF data.
 - Spectroscopy: FTIR/IR, Raman, UV-Vis/fluorescence, XPS, XANES/EXAFS/XAFS, NMR, EPR, mass spectrometry and related JCAMP/VAMAS formats.
-- Electrochemistry and batteries: CV, LSV, GCD, EIS, chronoamperometry/chronopotentiometry, cycling, rate capability, coulombic efficiency and capacity-retention tables.
+- Electrochemistry and batteries: CV, LSV, GCD, EIS, chronoamperometry/chronopotentiometry, cycling, rate capability, coulombic efficiency and capacity-retention tables. Neware .ndax archives (including internal .ndc members) route through pinned OpenReadout; isolated .ndc members are not assumed complete.
 - Thermal analysis: TGA, DTG, DSC, STA and coupled gas-analysis exports.
 - Microscopy and imaging: optical, SEM, TEM, STEM, AFM, EDS/EDX, EBSD, tomography, hyperspectral maps and calibrated image-derived measurements.
 - Computational chemistry and materials: CP2K, VASP, Quantum ESPRESSO, ORCA, Gaussian, xTB, ASE/pymatgen structures, DFT outputs, charge/spin/density grids and calculated spectra.
@@ -50,6 +52,54 @@ Required independent states:
 - analysis_eligibility: not_assessed, eligible, eligible_with_caveat, ineligible, pending_author_decision.
 - use_status: undecided, candidate, used, not_used, pending_author_decision.
 
+## 3A. Optional read-only analysis of a Data_manager formal archive directory
+
+This section defines an additional **read-only external-directory mode**. It applies only when the user explicitly names a Data_manager formal archive directory to analyze. It does not change the default file-import workflow in sections 3–10: author-supplied files still follow sections 3–10 unchanged.
+
+### 3A.1 Activation, scope and no preconditions
+
+1. Activate this mode only when the user points to a specific formal archive directory (for example `<cloud-root>/<project>/<submitter>_<submission-date>/` or an `_rNN` revision folder) and asks for analysis of its contents.
+2. Perform a recursive inventory and format identification **inside that specified folder only**. Reuse section 4 for content-signature detection and registries/readers routing, and section 6 for all analysis.
+3. Do not require, generate or read `analysis_handoff.json`. Do not run `dm handoff`. Do not require `da-register` or any prior import into Data_analysis. A user-named archive folder is a valid and sufficient input on its own.
+4. Do not recursively scan the whole Cloud Root. Do not read `_待处理`, the management index directory `_管理索引` (SQLite database, manifests or reports), or temporary upload caches. Data_manager's SQLite queries and `dm handoff` may be used later as optional tools for searching by sample, date or experiment type, but they are never a precondition for direct archive analysis.
+5. Leave selection of the actual archive data to the user; this mode does not pick an archive on its own.
+
+### 3A.2 Formal archive versus staging buffer
+
+- **Formal archive (allowed input):** the committed submission folder under a project, conventionally `<cloud-root>/<project>/<submitter>_<submission-date>/` (and `<...>_rNN` for an approved revision). It contains the archived V6 workbook and the registered raw data files.
+- **`_已归档` staging buffer (excluded):** `<cloud-root>/<project>/_待处理/<student>/_已归档/<submission-id>/` is a short-lived, seven-day upload buffer, not a formal archive. Never treat it as an analysis target unless the user explicitly names it and acknowledges that it is a buffer.
+- The pending folder `<cloud-root>/<project>/_待处理/<student>/` and the management index `<cloud-root>/_管理索引/` are out of scope.
+- If the user-supplied path cannot be identified as a formal archive folder, report the ambiguity and ask the user to confirm. Do not silently analyze a buffer, pending folder or index directory.
+
+### 3A.3 Read-only protection
+
+1. Archive source files are strictly read-only: never modify, move, rename or delete them, and do not change their permissions or timestamps.
+2. Do not copy archive files into Data_analysis `original_received`. The archive remains the custody location; it is not re-ingested as newly received author data.
+3. Compute SHA-256 for each file to be read before analysis (bounded-memory streaming) and recompute after analysis. Record both hashes and the comparison result in the provenance record.
+4. Stop the affected processing and report explicitly when a file is missing, a post-analysis hash differs, the format is unsupported (`UNSUPPORTED_FORMAT`), identification is ambiguous (`AMBIGUOUS_FORMAT`), the input is corrupt (`CORRUPT_INPUT`), required metadata is absent (`INSUFFICIENT_METADATA`), or an author decision is needed (`AUTHOR_DECISION_REQUIRED`). Never repair, substitute or silently skip the file.
+5. Write all derived tables, results, figures and reports only into Data_analysis's own project workspace (for example `derived/` and report/figure folders), never back into the archive.
+
+### 3A.4 Independent source-provenance record
+
+Create a separate source-metadata record (JSON, in the Data_analysis workspace) for each analyzed file. Do not fold it into a fabricated Artifact registration. Record:
+
+- the original archive path as supplied by the user and the file's relative path within the archive;
+- the original filename;
+- SHA-256 and file size;
+- project and archive revision when determinable from the archive directory structure (for example the project folder name and an `_rNN` suffix), otherwise `unknown`;
+- sample and experiment information only when explicitly present in records inside the specified archive (for example the `本周信息` / `实验组` fields of a V6 workbook) or provided by the user; empty or absent fields are `unknown`;
+- links to the resulting parse results, analysis runs and output files via their Data_analysis output identifiers or paths.
+
+Do not infer sample identity, experimental condition, replicate relationship or duplication from filenames, folder names or numeric similarity. Mark anything not reliably known as `unknown`. Do not fabricate Data_analysis Artifact IDs and do not invent registration facts to fit existing schemas; if a tool requires an artifact identifier, use an explicitly local, clearly-labelled reference or leave it unresolved and report that limitation.
+
+### 3A.5 Reuse existing capabilities
+
+Use existing tooling rather than reimplementing it: `da-inventory` for recursive inventory, `da-tabular` for tables, `da-xrd`, `da-xas`, `da-eis`, battery analysis, statistics, cross-modal and evidence packaging, together with `registries/formats.json` and `registries/readers.json`. For powder-XRD specialist stages (CIF screening, phase search, refinement, QPA, diagnostics, cross-engine review or evidence export), route to the dedicated `xrd-analysis` Skill. The only new behavior in this mode is the read-only external-directory input and its provenance record; parsing, analysis and reporting remain exactly as in sections 4–10.
+
+### 3A.6 Reporting for this mode
+
+In addition to the section 9 deliverables, report: the user-specified archive path and the checked file list, pre/post SHA-256 verification results, which files were not analyzed and why, the provenance-record path, and confirmation that no archive file was modified, moved, copied into `original_received` or deleted.
+
 ## 4. Format detection and reader routing
 
 1. Check content signatures before extension hints. Read only a bounded header for initial identification.
@@ -58,9 +108,12 @@ Required independent states:
 4. Prefer standard library or already-installed specialist tools. Batch compatible files through one process where supported.
 5. Never install Origin. Origin project readers remain optional; request a vendor-neutral export if no validated route is available.
 6. Use a vendor-neutral CSV/TSV/JCAMP/XDI/MZML/OME-TIFF or other appropriate export when proprietary decoding is unavailable.
-7. Preserve the reader's return code, warnings, detected variant, assurance level, undecoded fields, calibration state and metadata gaps.
-8. Do not reverse-engineer a proprietary binary format from an extension or a few bytes. Parser development needs known-good reference files and a comparison export.
-9. Route files with sidecars as a family when the format requires it. Never split or discard companion metadata silently.
+7. For Neware, route .ndax or a complete extracted NDC file family through a pinned OpenReadout-based reader (docs/neware_analysis.md). Supported upstream versions are 5, 11, 14, 16 and 17 only. Split versions 11/14/16/17 require data_step.ndc and data_runInfo.ndc plus TestInfo.xml or VersionInfo.xml. Prefer the `da-neware-ndax` console script when it is callable; otherwise use a Python environment where `scientific-data-analysis` and `openreadout==0.4.0` are actually installed (for example `<verified_python_interpreter>`) with `python -m data_analysis.neware`. Do not modify system PATH; do not claim or simulate Neware parsing from an environment where OpenReadout is not installed.
+8. Treat NDC page CRC/integrity failures and missing companions as fatal. Do not interpolate logged-only capacity/energy gaps or integrate current to invent values. Reconstructed step times remain assumptions.
+9. Keep the pinned reader version in parse provenance; do not silently upgrade it.
+10. Preserve the reader's return code, warnings, detected variant, assurance level, undecoded fields, calibration state and metadata gaps.
+11. Do not reverse-engineer a proprietary binary format from an extension or a few bytes. Parser development needs known-good reference files and a comparison export.
+12. Route files with sidecars as a family when the format requires it. Never split or discard companion metadata silently.
 
 Use machine-readable stop statuses: UNSUPPORTED_FORMAT, AMBIGUOUS_FORMAT, CORRUPT_INPUT, INSUFFICIENT_METADATA and AUTHOR_DECISION_REQUIRED.
 
@@ -133,9 +186,11 @@ Only calculate an endpoint change or rate when at least two distinct comparable 
 
 Sample-level endpoint changes, adjacent-interval changes and fitted trend slopes describe the measured response over the observed window. They are not automatically chemical reaction rates, kinetic constants, conversion yields or thermodynamic quantities. Kinetic/thermodynamic interpretation requires suitable measured progress variables, adequate time coverage, relevant conditions and a justified model or equilibrium framework.
 
+For Neware raw data, first parse with `da-neware-ndax` (preferred) or, if the console script is unavailable, with the verified environment's `python -m data_analysis.neware` fallback as described above; inspect `neware_parse_report.json`, NDC version, integrity, reader findings, source hashes, units and logged-only capacity gaps before downstream analysis.
+
 For normalized battery step/segment tables, use da-battery-metrics (src/data_analysis/battery.py) with an explicit cycle/mode/capacity mapping and explicit charge/discharge labels. The first implementation uses the last source-order capacity in each segment; summing multiple segments requires segments_additive=true. It does not integrate current-time traces. See docs/battery_analysis.md.
 
-For 1D XRD, use da-xrd parse for XRDML/XY and the optional OpenReadout route for supported Bruker/Rigaku binaries. Then use da-xrd peaks for conservative local-maxima screening. Do not imply phase identity or Rietveld refinement. d-spacing requires an explicit two_theta axis declaration and wavelength. See docs/xrd_analysis.md.
+For 1D XRD, use da-xrd parse for XRDML/XY and the optional OpenReadout route for supported Bruker/Rigaku binaries. Then use da-xrd peaks for conservative local-maxima screening. Do not imply phase identity or Rietveld refinement. d-spacing requires an explicit two_theta axis declaration and wavelength. See docs/xrd_analysis.md. For powder-XRD specialist work (local CIF screening, multi-phase search, Rietveld/Le Bail/Pawley refinement, QPA, diagnostics, cross-engine review, publication plots or XRD Evidence Packages), route to the dedicated `xrd-analysis` Skill; use `da-xrd` in this Skill only for intake, parsing and conservative peak screening.
 
 For XAS, use da-xas parse for XDI and da-xas normalize with explicit pre-edge/post-edge fitting windows and an explicit edge reference or derivative search window. Windows and edge reference are specified in eV; declare --energy-unit keV when importing keV. Preserve raw spectra and normalization settings. No automatic Athena project or EXAFS fitting is implied. See docs/xas_analysis.md.
 
@@ -144,7 +199,7 @@ For EIS tables, use da-eis parse to standardize frequency, real impedance and si
 Use scripts and validated numerical libraries for:
 - Schema, dimensions, range and missingness checks.
 - Unit parsing and conversion, while preserving the supplied unit and conversion provenance.
-- Sample identity tracking and replicate grouping as separate concepts; inferential replicate grouping only when independence is declared.
+- Sample identity tracking and replicate grouping as separate concepts; inferential replicate grouping only when independence is declared **and** sample identity is established. Never label observation-level rows as independent experimental n.
 - Descriptive statistics, confidence intervals, tests, regression and uncertainty propagation.
 - Baseline correction, smoothing, denoising, peak detection/deconvolution and integration.
 - XRD peak/profile calculations, spectral comparisons, electrochemical calculations and battery metrics.
@@ -202,7 +257,7 @@ Do not force a manuscript draft or full project report when the user asked for o
 PDF page rendering, OCR, visual microscopy review, manual parser debugging and specialist GUI-assisted inspection are optional tools. Schedule them only when the requested question cannot be answered reliably from structured extraction or when a validation warning requires visual confirmation. They are not universal intake gates.
 
 
-For Data_manager-managed sources, use \`da-import-managed\` only when the user supplies the Handoff and explicitly configured storage root. Do not modify upstream files. Resolve the Artifact with \`data_analysis.artifact_store.resolve_artifact_path\` before passing it to an existing Reader; missing or hash-mismatched sources must be blocked. Direct user-supplied files and folders continue through \`da-register\`.
+For Data_manager-managed sources, use `da-import-managed` only when the user supplies the Handoff and explicitly configured storage root. Do not modify upstream files. Resolve the Artifact with `data_analysis.artifact_store.resolve_artifact_path` before passing it to an existing Reader; missing or hash-mismatched sources must be blocked. Direct user-supplied files and folders continue through `da-register`.
 
 ## Figure production (v1.1)
 
