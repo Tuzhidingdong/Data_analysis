@@ -235,6 +235,13 @@ def _collect_hash_values(payload: Any, *, include_path_hashes: bool = False) -> 
         if include_path_hashes:
             if isinstance(item.get("path"), str) and isinstance(item.get("sha256"), str):
                 values.append(item["sha256"])
+            for key, raw_path in item.items():
+                key_text = str(key)
+                if not key_text.endswith("_path"):
+                    continue
+                digest = item.get(key_text[:-5] + "_sha256")
+                if isinstance(raw_path, str) and isinstance(digest, str):
+                    values.append(digest)
     return values
 
 
