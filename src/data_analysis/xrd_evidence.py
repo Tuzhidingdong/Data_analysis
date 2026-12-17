@@ -116,34 +116,40 @@ def _resolve_referenced_file(base_dir: Path, raw_path: str, source: str) -> Path
 
 
 def _verify_declared_path_hashes(payload: Any, base_dir: Path, source: str) -> None:
-    """Verify every explicit {path, sha256} pair without changing the source."""
+    """Verify explicit path/hash pairs and every producer-declared artifact."""
+    checked: set[tuple[str, str]] = set()
     for _, item in _walk_mappings(payload):
-        raw_path = item.get("path")
-        digest = item.get("sha256")
-        if isinstance(raw_path, str) and raw_path and isinstance(digest, str):
+        pairs: list[tuple[str, Any, Any]] = [
+            ("path", item.get("path"), item.get("sha256")),
+            ("source_path", item.get("source_path"), item.get("source_sha256")),
+            ("input_path", item.get("input_path"), item.get("input_sha256")),
+        ]
+        for key, raw_path in item.items():
+            key_text = str(key)
+            if not key_text.endswith("_path") or key_text in {
+                "source_path", "input_path"
+            }:
+                continue
+            digest_key = key_text[:-5] + "_sha256"
+            if digest_key in item:
+                pairs.append((key_text, raw_path, item[digest_key]))
+        for key, raw_path, digest in pairs:
+            if raw_path is None or digest is None:
+                continue
+            if not isinstance(raw_path, str) or not raw_path:
+                raise ValueError(f"{key} must be a non-empty path in {source}")
+            if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+                raise ValueError(f"invalid {key} SHA-256 in {source}")
+            identity = (raw_path, digest.casefold())
+            if identity in checked:
+                continue
+            checked.add(identity)
             artifact = _resolve_referenced_file(base_dir, raw_path, source)
             actual = _sha256_file(artifact)
             if actual.casefold() != digest.casefold():
                 raise ValueError(
-                    f"SHA-256 mismatch for declared artifact {raw_path!r} in {source}"
-                )
-        source_path = item.get("source_path")
-        source_digest = item.get("source_sha256")
-        if isinstance(source_path, str) and source_path and isinstance(source_digest, str):
-            artifact = _resolve_referenced_file(base_dir, source_path, source)
-            actual = _sha256_file(artifact)
-            if actual.casefold() != source_digest.casefold():
-                raise ValueError(
-                    f"source SHA-256 mismatch for {source_path!r} in {source}"
-                )
-        input_path = item.get("input_path")
-        input_digest = item.get("input_sha256")
-        if isinstance(input_path, str) and input_path and isinstance(input_digest, str):
-            artifact = _resolve_referenced_file(base_dir, input_path, source)
-            actual = _sha256_file(artifact)
-            if actual.casefold() != input_digest.casefold():
-                raise ValueError(
-                    f"input SHA-256 mismatch for {input_path!r} in {source}"
+                    f"SHA-256 mismatch for declared artifact {raw_path!r} "
+                    f"({key}) in {source}"
                 )
 
 
