@@ -14,6 +14,10 @@ from data_analysis.xrd_phase_search import review_phase_search, run_phase_search
 from data_analysis.xrd_qpa import quantitative_phase_analysis
 from data_analysis.xrd_refinement import refine_xrd
 from data_analysis.xrd_backends.pymatgen_sim import simulate_pattern
+from data_analysis.xrd_backends.rietx_adapter import run_rietx_refinement
+from data_analysis.xrd_cross_validate import compare_refinement_runs
+from data_analysis.xrd_evidence import build_xrd_evidence_package
+from data_analysis.xrd_plotting import plot_phase_comparison, plot_rietveld_fit
 
 
 def _range(value: str) -> tuple[float, float]:
@@ -102,13 +106,53 @@ def _parser() -> argparse.ArgumentParser:
     diagnose.add_argument("--input-json", required=True, type=Path)
     diagnose.add_argument("--output-dir", type=Path)
 
+    rietx = sub.add_parser("rietx-refine", help="run rietx refinement in an isolated Python 3.11+ runtime")
+    rietx.add_argument("--request-json", required=True, type=Path)
+    rietx.add_argument("--output-dir", required=True, type=Path)
+    rietx.add_argument("--rietx-python", type=Path)
 
+    cross = sub.add_parser("cross-validate", help="compare two persisted refinement reports")
+    cross.add_argument("--primary-report", required=True, type=Path)
+    cross.add_argument("--secondary-report", required=True, type=Path)
+    cross.add_argument("--output-dir", required=True, type=Path)
+    cross.add_argument("--cell-rel-tolerance", type=float, default=0.005)
+    cross.add_argument("--qpa-abs-tolerance-pct", type=float, default=3.0)
+    cross.add_argument("--rwp-diff-threshold", type=float, default=3.0)
+
+    plot_rietveld = sub.add_parser("plot-rietveld", help="export publication-grade Rietveld fit plots")
+    plot_rietveld.add_argument("--profile-csv", required=True, type=Path)
+    plot_rietveld.add_argument("--output-dir", required=True, type=Path)
+    plot_rietveld.add_argument("--refinement-report-json", type=Path)
+    plot_rietveld.add_argument("--bragg-positions-json", type=Path)
+    plot_rietveld.add_argument("--title")
+    plot_rietveld.add_argument("--wavelength-angstrom", type=float)
+    plot_rietveld.add_argument("--two-theta-range", type=_range)
+
+    plot_phase = sub.add_parser("plot-phase-comparison", help="plot experimental data against candidate peak references")
+    plot_phase.add_argument("--pattern", required=True, type=Path, help="experimental CSV or JSON pattern")
+    plot_phase.add_argument("--simulated-patterns-json", required=True, type=Path)
+    plot_phase.add_argument("--output-dir", required=True, type=Path)
+    plot_phase.add_argument("--wavelength-angstrom", required=True, type=float)
+    plot_phase.add_argument("--title")
+    plot_phase.add_argument("--two-theta-range", type=_range)
+
+    evidence = sub.add_parser("export-evidence", help="export a source-linked XRD Evidence Package")
+    evidence.add_argument("--output-dir", required=True, type=Path)
+    evidence.add_argument("--sample-id", required=True)
+    evidence.add_argument("--scan-manifest-json", type=Path)
+    evidence.add_argument("--phase-search-json", type=Path)
+    evidence.add_argument("--refinement-report-json", type=Path)
+    evidence.add_argument("--qpa-report-json", type=Path)
+    evidence.add_argument("--diagnostics-json", type=Path)
+    evidence.add_argument("--figure-manifest-json", type=Path)
+    evidence.add_argument("--cross-modal-links-json", type=Path)
 
     return parser
 
 
 _NEW_SUBCOMMANDS = frozenset({
     "cif-index", "simulate", "phase-search", "phase-review", "refine", "qpa", "diagnose",
+    "rietx-refine", "cross-validate", "plot-rietveld", "plot-phase-comparison", "export-evidence",
 })
 
 
@@ -231,6 +275,56 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_dir=args.output_dir,
             ))
 
+        if args.command == "rietx-refine":
+            request = _json_file(args.request_json, "rietx-request")
+            if not isinstance(request, dict):
+                raise ValueError("rietx request JSON must contain an object")
+            return _emit(run_rietx_refinement(request, args.output_dir, rietx_python=args.rietx_python))
+
+        if args.command == "cross-validate":
+            return _emit(compare_refinement_runs(
+                args.primary_report, args.secondary_report, args.output_dir,
+                cell_rel_tolerance=args.cell_rel_tolerance,
+                qpa_abs_tolerance_pct=args.qpa_abs_tolerance_pct,
+                rwp_diff_threshold=args.rwp_diff_threshold,
+            ))
+
+        if args.command == "plot-rietveld":
+            bragg_positions = (
+                _json_file(args.bragg_positions_json, "Bragg-positions")
+                if args.bragg_positions_json else None
+            )
+            return _emit(plot_rietveld_fit(
+                args.profile_csv, args.output_dir,
+                refinement_report_json=args.refinement_report_json,
+                bragg_positions=bragg_positions, title=args.title,
+                wavelength_angstrom=args.wavelength_angstrom,
+                two_theta_range=args.two_theta_range,
+            ))
+
+        if args.command == "plot-phase-comparison":
+            pattern = (
+                _json_file(args.pattern, "experimental-pattern")
+                if args.pattern.suffix.casefold() == ".json" else args.pattern
+            )
+            simulated_patterns = _json_file(args.simulated_patterns_json, "simulated-patterns")
+            return _emit(plot_phase_comparison(
+                pattern, simulated_patterns, args.output_dir,
+                wavelength_angstrom=args.wavelength_angstrom,
+                title=args.title, two_theta_range=args.two_theta_range,
+            ))
+
+        if args.command == "export-evidence":
+            return _emit(build_xrd_evidence_package(
+                args.output_dir, sample_id=args.sample_id,
+                scan_manifest=args.scan_manifest_json,
+                phase_search_json=args.phase_search_json,
+                refinement_report_json=args.refinement_report_json,
+                qpa_report_json=args.qpa_report_json,
+                diagnostics_json=args.diagnostics_json,
+                figure_manifest_json=args.figure_manifest_json,
+                cross_modal_links=args.cross_modal_links_json,
+            ))
 
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"da-xrd: {exc}", file=sys.stderr)
