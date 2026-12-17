@@ -250,6 +250,13 @@ def _extract_cells(report: Mapping[str, Any], root: Path | None) -> dict[str, li
     return result
 
 
+def _diagnostics_available(report: Mapping[str, Any], root: Path | None) -> bool:
+    if "diagnostics" in report or "findings" in report:
+        return True
+    path = _safe_artifact(root, report, "refinement_diagnostics_json")
+    return path is not None and path.is_file()
+
+
 def _extract_diagnostics(report: Mapping[str, Any], root: Path | None) -> set[str]:
     raw: Any = report.get("diagnostics")
     if raw is None:
@@ -367,10 +374,19 @@ def compare_refinement_runs(
     secondary_cells = _extract_cells(secondary, secondary_root)
     primary_qpa = _extract_qpa(primary, primary_root)
     secondary_qpa = _extract_qpa(secondary, secondary_root)
+    primary_diagnostics_available = _diagnostics_available(primary, primary_root)
+    secondary_diagnostics_available = _diagnostics_available(secondary, secondary_root)
     primary_diagnostics = _extract_diagnostics(primary, primary_root)
     secondary_diagnostics = _extract_diagnostics(secondary, secondary_root)
     rows: list[dict[str, Any]] = []
     discrepancies: list[dict[str, Any]] = []
+    if not primary_diagnostics_available or not secondary_diagnostics_available:
+        discrepancies.append({
+            "code": "diagnostic_comparison_unavailable",
+            "primary_available": primary_diagnostics_available,
+            "secondary_available": secondary_diagnostics_available,
+            "message": "Both refinements must provide diagnostic records to compare warning/error codes.",
+        })
 
     def add_row(
         comparison: str,
@@ -557,6 +573,8 @@ def compare_refinement_runs(
         },
         "fit_metrics": metric_values,
         "diagnostic_comparison": {
+            "primary_available": primary_diagnostics_available,
+            "secondary_available": secondary_diagnostics_available,
             "primary_warning_error_codes": sorted(primary_diagnostics),
             "secondary_warning_error_codes": sorted(secondary_diagnostics),
             "overlap": overlap,
