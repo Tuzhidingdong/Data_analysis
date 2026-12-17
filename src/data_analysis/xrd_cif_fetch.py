@@ -438,6 +438,7 @@ def _fetch_mp_candidates(
     include_elements: list[str],
     exclude_elements: list[str],
     max_cifs: int,
+    max_per_phase: int,
     timeout_s: float,
     fetcher: _FETCHER | None,
     api_key: str,
@@ -468,8 +469,17 @@ def _fetch_mp_candidates(
             and not (exclude & entry["elements"])
         ):
             candidates.append(entry)
-    candidates.sort(key=lambda item: (item["normalized_formula"], item["normalized_space_group"], item["material_id"]))
-    return candidates[:max_cifs], query_url
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for entry in candidates:
+        key = (entry["normalized_formula"], entry["normalized_space_group"])
+        grouped.setdefault(key, []).append(entry)
+    selected: list[dict[str, Any]] = []
+    for key in sorted(grouped):
+        ranked = sorted(grouped[key], key=lambda item: item["material_id"])
+        selected.extend(ranked[:max_per_phase])
+        if len(selected) >= max_cifs:
+            break
+    return selected[:max_cifs], query_url
 
 
 def fetch_cifs_online(
@@ -528,6 +538,7 @@ def fetch_cifs_online(
                 include_elements=include,
                 exclude_elements=exclude,
                 max_cifs=max_cifs,
+                max_per_phase=max_per_phase,
                 timeout_s=float(timeout_s),
                 fetcher=fetcher,
                 api_key=token.strip(),
