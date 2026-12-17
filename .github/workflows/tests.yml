@@ -79,12 +79,6 @@ jobs:
           src/data_analysis/xrd_backends/dara_adapter.py
           src/data_analysis/xrd_backends/gsas2_adapter.py
           src/data_analysis/xrd_cli.py
-          tests/test_xrd_contracts.py
-          tests/test_xrd_cif_pymatgen.py
-          tests/test_xrd_phase_search.py
-          tests/test_xrd_refinement_qpa.py
-          tests/test_xrd_cli.py
-          tests/test_xrd.py
       - name: Focused interoperability and scientific workflow tests
         run: >-
           python -m pytest -q

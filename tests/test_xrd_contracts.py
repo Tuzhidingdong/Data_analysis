@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from data_analysis.xrd_models import InstrumentContext, ProfileMode, RefinementConfig
+from data_analysis.xrd_models import (
+    InputArtifact, InstrumentContext, ProfileMode, QPAEntry, QPAResult, RefinementConfig,
+)
 from data_analysis.xrd_backends import build_blocked_result
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,3 +169,56 @@ def test_all_optional_xrd_backends_return_identical_blocked_keys() -> None:
     )
     assert all(set(result) == expected for result in results)
     assert all(result["status"] == "BLOCKED" for result in results)
+
+
+def _qpa_result(**overrides) -> QPAResult:
+    return QPAResult(
+        pattern_id="SCAN-001",
+        phases=(QPAEntry(phase_id="phase-1", formula="SiO2", weight_percent=100.0),),
+        **overrides,
+    )
+
+
+def test_qpa_result_supports_schema_normalization_bases() -> None:
+    crystalline = _qpa_result()
+    assert crystalline.normalization_basis == "crystalline_phases_only"
+    assert crystalline.amorphous_content_assessed is False
+
+    absolute = _qpa_result(
+        normalization_basis="internal_standard_absolute",
+        internal_standard_artifact=InputArtifact(path="standard.cif", sha256="a" * 64),
+        amorphous_content_assessed=True,
+    )
+    assert absolute.normalization_basis == "internal_standard_absolute"
+    assert absolute.internal_standard_artifact is not None
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"amorphous_content_assessed": True}, "must be false without an internal standard"),
+        (
+            {"normalization_basis": "internal_standard_absolute"},
+            "requires an internal standard artifact",
+        ),
+        (
+            {
+                "normalization_basis": "internal_standard_absolute",
+                "internal_standard_artifact": InputArtifact(path="standard.cif", sha256="a" * 64),
+            },
+            "must be true for internal_standard_absolute",
+        ),
+        (
+            {
+                "internal_standard_artifact": InputArtifact(path="standard.cif", sha256="a" * 64),
+            },
+            "cannot include an internal standard",
+        ),
+        ({"normalization_basis": "unknown"}, "normalization_basis"),
+    ],
+)
+def test_qpa_result_rejects_schema_inconsistent_normalization(
+    overrides: dict, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        _qpa_result(**overrides)

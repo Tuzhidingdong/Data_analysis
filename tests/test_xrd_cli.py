@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
-from data_analysis import xrd_cli
+from data_analysis import xrd, xrd_cli
 
 
 def test_help_lists_wave1_subcommands(capsys):
@@ -45,3 +46,19 @@ def test_simulate_completed_uses_exit_code_zero(monkeypatch, tmp_path: Path):
     ])
 
     assert code == 0
+
+
+def test_legacy_xrd_arguments_are_forwarded(monkeypatch):
+    original_argv = sys.argv
+    forwarded = []
+
+    def legacy_main():
+        forwarded.extend(sys.argv[1:])
+        return 0
+
+    monkeypatch.setattr(xrd, "main", legacy_main)
+    arguments = ["parse", "--input", "scan.xy", "--output-dir", "derived/xrd"]
+
+    assert xrd_cli.main(arguments) == 0
+    assert forwarded == arguments
+    assert sys.argv is original_argv

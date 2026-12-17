@@ -107,10 +107,28 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+_NEW_SUBCOMMANDS = frozenset({
+    "cif-index", "simulate", "phase-search", "phase-review", "refine", "qpa", "diagnose",
+})
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the requested XRD operation; BLOCKED optional tools exit with code 2."""
+    """Run the requested XRD operation; preserve the legacy parse/peaks CLI."""
+    arguments = list(argv) if argv is not None else list(sys.argv[1:])
+    if arguments and arguments[0] not in _NEW_SUBCOMMANDS and arguments[0] not in {"-h", "--help"}:
+        from data_analysis import xrd as legacy_xrd
+
+        # The legacy entry point reads sys.argv directly and intentionally keeps
+        # its no-argument signature; bridge the supplied arguments without changing xrd.py.
+        original_argv = sys.argv
+        try:
+            sys.argv = [original_argv[0], *arguments]
+            return legacy_xrd.main()
+        finally:
+            sys.argv = original_argv
+
     parser = _parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     try:
         if args.command == "cif-index":
             index = index_cif_library(
