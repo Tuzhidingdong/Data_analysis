@@ -303,6 +303,10 @@ def test_explicit_xanes_eis_dft_links_include_report_and_source_hashes(tmp_path:
     )
     assert dft_summary["lattice_parameters"]["c"] == 5.18
     assert dft_summary["formation_energy_eV"] == -0.42
+    dft_record = next(record for record in group["records"] if record["modality"] == "dft")
+    assert {"d" * 64, "e" * 64}.issubset(
+        set(dft_record["summary"]["source_hashes"])
+    )
     assert package["cross_modal_report_count"] == 1
     assert package["cross_modal_reports"][0]["summary_sha256"] == _sha(cross_path)
     assert package["scientific_qc"] == "not_assessed"
