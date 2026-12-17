@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
-from urllib.error import URLError
 from http.client import RemoteDisconnected
+from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -310,7 +310,7 @@ def test_partial_cod_subset_failures_keep_successful_cifs_and_record_failed_quer
                 raise RemoteDisconnected("COD reset the connection")
             return rows_by_subset[symbols]
         cod_id = url.rsplit("/", maxsplit=1)[-1].removesuffix(".cif")
-        return f"data_cod_{cod_id}\\n".encode("utf-8")
+        return f"data_cod_{cod_id}\n".encode("utf-8")
 
     output = tmp_path / "partial-cache"
     result = fetch_cifs_online(

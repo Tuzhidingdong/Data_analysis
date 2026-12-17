@@ -808,7 +808,7 @@ def fetch_cifs_online(
                 fallback_used = True
             transport_used = request_transport
             cif_text = encoded.decode("utf-8-sig")
-            if not cif_text.strip() or not re.search(r"(?m)^\\s*data_\\S+", cif_text):
+            if not cif_text.strip() or not re.search(r"(?m)^\s*data_\S+", cif_text):
                 skipped.append({"cod_id": cod_id, "reason": "CIF content is empty or has no data_ block"})
                 continue
             _write_cif(target, filename, encoded)
