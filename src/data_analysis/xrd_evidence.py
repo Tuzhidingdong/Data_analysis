@@ -896,7 +896,6 @@ def _build_cross_modal_evidence(
         "cross_modal_evidence_id": cross_modal_id,
         "operation_id": "evidence.cross_modal_link",
         "study_id": study_id,
-        "manifest_path": manifest_path,
         "manifest_sha256": manifest_sha256,
         "xrd_condition_id": xrd_condition_id,
         "xrd_replicate_id": xrd_replicate_id,
@@ -932,6 +931,8 @@ def _build_cross_modal_evidence(
         "scientific_qc": "not_assessed",
         "status": "completed",
     }
+    if manifest_path is not None:
+        result["manifest_path"] = manifest_path
     return result
 
 
