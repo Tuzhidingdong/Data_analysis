@@ -98,7 +98,7 @@ The exporter must:
 - preserve \`scientific_qc: "not_assessed"\`, candidate-only evidence levels and the no-internal-standard amorphous-content boundary;
 - reject missing/mismatched artifacts, malformed hashes, non-finite numbers and existing output files.
 
-Cross-modal input records must explicitly declare the same \`sample_id\`, \`condition_id\`, modality (\`xanes\`, \`eis\` or \`dft\`) and report JSON path; \`replicate_id\` is optional and a missing value must remain unaligned. Use source-reported DFT lattice and formation-energy fields only. A total energy is not formation energy unless the source labels it as such. The link denotes evidence association, not causality or physical coupling.
+The cross-modal manifest must declare \`xrd_condition_id\` for the XRD scan (and may declare \`xrd_replicate_id\`). Every external record must have the same explicit \`sample_id\` and matching \`condition_id\`, a modality (\`xanes\`, \`eis\` or \`dft\`) and report JSON path. Assert replicate alignment only when both the XRD scan and external record explicitly supply the same \`replicate_id\`; when either is missing, retain sample/condition-level association only, and reject conflicting explicit IDs. Use source-reported DFT lattice and formation-energy fields only. A total energy is not formation energy unless the source labels it as such. The link denotes evidence association, not causality or physical coupling.
 
 ## 9. Prohibited actions
 
