@@ -31,6 +31,7 @@ def _request(tmp_path: Path) -> dict[str, Any]:
         "phases": [{"phase_name": "phase-a", "cif_path": str(cif)}],
         "wavelength_angstrom": 1.5406,
         "geometry": "bragg_brentano",
+        "goniometer_radius_mm": 217.5,
     }
 
 
@@ -99,6 +100,17 @@ def test_explicit_instrument_inputs_are_required_before_any_output(
         rietx_adapter.run_rietx_refinement(request, tmp_path / "invalid")
 
     assert not (tmp_path / "invalid").exists()
+
+
+def test_bragg_brentano_requires_explicit_goniometer_radius(tmp_path: Path) -> None:
+    request = _request(tmp_path)
+    request.pop("goniometer_radius_mm")
+    output = tmp_path / "missing-radius"
+
+    with pytest.raises(ValueError, match="goniometer_radius_mm"):
+        rietx_adapter.run_rietx_refinement(request, output, runner=lambda *_: {})
+
+    assert not output.exists()
 
 
 def test_runner_writes_isolated_profile_and_standard_refinement_report(
@@ -192,6 +204,7 @@ def _cross_report(
     cell_a: float = 5.0,
     weight_percent: float = 60.0,
     rwp_percent: float = 5.0,
+    diagnostic_code: str = "instrument_profile_not_calibrated",
 ) -> dict[str, Any]:
     return {
         "engine": engine,
@@ -204,7 +217,7 @@ def _cross_report(
         ],
         "statistics": {"rwp_percent": rwp_percent, "gof": 1.2},
         "diagnostics": [
-            {"severity": "warning", "code": "instrument_profile_not_calibrated"}
+            {"severity": "warning", "code": diagnostic_code}
         ],
     }
 
@@ -239,7 +252,9 @@ def test_cross_validation_flags_cell_and_qpa_deviations_over_threshold(
     output = tmp_path / "discrepancy"
     result = xrd_cross_validate.compare_refinement_runs(
         _cross_report("gsas2"),
-        _cross_report("rietx", cell_a=5.04, weight_percent=65.0),
+        _cross_report(
+            "rietx", cell_a=5.04, weight_percent=65.0, diagnostic_code="rietx_specific_warning"
+        ),
         output,
     )
 
@@ -251,6 +266,14 @@ def test_cross_validation_flags_cell_and_qpa_deviations_over_threshold(
     assert report["agreement_status"] == "discrepancy_review_required"
     assert "cell_parameter_mismatch" in codes
     assert "qpa_weight_fraction_mismatch" in codes
+    assert "diagnostic_code_primary_only" in codes
+    assert "diagnostic_code_secondary_only" in codes
+    assert report["diagnostic_comparison"]["primary_only"] == [
+        "instrument_profile_not_calibrated"
+    ]
+    assert report["diagnostic_comparison"]["secondary_only"] == [
+        "rietx_specific_warning"
+    ]
     assert report["scientific_qc"] == "not_assessed"
 
 
