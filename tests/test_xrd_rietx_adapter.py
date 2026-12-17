@@ -53,12 +53,17 @@ def test_blocked_runtime_has_no_output_side_effects(
     output = tmp_path / f"blocked-{probe_patch}"
 
     if probe_patch == "missing_module":
-        def missing_module(name: str) -> Any:
-            if name == "rietx":
-                raise ModuleNotFoundError("No module named 'rietx'")
-            raise AssertionError(f"unexpected import: {name}")
-
-        monkeypatch.setattr(rietx_adapter.importlib, "import_module", missing_module)
+        completed = __import__("subprocess").CompletedProcess(
+            args=[sys.executable, "-c", "import rietx"],
+            returncode=0,
+            stdout=json.dumps({
+                "version": list(sys.version_info[:3]),
+                "rietx_available": False,
+                "error": "No module named 'rietx'",
+            }),
+            stderr="",
+        )
+        monkeypatch.setattr(rietx_adapter.subprocess, "run", lambda *_a, **_k: completed)
         result = rietx_adapter.run_rietx_refinement(request, output)
     elif probe_patch == "old_current_python":
         monkeypatch.setattr(rietx_adapter.sys, "version_info", (3, 10, 13))
