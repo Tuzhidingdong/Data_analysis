@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..xrd_models import InputArtifact, XRDPatternData
-from .protocols import Diffraction2DReductionBackend, build_blocked_result
+from .protocols import build_blocked_result
 
 BLOCKED_EXTRA = "xrd-2d"
 _RADIAL_UNITS = {
@@ -86,15 +86,13 @@ def _validate_geometry(
         normalized[key] = _finite_number(normalized[key], key)
     if normalized["dist"] <= 0:
         raise ValueError("dist must be positive")
-    if normalized["poni1"] < 0 or normalized["poni2"] < 0:
-        raise ValueError("poni1 and poni2 must be non-negative")
     if normalized["wavelength"] <= 0:
         raise ValueError("wavelength must be positive and is expressed in metres")
 
     detector = normalized["detector"]
-    if detector is None or (
+    if detector is None or isinstance(detector, bool) or (
         isinstance(detector, str) and not detector.strip()
-    ):
+    ) or isinstance(detector, (int, float)):
         raise ValueError("detector must explicitly identify a pyFAI detector")
     if isinstance(detector, Mapping):
         detector_name = detector.get("name")
@@ -268,8 +266,8 @@ def _effective_geometry(integrator: Any) -> dict[str, Any]:
         ),
         "detector": _detector_label(getattr(integrator, "detector", None)),
     }
-    if values["dist"] <= 0 or values["poni1"] < 0 or values["poni2"] < 0:
-        raise ValueError("effective pyFAI distance/PONI geometry is physically invalid")
+    if values["dist"] <= 0:
+        raise ValueError("effective pyFAI distance must be positive")
     if values["wavelength_m"] <= 0:
         raise ValueError("effective pyFAI wavelength must be positive")
     values["wavelength_angstrom"] = values["wavelength_m"] * 1.0e10
