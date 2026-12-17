@@ -65,8 +65,8 @@ def _fake_pymatgen(monkeypatch: pytest.MonkeyPatch) -> None:
 
     class Pattern:
         def __init__(self, wavelength: float):
-            self.d_hkls = [5.4309 / math.sqrt(h*h + k*k + l*l)
-                           for h, k, l in ((1, 1, 1), (2, 2, 0), (3, 1, 1))]
+            self.d_hkls = [5.4309 / math.sqrt(h*h + k*k + l_index*l_index)
+                           for h, k, l_index in ((1, 1, 1), (2, 2, 0), (3, 1, 1))]
             self.x = [math.degrees(2 * math.asin(wavelength / (2 * d))) for d in self.d_hkls]
             self.y = [100.0, 60.0, 30.0]
             self.hkls = [

@@ -26,7 +26,7 @@ def _median(values: Sequence[float]) -> float:
 
 
 def _diagnostic(level: str, code: str, message: str, **details: Any) -> dict[str, Any]:
-    return {"level": level, "code": code, "message": message, **details}
+    return {"severity": level, "code": code, "message": message, **details}
 
 
 def diagnose_refinement(
@@ -169,17 +169,18 @@ def diagnose_refinement(
             qpa_bias_risk=True,
         ))
 
-    if any(item["level"] == "error" for item in findings):
-        scientific_qc = "failed"
-    elif any(item["level"] == "warning" for item in findings):
-        scientific_qc = "review_required"
+    if any(item["severity"] == "error" for item in findings):
+        diagnostic_status = "failed"
+    elif any(item["severity"] == "warning" for item in findings):
+        diagnostic_status = "review_required"
     else:
-        scientific_qc = "passed"
+        diagnostic_status = "clear"
     report = {
         "schema_version": "1.0.0",
         "operation": "xrd.refinement_diagnostics",
         "converged": bool(converged),
-        "scientific_qc": scientific_qc,
+        "diagnostic_status": diagnostic_status,
+        "scientific_qc": "not_assessed",
         "convergence_is_not_scientific_validation": True,
         "finding_count": len(findings),
         "findings": findings,

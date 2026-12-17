@@ -378,7 +378,7 @@ class QPAEntry:
 class QPAResult:
     pattern_id: str
     phases: tuple[QPAEntry, ...]
-    crystalline_only_basis: bool = True
+    normalization_basis: str = "crystalline_phases_only"
     internal_standard_artifact: InputArtifact | None = None
     amorphous_content_assessed: bool = False
     input_artifacts: tuple[InputArtifact, ...] = ()
@@ -386,12 +386,36 @@ class QPAResult:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "pattern_id", _non_empty_string(self.pattern_id, "pattern_id"))
-        if self.crystalline_only_basis is not True:
-            raise ValueError("QPA results in this contract must be on a crystalline-only basis")
-        if self.internal_standard_artifact is None and self.amorphous_content_assessed:
-            raise ValueError("amorphous_content_assessed cannot be true without an internal standard")
+        basis = _non_empty_string(self.normalization_basis, "normalization_basis")
+        if basis not in {"crystalline_phases_only", "internal_standard_absolute"}:
+            raise ValueError(
+                "normalization_basis must be 'crystalline_phases_only' or 'internal_standard_absolute'"
+            )
+        object.__setattr__(self, "normalization_basis", basis)
         if type(self.amorphous_content_assessed) is not bool:
             raise ValueError("amorphous_content_assessed must be a boolean")
+        if self.internal_standard_artifact is not None and not isinstance(
+            self.internal_standard_artifact, InputArtifact
+        ):
+            raise ValueError("internal_standard_artifact must be an InputArtifact when provided")
+        if basis == "crystalline_phases_only":
+            if self.internal_standard_artifact is not None:
+                raise ValueError(
+                    "crystalline_phases_only normalization cannot include an internal standard"
+                )
+            if self.amorphous_content_assessed:
+                raise ValueError(
+                    "amorphous_content_assessed must be false without an internal standard"
+                )
+        else:
+            if self.internal_standard_artifact is None:
+                raise ValueError(
+                    "internal_standard_absolute normalization requires an internal standard artifact"
+                )
+            if not self.amorphous_content_assessed:
+                raise ValueError(
+                    "amorphous_content_assessed must be true for internal_standard_absolute normalization"
+                )
         if self.scientific_qc != "not_assessed":
             raise ValueError("scientific_qc must remain 'not_assessed' at this contract stage")
         object.__setattr__(self, "phases", tuple(self.phases))

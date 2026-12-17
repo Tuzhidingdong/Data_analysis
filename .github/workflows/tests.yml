@@ -61,6 +61,24 @@ jobs:
           tests/test_neware.py
           src/data_analysis/optional_engine_analysis.py
           tests/test_optional_engine_analysis.py
+          tests/test_xrd_contracts.py
+          tests/test_xrd_cif_pymatgen.py
+          tests/test_xrd_phase_search.py
+          tests/test_xrd_refinement_qpa.py
+          tests/test_xrd_cli.py
+          tests/test_xrd.py
+          tests/test_registries.py
+          src/data_analysis/xrd_models.py
+          src/data_analysis/xrd_cif_library.py
+          src/data_analysis/xrd_diagnostics.py
+          src/data_analysis/xrd_phase_search.py
+          src/data_analysis/xrd_qpa.py
+          src/data_analysis/xrd_refinement.py
+          src/data_analysis/xrd_backends/protocols.py
+          src/data_analysis/xrd_backends/pymatgen_sim.py
+          src/data_analysis/xrd_backends/dara_adapter.py
+          src/data_analysis/xrd_backends/gsas2_adapter.py
+          src/data_analysis/xrd_cli.py
       - name: Focused interoperability and scientific workflow tests
         run: >-
           python -m pytest -q
@@ -89,6 +107,12 @@ jobs:
           tests/test_cp2k_trajectory_format_contract.py
           tests/test_chem_scitoolkit_unified_pin.py
           tests/test_optional_engine_analysis.py
+      - name: XRD Wave 1 exact acceptance commands
+        run: |
+          python -m pytest tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_cli.py tests/test_xrd.py tests/test_registries.py tests/test_capabilities.py -q
+          python -m ruff check src/data_analysis/xrd_models.py src/data_analysis/xrd_cif_library.py src/data_analysis/xrd_diagnostics.py src/data_analysis/xrd_phase_search.py src/data_analysis/xrd_qpa.py src/data_analysis/xrd_refinement.py src/data_analysis/xrd_backends/protocols.py src/data_analysis/xrd_backends/pymatgen_sim.py src/data_analysis/xrd_backends/dara_adapter.py src/data_analysis/xrd_backends/gsas2_adapter.py src/data_analysis/xrd_cli.py tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_cli.py tests/test_xrd.py
+          python -m compileall -q src
+          da-xrd --help
       - name: Compile all package modules after focused acceptance
         run: python -m compileall -q src
       - name: Full test suite

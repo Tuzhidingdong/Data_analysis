@@ -107,6 +107,7 @@ def quantitative_phase_analysis(
     amorphous_assessed = False
     amorphous_fraction = None
     standard_record = None
+    internal_standard_artifact = None
     standard_name = None
     known_standard_fraction = None
     known_standard_esd = None
@@ -204,6 +205,11 @@ def quantitative_phase_analysis(
                 row["absolute_weight_fraction_esd"] = sigma_absolute * 100.0
                 row["normalization_basis"] = "internal_standard_absolute"
                 row["is_internal_standard"] = row["phase_name"] == standard_name
+            standard_phase = next(item for item in normalized if item["phase_name"] == standard_name)
+            internal_standard_artifact = {
+                "path": standard_phase["cif_path"],
+                "sha256": standard_phase["cif_sha256"],
+            }
             normalization_basis = "internal_standard_absolute"
             amorphous_assessed = True
             standard_record.update({
@@ -232,6 +238,7 @@ def quantitative_phase_analysis(
         "amorphous_content_assessed": amorphous_assessed,
         "amorphous_weight_fraction": amorphous_fraction,
         "internal_standard": standard_record,
+        "internal_standard_artifact": internal_standard_artifact,
         "phases": rows,
         "phase_fractions_csv": csv_path.name,
         "warnings": warnings,

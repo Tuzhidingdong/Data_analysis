@@ -27,10 +27,11 @@
     "schema_version",
     "pattern_id",
     "phases",
-    "crystalline_only_basis",
+    "normalization_basis",
     "amorphous_content_assessed",
     "input_artifacts",
-    "scientific_qc"
+    "scientific_qc",
+    "internal_standard_artifact"
   ],
   "properties": {
     "schema_version": {
@@ -75,9 +76,6 @@
         "additionalProperties": false
       }
     },
-    "crystalline_only_basis": {
-      "const": true
-    },
     "internal_standard_artifact": {
       "oneOf": [
         {
@@ -99,40 +97,58 @@
     },
     "scientific_qc": {
       "const": "not_assessed"
+    },
+    "normalization_basis": {
+      "enum": [
+        "crystalline_phases_only",
+        "internal_standard_absolute"
+      ]
     }
   },
   "allOf": [
     {
       "if": {
         "properties": {
-          "internal_standard_artifact": {
-            "type": "null"
+          "normalization_basis": {
+            "const": "crystalline_phases_only"
           }
         },
         "required": [
-          "internal_standard_artifact"
+          "normalization_basis"
         ]
       },
       "then": {
         "properties": {
           "amorphous_content_assessed": {
             "const": false
+          },
+          "internal_standard_artifact": {
+            "type": "null"
           }
         }
       }
     },
     {
       "if": {
-        "not": {
-          "required": [
-            "internal_standard_artifact"
-          ]
-        }
+        "properties": {
+          "normalization_basis": {
+            "const": "internal_standard_absolute"
+          }
+        },
+        "required": [
+          "normalization_basis"
+        ]
       },
       "then": {
+        "required": [
+          "internal_standard_artifact"
+        ],
         "properties": {
           "amorphous_content_assessed": {
-            "const": false
+            "const": true
+          },
+          "internal_standard_artifact": {
+            "$ref": "#/$defs/input_artifact"
           }
         }
       }
