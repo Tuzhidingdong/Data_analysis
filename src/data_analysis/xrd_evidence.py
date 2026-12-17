@@ -604,10 +604,22 @@ def _normalise_link_spec(
     declared_sample = spec.get("sample_id")
     if declared_sample is not None and declared_sample != sample_id:
         raise ValueError("cross_modal_links sample_id must match the function sample_id")
+    xrd_condition = spec.get("xrd_condition_id", spec.get("condition_id"))
+    if not isinstance(xrd_condition, str) or not xrd_condition.strip():
+        raise ValueError(
+            "cross_modal_links must explicitly declare the XRD scan xrd_condition_id"
+        )
+    xrd_replicate = spec.get("xrd_replicate_id")
+    if xrd_replicate is not None and (
+        not isinstance(xrd_replicate, str) or not xrd_replicate.strip()
+    ):
+        raise ValueError(
+            "xrd_replicate_id must be null or a non-empty string"
+        )
+    xrd_replicate = xrd_replicate.strip() if isinstance(xrd_replicate, str) else None
     study_id = spec.get("study_id", "xrd-evidence-linkset")
     if not isinstance(study_id, str) or not study_id.strip():
         raise ValueError("cross_modal_links study_id must be a non-empty string")
-    default_condition = spec.get("condition_id")
     normalised: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for index, item in enumerate(records):
@@ -623,10 +635,14 @@ def _normalise_link_spec(
             raise ValueError(
                 f"cross-modal record {index} sample_id does not match {sample_id!r}"
             )
-        condition = item.get("condition_id", default_condition)
+        condition = item.get("condition_id", xrd_condition)
         if not isinstance(condition, str) or not condition.strip():
             raise ValueError(
                 f"cross-modal record {index} needs an explicit condition_id"
+            )
+        if condition.strip() != xrd_condition.strip():
+            raise ValueError(
+                f"cross-modal record {index} condition_id does not match the XRD scan condition"
             )
         replicate = item.get("replicate_id")
         if replicate is not None and (
@@ -635,6 +651,13 @@ def _normalise_link_spec(
             raise ValueError(
                 f"cross-modal record {index} replicate_id must be null or a non-empty string"
             )
+        replicate = replicate.strip() if isinstance(replicate, str) else None
+        if xrd_replicate is not None and replicate is not None and replicate != xrd_replicate:
+            raise ValueError(
+                f"cross-modal record {index} replicate_id does not match the XRD scan replicate"
+            )
+        replicate_aligned = xrd_replicate is not None and replicate is not None
+        linked_replicate = xrd_replicate if replicate_aligned else None
         record_id = item.get("record_id", f"{modality}-{index + 1:03d}")
         if not isinstance(record_id, str) or not record_id.strip() or record_id in seen_ids:
             raise ValueError("cross-modal record_id values must be unique non-empty strings")
@@ -656,12 +679,21 @@ def _normalise_link_spec(
             "record_id": record_id,
             "modality": modality,
             "sample_id": sample_id,
-            "condition_id": condition.strip(),
-            "replicate_id": replicate.strip() if isinstance(replicate, str) else None,
+            "condition_id": xrd_condition.strip(),
+            "replicate_id": replicate,
+            "linked_replicate_id": linked_replicate,
+            "replicate_alignment_asserted": replicate_aligned,
             "report_path": str(report_path.resolve()),
             "report": report,
         })
-    return study_id, manifest_sha256, str(manifest_path) if manifest_path else None, normalised
+    return (
+        study_id,
+        manifest_sha256,
+        str(manifest_path) if manifest_path else None,
+        normalised,
+        xrd_condition.strip(),
+        xrd_replicate,
+    )
 
 
 def _external_modality_summary(link: Mapping[str, Any]) -> dict[str, Any]:
@@ -764,21 +796,30 @@ def _build_cross_modal_evidence(
     xrd_summary_sha256: str,
     cross_modal_links: Any,
 ):
-    study_id, manifest_sha256, manifest_path, links = _normalise_link_spec(
-        cross_modal_links, sample_id
-    )
+    (
+        study_id,
+        manifest_sha256,
+        manifest_path,
+        links,
+        xrd_condition_id,
+        xrd_replicate_id,
+    ) = _normalise_link_spec(cross_modal_links, sample_id)
     grouped: dict[tuple[str, str, str | None], list[dict[str, Any]]] = {}
     source_report_hashes = [xrd_summary_sha256]
     modality_counts: dict[str, int] = {"xrd": 0}
     warnings = list(xrd_summary["warnings"])
     limitations = list(xrd_summary["limitations"])
     for link in links:
-        key = (link["sample_id"], link["condition_id"], link["replicate_id"])
+        key = (link["sample_id"], link["condition_id"], link["linked_replicate_id"])
         summary = _external_modality_summary(link)
         grouped.setdefault(key, []).append({
             "record_id": link["record_id"],
             "modality": link["modality"],
             "report_path": link["report_path"],
+            "sample_id": link["sample_id"],
+            "condition_id": link["condition_id"],
+            "replicate_id": link["replicate_id"],
+            "replicate_alignment_asserted": link["replicate_alignment_asserted"],
             "analysis_run_id": summary.get("analysis_run_id"),
             "operation_id": summary.get("operation_id"),
             "source_sha256": summary.get("source_sha256"),
@@ -801,8 +842,14 @@ def _build_cross_modal_evidence(
         xrd_record = {
             "record_id": f"xrd-{index + 1:03d}",
             "modality": "xrd",
-            "analysis_run_id": None,
+            "analysis_run_id": (
+                xrd_summary["analysis_run_ids"][0]
+                if xrd_summary["analysis_run_ids"] else None
+            ),
             "operation_id": "xrd.evidence_export",
+            "sample_id": sample_id,
+            "condition_id": key[1],
+            "replicate_id": key[2],
             "source_sha256": xrd_summary["source_sha256"],
             "report_sha256": xrd_summary_sha256,
             "summary": {
@@ -851,6 +898,8 @@ def _build_cross_modal_evidence(
         "study_id": study_id,
         "manifest_path": manifest_path,
         "manifest_sha256": manifest_sha256,
+        "xrd_condition_id": xrd_condition_id,
+        "xrd_replicate_id": xrd_replicate_id,
         "record_count": sum(len(item["records"]) for item in groups),
         "group_count": len(groups),
         "matched_group_count": matched_count,
