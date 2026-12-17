@@ -250,7 +250,7 @@ def _validate_sample_specs(
         parameters = raw["parameters"]
         if not isinstance(parameters, Mapping):
             raise ValueError(
-                f"samples[{index}].parameters must be a mapping (use {} when empty)"
+                f"samples[{index}].parameters must be a mapping (use {{}} when empty)"
             )
         safe_parameters = _json_safe(parameters, f"samples[{index}].parameters")
         metadata = _json_safe(
