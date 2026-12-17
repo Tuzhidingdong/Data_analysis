@@ -60,9 +60,7 @@ def test_blocked_runtime_has_no_output_side_effects(
         monkeypatch.setattr(rietx_adapter.importlib, "import_module", missing_module)
         result = rietx_adapter.run_rietx_refinement(request, output)
     elif probe_patch == "old_current_python":
-        version_type = type(sys.version_info)
-        old_version = version_type(3, 10, 13, "final", 0)
-        monkeypatch.setattr(rietx_adapter.sys, "version_info", old_version)
+        monkeypatch.setattr(rietx_adapter.sys, "version_info", (3, 10, 13))
         result = rietx_adapter.run_rietx_refinement(request, output)
     else:
         completed = __import__("subprocess").CompletedProcess(

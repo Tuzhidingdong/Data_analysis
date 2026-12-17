@@ -14,6 +14,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -21,6 +23,7 @@ from .protocols import build_blocked_result
 
 BLOCKED_EXTRA = "xrd-rietx"
 _PROFILE_COLUMNS = ("two_theta_deg", "y_obs", "y_calc", "y_bkg", "y_diff")
+_PROCESS_ISOLATION_LOCK = threading.RLock()
 
 
 def blocked_result(reason: str) -> dict[str, str]:
@@ -147,7 +150,7 @@ def _probe_current_interpreter() -> tuple[bool, str]:
     if sys.version_info < (3, 11):
         return False, (
             f"rietx requires Python >= 3.11; current interpreter is "
-            f"{sys.version_info.major}.{sys.version_info.minor}"
+            f"{sys.version_info[0]}.{sys.version_info[1]}"
         )
     try:
         importlib.import_module("rietx")
@@ -170,8 +173,9 @@ def _probe_external_interpreter(executable: str) -> tuple[bool, str]:
     probe_code = (
         "import importlib, json, sys; "
         "payload={'version': list(sys.version_info[:3]), 'rietx_available': False, 'error': None}; "
-        "\ntry:\n importlib.import_module('rietx'); payload['rietx_available']=True"
-        "\nexcept Exception as exc:\n payload['error']=str(exc)"
+        "\nif sys.version_info < (3, 11):\n payload['error']='Python >= 3.11 is required'"
+        "\nelse:\n try:\n  importlib.import_module('rietx'); payload['rietx_available']=True"
+        "\n except Exception as exc:\n  payload['error']=str(exc)"
         "\nprint(json.dumps(payload))"
     )
     try:
@@ -565,6 +569,29 @@ print(json.dumps(raw, ensure_ascii=False, allow_nan=False))
 '''
 
 
+def _run_direct_isolated(request: Mapping[str, Any], work_dir: Path) -> dict[str, Any]:
+    """Keep current-interpreter rietx temporary files and working files isolated."""
+    with _PROCESS_ISOLATION_LOCK:
+        previous_cwd = Path.cwd()
+        env_keys = ("TMPDIR", "TEMP", "TMP")
+        previous_env = {key: os.environ.get(key) for key in env_keys}
+        previous_tempdir = tempfile.tempdir
+        try:
+            os.chdir(work_dir)
+            for key in env_keys:
+                os.environ[key] = str(work_dir)
+            tempfile.tempdir = str(work_dir)
+            return _run_rietx_api(request, work_dir)
+        finally:
+            os.chdir(previous_cwd)
+            tempfile.tempdir = previous_tempdir
+            for key, value in previous_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
 def run_rietx_refinement(
     request: Mapping[str, Any],
     output_dir: str | Path,
@@ -646,7 +673,7 @@ def run_rietx_refinement(
             if target.exists() and not any(target.iterdir()):
                 target.rmdir()
             return blocked_result(f"rietx import failed after probe: {exc}")
-        raw_result = _run_rietx_api(normalized, work_dir)
+        raw_result = _run_direct_isolated(normalized, work_dir)
 
     if not isinstance(raw_result, Mapping):
         raise TypeError("rietx runner must return a mapping")
