@@ -10,6 +10,7 @@ import pytest
 
 from data_analysis.xrd_backends import pyfai_adapter as adapter
 from data_analysis.xrd_backends.protocols import Diffraction2DReductionBackend
+from data_analysis.xrd_models import XRDPatternData
 
 
 def _digest(path: Path) -> str:
@@ -317,3 +318,97 @@ def test_nonempty_output_directory_is_rejected_before_dependency_probe(
 
 def test_pyfai_backend_matches_diffraction_2d_protocol() -> None:
     assert isinstance(adapter.PyFAIBackend(), Diffraction2DReductionBackend)
+
+
+@pytest.mark.parametrize("aggregation", ["sum", "mean"])
+def test_backend_reduce_frames_returns_pattern_and_requires_explicit_aggregation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, aggregation: str
+) -> None:
+    files = _inputs(tmp_path, frames=2)
+    calls, _ = _fake_runtime(monkeypatch)
+    calibration = {"poni_file": files["poni"]}
+    result = adapter.PyFAIBackend().reduce_frames(
+        files["frames"], calibration,
+        parameters={
+            "output_dir": tmp_path / f"reduce-{aggregation}",
+            "npt": 3, "aggregation": aggregation, "runner": calls["runner"],
+        },
+    )
+    assert isinstance(result, XRDPatternData)
+    expected = [200.0, 300.0, 240.0] if aggregation == "sum" else [100.0, 150.0, 120.0]
+    assert list(result.y_values) == pytest.approx(expected)
+    metadata = dict(result.metadata)
+    assert metadata["aggregation"] == aggregation
+    assert metadata["scientific_qc"] == "not_assessed"
+
+    with pytest.raises(ValueError, match="multiple frames require explicit aggregation"):
+        adapter.PyFAIBackend().reduce_frames(
+            files["frames"], calibration,
+            parameters={"output_dir": tmp_path / "missing-aggregation"},
+        )
+
+
+def test_backend_reduce_frames_rejects_mismatched_radial_axes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    files = _inputs(tmp_path, frames=2)
+    _fake_runtime(monkeypatch)
+    counter = {"index": 0}
+
+    def changing_axis_runner(image_data, integrator, kwargs):
+        del image_data, integrator, kwargs
+        counter["index"] += 1
+        axis = [10.0, 11.0, 12.0] if counter["index"] == 1 else [10.0, 11.5, 12.0]
+        return {"radial": axis, "intensity": [100.0, 150.0, 120.0]}
+
+    with pytest.raises(ValueError, match="multi-frame radial axes do not match"):
+        adapter.PyFAIBackend().reduce_frames(
+            files["frames"], {"poni_file": files["poni"]},
+            parameters={
+                "output_dir": tmp_path / "mismatched-axis", "npt": 3,
+                "aggregation": "sum", "runner": changing_axis_runner,
+            },
+        )
+
+
+@pytest.mark.parametrize("missing", ["pyFAI", "fabio"])
+def test_backend_reduce_frames_propagates_missing_dependency_as_blocked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, missing: str
+) -> None:
+    files = _inputs(tmp_path)
+    real_import = importlib.import_module
+
+    def unavailable(name: str, package: str | None = None):
+        if name == missing:
+            raise ModuleNotFoundError(f"No module named {missing}")
+        if name in {"pyFAI", "fabio"}:
+            return SimpleNamespace(__version__="mock")
+        return real_import(name, package)
+
+    monkeypatch.setattr(adapter.importlib, "import_module", unavailable)
+    result = adapter.PyFAIBackend().reduce_frames(
+        files["frames"], {"poni_file": files["poni"]},
+        parameters={"output_dir": tmp_path / "blocked"},
+    )
+    assert isinstance(result, dict)
+    assert result["status"] == "BLOCKED"
+    assert result["engine"] == "pyfai"
+    assert not (tmp_path / "blocked").exists()
+
+
+def test_backend_single_frame_returns_xrd_pattern_data(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    files = _inputs(tmp_path)
+    calls, _ = _fake_runtime(monkeypatch)
+    result = adapter.PyFAIBackend().reduce_frames(
+        files["frames"], {"poni_file": files["poni"]},
+        parameters={
+            "output_dir": tmp_path / "single-frame-reduced",
+            "npt": 3, "runner": calls["runner"],
+        },
+    )
+    assert isinstance(result, XRDPatternData)
+    assert list(result.x_values) == pytest.approx([10.0, 11.0, 12.0])
+    assert list(result.y_values) == pytest.approx([100.0, 150.0, 120.0])
+    assert dict(result.metadata)["aggregation"] == "single_frame"

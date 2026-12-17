@@ -15,6 +15,7 @@ _NEW_COMMANDS = (
     "plot-rietveld",
     "plot-phase-comparison",
     "export-evidence",
+    "batch", "series", "series-heatmap", "integrate-2d", "integrate-2d-series",
 )
 
 
@@ -139,3 +140,67 @@ def test_legacy_xrd_arguments_are_forwarded(monkeypatch):
     assert xrd_cli.main(arguments) == 0
     assert forwarded == arguments
     assert sys.argv is original_argv
+
+
+@pytest.mark.parametrize(
+    ("command", "runner_name", "arguments"),
+    [
+        ("series", "analyze_xrd_series", [
+            "--frames-json", "frames.json", "--roi-json", "rois.json",
+            "--output-dir", "out", "--wavelength-angstrom", "1.5406",
+            "--state-variable", "temperature", "--state-unit", "K",
+        ]),
+        ("series-heatmap", "plot_xrd_series_heatmap", [
+            "--series-result-json", "result.json", "--output-dir", "out",
+        ]),
+        ("integrate-2d", "integrate_2d_frame", [
+            "--frame", "frame.edf", "--output-dir", "out",
+            "--calibration-json", "calibration.json",
+        ]),
+        ("integrate-2d-series", "integrate_2d_series", [
+            "--frames-json", "frames.json", "--output-dir", "out",
+            "--calibration-json", "calibration.json",
+        ]),
+    ],
+)
+def test_wave3_blocked_subcommands_use_exit_code_two(
+    command, runner_name, arguments, monkeypatch, tmp_path: Path, capsys
+):
+    frames = tmp_path / "frames.json"
+    frames.write_text("[]", encoding="utf-8")
+    rois = tmp_path / "rois.json"
+    rois.write_text("[]", encoding="utf-8")
+    result = tmp_path / "result.json"
+    result.write_text('{"report": {}, "_plot_data": []}', encoding="utf-8")
+    frame = tmp_path / "frame.edf"
+    frame.write_bytes(b"frame")
+    calibration = tmp_path / "calibration.json"
+    calibration.write_text(
+        '{"dist":0.2,"poni1":0.01,"poni2":0.01,"wavelength":1.54e-10,'
+        '"detector":"Explicit detector"}',
+        encoding="utf-8",
+    )
+    replacements = {
+        "frames.json": str(frames), "rois.json": str(rois),
+        "result.json": str(result), "frame.edf": str(frame),
+        "calibration.json": str(calibration), "out": str(tmp_path / "out"),
+    }
+    resolved = [replacements.get(value, value) for value in arguments]
+    monkeypatch.setattr(
+        xrd_cli, runner_name,
+        lambda *_args, **_kwargs: {"status": "BLOCKED", "reason": "optional dependency missing"},
+    )
+    assert xrd_cli.main([command, *resolved]) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "BLOCKED"
+
+
+def test_batch_without_builtin_workflow_returns_blocked_exit_code_two(
+    tmp_path: Path, capsys
+):
+    samples = tmp_path / "samples.json"
+    samples.write_text('{"samples": []}', encoding="utf-8")
+    code = xrd_cli.main([
+        "batch", "--samples-json", str(samples), "--output-dir", str(tmp_path / "out")
+    ])
+    assert code == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "BLOCKED"
