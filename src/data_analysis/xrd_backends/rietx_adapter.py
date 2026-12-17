@@ -590,13 +590,21 @@ def _run_direct_isolated(request: Mapping[str, Any], work_dir: Path) -> dict[str
     """Keep current-interpreter rietx temporary files and working files isolated."""
     with _PROCESS_ISOLATION_LOCK:
         previous_cwd = Path.cwd()
-        env_keys = ("TMPDIR", "TEMP", "TMP")
+        cache_env = {
+            "TMPDIR": str(work_dir),
+            "TEMP": str(work_dir),
+            "TMP": str(work_dir),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "NUMBA_CACHE_DIR": str(work_dir / "numba_cache"),
+            "MPLCONFIGDIR": str(work_dir / "mplconfig"),
+            "XDG_CACHE_HOME": str(work_dir / "cache"),
+        }
+        env_keys = tuple(cache_env)
         previous_env = {key: os.environ.get(key) for key in env_keys}
         previous_tempdir = tempfile.tempdir
         try:
             os.chdir(work_dir)
-            for key in env_keys:
-                os.environ[key] = str(work_dir)
+            os.environ.update(cache_env)
             tempfile.tempdir = str(work_dir)
             return _run_rietx_api(request, work_dir)
         finally:
