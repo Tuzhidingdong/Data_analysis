@@ -251,7 +251,7 @@ def _extract_cells(report: Mapping[str, Any], root: Path | None) -> dict[str, li
 
 
 def _diagnostics_available(report: Mapping[str, Any], root: Path | None) -> bool:
-    if "diagnostics" in report or "findings" in report:
+    if report.get("diagnostics") is not None or report.get("findings") is not None:
         return True
     path = _safe_artifact(root, report, "refinement_diagnostics_json")
     return path is not None and path.is_file()
