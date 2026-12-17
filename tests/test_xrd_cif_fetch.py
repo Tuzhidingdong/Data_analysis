@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from urllib.error import URLError
 
 import pytest
@@ -136,4 +137,114 @@ def test_all_cod_cif_network_failures_remove_created_output_directory(tmp_path: 
     )
     assert result["status"] == "BLOCKED"
     assert result["reason_code"] == "network_unavailable"
+    assert not output.exists()
+
+
+def test_cod_query_urls_cover_only_exact_permitted_element_subsets(tmp_path: Path):
+    query_urls: list[str] = []
+
+    def capture_queries(url: str, **_kwargs):
+        if "/result?" in url:
+            query_urls.append(url)
+            return []
+        raise AssertionError(f"unexpected CIF download: {url}")
+
+    output = tmp_path / "subset-query-cache"
+    result = fetch_cifs_online(
+        output,
+        allowed_elements=["Mn", "O", "H"],
+        include_elements=["Mn"],
+        source="cod",
+        timeout_s=4.0,
+        fetcher=capture_queries,
+    )
+
+    assert result["status"] == "completed"
+    assert len(query_urls) == 4
+    queried_subsets = set()
+    for url in query_urls:
+        query = parse_qs(urlsplit(url).query)
+        element_keys = sorted(
+            (key for key in query if key.startswith("el")),
+            key=lambda key: int(key[2:]),
+        )
+        elements = tuple(query[key][0] for key in element_keys)
+        element_count = len(elements)
+        assert query["strictmin"] == [str(element_count)]
+        assert query["strictmax"] == [str(element_count)]
+        assert query["format"] == ["json"]
+        assert not any(key.startswith("nel") for key in query)
+        queried_subsets.add(frozenset(elements))
+
+    assert queried_subsets == {
+        frozenset({"Mn"}),
+        frozenset({"Mn", "O"}),
+        frozenset({"Mn", "H"}),
+        frozenset({"Mn", "O", "H"}),
+    }
+    assert all(parse_qs(urlsplit(url).query)["el1"] == ["Mn"] for url in query_urls)
+    assert not any(
+        parse_qs(urlsplit(url).query)["el1"] in (["O"], ["H"])
+        for url in query_urls
+    )
+
+
+def test_cod_hyphen_wrapped_formulae_and_calcformula_are_parsed_and_downloaded(
+    tmp_path: Path,
+):
+    rows = [
+        {"file": "2000001", "formula": "- Mn O -", "spacegroup": "P 1"},
+        {"file": "2000002", "formula": "- Mn3 O4 -", "spacegroup": "P 1"},
+        {"file": "2000003", "formula": "- H Mn O2 -", "spacegroup": "P 21/m"},
+        {"file": "2000004", "calcformula": "- Mn2 O3 -", "spacegroup": "C 2/m"},
+        {"file": "2000005", "formula": "- K Mn O4 -", "spacegroup": "P 1"},
+    ]
+
+    def real_format_fetcher(url: str, **_kwargs):
+        if "/result?" in url:
+            return rows
+        cod_id = url.rsplit("/", maxsplit=1)[-1].removesuffix(".cif")
+        return f"data_cod_{cod_id}\n".encode("utf-8")
+
+    output = tmp_path / "real-formula-cache"
+    result = fetch_cifs_online(
+        output,
+        allowed_elements=["Mn", "O", "H"],
+        include_elements=["Mn"],
+        max_per_phase=2,
+        fetcher=real_format_fetcher,
+    )
+
+    assert result["status"] == "completed"
+    downloaded = result["downloaded_cifs"]
+    assert {item["cod_id"] for item in downloaded} == {
+        "2000001", "2000002", "2000003", "2000004",
+    }
+    assert {item["formula"] for item in downloaded} == {
+        "- Mn O -", "- Mn3 O4 -", "- H Mn O2 -", "- Mn2 O3 -",
+    }
+    assert all((output / item["path"]).read_text(encoding="utf-8").startswith("data_") for item in downloaded)
+    assert len(list(output.glob("*.cif"))) == 4
+
+
+def test_cod_exact_subset_query_count_above_32_fails_closed_before_network(
+    tmp_path: Path,
+):
+    called = False
+
+    def should_not_fetch(_url: str, **_kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("query cap must be checked before network access")
+
+    output = tmp_path / "too-many-subsets"
+    with pytest.raises(ValueError, match=r"63 queries.*limit 32.*--include-elements.*--allowed-elements"):
+        fetch_cifs_online(
+            output,
+            allowed_elements=["Mn", "O", "H", "C", "N", "S"],
+            source="cod",
+            fetcher=should_not_fetch,
+        )
+
+    assert not called
     assert not output.exists()
