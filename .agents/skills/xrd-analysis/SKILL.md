@@ -1,0 +1,115 @@
+---
+name: xrd-analysis
+description: Deterministic powder XRD intake, local CIF screening, multi-phase search, staged Rietveld refinement, diagnostics, cross-engine review and source-linked Evidence Package export.
+---
+
+# XRD Analysis
+
+Use this Skill for powder X-ray diffraction (XRD) data intake, phase screening, profile refinement, quantitative phase analysis (QPA), diagnostic review, publication figures and evidence export. It orchestrates validated command-line tools; it does not replace crystallographic engines or researcher decisions.
+
+## 1. Operating rules
+
+**Read and verify first. Fit with specialist engines. Preserve every limitation.**
+
+- Treat raw scans, CIF libraries, instrument calibration files and persisted reports as read-only inputs. Write all derived products to a new, separate output directory.
+- Preserve source paths, file SHA-256 values, operation IDs, software/engine metadata, configuration, warnings and limitations.
+- Keep parse success, numerical convergence, deterministic diagnostics and scientific QC as separate states.
+- Set and retain \`scientific_qc: "not_assessed"\` unless a separately documented human scientific review has actually been completed. An LLM review or a converged least-squares fit is not a QC pass.
+- Never infer sample identity, chemical composition, wavelength, geometry, calibration status, instrument profile, phase identity or replicate alignment from a filename, directory name, plot appearance or numerical coincidence.
+- Do not silently overwrite outputs. Use a new run directory or stop with an explicit overwrite error.
+- Do not send full raw profiles, image pixels, CIF bodies or large calculated arrays to an LLM. Use deterministic reports and source-linked summaries.
+
+## 2. Stage A — scan intake and instrument context
+
+Before indexing CIFs or invoking a search/refinement engine, confirm and record:
+
+1. Explicit \`sample_id\`, source scan file(s), source file SHA-256, scan range, step size, axis convention and counting/normalization channel.
+2. X-ray wavelength and radiation components (for example, Kα1 only or a recorded Kα1/Kα2 mixture), with the metadata or researcher decision that establishes them.
+3. Measurement geometry (for example, Bragg–Brentano, transmission or Debye–Scherrer), sample/spinner configuration and any known specimen displacement.
+4. Instrument profile availability and provenance:
+   - GSAS-II calibrated instrument profile: inspect the actual \`.instprm\` file, its instrument/method compatibility, calibration record and SHA-256.
+   - DARA/BGMN device profile: inspect the actual \`.geq\` file or explicitly selected installed device profile and record its provenance.
+   - A file extension or file's mere presence does not prove calibration.
+5. Whether zero/background standard, internal standard, preferred-orientation information and independent specimen-preparation/replicate identifiers were supplied.
+
+**Stop with an explicit metadata gap** when wavelength or geometry is unresolved. Never guess Cu Kα or any other radiation. Do not proceed to a calculation that requires missing acquisition context. An \`.instprm\` file and a \`.geq\` file serve different engine paths; do not substitute one for the other.
+
+## 3. Stage B — local CIF screening and theoretical peak preflight
+
+1. Use only a researcher-designated local CIF directory or explicit CIF file list. Do not download or silently expand a reference database.
+2. Obtain the allowed element set from the confirmed sample/formula/context. Apply \`da-xrd cif-index --cif-dir ... --allowed-elements ...\` (or explicit \`--cif-file\` arguments). Exclude incompatible elemental systems conservatively.
+3. Inspect CIF paths, file hashes, formula/element metadata and space groups. A text-only or incomplete CIF index is not proof that the crystal structure is valid.
+4. Run \`da-xrd simulate --cif ... --wavelength-angstrom ... --two-theta-range ...\` for candidate structures. Confirm the supplied wavelength and angular range; compare theoretical peak positions as a preflight only.
+5. Keep simulated patterns separate from observed data. Peak overlap or agreement in a plot is not a phase assignment.
+
+## 4. Stage C — multi-phase candidate search and review
+
+1. Run \`da-xrd phase-search\` with the observed scan, explicit local CIF database, confirmed wavelength and geometry, element constraints and a bounded maximum phase count. Supply a calibrated \`.geq\` instrument profile where applicable.
+2. Preserve the complete \`candidates.json\`, CIF hashes, engine version, input hash, unmatched peaks and all warnings.
+3. Run \`da-xrd phase-review --candidates-json ...\` immediately after search.
+4. Inspect every high-intensity unmatched experimental peak, abnormal peak width, lattice-strain flag and elevated screening Rwp. Review whether the peak may be caused by an omitted phase, impurity, overlap, background, instrument/profile mismatch or specimen effects.
+5. Keep every search result at \`evidence_level: "candidate_screening_only"\`. Candidate rank, low Rwp, CIF match or visual resemblance never confirms a phase. Unexplained peaks must remain visible in the report and final discussion.
+
+## 5. Stage D — staged refinement strategy
+
+Select the method and fit profile according to the actual question and available calibration:
+
+1. **Fast troubleshooting:** begin with \`da-xrd refine --profile-mode fast\` to test basic model compatibility, phase list, axis/range, background and parameter stability. Treat this as a diagnostic fit, not a quantitative endpoint.
+2. **Balanced refinement:** after resolving fast-stage problems, use \`--profile-mode balanced\` for the primary refinement. Prefer Rietveld only when the phase structures and model are justified. Use Le Bail/Pawley for profile/structure-factor tasks; their fitted intensities must not be relabelled as validated Rietveld phase scale factors.
+3. **High-accuracy refinement:** use \`--profile-mode high_accuracy\` only when a compatible, calibrated GSAS-II \`.instprm\` file and its calibration provenance are present and verified. Pass the actual profile and the explicit calibrated flag. Without this evidence, do not select this mode.
+4. Enable preferred-orientation/March–Dollase, residual-asymmetry or other corrections only when supported by the data and an explicit model choice. Record the rationale and compare before/after diagnostics.
+5. Add an internal standard only when its identity, weighed fraction and uncertainty are known and recorded. Do not infer an internal standard from a phase name or a fitted fraction.
+6. Run QPA only on a completed Rietveld result with valid phase scale factors. Retain the normalization basis and uncertainty. Without a valid internal standard, state exactly: **“crystalline phases only; amorphous content not assessed.”**
+
+A successful process exit, finite Rwp or numerical convergence does not establish a scientifically adequate structural model.
+
+## 6. Stage E — deterministic diagnostic audit
+
+Run \`da-xrd diagnose\` on the persisted refinement diagnostics and review every finding. The minimum audit checklist is:
+
+- **Positive residual peaks:** inspect significant local positive residual maxima as possible missing phases, omitted reflections or model/profile mismatch.
+- **Cell shifts:** flag and investigate any refined lattice parameter shifted by more than 3% from the supplied starting value. Check indexing, phase/CIF choice, composition, strain and model constraints; do not silently reset the cell.
+- **Negative displacement parameters:** reject/inspect negative \(B_{iso}\) (and equivalent isotropic displacement parameters) as non-physical.
+- **Parameter correlations:** review absolute parameter correlation greater than 0.90; highly correlated parameters may be poorly identifiable.
+- **Preferred orientation:** inspect March–Dollase deviation and residual asymmetry. State the possible QPA bias; do not present the correction as proof that texture has been resolved.
+- **Amorphous fraction:** without a valid internal standard, do not estimate, claim or compare amorphous content. Include the explicit crystalline-only limitation in claims and limitations.
+- **Crystallite size and microstrain:** without a compatible calibrated instrument profile, do not report absolute crystallite-size or microstrain values. At most discuss qualitative relative trends, and only with a justified model.
+- **Scientific QC:** retain \`scientific_qc: "not_assessed"\`; list all warnings and limitations without filtering them out.
+
+Also inspect fit range, background, peak overlap, profile asymmetry, zero/displacement, phase fraction uncertainty and physical plausibility. A diagnostics status of \`clear\` is not a scientific QC pass.
+
+## 7. Stage F — independent-engine comparison
+
+Where both implementations are available and validated, run an independent refinement with GSAS-II and the rietx adapter using the same observed scan, wavelength, geometry, phase/CIF model and compatible profile/calibration assumptions.
+
+Compare the actual reported quantities: phase list, lattice parameters, phase fractions, uncertainty, profile residuals, constraints, parameter correlations and convergence/stage history. Explain disagreements; do not average unlike results or treat agreement as proof of correctness.
+
+If rietx is absent, blocked, unvalidated or uses incompatible assumptions, mark cross-engine validation as \`not_run\` with the reason. Never silently substitute one engine for the other or claim an adapter is available because its name appears in a plan.
+
+## 8. Stage G — Evidence Package and cross-modal archive
+
+Call \`data_analysis.xrd_evidence.build_xrd_evidence_package\` after reports have been persisted. Supply the explicit sample ID and paths to the scan manifest, phase-search report, refinement report, QPA report, diagnostics JSON and figure manifest that actually exist.
+
+The exporter must:
+- read source JSON and linked reports without modifying them;
+- compute summary-file SHA-256 and verify declared path/hash pairs and producer output hashes;
+- preserve every upstream warning and limitation;
+- write \`xrd_evidence_package.json\` and, when explicit links are supplied, \`cross_modal_xrd_evidence.json\`;
+- preserve \`scientific_qc: "not_assessed"\`, candidate-only evidence levels and the no-internal-standard amorphous-content boundary;
+- reject missing/mismatched artifacts, malformed hashes, non-finite numbers and existing output files.
+
+The cross-modal manifest must declare a \`sample_id\` matching the function argument and \`xrd_condition_id\` for the XRD scan (and may declare \`xrd_replicate_id\`). Each external record belongs to that explicit manifest-level sample/condition; any per-record \`sample_id\` or \`condition_id\` supplied must match. Records also declare a modality (\`xanes\`, \`eis\` or \`dft\`) and report JSON path. Assert replicate alignment only when both the XRD scan and external record explicitly supply the same \`replicate_id\`; when either is missing, retain sample/condition-level association only, and reject conflicting explicit IDs. Use source-reported DFT lattice and formation-energy fields only. A total energy is not formation energy unless the source labels it as such. The link denotes evidence association, not causality or physical coupling.
+
+## 9. Prohibited actions
+
+- Do not let an LLM “confirm by eye” a phase from a diffraction plot, simulated peak list or refinement overlay. Phase search/review and crystallographic engines provide evidence; human review owns scientific decisions.
+- Do not invent wavelength, geometry, CIF composition, phase identity, calibration, internal-standard fraction, replicate identity or DFT energy semantics.
+- Do not suppress unmatched peaks, diagnostic findings, warnings or limitations.
+- Do not overwrite source data, CIFs, instrument profiles, reports or previous output directories.
+- Do not use \`scientific_qc: "passed"\` (or equivalent) without an actual, documented human scientific QC process.
+- Do not claim amorphous content without an internal standard, or absolute crystallite size/microstrain without a compatible calibrated instrument profile.
+- Do not describe search candidates as confirmed phases, Le Bail/Pawley intensities as quantitative Rietveld fractions, or cross-modal association as causation.
+
+## 10. Minimum deliverables
+
+Retain source scan and instrument context, CIF index/preflight outputs, all phase-search candidates and review, every refinement engine report and output hash, QPA and diagnostics reports, publication figure manifest, Evidence Package, cross-modal evidence (when linked), plus a concise human-readable summary of unresolved issues. The summary must distinguish observed evidence, engine-derived results, candidate hypotheses, author decisions and limitations.
