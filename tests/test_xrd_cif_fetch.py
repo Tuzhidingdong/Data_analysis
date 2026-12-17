@@ -132,7 +132,7 @@ def test_all_cod_cif_network_failures_remove_created_output_directory(tmp_path: 
 
     output = tmp_path / "failed-download"
     result = fetch_cifs_online(
-        output, allowed_elements=["Mn"], fetcher=cif_failure
+        output, allowed_elements=["Mn", "O"], fetcher=cif_failure
     )
     assert result["status"] == "BLOCKED"
     assert result["reason_code"] == "network_unavailable"
