@@ -70,7 +70,15 @@ def _validate_declared_hashes(payload: Any, source: str) -> None:
             key_text = str(key).casefold()
             if value is None:
                 continue
-            if "sha256" in key_text:
+            if key_text.endswith("_sha256s"):
+                if not isinstance(value, list) or any(
+                    not isinstance(digest, str) or not _SHA256.fullmatch(digest)
+                    for digest in value
+                ):
+                    raise ValueError(
+                        f"invalid SHA-256 array at {source}:{location}.{key}"
+                    )
+            elif key_text.endswith("sha256"):
                 if isinstance(value, Mapping):
                     values = list(value.values())
                 elif isinstance(value, list):
