@@ -66,6 +66,7 @@ jobs:
           tests/test_xrd_phase_search.py
           tests/test_xrd_refinement_qpa.py
           tests/test_xrd_cli.py
+          tests/test_xrd_cif_fetch.py
           tests/test_xrd.py
           tests/test_registries.py
           src/data_analysis/xrd_models.py
@@ -83,6 +84,7 @@ jobs:
           src/data_analysis/xrd_plotting.py
           src/data_analysis/xrd_evidence.py
           src/data_analysis/xrd_cli.py
+          src/data_analysis/xrd_cif_fetch.py
           src/data_analysis/xrd_series.py
           src/data_analysis/xrd_backends/pyfai_adapter.py
           tests/test_xrd_series.py
@@ -120,8 +122,8 @@ jobs:
           tests/test_optional_engine_analysis.py
       - name: XRD Wave 3 exact acceptance commands
         run: |
-          python -m pytest tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_rietx_adapter.py tests/test_xrd_plotting.py tests/test_xrd_evidence.py tests/test_xrd_series.py tests/test_xrd_pyfai_2d.py tests/test_xrd_cli.py tests/test_xrd.py tests/test_registries.py tests/test_capabilities.py tests/test_figure_engine.py -q
-          python -m ruff check src/data_analysis/xrd_models.py src/data_analysis/xrd_cif_library.py src/data_analysis/xrd_diagnostics.py src/data_analysis/xrd_phase_search.py src/data_analysis/xrd_qpa.py src/data_analysis/xrd_refinement.py src/data_analysis/xrd_backends/protocols.py src/data_analysis/xrd_backends/pymatgen_sim.py src/data_analysis/xrd_backends/dara_adapter.py src/data_analysis/xrd_backends/gsas2_adapter.py src/data_analysis/xrd_backends/rietx_adapter.py src/data_analysis/xrd_cross_validate.py src/data_analysis/xrd_plotting.py src/data_analysis/xrd_evidence.py src/data_analysis/xrd_cli.py src/data_analysis/xrd_series.py src/data_analysis/xrd_backends/pyfai_adapter.py tests/test_xrd_series.py tests/test_xrd_pyfai_2d.py tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_rietx_adapter.py tests/test_xrd_plotting.py tests/test_xrd_evidence.py tests/test_xrd_cli.py tests/test_xrd.py
+          python -m pytest tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_rietx_adapter.py tests/test_xrd_plotting.py tests/test_xrd_evidence.py tests/test_xrd_series.py tests/test_xrd_pyfai_2d.py tests/test_xrd_cif_fetch.py tests/test_xrd_cli.py tests/test_xrd.py tests/test_registries.py tests/test_capabilities.py tests/test_figure_engine.py -q
+          python -m ruff check src/data_analysis/xrd_models.py src/data_analysis/xrd_cif_library.py src/data_analysis/xrd_diagnostics.py src/data_analysis/xrd_phase_search.py src/data_analysis/xrd_qpa.py src/data_analysis/xrd_refinement.py src/data_analysis/xrd_backends/protocols.py src/data_analysis/xrd_backends/pymatgen_sim.py src/data_analysis/xrd_backends/dara_adapter.py src/data_analysis/xrd_backends/gsas2_adapter.py src/data_analysis/xrd_backends/rietx_adapter.py src/data_analysis/xrd_cross_validate.py src/data_analysis/xrd_plotting.py src/data_analysis/xrd_evidence.py src/data_analysis/xrd_cli.py src/data_analysis/xrd_cif_fetch.py src/data_analysis/xrd_series.py src/data_analysis/xrd_backends/pyfai_adapter.py tests/test_xrd_series.py tests/test_xrd_pyfai_2d.py tests/test_xrd_contracts.py tests/test_xrd_cif_pymatgen.py tests/test_xrd_phase_search.py tests/test_xrd_refinement_qpa.py tests/test_xrd_rietx_adapter.py tests/test_xrd_plotting.py tests/test_xrd_evidence.py tests/test_xrd_cli.py tests/test_xrd_cif_fetch.py tests/test_xrd.py
           python -m compileall -q src
           da-xrd --help
       - name: Compile all package modules after focused acceptance
