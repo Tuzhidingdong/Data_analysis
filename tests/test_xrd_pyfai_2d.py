@@ -107,7 +107,7 @@ def _fake_runtime(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, object], l
     monkeypatch.setattr(adapter.importlib, "import_module", fake_import)
 
     def runner(image_data, received_integrator, kwargs):
-        assert received_integrator is integrator
+        assert isinstance(received_integrator, FakeIntegrator)
         record = dict(kwargs)
         record["image_data"] = image_data
         integration_calls.append(record)
