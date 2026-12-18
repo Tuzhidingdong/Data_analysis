@@ -537,11 +537,14 @@ def _run_scriptable_with_instrument_parameters(
                     "DisplaceX": [0.0, False],
                 }],
                 "Reflection Lists": {
-                    "phase": [
-                        [1, 0, 0, 2, 2.5, 10.5],
-                        [1, 1, 0, 2, 2.4, 12.5],
-                        [2, 0, 0, 2, 2.3, 90.0],
-                    ]
+                    "phase": {
+                        "RefList": [
+                            [1, 0, 0, 2, 2.5, 10.5],
+                            [1, 1, 0, 2, 2.4, 12.5],
+                            [2, 0, 0, 2, 2.3, 90.0],
+                        ],
+                        "Super": False,
+                    }
                 },
             }
 
@@ -628,6 +631,37 @@ def _run_scriptable_with_instrument_parameters(
     assert (refinement_dir / "bragg_positions.json").is_file()
     assert result["bragg_positions"]["phase"] == [10.5, 12.5]
     return instrument_parameters, result
+
+
+def test_gsas2_bragg_export_reads_superspace_reflection_position_column(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _write_bragg_positions
+
+    class Histogram:
+        data = {"Instrument Parameters": [{"Zero": [0.0, 0.0, False]}]}
+
+        def reflections(self):
+            return {
+                "modulated-phase": {
+                    "Super": True,
+                    "RefList": [[1, 0, 0, 1, 2, 2.4, 10.75]],
+                }
+            }
+
+    phase = SimpleNamespace(data={})
+    target = tmp_path / "bragg_positions.json"
+    positions = _write_bragg_positions(
+        SimpleNamespace(),
+        Histogram(),
+        [({"phase_name": "modulated-phase"}, phase)],
+        {"two_theta_deg": [10.0, 11.0]},
+        target,
+        1.5406,
+        "Bragg-Brentano",
+    )
+    assert positions == {"modulated-phase": [10.75]}
+    assert json.loads(target.read_text(encoding="utf-8")) == positions
 
 
 def test_sample_shift_seed_preserves_legacy_and_current_rows():
