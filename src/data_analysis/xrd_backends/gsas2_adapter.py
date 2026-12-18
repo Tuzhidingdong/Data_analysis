@@ -299,9 +299,9 @@ def _write_bragg_positions(
                 except Exception:
                     angles = []
             positions[phase_name] = sorted({round(float(angle), 8) for angle in angles})
-    with target.open("x", encoding="utf-8", newline="\\n") as stream:
+    with target.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(positions, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\\n")
+        stream.write("\n")
     return positions
 
 
@@ -1057,9 +1057,9 @@ if warnings and stages:
     stages[0]["warnings"] = list(warnings)
 bragg_positions = _build_bragg_positions(g2, hist, phases, profile)
 bragg_positions_path = out / "bragg_positions.json"
-with bragg_positions_path.open("x", encoding="utf-8", newline="\\n") as stream:
+with bragg_positions_path.open("x", encoding="utf-8", newline="\n") as stream:
     json.dump(bragg_positions, stream, ensure_ascii=False, indent=2, allow_nan=False)
-    stream.write("\\n")
+    stream.write("\n")
 project.save(str(project_path))
 try:
     vnames=list(project.get_VaryList() or []); cv=project.get_Covariance(tuple(vnames)) if vnames else None
