@@ -906,9 +906,22 @@ def _find_unmatched_peaks(
                 continue
             if all(abs(angle - position) > _PHASE_MATCH_TOLERANCE_DEG for position in simulated):
                 if min_prominence is not None:
-                    left_minimum = min(y[: index + 1])
-                    right_minimum = min(y[index:])
-                    prominence = y[index] - max(left_minimum, right_minimum)
+                    peak_height = y[index]
+                    left_minimum = peak_height
+                    cursor = index - 1
+                    while cursor >= 0:
+                        left_minimum = min(left_minimum, y[cursor])
+                        if y[cursor] > peak_height:
+                            break
+                        cursor -= 1
+                    right_minimum = peak_height
+                    cursor = index + 1
+                    while cursor < len(y):
+                        right_minimum = min(right_minimum, y[cursor])
+                        if y[cursor] > peak_height:
+                            break
+                        cursor += 1
+                    prominence = peak_height - max(left_minimum, right_minimum)
                     if prominence < min_prominence:
                         continue
                 found.append({"two_theta_deg": angle, "intensity": y[index]})
