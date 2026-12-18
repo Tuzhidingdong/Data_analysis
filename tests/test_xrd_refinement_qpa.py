@@ -548,6 +548,11 @@ def test_gsas2_instrument_parameter_helpers_preserve_flags_and_read_scalar_value
         "Y": [0.9, 1.0, False],
         "Legacy": [2.0, False],
     }
+    assert _get_inst_param_value(parameters, "Lam") == pytest.approx(1.5406)
+    assert _get_inst_param_value(parameters, "Zero") == pytest.approx(0.125)
+    assert _get_inst_param_value(parameters, "Shift") == pytest.approx(0.02)
+    assert _get_inst_param_value(parameters, "Legacy") == pytest.approx(2.0)
+
     for key in ("Lam", "Lam1", "Lam2", "Zero", "Shift", "U", "V", "W", "X", "Y"):
         previous_flag = parameters[key][2]
         _set_inst_param_value(parameters, key, 3.25)

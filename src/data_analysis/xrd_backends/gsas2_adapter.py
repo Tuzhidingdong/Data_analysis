@@ -30,8 +30,6 @@ def blocked_result(reason: str = "GSAS-II scripting interface is unavailable") -
     return build_blocked_result("gsas2", "GSAS-II", BLOCKED_EXTRA, reason)
 
 
-
-
 def _get_inst_param_value(inst_dict: Mapping[str, Any], key: str, default: Any = None) -> Any:
     """Read a scalar from either legacy [value, refine] or current GSAS-II rows.
 
