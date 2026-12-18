@@ -307,18 +307,40 @@ def _safe_output(output_dir: str | Path, source: Path) -> Path:
     output.mkdir(parents=True, exist_ok=True)
     return output
 
-def _is_openreadout_xrd_candidate(source: Path) -> bool:
-    """Return True only for known vendor XRD signatures, never by .raw suffix alone."""
+def classify_vendor_xrd_signature(source: Path) -> dict[str, Any] | None:
+    """Classify a bounded header by content signature; never by extension alone.
+
+    Returns None when no known vendor signature is present. A returned format is
+    only a candidate identification, not proof that the file is complete or valid.
+    """
     with source.open("rb") as stream:
         header = stream.read(4096)
-    if header.startswith((b"RAW1.01", b"RAW4.00")):
-        return True
     suffix = source.suffix.casefold()
+    if header.startswith((b"RAW1.01", b"RAW4.00")):
+        return {"format_id": "bruker_xrd_raw", "vendor": "Bruker",
+                "supported": True, "reason": "Bruker RAW signature"}
+    if header.startswith(b"FI\x00\x00"):
+        return {"format_id": "rigaku_xrd_raw", "vendor": "Rigaku",
+                "supported": False,
+                "reason": "Rigaku binary RAW header (FI); the installed reader supports "
+                          "Rigaku RAS/RASX, not this RAW variant. Export .ras/.rasx or a "
+                          "vendor-neutral text format."}
     if suffix == ".ras" and b"*RAS_DATA_START" in header:
-        return True
-    if suffix in {".brml", ".rasx"} and header.startswith(b"PK\x03\x04"):
-        return True
-    return False
+        return {"format_id": "rigaku_ras", "vendor": "Rigaku",
+                "supported": True, "reason": "Rigaku RAS text marker"}
+    if suffix == ".brml" and header.startswith(b"PK\x03\x04"):
+        return {"format_id": "bruker_brml", "vendor": "Bruker",
+                "supported": True, "reason": "Bruker BRML ZIP container"}
+    if suffix == ".rasx" and header.startswith(b"PK\x03\x04"):
+        return {"format_id": "rigaku_rasx", "vendor": "Rigaku",
+                "supported": True, "reason": "Rigaku RASX ZIP container"}
+    return None
+
+
+def _is_openreadout_xrd_candidate(source: Path) -> bool:
+    """Return True only for known vendor XRD signatures, never by .raw suffix alone."""
+    classification = classify_vendor_xrd_signature(source)
+    return bool(classification and classification["supported"])
 
 
 def _openreadout_xrd(source: Path) -> dict[str, Any]:
@@ -589,6 +611,9 @@ def parse_xrd_file(path: str | Path, output_dir: str | Path, *, delimiter: str |
         scans = parsed["scans"]
         report_meta = {key: value for key, value in parsed.items() if key != "scans"}
     else:
+        vendor = classify_vendor_xrd_signature(source)
+        if vendor and not vendor["supported"]:
+            raise ValueError(f"UNSUPPORTED_FORMAT: {vendor['reason']} (format candidate: {vendor['format_id']})")
         parsed = parse_xy(source, delimiter=delimiter, has_header=has_header,
                           x_column=x_column, y_column=y_column, skip_rows=skip_rows)
         scans = [{

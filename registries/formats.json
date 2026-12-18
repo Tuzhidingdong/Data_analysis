@@ -117,6 +117,18 @@
       "validation": "not_sample_validated"
     },
     {
+      "format_id": "rigaku_xrd_raw",
+      "family": "xrd",
+      "extensions": [
+        ".raw"
+      ],
+      "detection": "FI 00 00 little-endian header with Rigaku instrument metadata; distinct from Bruker RAW1.01/RAW4.00.",
+      "reader_candidates": [],
+      "adapter_status": "planned",
+      "validation": "not_sample_validated",
+      "notes": "Rigaku binary RAW (for example Ultima IV). No installed reader decodes it; request Rigaku RAS/RASX or a vendor-neutral export."
+    },
+    {
       "format_id": "cif",
       "family": "structure",
       "extensions": [
@@ -540,10 +552,11 @@
       ],
       "detection": "OLE compound document signature; extension alone insufficient.",
       "reader_candidates": [
-        "xlrd"
+        "xlrd-legacy-xls"
       ],
-      "adapter_status": "planned",
-      "validation": "not_sample_validated"
+      "adapter_status": "implemented_values_only",
+      "validation": "unit tests; local real-file validation performed outside the repository",
+      "notes": "Values-only reading and conversion to .xlsx through the optional xlrd dependency. Formulas are returned as their cached results; formatting, merged ranges, charts, images and macros are not preserved. The source is never written next to its own directory."
     },
     {
       "format_id": "lif",

@@ -9,6 +9,8 @@
 
 Two-dimensional area-detector frames are not parsed by this 1D adapter. It does not decode proprietary binary layouts itself.
 
+Vendor signatures are classified from a bounded header before any text fallback. Bruker `RAW1.01`/`RAW4.00`, Rigaku `.ras` and Bruker/Rigaku ZIP containers route to OpenReadout. A Rigaku binary `.raw` (`FI 00 00` header, for example an Ultima IV export) is identified explicitly and stops with `UNSUPPORTED_FORMAT`: the installed reader supports Rigaku RAS/RASX, not that RAW variant. Export `.ras`/`.rasx` or a vendor-neutral text format.
+
 ## Commands
 
 Parse XRDML:
