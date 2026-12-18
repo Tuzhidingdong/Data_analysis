@@ -19,6 +19,9 @@ result = refine_xrd(
     profile_mode="balanced",    # fast, balanced, high_accuracy
     instrument_profile_path="instrument.instprm",
     gsas2_python="/opt/gsas2/bin/python",  # optional isolated interpreter
+    initial_shift=-0.32,                  # optional Shift/DisplaceX seed in degrees/mm as GSAS-II expects
+    # refine_zero=None, lock_shift=False, lock_cell=False,
+    # profile_broadening_mode="auto",
 )
 ```
 
@@ -40,6 +43,21 @@ result = refine_xrd(
 - `fast`：Background + Scale，随后放开 Zero、样品位移和晶胞参数。适合先检查峰位/尺度和输入质量。
 - `balanced`（默认）：先 Scale/Background，再 Zero/样品位移/晶胞，然后仪器峰形展宽，最后 Rietveld 的原子各向同性 Debye–Waller 参数及可选择优取向。
 - `high_accuracy`：使用 balanced 阶段，并在最后的位移参数阶段前增加晶粒尺寸/微应变展宽阶段；强制提供 `.instprm`。此模式不自动保证仪器 profile 已标定；校准状态必须单独通过 `instrument_profile_calibrated=True` 声明。
+
+### 防共线默认值、初值与消融开关
+
+未显式指定时，未标定仪器 profile（`instrument_profile_calibrated=False`）会锁定 `Zero`，只释放几何对应的样品位移 `Shift`（Bragg-Brentano）或 `DisplaceX`（Debye-Scherrer）；这避免将高度相关的 Zero 与位移同时交给最小二乘。校准 profile 时，默认可以释放 Zero。用户显式设置 `refine_zero=True` 仍会同时放开 Zero 和位移，但报告会记录潜在共线 warning。
+
+`refine_xrd()` 和 `da-xrd refine` 还支持：
+
+- `initial_shift` / `--initial-shift`：在精修前写入 GSAS-II Sample Parameters 的 Shift 或 DisplaceX 初值。
+- `refine_zero=None|True|False` / `--refine-zero`、`--lock-zero`：选择是否释放 Zero；默认按仪器 profile 校准状态决定。
+- `lock_shift=True` / `--lock-shift`：锁定位移；`lock_cell=True` / `--lock-cell`：锁定晶胞，支持位移/晶胞消融对照。
+- `profile_broadening_mode` / `--profile-broadening-mode`：`auto`、`single_w`、`single_x`、`full_uvwxy`。未标定时 `auto` 只释放 W；已标定时释放 U/V/W/X/Y。显式模式可用于展宽参数消融。
+
+精修后会在 `refinement/bragg_positions.json` 自动导出观测 2θ 范围内的各相 Bragg 刻线位置，并把 SHA-256 写入报告 artifacts。优先使用 GSAS-II 精修后的反射列表；不可用时尝试按精修晶胞重建并加入 Zero/位移修正。绘图命令会自动发现该文件，不必再手工传入；若没有可用文件会在 warnings 中说明。手工指定时使用 `da-xrd plot-rietveld --bragg-positions-json ...`。对于噪声谱，`da-xrd plot-phase-comparison --min-prominence VALUE` 可过滤低 prominence 的自动未解释峰；默认不设阈值以保持旧行为。
+
+若计算谱在最强观测净峰位置的净峰高低于观测净峰的 35%，精修报告会提示检查初始峰位重叠与展宽，并建议检查 `--initial-shift` 或尝试单展宽项。该提示只属于数值诊断，不改变 `scientific_qc: "not_assessed"` 的边界。
 
 各阶段记录 `stage_name`、`r_wp`、`r_exp`、`gof`、`converged`。其中 `converged` 取 GSAS-II 最后一个最小二乘步骤的收敛标志；`Rexp` 在 GSAS-II 未直接提供时按其 GOF、观测点数、变量数及 restraint 项数推导。GSAS-II 的原子 Uiso/Debye–Waller refinement flag 是其脚本接口支持的各向同性位移参数；其与 Biso 的换算关系为 `Biso = 8π² Uiso`（单位按 Å²）。报告不把 Uiso 数值误标为 Biso。
 
