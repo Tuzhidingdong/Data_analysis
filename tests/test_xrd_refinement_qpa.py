@@ -633,6 +633,46 @@ def _run_scriptable_with_instrument_parameters(
     return instrument_parameters, result
 
 
+def test_gsas2_bragg_fallback_applies_zero_and_bragg_brentano_shift(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _write_bragg_positions
+
+    class Histogram:
+        data = {
+            "Instrument Parameters": [{"Zero": [0.0, 0.1, False]}],
+            "Sample Parameters": [{
+                "Gonio. radius": 217.5,
+                "Shift": [100.0, 100.0, False],
+            }],
+        }
+
+    class Engine:
+        @staticmethod
+        def GenerateReflections(_space_group, _cell, dmin):
+            assert dmin > 0
+            return [(1, 0, 0, 2.5)]
+
+    phase = SimpleNamespace(
+        data={"General": {"SGData": {"SpGrp": "P 1"}}},
+        get_cell=lambda: [5, 5, 5, 90, 90, 90],
+    )
+    target = tmp_path / "bragg_fallback.json"
+    positions = _write_bragg_positions(
+        Engine(),
+        Histogram(),
+        [({"phase_name": "phase"}, phase)],
+        {"two_theta_deg": [30.0, 40.0]},
+        target,
+        1.5406,
+        "Bragg-Brentano",
+    )
+    theoretical = 2.0 * math.degrees(math.asin(1.5406 / (2.0 * 2.5)))
+    const = 0.09 / (math.pi * 217.5)
+    expected = theoretical - const * 4.0 * 100.0 * math.cos(math.radians(theoretical / 2.0)) + 0.1
+    assert positions["phase"] == pytest.approx([expected])
+
+
 def test_gsas2_bragg_export_reads_superspace_reflection_position_column(tmp_path: Path):
     from types import SimpleNamespace
 
