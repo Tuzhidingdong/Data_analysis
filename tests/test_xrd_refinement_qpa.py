@@ -630,13 +630,6 @@ def _run_scriptable_with_instrument_parameters(
     return instrument_parameters, result
 
 
-@pytest.mark.parametrize(
-    ("initial_lam", "expected_lam"),
-    [
-        ([1.5406, 1.5406, False], [1.5418, 1.5418, False]),
-        ([1.5406, False], [1.5418, False]),
-    ],
-)
 def test_sample_shift_seed_preserves_legacy_and_current_rows():
     from types import SimpleNamespace
 
@@ -655,6 +648,13 @@ def test_sample_shift_seed_preserves_legacy_and_current_rows():
     assert row["DisplaceX"] == [0.22, False]
 
 
+@pytest.mark.parametrize(
+    ("initial_lam", "expected_lam"),
+    [
+        ([1.5406, 1.5406, False], [1.5418, 1.5418, False]),
+        ([1.5406, False], [1.5418, False]),
+    ],
+)
 def test_gsas2_scriptable_preserves_instrument_parameter_row_shape(
     initial_lam: list[object], expected_lam: list[object], tmp_path: Path
 ):
