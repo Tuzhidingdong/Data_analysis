@@ -30,6 +30,45 @@ def blocked_result(reason: str = "GSAS-II scripting interface is unavailable") -
     return build_blocked_result("gsas2", "GSAS-II", BLOCKED_EXTRA, reason)
 
 
+def _get_inst_param_value(inst_dict: Mapping[str, Any], key: str, default: Any = None) -> Any:
+    """Read a scalar from either legacy [value, refine] or current GSAS-II rows.
+
+    GSAS-II 5.11.x stores [initial_value, current_value, refine_flag].
+    Always use the current value at index 1 for that shape, never its flag.
+    """
+    item = inst_dict.get(key, default)
+    if isinstance(item, (list, tuple)):
+        if len(item) >= 3:
+            return item[1]
+        if len(item) == 2:
+            return item[0]
+        if len(item) == 1:
+            return item[0]
+        return default
+    return item
+
+
+def _set_inst_param_value(
+    inst_dict: dict[str, Any], key: str, value: Any, refine: bool | None = None
+) -> None:
+    """Update an instrument scalar without discarding GSAS-II's row fields."""
+    existing = inst_dict.get(key)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing)
+        updated[0] = value
+        updated[1] = value
+        if refine is not None:
+            updated[2] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing)
+        updated[0] = value
+        if refine is not None:
+            updated[1] = bool(refine)
+    else:
+        updated = [value, value, bool(refine) if refine is not None else False]
+    inst_dict[key] = updated
+
+
 def _check_empty_output(output_dir: Path) -> Path:
     """Validate output location without creating directories or files."""
     if output_dir.exists():
@@ -300,11 +339,14 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
     instrument_parameters = histogram.data.get("Instrument Parameters", [None])[0]
     if not isinstance(instrument_parameters, dict):
         raise ValueError("GSAS-II histogram has no editable instrument parameter dictionary")
-    lam_value = instrument_parameters.get("Lam")
-    if isinstance(lam_value, (list, tuple)) and len(lam_value) >= 2:
-        instrument_parameters["Lam"] = [request["wavelength_angstrom"], lam_value[1]]
-    else:
-        instrument_parameters["Lam"] = [request["wavelength_angstrom"], False]
+    _set_inst_param_value(
+        instrument_parameters, "Lam", request["wavelength_angstrom"]
+    )
+    stored_wavelength = _get_inst_param_value(instrument_parameters, "Lam")
+    if stored_wavelength is None or not math.isclose(
+        float(stored_wavelength), request["wavelength_angstrom"], rel_tol=0.0, abs_tol=1e-12
+    ):
+        raise ValueError("GSAS-II did not retain the requested instrument wavelength")
 
     phases = []
     for phase_record in request["phases"]:
@@ -428,6 +470,28 @@ _SUBPROCESS_SCRIPT = r'''import json, math, sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 request = json.load(sys.stdin)
+
+def _get_inst_param_value(inst_dict, key, default=None):
+    item = inst_dict.get(key, default)
+    if isinstance(item, (list, tuple)):
+        if len(item) >= 3: return item[1]
+        if len(item) == 2: return item[0]
+        if len(item) == 1: return item[0]
+        return default
+    return item
+
+def _set_inst_param_value(inst_dict, key, value, refine=None):
+    existing = inst_dict.get(key)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing); updated[0] = value; updated[1] = value
+        if refine is not None: updated[2] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing); updated[0] = value
+        if refine is not None: updated[1] = bool(refine)
+    else:
+        updated = [value, value, bool(refine) if refine is not None else False]
+    inst_dict[key] = updated
+
 root = request.get("gsas2_path")
 if root:
     p = Path(root).resolve()
@@ -440,8 +504,10 @@ hist = project.add_powder_histogram(request["observed_profile_path"], request.ge
 hist.setHistEntryValue(["Sample Parameters", "Type"], request["geometry"])
 ip = hist.data.get("Instrument Parameters", [None])[0]
 if not isinstance(ip, dict): raise RuntimeError("No GSAS-II instrument parameter dictionary")
-lam = ip.get("Lam")
-ip["Lam"] = [request["wavelength_angstrom"], lam[1] if isinstance(lam, (list, tuple)) and len(lam)>1 else False]
+_set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])
+stored_wavelength = _get_inst_param_value(ip, "Lam")
+if stored_wavelength is None or not math.isclose(float(stored_wavelength), request["wavelength_angstrom"], rel_tol=0.0, abs_tol=1e-12):
+    raise RuntimeError("GSAS-II did not retain the requested instrument wavelength")
 phases=[]
 for rec in request["phases"]:
     phases.append((rec, project.add_phase(rec["cif_path"], phasename=rec["phase_name"], histograms=[hist], fmthint="CIF")))

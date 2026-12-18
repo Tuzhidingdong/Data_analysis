@@ -408,3 +408,171 @@ def test_blocked_non_rietveld_qpa_does_not_claim_internal_standard_normalization
     assert result["normalization_basis"] == "crystalline_phases_only"
     assert result["amorphous_content_assessed"] is False
     assert result["internal_standard_artifact"] is None
+
+
+def _run_scriptable_with_instrument_parameters(
+    instrument_parameters: dict[str, object], tmp_path: Path
+) -> dict[str, object]:
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _run_with_scriptable
+
+    profile, cif = _inputs(tmp_path)
+    refinement_dir = tmp_path / "refinement"
+    refinement_dir.mkdir()
+
+    class Histogram:
+        name = "PWDR mock"
+        residuals = {"wR": 8.2}
+
+        def __init__(self, inst: dict[str, object]):
+            self.data = {"Instrument Parameters": [inst]}
+
+        def setHistEntryValue(self, _entry, _value):
+            return None
+
+        def set_refinements(self, _parameters):
+            return None
+
+        def getdata(self, key):
+            return {
+                "X": [10.0, 11.0, 12.0, 13.0],
+                "Yobs": [100.0, 120.0, 90.0, 110.0],
+                "Ycalc": [99.0, 119.0, 91.0, 109.0],
+                "Background": [1.0, 1.0, 1.0, 1.0],
+                "Residual": [1.0, 1.0, -1.0, 1.0],
+            }[key]
+
+        def ComputeMassFracs(self):
+            return {"phase": (1.0, 0.0)}
+
+    class Phase:
+        def __init__(self):
+            self.data = {"General": {"SGData": {"SpGrp": "P 1"}}, "Histograms": {}}
+
+        def get_cell(self):
+            return [5.0, 5.0, 5.0, 90.0, 90.0, 90.0, 125.0]
+
+        def set_HAP_refinements(self, _parameters):
+            return None
+
+        def atoms(self):
+            return []
+
+        def export_CIF(self, path):
+            Path(path).write_text(
+                "data_phase\n_cell_length_a 5.0\n", encoding="utf-8"
+            )
+
+    class Project:
+        def __init__(self, newgpx):
+            self.project_path = Path(newgpx)
+            self.histogram = Histogram(instrument_parameters)
+
+        def add_powder_histogram(self, _profile_path, _instrument_profile):
+            return self.histogram
+
+        def add_phase(self, *_args, **_kwargs):
+            return Phase()
+
+        def do_refinements(self, _steps):
+            return None
+
+        def save(self, path=None):
+            target = Path(path) if path is not None else self.project_path
+            target.write_bytes(b"mock-gsas2-project")
+
+        def get_VaryList(self):
+            return []
+
+        def __getitem__(self, key):
+            assert key == "Covariance"
+            return {"data": {"Rvals": {}}}
+
+    request = {
+        "observed_profile_path": str(profile),
+        "phases": [{"phase_name": "phase", "cif_path": str(cif)}],
+        "wavelength_angstrom": 1.5418,
+        "geometry": "Debye-Scherrer",
+        "method": "rietveld",
+        "stages": [{"stage_name": "instrument_contract", "Sample Parameters": ["Scale"]}],
+    }
+    result = _run_with_scriptable(SimpleNamespace(G2Project=Project), request, refinement_dir)
+    assert result["engine"] == "gsas2"
+    assert (refinement_dir / "project.gpx").is_file()
+    assert (refinement_dir / "calculated_profile.csv").is_file()
+    return instrument_parameters
+
+
+@pytest.mark.parametrize(
+    ("initial_lam", "expected_lam"),
+    [
+        ([1.5406, 1.5406, False], [1.5418, 1.5418, False]),
+        ([1.5406, False], [1.5418, False]),
+    ],
+)
+def test_gsas2_scriptable_preserves_instrument_parameter_row_shape(
+    initial_lam: list[object], expected_lam: list[object], tmp_path: Path
+):
+    instrument_parameters = {
+        "Lam": initial_lam.copy(),
+        "Zero": [0.0, 0.0, False],
+    }
+
+    instrument_parameters = _run_scriptable_with_instrument_parameters(
+        instrument_parameters, tmp_path
+    )
+
+    assert instrument_parameters["Lam"] == expected_lam
+    if len(expected_lam) == 3:
+        # This is the access performed by GSAS-II 5.11.2 PrintInstParms.
+        assert instrument_parameters["Lam"][2] is False
+
+
+def test_gsas2_instrument_parameter_helpers_preserve_flags_and_read_scalar_values():
+    from data_analysis.xrd_backends.gsas2_adapter import (
+        _get_inst_param_value,
+        _set_inst_param_value,
+    )
+
+    parameters = {
+        "Lam": [1.5406, 1.5406, False],
+        "Lam1": [1.5406, 1.5406, False],
+        "Lam2": [1.5444, 1.5444, False],
+        "Zero": [0.0, 0.125, True],
+        "Shift": [0.01, 0.02, False],
+        "U": [0.1, 0.2, False],
+        "V": [0.3, 0.4, False],
+        "W": [0.5, 0.6, False],
+        "X": [0.7, 0.8, False],
+        "Y": [0.9, 1.0, False],
+        "Legacy": [2.0, False],
+    }
+    assert _get_inst_param_value(parameters, "Lam") == pytest.approx(1.5406)
+    assert _get_inst_param_value(parameters, "Zero") == pytest.approx(0.125)
+    assert _get_inst_param_value(parameters, "Shift") == pytest.approx(0.02)
+    assert _get_inst_param_value(parameters, "Legacy") == pytest.approx(2.0)
+
+    for key in ("Lam", "Lam1", "Lam2", "Zero", "Shift", "U", "V", "W", "X", "Y"):
+        previous_flag = parameters[key][2]
+        _set_inst_param_value(parameters, key, 3.25)
+        assert parameters[key] == [3.25, 3.25, previous_flag]
+
+    _set_inst_param_value(parameters, "Legacy", 3.25)
+    assert parameters["Legacy"] == [3.25, False]
+    assert _get_inst_param_value(parameters, "Lam") == pytest.approx(3.25)
+    assert _get_inst_param_value(parameters, "Zero") == pytest.approx(3.25)
+    assert _get_inst_param_value(parameters, "Legacy") == pytest.approx(3.25)
+
+    _set_inst_param_value(parameters, "NewParameter", 4.5)
+    assert parameters["NewParameter"] == [4.5, 4.5, False]
+    _set_inst_param_value(parameters, "RefinedParameter", 5.5, refine=True)
+    assert parameters["RefinedParameter"] == [5.5, 5.5, True]
+
+
+def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
+    from data_analysis.xrd_backends.gsas2_adapter import _SUBPROCESS_SCRIPT
+
+    assert "def _set_inst_param_value(inst_dict, key, value, refine=None):" in _SUBPROCESS_SCRIPT
+    assert '_set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])' in _SUBPROCESS_SCRIPT
+    assert '_get_inst_param_value(ip, "Lam")' in _SUBPROCESS_SCRIPT
