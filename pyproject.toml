@@ -13,6 +13,7 @@ dependencies = []
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6", "jsonschema>=4.20", "PyYAML>=6.0"]
 tabular = ["pandas>=2.0", "openpyxl>=3.1"]
+xls = ["xlrd>=2.0"]
 spectroscopy = ["numpy>=1.26", "scipy>=1.11", "lmfit>=1.2", "pybaselines>=1.1", "ramanspy>=0.2"]
 materials = ["ase>=3.22", "pymatgen>=2024.1"]
 microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
@@ -41,6 +42,7 @@ da-register = "data_analysis.register:main"
 da-import-managed = "data_analysis.managed_handoff:main"
 da-tabular = "data_analysis.tabular:main"
 da-excel = "data_analysis.excel:main"
+da-xls = "data_analysis.legacy_xls:main"
 da-origin-opju = "data_analysis.origin_opju:main"
 da-evidence = "data_analysis.evidence:main"
 da-battery-metrics = "data_analysis.battery:main"

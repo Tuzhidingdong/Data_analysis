@@ -20,6 +20,13 @@ da-register --project-root PROJECT --input /path/to/measurements.xlsx --source-c
 da-excel inspect --input /path/to/measurements.xlsx --output-dir PROJECT/data/derived/excel-inspection
 ```
 
+Legacy BIFF `.xls` is not inspected in place. With the optional `xls` extra (`xlrd`), convert a values-only copy outside the source directory, then inspect the derived `.xlsx`:
+
+```bash
+da-xls convert original.xls PROJECT/data/derived/legacy-xls/original.xlsx
+da-excel inspect --input PROJECT/data/derived/legacy-xls/original.xlsx --output-dir PROJECT/data/derived/excel-inspection
+```
+
 Inspection writes:
 - `workbook_inspection.json`: workbook/sheet structure, candidate regions with bounded previews (maximum 8 rows × 12 columns), alternative header hierarchies, unit-text candidates, formulas/caches and stage states.
 - `raw_cell_inventory.jsonl`: every non-empty source cell across every sheet, with original cell coordinate, value/type, formula, available cached value, number format and source hash. This includes cells outside candidate measurement regions, such as notes.

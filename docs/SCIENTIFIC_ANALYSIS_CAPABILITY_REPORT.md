@@ -142,7 +142,7 @@ These are **authored synthetic fixture cases**, not completed test results. No r
 
 - Preflight explicitly detects chart/drawing/media, pivot, comment/threaded-comment, slicer, data-model/connections/query, embedded-object and control OOXML members. Inspection preserves ordinary cell inventory where readable but marks such workbooks `UNSUPPORTED_FORMAT`; scientific parsing is blocked.
 
-- XLSX and non-macro-reading XLSM are the only supported containers; `.xls` remains unsupported.
+- XLSX and non-macro-reading XLSM are the only containers accepted directly by `da-excel`. Legacy `.xls` is read through the optional xlrd-based `da-xls` converter (values only), which writes a derived `.xlsx` outside the source directory before inspection; `.xls` itself is not inspected in place.
 - VBA projects are detected but not executed or preserved by this reader; workbook files are not re-saved.
 - Formula expressions and cached values are read from separate openpyxl views; Excel's formula engine is never invoked. A cache may be missing or stale.
 - External links are not followed.

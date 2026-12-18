@@ -530,6 +530,23 @@
       "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records. Local validation is scoped to the NDC 17 batch above."
     },
     {
+      "reader_id": "xlrd-legacy-xls",
+      "kind": "optional_python",
+      "status": "candidate",
+      "capabilities": [
+        "legacy BIFF .xls worksheet values",
+        "values-only conversion to .xlsx"
+      ],
+      "formats": [
+        "legacy_excel"
+      ],
+      "dependency": "xlrd>=2.0",
+      "wrapper_status": "implemented_values_only_converter",
+      "wrapper_path": "src/data_analysis/legacy_xls.py",
+      "validation_status": "unit tests; local real-file validation performed outside the repository; BIFF variants other than the local corpus not validated",
+      "notes": "Reads cached values only; formulas are not evaluated. Formatting, merged ranges, charts, images and macros are not preserved. Conversion is explicit and always writes to a separate destination."
+    },
+    {
       "reader_id": "thermo-vgd-audit",
       "kind": "optional_python",
       "status": "candidate",

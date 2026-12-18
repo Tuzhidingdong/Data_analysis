@@ -7,7 +7,7 @@ The catalog is intentionally wider than the currently executable adapters. Statu
 | Family | Formats / common examples | Parsing focus | Typical reader routes |
 |---|---|---|---|
 | Generic numeric tables | CSV, TSV, TXT, DAT, XY, XYE | Delimiter, decimal convention, header, units, comments, missing values | Python csv; optional pandas |
-| Spreadsheets | XLSX, XLSM, XLS | Sheets, cell types, formulas, hidden rows, merged cells, units | openpyxl; legacy XLS export |
+| Spreadsheets | XLSX, XLSM, XLS | Sheets, cell types, formulas, hidden rows, merged cells, units | openpyxl; legacy XLS through the optional xlrd converter (`da-xls`) |
 | Scientific containers | HDF5, H5, HDF5-based NeXus, NetCDF | Hierarchy, dimensions, attributes, units, links and compression | h5py, pynxtools, xarray, netCDF4 |
 | Origin projects | OPJ, OPJU | Workbooks, columns, designations, units, graph fidelity | Quantized candidate; otherwise CSV/TSV export |
 | Powder XRD | Bruker RAW/BRML, PANalytical XRDML, Rigaku RAS/RASX, XY/ XYE | 2theta axis, intensity/counts, wavelength, geometry, scan parameters, background | OpenReadout candidate, vendor export, pyFAI for suitable image data |
