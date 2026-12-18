@@ -26,11 +26,12 @@ result = refine_xrd(
 
 ## Windows 隔离环境部署记录（GSAS-II 5.11.2）
 
-在 Windows 的独立 conda 环境中运行 GSAS-II 时，注意以下三个已验证的避坑点：
+在 Windows 的独立 conda 环境中运行 GSAS-II 时，注意以下四个已验证的避坑点：
 
 1. **安装 PyCifRW。** 在实际运行 GSAS-II 的隔离环境中安装 `PyCifRW`（例如 `python -m pip install PyCifRW`）；缺少它时，GSAS-II 的 CIF phase reader 可能为空，导致 CIF phase 无法正常载入。
 2. **MKL 原生崩溃时改用 OpenBLAS。** 若 `numpy.linalg.inv` 在 Windows 上触发原生异常（例如退出码/异常码 `0xC06D007F`），应在该隔离环境中切换为 OpenBLAS 构建的 NumPy（及匹配的 SciPy），而不是继续沿用触发崩溃的 MKL 构建。可用 `numpy.show_config()` 核对实际链接的 BLAS。
 3. **清理 `.instprm` 文件。** 文件中只保留 GSAS-II 能识别的仪器参数记录；不要追加 GSAS-II 不识别的注释行或人工说明，否则可能导致仪器参数读取失败。
+4. **必须保留 `Polariz.` 参数。** `.instprm` 必须包含 `Polariz.`（例如 `Polariz.:0.7`）。GSAS-II 5.11.2 缺少该参数时可能在初始目标函数评估中报 `:0:Polariz.`，并输出全零 `y_calc`；检查 `project.lst` 定位问题。适配器只记录缺参 warning，不会擅自改写用户的 `.instprm` 文件；全零 calculated profile 会被 fail-closed 拦截，不生成 completed 报告。
 
 这些设置应作用于 `xrd-gsas2` 等隔离环境，不要求替换 Data_analysis 主环境的数值计算栈。
 
