@@ -114,7 +114,13 @@ def test_high_accuracy_requires_instrument_profile(tmp_path: Path):
 
 
 def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_path: Path):
-    result = _run(tmp_path)
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    result = _run(tmp_path, runner=runner)
     assert result["status"] == "completed"
     root = tmp_path / "out"
     refinement = root / "refinement"
@@ -135,8 +141,8 @@ def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_pa
         "scale_background", "zero_displacement_lattice", "profile_broadening",
         "isotropic_displacement_and_texture",
     ]
-    assert "Instrument Parameters" not in report["stages"][1]
-    assert report["stages"][2]["Instrument Parameters"] == ["W"]
+    assert "Instrument Parameters" not in captured["stages"][1]
+    assert captured["stages"][2]["Instrument Parameters"] == ["W"]
     for key in ("project_gpx", "refined_structure_cif", "calculated_profile_csv", "phase_fractions_csv", "qpa_report_json", "refinement_diagnostics_json"):
         item = report["artifacts"][key]
         actual = hashlib.sha256((root / item["path"]).read_bytes()).hexdigest()
@@ -154,13 +160,19 @@ def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_pa
 
 
 def test_uncalibrated_defaults_lock_zero_and_release_only_w(tmp_path: Path):
-    result = _run(tmp_path)
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    result = _run(tmp_path, runner=runner)
     lattice = next(
-        stage for stage in result["report"]["stages"]
+        stage for stage in captured["stages"]
         if stage["stage_name"] == "zero_displacement_lattice"
     )
     broadening = next(
-        stage for stage in result["report"]["stages"]
+        stage for stage in captured["stages"]
         if stage["stage_name"] == "profile_broadening"
     )
     assert "Instrument Parameters" not in lattice
@@ -173,6 +185,12 @@ def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
     profile, cif = _inputs(tmp_path)
     instrument = tmp_path / "calibrated.instprm"
     instrument.write_text("calibrated instrument profile\\n", encoding="utf-8")
+    calibrated_capture = {}
+
+    def calibrated_runner(request, refinement_dir):
+        calibrated_capture["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
     calibrated = refine_xrd(
         profile,
         [cif],
@@ -181,12 +199,18 @@ def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
         geometry="bragg_brentano",
         instrument_profile_path=instrument,
         instrument_profile_calibrated=True,
-        runner=_fake_runner,
+        runner=calibrated_runner,
     )
-    lattice = calibrated["report"]["stages"][1]
-    broadening = calibrated["report"]["stages"][2]
+    lattice = calibrated_capture["stages"][1]
+    broadening = calibrated_capture["stages"][2]
     assert lattice["Instrument Parameters"] == ["Zero"]
     assert broadening["Instrument Parameters"] == ["U", "V", "W", "X", "Y"]
+
+    single_x_capture = {}
+
+    def single_x_runner(request, refinement_dir):
+        single_x_capture["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
 
     single_x = refine_xrd(
         profile,
@@ -195,13 +219,19 @@ def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
         wavelength_angstrom=1.5406,
         geometry="bragg_brentano",
         profile_broadening_mode="single_x",
-        runner=_fake_runner,
+        runner=single_x_runner,
     )
-    assert single_x["report"]["stages"][2]["Instrument Parameters"] == ["X"]
+    assert single_x_capture["stages"][2]["Instrument Parameters"] == ["X"]
 
 
 def test_zero_shift_cell_ablation_switches_and_warning(tmp_path: Path):
     profile, cif = _inputs(tmp_path)
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
     result = refine_xrd(
         profile,
         [cif],
@@ -211,9 +241,9 @@ def test_zero_shift_cell_ablation_switches_and_warning(tmp_path: Path):
         refine_zero=True,
         lock_shift=False,
         lock_cell=True,
-        runner=_fake_runner,
+        runner=runner,
     )
-    lattice = result["report"]["stages"][1]
+    lattice = captured["stages"][1]
     assert lattice["Instrument Parameters"] == ["Zero"]
     assert lattice["Sample Parameters"] == ["Shift"]
     assert "cell" not in lattice
