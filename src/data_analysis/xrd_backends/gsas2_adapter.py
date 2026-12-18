@@ -192,6 +192,25 @@ def _set_sample_parameter_value(histogram: Any, key: str, value: float) -> None:
     row[key] = updated
 
 
+def _set_sample_parameter_refinement(
+    histogram: Any, key: str, refine: bool
+) -> None:
+    """Lock/unlock a sample parameter while preserving its stored value."""
+    row = _sample_parameter_row(histogram)
+    existing = row.get(key, 0.0)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing)
+        updated[2] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing)
+        updated[1] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 1:
+        updated = [existing[0], bool(refine)]
+    else:
+        updated = [existing, bool(refine)]
+    row[key] = updated
+
+
 def _reflection_angles(value: Any) -> list[float]:
     """Extract GSAS-II powder reflection 2theta positions (RefList column 5)."""
     angles: list[float] = []
@@ -604,6 +623,32 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         for item, phase in phases
     }
     method = request["method"]
+    # Explicitly clear pre-existing instrument flags not requested by this
+    # refinement plan; omission from set_refinements is not a reliable lock.
+    requested_instrument_parameters = {
+        str(name)
+        for stage in request.get("stages", [])
+        for name in stage.get("Instrument Parameters", [])
+    }
+    for parameter_name in ("Zero", "U", "V", "W", "X", "Y"):
+        if parameter_name not in requested_instrument_parameters:
+            current_value = _get_inst_param_value(
+                instrument_parameters, parameter_name
+            )
+            if current_value is not None:
+                _set_inst_param_value(
+                    instrument_parameters, parameter_name, current_value, refine=False
+                )
+    requested_sample_parameters = {
+        str(name).casefold()
+        for stage in request.get("stages", [])
+        for name in stage.get("Sample Parameters", [])
+    }
+    for parameter_name in ("Shift", "DisplaceX"):
+        if parameter_name.casefold() not in requested_sample_parameters:
+            _set_sample_parameter_refinement(histogram, parameter_name, False)
+
+    method = request["method"]
     if method == "rietveld":
         # HAP scale factors encode the relative phase fractions used by QPA.
         # Clear the duplicate histogram scale so the two scale families cannot
@@ -650,6 +695,9 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         if stage.get("cell"):
             for _, phase in phases:
                 phase.set_refinements({"Cell": True})
+        else:
+            for _, phase in phases:
+                phase.set_refinements({"Cell": False})
         if stage.get("uiso"):
             for _, phase in phases:
                 atom_flags = {atom.label: "U" for atom in phase.atoms()}
@@ -850,6 +898,19 @@ _ZERO_PROFILE_ERROR = (
     "parameters such as Polariz. (for example Polariz.:0.7) and inspect project.lst."
 )
 
+def _set_sample_parameter_refinement(hist, key, refine):
+    row = _sample_parameter_row(hist)
+    existing = row.get(key, 0.0)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing); updated[2] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing); updated[1] = bool(refine)
+    elif isinstance(existing, (list, tuple)) and len(existing) == 1:
+        updated = [existing[0], bool(refine)]
+    else:
+        updated = [existing, bool(refine)]
+    row[key] = updated
+
 def _reflection_angles(value):
     angles = []
     if isinstance(value, dict):
@@ -950,6 +1011,22 @@ phases=[]
 for rec in request["phases"]:
     phases.append((rec, project.add_phase(rec["cif_path"], phasename=rec["phase_name"], histograms=[hist], fmthint="CIF")))
 cells_before={rec["phase_name"]:_normalize_cell(phase.get_cell()) for rec,phase in phases}
+requested_instrument_parameters = {
+    str(name) for stage in request.get("stages", [])
+    for name in stage.get("Instrument Parameters", [])
+}
+for parameter_name in ("Zero", "U", "V", "W", "X", "Y"):
+    if parameter_name not in requested_instrument_parameters:
+        current_value = _get_inst_param_value(ip, parameter_name)
+        if current_value is not None:
+            _set_inst_param_value(ip, parameter_name, current_value, refine=False)
+requested_sample_parameters = {
+    str(name).casefold() for stage in request.get("stages", [])
+    for name in stage.get("Sample Parameters", [])
+}
+for parameter_name in ("Shift", "DisplaceX"):
+    if parameter_name.casefold() not in requested_sample_parameters:
+        _set_sample_parameter_refinement(hist, parameter_name, False)
 if request["method"] == "rietveld":
     for rec, phase in phases: phase.set_HAP_refinements({"Scale":True})
     hist.clear_refinements({"Sample Parameters": ["Scale"]})
@@ -993,6 +1070,8 @@ for stage in request["stages"]:
         for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
     if stage.get("cell"):
         for rec, phase in phases: phase.set_refinements({"Cell": True})
+    else:
+        for rec, phase in phases: phase.set_refinements({"Cell": False})
     if stage.get("uiso"):
         for rec, phase in phases:
             atoms={atom.label:"U" for atom in phase.atoms()}
