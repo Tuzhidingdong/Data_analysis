@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -113,7 +114,13 @@ def test_high_accuracy_requires_instrument_profile(tmp_path: Path):
 
 
 def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_path: Path):
-    result = _run(tmp_path)
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    result = _run(tmp_path, runner=runner)
     assert result["status"] == "completed"
     root = tmp_path / "out"
     refinement = root / "refinement"
@@ -134,6 +141,8 @@ def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_pa
         "scale_background", "zero_displacement_lattice", "profile_broadening",
         "isotropic_displacement_and_texture",
     ]
+    assert "Instrument Parameters" not in captured["stages"][1]
+    assert captured["stages"][2]["Instrument Parameters"] == ["W"]
     for key in ("project_gpx", "refined_structure_cif", "calculated_profile_csv", "phase_fractions_csv", "qpa_report_json", "refinement_diagnostics_json"):
         item = report["artifacts"][key]
         actual = hashlib.sha256((root / item["path"]).read_bytes()).hexdigest()
@@ -148,6 +157,130 @@ def test_mocked_staged_refinement_qpa_outputs_hashes_and_science_boundary(tmp_pa
     assert diagnostics["diagnostic_status"] == "review_required"
     assert diagnostics["scientific_qc"] == "not_assessed"
     assert diagnostics["convergence_is_not_scientific_validation"] is True
+
+
+def test_uncalibrated_defaults_lock_zero_and_release_only_w(tmp_path: Path):
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    result = _run(tmp_path, runner=runner)
+    lattice = next(
+        stage for stage in captured["stages"]
+        if stage["stage_name"] == "zero_displacement_lattice"
+    )
+    broadening = next(
+        stage for stage in captured["stages"]
+        if stage["stage_name"] == "profile_broadening"
+    )
+    assert "Instrument Parameters" not in lattice
+    assert lattice["Sample Parameters"] == ["Shift"]
+    assert broadening["Instrument Parameters"] == ["W"]
+    assert result["report"]["refinement_options"]["refine_zero"] is False
+
+
+def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
+    profile, cif = _inputs(tmp_path)
+    instrument = tmp_path / "calibrated.instprm"
+    instrument.write_text("calibrated instrument profile\\n", encoding="utf-8")
+    calibrated_capture = {}
+
+    def calibrated_runner(request, refinement_dir):
+        calibrated_capture["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    calibrated = refine_xrd(
+        profile,
+        [cif],
+        tmp_path / "calibrated",
+        wavelength_angstrom=1.5406,
+        geometry="bragg_brentano",
+        instrument_profile_path=instrument,
+        instrument_profile_calibrated=True,
+        runner=calibrated_runner,
+    )
+    assert calibrated["status"] == "completed"
+    lattice = calibrated_capture["stages"][1]
+    broadening = calibrated_capture["stages"][2]
+    assert lattice["Instrument Parameters"] == ["Zero"]
+    assert broadening["Instrument Parameters"] == ["U", "V", "W", "X", "Y"]
+
+    single_x_capture = {}
+
+    def single_x_runner(request, refinement_dir):
+        single_x_capture["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    single_x = refine_xrd(
+        profile,
+        [cif],
+        tmp_path / "single-x",
+        wavelength_angstrom=1.5406,
+        geometry="bragg_brentano",
+        profile_broadening_mode="single_x",
+        runner=single_x_runner,
+    )
+    assert single_x["status"] == "completed"
+    assert single_x_capture["stages"][2]["Instrument Parameters"] == ["X"]
+
+
+def test_zero_shift_cell_ablation_switches_and_warning(tmp_path: Path):
+    profile, cif = _inputs(tmp_path)
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured["stages"] = request["stages"]
+        return _fake_runner(request, refinement_dir)
+
+    result = refine_xrd(
+        profile,
+        [cif],
+        tmp_path / "ablation",
+        wavelength_angstrom=1.5406,
+        geometry="bragg_brentano",
+        refine_zero=True,
+        lock_shift=False,
+        lock_cell=True,
+        runner=runner,
+    )
+    lattice = captured["stages"][1]
+    assert lattice["Instrument Parameters"] == ["Zero"]
+    assert lattice["Sample Parameters"] == ["Shift"]
+    assert "cell" not in lattice
+    assert any("nearly collinear" in warning for warning in result["report"]["warnings"])
+
+
+def test_initial_shift_is_forwarded_to_engine_request(tmp_path: Path):
+    captured = {}
+
+    def runner(request, refinement_dir):
+        captured.update(request)
+        return _fake_runner(request, refinement_dir)
+
+    _run(tmp_path, runner=runner, initial_shift=-0.37)
+    assert captured["initial_shift"] == pytest.approx(-0.37)
+    assert captured["stages"][1]["Sample Parameters"] == ["Shift"]
+
+
+def test_low_calculated_peak_coverage_adds_retry_warning(tmp_path: Path):
+    def weak_fit_runner(request, refinement_dir):
+        result = _fake_runner(request, refinement_dir)
+        profile_path = Path(result["profile_path"])
+        with profile_path.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        for row in rows:
+            row["y_calc"] = row["y_bkg"]
+        with profile_path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        return result
+
+    result = _run(tmp_path, runner=weak_fit_runner)
+    assert any("--initial-shift" in warning for warning in result["report"]["warnings"])
+    assert result["report"]["scientific_qc"] == "not_assessed"
 
 
 def test_fast_and_high_accuracy_stage_semantics(tmp_path: Path):
@@ -430,7 +563,23 @@ def _run_scriptable_with_instrument_parameters(
         residuals = {"wR": 8.2}
 
         def __init__(self, inst: dict[str, object]):
-            self.data = {"Instrument Parameters": [inst]}
+            self.data = {
+                "Instrument Parameters": [inst],
+                "Sample Parameters": [{
+                    "Shift": [0.0, 0.0, False],
+                    "DisplaceX": [0.0, False],
+                }],
+                "Reflection Lists": {
+                    "phase": {
+                        "RefList": [
+                            [1, 0, 0, 2, 2.5, 10.5],
+                            [1, 1, 0, 2, 2.4, 12.5],
+                            [2, 0, 0, 2, 2.3, 90.0],
+                        ],
+                        "Super": False,
+                    }
+                },
+            }
 
         def setHistEntryValue(self, _entry, _value):
             return None
@@ -461,6 +610,9 @@ def _run_scriptable_with_instrument_parameters(
             return cell if cell is not None else [5.0, 5.0, 5.0, 90.0, 90.0, 90.0, 125.0]
 
         def set_HAP_refinements(self, _parameters):
+            return None
+
+        def set_refinements(self, _parameters):
             return None
 
         def atoms(self):
@@ -500,15 +652,107 @@ def _run_scriptable_with_instrument_parameters(
         "observed_profile_path": str(profile),
         "phases": [{"phase_name": "phase", "cif_path": str(cif)}],
         "wavelength_angstrom": 1.5418,
-        "geometry": "Debye-Scherrer",
+        "geometry": "Bragg-Brentano",
         "method": "rietveld",
+        "initial_shift": -0.2,
         "stages": [{"stage_name": "instrument_contract", "Sample Parameters": ["Scale"]}],
     }
     result = _run_with_scriptable(SimpleNamespace(G2Project=Project), request, refinement_dir)
     assert result["engine"] == "gsas2"
     assert (refinement_dir / "project.gpx").is_file()
     assert (refinement_dir / "calculated_profile.csv").is_file()
+    assert (refinement_dir / "bragg_positions.json").is_file()
+    assert result["bragg_positions"]["phase"] == [10.5, 12.5]
     return instrument_parameters, result
+
+
+def test_gsas2_bragg_fallback_applies_zero_and_bragg_brentano_shift(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _write_bragg_positions
+
+    class Histogram:
+        data = {
+            "Instrument Parameters": [{"Zero": [0.0, 0.1, False]}],
+            "Sample Parameters": [{
+                "Gonio. radius": 217.5,
+                "Shift": [100.0, 100.0, False],
+            }],
+        }
+
+    class Engine:
+        @staticmethod
+        def GenerateReflections(_space_group, _cell, dmin):
+            assert dmin > 0
+            return [(1, 0, 0, 2.5)]
+
+    phase = SimpleNamespace(
+        data={"General": {"SGData": {"SpGrp": "P 1"}}},
+        get_cell=lambda: [5, 5, 5, 90, 90, 90],
+    )
+    target = tmp_path / "bragg_fallback.json"
+    positions = _write_bragg_positions(
+        Engine(),
+        Histogram(),
+        [({"phase_name": "phase"}, phase)],
+        {"two_theta_deg": [30.0, 40.0]},
+        target,
+        1.5406,
+        "Bragg-Brentano",
+    )
+    theoretical = 2.0 * math.degrees(math.asin(1.5406 / (2.0 * 2.5)))
+    const = 0.09 / (math.pi * 217.5)
+    expected = theoretical - const * 4.0 * 100.0 * math.cos(math.radians(theoretical / 2.0)) + 0.1
+    assert positions["phase"] == pytest.approx([expected])
+
+
+def test_gsas2_bragg_export_reads_superspace_reflection_position_column(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _write_bragg_positions
+
+    class Histogram:
+        data = {"Instrument Parameters": [{"Zero": [0.0, 0.0, False]}]}
+
+        def reflections(self):
+            return {
+                "modulated-phase": {
+                    "Super": True,
+                    "RefList": [[1, 0, 0, 1, 2, 2.4, 10.75]],
+                }
+            }
+
+    phase = SimpleNamespace(data={})
+    target = tmp_path / "bragg_positions.json"
+    positions = _write_bragg_positions(
+        SimpleNamespace(),
+        Histogram(),
+        [({"phase_name": "modulated-phase"}, phase)],
+        {"two_theta_deg": [10.0, 11.0]},
+        target,
+        1.5406,
+        "Bragg-Brentano",
+    )
+    assert positions == {"modulated-phase": [10.75]}
+    assert json.loads(target.read_text(encoding="utf-8")) == positions
+
+
+def test_sample_shift_seed_preserves_legacy_and_current_rows():
+    from types import SimpleNamespace
+
+    from data_analysis.xrd_backends.gsas2_adapter import _set_sample_parameter_value
+
+    histogram = SimpleNamespace(data={
+        "Sample Parameters": [{
+            "Shift": [0.0, 0.0, False],
+            "DisplaceX": [0.0, False],
+        }]
+    })
+    _set_sample_parameter_value(histogram, "Shift", -0.31)
+    _set_sample_parameter_value(histogram, "DisplaceX", 0.22)
+    row = histogram.data["Sample Parameters"][0]
+    assert row["Shift"] == [-0.31, -0.31, False]
+    assert row["DisplaceX"] == [0.22, False]
 
 
 @pytest.mark.parametrize(
@@ -580,6 +824,7 @@ def test_gsas2_instrument_parameter_helpers_preserve_flags_and_read_scalar_value
 def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
     from data_analysis.xrd_backends.gsas2_adapter import _SUBPROCESS_SCRIPT
 
+    compile(_SUBPROCESS_SCRIPT, "<GSAS-II subprocess bridge>", "exec")
     assert "def _set_inst_param_value(inst_dict, key, value, refine=None):" in _SUBPROCESS_SCRIPT
     assert '_set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])' in _SUBPROCESS_SCRIPT
     assert '_get_inst_param_value(ip, "Lam")' in _SUBPROCESS_SCRIPT
@@ -590,6 +835,8 @@ def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
     assert "max(abs(value) for value in profile[\"y_calc\"])" in _SUBPROCESS_SCRIPT
     assert "profile_lengths = {len(values) for values in profile.values()}" in _SUBPROCESS_SCRIPT
     assert "GSAS-II profile contains non-finite values" in _SUBPROCESS_SCRIPT
+    assert '_set_sample_parameter_value(hist, sample_key, float(request["initial_shift"]))' in _SUBPROCESS_SCRIPT
+    assert 'out / "bragg_positions.json"' in _SUBPROCESS_SCRIPT
 
 
 def test_gsas2_dict_cells_are_normalized_for_cells_before_and_after(tmp_path: Path):

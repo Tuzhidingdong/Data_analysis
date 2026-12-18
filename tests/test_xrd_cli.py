@@ -127,6 +127,67 @@ def test_simulate_completed_uses_exit_code_zero(monkeypatch, tmp_path: Path):
     assert code == 0
 
 
+@pytest.mark.parametrize(
+    ("zero_flag", "expected_refine_zero"),
+    [("--refine-zero", True), ("--lock-zero", False)],
+)
+def test_refine_cli_forwards_seed_and_ablation_options(
+    zero_flag, expected_refine_zero, monkeypatch, tmp_path: Path
+):
+    captured = {}
+
+    def fake_refine(*args, **kwargs):
+        captured.update(kwargs)
+        return {"status": "completed", "engine": "gsas2"}
+
+    monkeypatch.setattr(xrd_cli, "refine_xrd", fake_refine)
+    code = xrd_cli.main([
+        "refine",
+        "--input", str(tmp_path / "scan.xy"),
+        "--phase", str(tmp_path / "phase.cif"),
+        "--output-dir", str(tmp_path / "refined"),
+        "--wavelength-angstrom", "1.5406",
+        "--geometry", "bragg_brentano",
+        "--initial-shift", "-0.32",
+        zero_flag,
+        "--lock-shift",
+        "--lock-cell",
+        "--profile-broadening-mode", "single_x",
+    ])
+
+    assert code == 0
+    assert captured["initial_shift"] == pytest.approx(-0.32)
+    assert captured["refine_zero"] is expected_refine_zero
+    assert captured["lock_shift"] is True
+    assert captured["lock_cell"] is True
+    assert captured["profile_broadening_mode"] == "single_x"
+
+
+def test_plot_phase_comparison_cli_forwards_min_prominence(
+    monkeypatch, tmp_path: Path
+):
+    captured = {}
+    simulated = tmp_path / "candidates.json"
+    simulated.write_text("[]", encoding="utf-8")
+
+    def fake_plot(*args, **kwargs):
+        captured.update(kwargs)
+        return {"status": "completed", "figure_id": "xrd.phase.comparison"}
+
+    monkeypatch.setattr(xrd_cli, "plot_phase_comparison", fake_plot)
+    code = xrd_cli.main([
+        "plot-phase-comparison",
+        "--pattern", str(tmp_path / "pattern.csv"),
+        "--simulated-patterns-json", str(simulated),
+        "--output-dir", str(tmp_path / "plots"),
+        "--wavelength-angstrom", "1.5406",
+        "--min-prominence", "12.5",
+    ])
+
+    assert code == 0
+    assert captured["min_prominence"] == pytest.approx(12.5)
+
+
 def test_legacy_xrd_arguments_are_forwarded(monkeypatch):
     original_argv = sys.argv
     forwarded = []

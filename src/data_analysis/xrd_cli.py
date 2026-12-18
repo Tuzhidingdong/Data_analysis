@@ -154,6 +154,18 @@ def _parser() -> argparse.ArgumentParser:
     refine.add_argument("--profile-mode", choices=("fast", "balanced", "high_accuracy"), default="balanced")
     refine.add_argument("--instrument-profile", type=Path)
     refine.add_argument("--instrument-profile-calibrated", action="store_true")
+    refine.add_argument("--initial-shift", type=float)
+    zero_group = refine.add_mutually_exclusive_group()
+    zero_group.add_argument("--refine-zero", dest="refine_zero", action="store_true")
+    zero_group.add_argument("--lock-zero", dest="refine_zero", action="store_false")
+    refine.set_defaults(refine_zero=None)
+    refine.add_argument("--lock-shift", action="store_true")
+    refine.add_argument("--lock-cell", action="store_true")
+    refine.add_argument(
+        "--profile-broadening-mode",
+        choices=("auto", "single_w", "single_x", "full_uvwxy"),
+        default="auto",
+    )
     refine.add_argument("--gsas2-path", type=Path)
     refine.add_argument("--gsas2-python", type=Path)
     refine.add_argument("--internal-standard-json", type=Path)
@@ -200,6 +212,7 @@ def _parser() -> argparse.ArgumentParser:
     plot_phase.add_argument("--wavelength-angstrom", required=True, type=float)
     plot_phase.add_argument("--title")
     plot_phase.add_argument("--two-theta-range", type=_range)
+    plot_phase.add_argument("--min-prominence", type=float)
 
     evidence = sub.add_parser("export-evidence", help="export a source-linked XRD Evidence Package")
     evidence.add_argument("--output-dir", required=True, type=Path)
@@ -357,6 +370,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 internal_standard=internal_standard,
                 march_dollase=march_dollase,
                 residual_asymmetry=args.residual_asymmetry,
+                initial_shift=args.initial_shift,
+                refine_zero=args.refine_zero,
+                lock_shift=args.lock_shift,
+                lock_cell=args.lock_cell,
+                profile_broadening_mode=args.profile_broadening_mode,
             )
             return _emit(result)
 
@@ -411,14 +429,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             ))
 
         if args.command == "plot-rietveld":
-            bragg_positions = (
-                _json_file(args.bragg_positions_json, "Bragg-positions")
-                if args.bragg_positions_json else None
-            )
             return _emit(plot_rietveld_fit(
                 args.profile_csv, args.output_dir,
                 refinement_report_json=args.refinement_report_json,
-                bragg_positions=bragg_positions, title=args.title,
+                bragg_positions_json=args.bragg_positions_json, title=args.title,
                 wavelength_angstrom=args.wavelength_angstrom,
                 two_theta_range=args.two_theta_range,
             ))
@@ -433,6 +447,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pattern, simulated_patterns, args.output_dir,
                 wavelength_angstrom=args.wavelength_angstrom,
                 title=args.title, two_theta_range=args.two_theta_range,
+                min_prominence=args.min_prominence,
             ))
 
         if args.command == "export-evidence":

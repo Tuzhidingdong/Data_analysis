@@ -13,6 +13,7 @@ from .xrd_qpa import quantitative_phase_analysis
 
 METHODS = {"rietveld", "le_bail", "pawley"}
 PROFILE_MODES = {"fast", "balanced", "high_accuracy"}
+PROFILE_BROADENING_MODES = {"auto", "single_w", "single_x", "full_uvwxy"}
 
 
 def _sha256(path: Path) -> str:
@@ -23,7 +24,17 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _stages(profile_mode: str, method: str, preferred_orientation: bool) -> list[dict[str, Any]]:
+def _stages(
+    profile_mode: str,
+    method: str,
+    preferred_orientation: bool,
+    *,
+    refine_zero: bool = True,
+    lock_shift: bool = False,
+    lock_cell: bool = False,
+    profile_broadening_mode: str = "auto",
+    instrument_profile_calibrated: bool = False,
+) -> list[dict[str, Any]]:
     scale_bg: dict[str, Any] = {
         "stage_name": "scale_background",
         "Background": {"type": "chebyschev-1", "no. coeffs": 6, "refine": True},
@@ -32,18 +43,31 @@ def _stages(profile_mode: str, method: str, preferred_orientation: bool) -> list
         # Refine per-phase HAP scales (the quantities consumed by ComputeMassFracs),
         # rather than a second independent histogram-level scale parameter.
         scale_bg["hap"] = {"Scale": True}
-    lattice = {
-        "stage_name": "zero_displacement_lattice",
-        "Instrument Parameters": ["Zero"],
-        # Geometry-specific sample displacement is injected after validation.
-        "cell": True,
-    }
+    lattice: dict[str, Any] = {"stage_name": "zero_displacement_lattice"}
+    if refine_zero:
+        lattice["Instrument Parameters"] = ["Zero"]
+    if not lock_shift:
+        lattice["sample_shift"] = True
+    if not lock_cell:
+        lattice["cell"] = True
     if profile_mode == "fast":
         return [scale_bg, lattice]
     stages = [scale_bg, lattice]
+    if profile_broadening_mode == "auto":
+        broadening_parameters = (
+            ["U", "V", "W", "X", "Y"]
+            if instrument_profile_calibrated
+            else ["W"]
+        )
+    else:
+        broadening_parameters = {
+            "single_w": ["W"],
+            "single_x": ["X"],
+            "full_uvwxy": ["U", "V", "W", "X", "Y"],
+        }[profile_broadening_mode]
     stages.append({
         "stage_name": "profile_broadening",
-        "Instrument Parameters": ["U", "V", "W", "X", "Y"],
+        "Instrument Parameters": broadening_parameters,
     })
     if profile_mode == "high_accuracy":
         stages.append({
@@ -120,6 +144,11 @@ def refine_xrd(
     march_dollase: Mapping[str, float] | None = None,
     residual_asymmetry: bool = False,
     runner: Callable[[Mapping[str, Any], Path], Mapping[str, Any]] | None = None,
+    initial_shift: float | None = None,
+    refine_zero: bool | None = None,
+    lock_shift: bool = False,
+    lock_cell: bool = False,
+    profile_broadening_mode: str = "auto",
 ) -> dict[str, Any]:
     """Run staged refinement and emit GPX, profile, QPA, and diagnostic reports.
 
@@ -131,6 +160,19 @@ def refine_xrd(
         wavelength_angstrom=wavelength_angstrom, geometry=geometry,
         instrument_profile_path=instrument_profile_path,
     )
+    if initial_shift is not None:
+        initial_shift = float(initial_shift)
+        if not math.isfinite(initial_shift):
+            raise ValueError("initial_shift must be finite")
+    if profile_broadening_mode not in PROFILE_BROADENING_MODES:
+        raise ValueError(
+            f"profile_broadening_mode must be one of {sorted(PROFILE_BROADENING_MODES)}"
+        )
+    if refine_zero is not None and not isinstance(refine_zero, bool):
+        raise ValueError("refine_zero must be True, False, or None")
+    refine_zero_effective = (
+        bool(instrument_profile_calibrated) if refine_zero is None else refine_zero
+    )
     target = Path(output_dir).expanduser().resolve()
     if target.exists():
         if not target.is_dir():
@@ -138,10 +180,21 @@ def refine_xrd(
         if any(target.iterdir()):
             raise FileExistsError(f"refusing to overwrite non-empty output directory: {target}")
 
-    stages = _stages(profile_mode, method, preferred_orientation)
+    stages = _stages(
+        profile_mode,
+        method,
+        preferred_orientation,
+        refine_zero=refine_zero_effective,
+        lock_shift=lock_shift,
+        lock_cell=lock_cell,
+        profile_broadening_mode=profile_broadening_mode,
+        instrument_profile_calibrated=instrument_profile_calibrated,
+    )
     for stage in stages:
-        if stage.get("stage_name") == "zero_displacement_lattice":
-            stage["Sample Parameters"] = ["Shift"] if geometry_name == "bragg_brentano" else ["DisplaceX"]
+        if stage.pop("sample_shift", False):
+            stage["Sample Parameters"] = (
+                ["Shift"] if geometry_name == "bragg_brentano" else ["DisplaceX"]
+            )
 
     request = {
         "observed_profile_path": str(Path(observed_profile_path).expanduser().resolve(strict=True)),
@@ -151,6 +204,7 @@ def refine_xrd(
         "instrument_profile_path": instrument,
         "method": method,
         "profile_mode": profile_mode,
+        "initial_shift": initial_shift,
         "stages": stages,
     }
     engine_result = run_gsas2_refinement(
@@ -179,6 +233,29 @@ def refine_xrd(
     if not project_path.resolve().is_relative_to(refinement_dir.resolve()):
         raise ValueError("project.gpx must be written under output_dir/refinement")
     profile = _read_profile(profile_path)
+    refinement_warnings = list(engine_result.get("warnings") or [])
+    if refine_zero is True and not instrument_profile_calibrated and not lock_shift:
+        refinement_warnings.append(
+            "Zero and sample Shift/DisplaceX are both released without a calibrated "
+            "instrument profile; Bragg-Brentano Zero/Shift can be nearly collinear."
+        )
+    observed_net = [
+        max(0.0, observed - background)
+        for observed, background in zip(profile["y_obs"], profile["y_bkg"])
+    ]
+    if observed_net and max(observed_net) > 0.0:
+        strongest_index = max(range(len(observed_net)), key=observed_net.__getitem__)
+        strongest_observed = observed_net[strongest_index]
+        strongest_calculated = max(
+            0.0, profile["y_calc"][strongest_index] - profile["y_bkg"][strongest_index]
+        )
+        if strongest_calculated / strongest_observed < 0.35:
+            refinement_warnings.append(
+                "The calculated net height at the strongest background-subtracted "
+                "observed peak is below 35% of the observed net height. Initial peak "
+                "positions may not overlap or broadening may be insufficient; inspect "
+                "the offset and retry with --initial-shift or a single broadening term."
+            )
 
     phase_results = list(engine_result.get("phase_fractions") or [])
     for phase in phase_results:
@@ -222,6 +299,13 @@ def refine_xrd(
         "engine": "gsas2",
         "method": method,
         "profile_mode": profile_mode,
+        "refinement_options": {
+            "initial_shift": initial_shift,
+            "refine_zero": refine_zero_effective,
+            "lock_shift": bool(lock_shift),
+            "lock_cell": bool(lock_cell),
+            "profile_broadening_mode": profile_broadening_mode,
+        },
         "geometry": geometry_name,
         "wavelength_angstrom": wavelength,
         "instrument_profile_path": instrument,
@@ -235,6 +319,7 @@ def refine_xrd(
         "artifacts": {},
         "warnings": [
             "Convergence is numerical only; scientific_qc remains not_assessed until human scientific review.",
+            *refinement_warnings,
             *qpa_report.get("warnings", []),
             *[item["message"] for item in diagnostic_report.get("findings", []) if item["severity"] != "info"],
         ],
@@ -247,6 +332,11 @@ def refine_xrd(
         "qpa_report_json": target / "qpa_report.json",
         "refinement_diagnostics_json": target / "refinement_diagnostics.json",
     }
+    bragg_positions_path = refinement_dir / "bragg_positions.json"
+    if bragg_positions_path.is_file():
+        if not bragg_positions_path.resolve().is_relative_to(refinement_dir.resolve()):
+            raise ValueError("bragg_positions.json must be written under output_dir/refinement")
+        output_files["bragg_positions_json"] = bragg_positions_path
     for key, path in output_files.items():
         report["artifacts"][key] = {"path": str(path.relative_to(target)), "sha256": _sha256(path)}
     with report_path.open("x", encoding="utf-8", newline="\n") as stream:

@@ -411,12 +411,37 @@ def _style_axes(axes: Sequence[Any], profile: Mapping[str, Any]) -> None:
         axis.grid(False)
 
 
+def _load_bragg_positions(
+    profile_path: Path,
+    report_path: str | Path | None,
+    *,
+    explicit_path: str | Path | None = None,
+) -> tuple[Any, Path | None]:
+    """Load the explicit or conventional GSAS-II Bragg-position artifact."""
+    candidates: list[Path] = []
+    if explicit_path is not None:
+        candidates.append(Path(explicit_path).expanduser().resolve(strict=True))
+    else:
+        candidates.append(profile_path.parent / "bragg_positions.json")
+        if report_path is not None:
+            candidates.append(
+                Path(report_path).expanduser().resolve(strict=True).parent
+                / "refinement" / "bragg_positions.json"
+            )
+    for candidate in dict.fromkeys(candidates):
+        if candidate.is_file():
+            with candidate.open(encoding="utf-8") as stream:
+                return json.load(stream), candidate.resolve()
+    return None, None
+
+
 def plot_rietveld_fit(
     profile_csv: str | Path,
     output_dir: str | Path,
     *,
     refinement_report_json: str | Path | None = None,
     bragg_positions: Any = None,
+    bragg_positions_json: str | Path | None = None,
     title: str | None = None,
     wavelength_angstrom: float | None = None,
     two_theta_range: tuple[float, float] | None = None,
@@ -439,8 +464,29 @@ def plot_rietveld_fit(
         wavelength = _positive(wavelength_value, "report wavelength_angstrom") if wavelength_value is not None else None
     else:
         wavelength = _positive(wavelength_angstrom, "wavelength_angstrom") if wavelength_angstrom is not None else None
+    if bragg_positions is not None and bragg_positions_json is not None:
+        raise ValueError("provide bragg_positions or bragg_positions_json, not both")
+    bragg_source_path: Path | None = None
+    if bragg_positions_json is not None:
+        bragg_positions, bragg_source_path = _load_bragg_positions(
+            profile_path, refinement_report_json, explicit_path=bragg_positions_json
+        )
+    elif bragg_positions is None:
+        bragg_positions, bragg_source_path = _load_bragg_positions(
+            profile_path, refinement_report_json
+        )
     bragg = _bragg_rows(bragg_positions, bounds)
-    bragg_sha256 = _canonical_sha256(bragg_positions) if bragg_positions is not None else None
+    bragg_sha256 = (
+        _sha256(bragg_source_path)
+        if bragg_source_path is not None
+        else _canonical_sha256(bragg_positions) if bragg_positions is not None else None
+    )
+    bragg_warnings = (
+        [] if bragg else [
+            "No Bragg positions were supplied or found beside the calculated profile/"
+            "refinement report; the Bragg panel contains no phase ticks."
+        ]
+    )
 
     x_all = profile_data["two_theta_deg"]
     mask = _range_mask(x_all, bounds)
@@ -522,7 +568,12 @@ def plot_rietveld_fit(
                     label=phase_name,
                 )
             if bragg:
-                bragg_ax.legend(frameon=False, loc="upper right", ncol=min(4, len(set(r["phase_name"] for r in bragg))))
+                bragg_ax.legend(
+                    frameon=False,
+                    loc="upper left",
+                    ncol=min(4, len(set(r["phase_name"] for r in bragg))),
+                    fontsize=FONT_SIZE_PT,
+                )
             residual_ax.axhline(0.0, color="#555555", linewidth=0.6, linestyle=":")
             residual_ax.plot(x, residual, color=PALETTE[3], linewidth=0.75)
             residual_ax.set_ylabel("Obs. − calc.")
@@ -582,7 +633,11 @@ def plot_rietveld_fit(
                 },
             }
             if bragg_positions is not None:
-                input_records.append({"role": "bragg_positions", "path": None, "sha256": bragg_sha256})
+                input_records.append({
+                    "role": "bragg_positions",
+                    "path": str(bragg_source_path) if bragg_source_path else None,
+                    "sha256": bragg_sha256,
+                })
             output_manifest = _manifest(
                 figure_id="xrd.rietveld.fit",
                 input_records=input_records,
@@ -593,9 +648,10 @@ def plot_rietveld_fit(
                 profile=profile_style,
                 figure_size_cm=(width_cm, height_cm),
                 wavelength_angstrom=wavelength,
+                warnings=bragg_warnings,
                 assumptions=[
                     "Residual is calculated exactly as Y_obs - Y_calc from the displayed profile arrays.",
-                    "Bragg tick positions are caller-supplied phase references; they are not inferred from the refinement report.",
+                    "Bragg tick positions are read from the GSAS-II export when available and include refined position offsets.",
                 ],
                 extra={
                     "profile_columns": list(profile_data),
@@ -640,6 +696,7 @@ def plot_rietveld_fit(
         },
         "dpi": DPI,
         "bragg_tick_count": len(bragg),
+        "warnings": bragg_warnings,
         "refinement_metrics": dict(metric_items),
     }
 
@@ -824,6 +881,7 @@ def _find_unmatched_peaks(
     candidates: Sequence[Mapping[str, Any]],
     bounds: tuple[float, float] | None,
     explicit: Sequence[Mapping[str, Any]],
+    min_prominence: float | None = None,
 ) -> list[dict[str, float]]:
     if explicit:
         output = []
@@ -847,6 +905,25 @@ def _find_unmatched_peaks(
             if bounds is not None and not bounds[0] <= angle <= bounds[1]:
                 continue
             if all(abs(angle - position) > _PHASE_MATCH_TOLERANCE_DEG for position in simulated):
+                if min_prominence is not None:
+                    peak_height = y[index]
+                    left_minimum = peak_height
+                    cursor = index - 1
+                    while cursor >= 0:
+                        left_minimum = min(left_minimum, y[cursor])
+                        if y[cursor] > peak_height:
+                            break
+                        cursor -= 1
+                    right_minimum = peak_height
+                    cursor = index + 1
+                    while cursor < len(y):
+                        right_minimum = min(right_minimum, y[cursor])
+                        if y[cursor] > peak_height:
+                            break
+                        cursor += 1
+                    prominence = peak_height - max(left_minimum, right_minimum)
+                    if prominence < min_prominence:
+                        continue
                 found.append({"two_theta_deg": angle, "intensity": y[index]})
     return found
 
@@ -859,6 +936,7 @@ def plot_phase_comparison(
     wavelength_angstrom: float,
     title: str | None = None,
     two_theta_range: tuple[float, float] | None = None,
+    min_prominence: float | None = None,
 ) -> dict[str, Any]:
     """Compare an observed pattern with candidate stick references without phase confirmation."""
     mpl_result, blocked = _load_matplotlib()
@@ -867,6 +945,10 @@ def plot_phase_comparison(
     _, pyplot = mpl_result
 
     wavelength = _positive(wavelength_angstrom, "wavelength_angstrom")
+    if min_prominence is not None:
+        min_prominence = _finite(min_prominence, "min_prominence")
+        if min_prominence < 0:
+            raise ValueError("min_prominence must be non-negative")
     bounds = _angle_range(two_theta_range)
     pattern_hash = (
         _sha256(Path(pattern_path_or_dict).expanduser().resolve(strict=True))
@@ -899,7 +981,9 @@ def plot_phase_comparison(
         raise ValueError("two_theta_range leaves fewer than three experimental observations")
     x = [value for value, keep in zip(x_all, mask) if keep]
     y = [value for value, keep in zip(y_all, mask) if keep]
-    unmatched = _find_unmatched_peaks(x, y, candidates, bounds, explicit_unmatched)
+    unmatched = _find_unmatched_peaks(
+        x, y, candidates, bounds, explicit_unmatched, min_prominence=min_prominence
+    )
     for item in unmatched:
         if not 0 <= item["two_theta_deg"] <= 180:
             raise ValueError("unmatched peak positions must lie between 0 and 180 degrees")
@@ -1064,7 +1148,7 @@ def plot_phase_comparison(
                     "Candidate reference only, not confirmed; stick-pattern agreement is screening evidence, not phase identification."
                 ],
                 assumptions=[
-                    f"Unmatched-peak screening uses local experimental maxima and a declared ±{_PHASE_MATCH_TOLERANCE_DEG:g} degree nearest-stick tolerance unless unmatched_peaks are supplied explicitly.",
+                    f"Unmatched-peak screening uses local experimental maxima and a declared ±{_PHASE_MATCH_TOLERANCE_DEG:g} degree nearest-stick tolerance unless unmatched_peaks are supplied explicitly; min_prominence={min_prominence!r}.",
                     "Candidate stick heights are normalised within each candidate pattern for display; raw relative intensities remain in source_data.csv.",
                 ],
                 extra={
@@ -1112,6 +1196,7 @@ def plot_phase_comparison(
         "dpi": DPI,
         "candidate_reference": "candidate reference only, not confirmed",
         "unmatched_peaks": unmatched,
+        "min_prominence": min_prominence,
     }
 
 
