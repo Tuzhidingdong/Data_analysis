@@ -150,6 +150,161 @@ def _set_inst_param_value(
     inst_dict[key] = updated
 
 
+def _sample_parameter_row(histogram: Any) -> dict[str, Any]:
+    sample_parameters = histogram.data.get("Sample Parameters")
+    if isinstance(sample_parameters, Mapping):
+        return sample_parameters
+    if isinstance(sample_parameters, Sequence) and not isinstance(
+        sample_parameters, (str, bytes, bytearray)
+    ):
+        for row in sample_parameters:
+            if isinstance(row, dict):
+                return row
+    if sample_parameters is None:
+        histogram.data["Sample Parameters"] = [{}]
+        return histogram.data["Sample Parameters"][0]
+    raise ValueError("GSAS-II histogram has no editable Sample Parameters row")
+
+
+def _sample_parameter_value(histogram: Any, key: str, default: Any = None) -> Any:
+    row = _sample_parameter_row(histogram)
+    item = row.get(key, default)
+    if isinstance(item, (list, tuple)):
+        return item[0] if item else default
+    return item
+
+
+def _set_sample_parameter_value(histogram: Any, key: str, value: float) -> None:
+    """Set a sample-position seed without discarding legacy/current row flags."""
+    row = _sample_parameter_row(histogram)
+    existing = row.get(key)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing)
+        updated[0] = value
+        updated[1] = value
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing)
+        updated[0] = value
+    elif isinstance(existing, (list, tuple)) and len(existing) == 1:
+        updated = [value]
+    else:
+        updated = [value, False]
+    row[key] = updated
+
+
+def _reflection_angles(value: Any) -> list[float]:
+    """Extract GSAS-II powder reflection 2theta positions (RefList column 5)."""
+    angles: list[float] = []
+    if isinstance(value, Mapping):
+        direct_keys = ("two_theta_deg", "position", "pos", "positions", "peaks")
+        for key in direct_keys:
+            if key in value:
+                angles.extend(_reflection_angles(value[key]))
+        if not any(key in value for key in direct_keys):
+            for key in ("RefList", "reflist", "reflections", "Reflection List"):
+                if key in value:
+                    angles.extend(_reflection_angles(value[key]))
+            if not angles:
+                for nested in value.values():
+                    angles.extend(_reflection_angles(nested))
+    elif isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        if len(value) >= 6 and not any(
+            isinstance(item, (Mapping, list, tuple)) for item in value
+        ):
+            try:
+                angles.append(float(value[5]))
+            except (TypeError, ValueError, OverflowError):
+                pass
+        else:
+            for row in value:
+                if isinstance(row, Mapping):
+                    for key in ("two_theta_deg", "position", "pos", "two_theta"):
+                        if key in row:
+                            try:
+                                angles.append(float(row[key]))
+                            except (TypeError, ValueError, OverflowError):
+                                pass
+                            break
+                else:
+                    angles.extend(_reflection_angles(row))
+    return [number for number in angles if math.isfinite(number)]
+
+
+def _write_bragg_positions(
+    g2: Any,
+    histogram: Any,
+    phases: Sequence[tuple[Mapping[str, Any], Any]],
+    profile: Mapping[str, Sequence[float]],
+    target: Path,
+    wavelength_angstrom: float,
+    geometry: str,
+) -> dict[str, list[float]]:
+    x_values = [float(value) for value in profile.get("two_theta_deg", [])]
+    if not x_values:
+        positions = {record["phase_name"]: [] for record, _ in phases}
+    else:
+        low, high = min(x_values), max(x_values)
+        reflection_lists = getattr(histogram, "data", {}).get("Reflection Lists", {})
+        positions = {}
+        instrument = getattr(histogram, "data", {}).get("Instrument Parameters", [{}])[0]
+        zero = _get_inst_param_value(instrument, "Zero", 0.0)
+        try:
+            zero = float(zero or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            zero = 0.0
+        for record, phase in phases:
+            phase_name = str(record["phase_name"])
+            candidates: list[Any] = []
+            if isinstance(reflection_lists, Mapping) and phase_name in reflection_lists:
+                candidates.append(reflection_lists[phase_name])
+            phase_histograms = phase.data.get("Histograms", {})
+            if isinstance(phase_histograms, Mapping):
+                phase_histogram = phase_histograms.get(getattr(histogram, "name", ""), {})
+                if isinstance(phase_histogram, Mapping):
+                    for key in ("Reflection Lists", "Reflection List", "ReflectionList"):
+                        if key in phase_histogram:
+                            candidates.append(phase_histogram[key])
+            angles = [angle for candidate in candidates for angle in _reflection_angles(candidate)]
+            angles = [angle for angle in angles if low <= angle <= high]
+            if not angles:
+                # Older GSAS-II builds do not expose their calculated RefList through
+                # GSASIIscriptable. Reconstruct bounded positions from the refined cell.
+                try:
+                    general = phase.data.get("General", {})
+                    space_group = general.get("SGData", {}).get("SpGrp")
+                    cell = _normalize_cell(phase.get_cell())
+                    theta_max = math.radians(min(179.0, max(0.1, high)) / 2.0)
+                    d_min = wavelength_angstrom / (2.0 * math.sin(theta_max))
+                    generated = g2.GenerateReflections(space_group, cell, dmin=d_min)
+                    shift_key = "Shift" if geometry == "Bragg-Brentano" else "DisplaceX"
+                    shift = float(_sample_parameter_value(histogram, shift_key, 0.0) or 0.0)
+                    radius = _get_inst_param_value(instrument, "Gonio. radius")
+                    radius = float(radius) if radius is not None else None
+                    for reflection in generated:
+                        d_spacing = float(reflection[3])
+                        if d_spacing <= 0:
+                            continue
+                        argument = wavelength_angstrom / (2.0 * d_spacing)
+                        if not 0 < argument <= 1:
+                            continue
+                        angle = math.degrees(2.0 * math.asin(argument)) + zero
+                        if geometry == "Bragg-Brentano":
+                            angle += shift
+                        elif radius and radius > 0:
+                            angle -= math.degrees(
+                                2.0 * shift * math.cos(math.radians(angle / 2.0)) / radius
+                            )
+                        if low <= angle <= high:
+                            angles.append(angle)
+                except Exception:
+                    angles = []
+            positions[phase_name] = sorted({round(float(angle), 8) for angle in angles})
+    with target.open("x", encoding="utf-8", newline="\\n") as stream:
+        json.dump(positions, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\\n")
+    return positions
+
+
 def _check_empty_output(output_dir: Path) -> Path:
     """Validate output location without creating directories or files."""
     if output_dir.exists():
@@ -432,6 +587,10 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
     ):
         raise ValueError("GSAS-II did not retain the requested instrument wavelength")
 
+    if request.get("initial_shift") is not None:
+        sample_key = "Shift" if request["geometry"] == "Bragg-Brentano" else "DisplaceX"
+        _set_sample_parameter_value(histogram, sample_key, float(request["initial_shift"]))
+
     phases = []
     for phase_record in request["phases"]:
         phase = project.add_phase(
@@ -531,6 +690,11 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
 
     profile = _write_calculated_profile(histogram, refinement_dir / "calculated_profile.csv")
     _validate_calculated_profile(profile)
+    bragg_positions_path = refinement_dir / "bragg_positions.json"
+    bragg_positions = _write_bragg_positions(
+        g2, histogram, phases, profile, bragg_positions_path,
+        float(request["wavelength_angstrom"]), str(request["geometry"]),
+    )
     if adapter_warnings and stage_results:
         stage_results[0]["warnings"] = list(adapter_warnings)
     mass_fractions = {}
@@ -566,6 +730,8 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         "parameter_correlations": parameter_correlations,
         "parameters": parameters,
         "march_dollase": march_dollase,
+        "bragg_positions": bragg_positions,
+        "bragg_positions_json_path": str(bragg_positions_path),
         "warnings": adapter_warnings,
         "method": method,
         "engine": "gsas2",
@@ -598,6 +764,38 @@ def _set_inst_param_value(inst_dict, key, value, refine=None):
     else:
         updated = [value, value, bool(refine) if refine is not None else False]
     inst_dict[key] = updated
+
+def _sample_parameter_row(hist):
+    sample_parameters = hist.data.get("Sample Parameters")
+    if isinstance(sample_parameters, dict):
+        return sample_parameters
+    if isinstance(sample_parameters, (list, tuple)):
+        for row in sample_parameters:
+            if isinstance(row, dict):
+                return row
+    if sample_parameters is None:
+        hist.data["Sample Parameters"] = [{}]
+        return hist.data["Sample Parameters"][0]
+    raise RuntimeError("No editable GSAS-II Sample Parameters row")
+
+def _sample_parameter_value(hist, key, default=None):
+    item = _sample_parameter_row(hist).get(key, default)
+    if isinstance(item, (list, tuple)):
+        return item[0] if item else default
+    return item
+
+def _set_sample_parameter_value(hist, key, value):
+    row = _sample_parameter_row(hist)
+    existing = row.get(key)
+    if isinstance(existing, (list, tuple)) and len(existing) >= 3:
+        updated = list(existing); updated[0] = value; updated[1] = value
+    elif isinstance(existing, (list, tuple)) and len(existing) == 2:
+        updated = list(existing); updated[0] = value
+    elif isinstance(existing, (list, tuple)) and len(existing) == 1:
+        updated = [value]
+    else:
+        updated = [value, False]
+    row[key] = updated
 
 _CELL_PARAMETER_ALIASES = (
     ("length_a", ("lengtha", "a")),
@@ -652,6 +850,80 @@ _ZERO_PROFILE_ERROR = (
     "parameters such as Polariz. (for example Polariz.:0.7) and inspect project.lst."
 )
 
+def _reflection_angles(value):
+    angles = []
+    if isinstance(value, dict):
+        direct_keys = ("two_theta_deg", "position", "pos", "positions", "peaks")
+        for key in direct_keys:
+            if key in value: angles.extend(_reflection_angles(value[key]))
+        if not any(key in value for key in direct_keys):
+            for key in ("RefList", "reflist", "reflections", "Reflection List"):
+                if key in value: angles.extend(_reflection_angles(value[key]))
+            if not angles:
+                for nested in value.values(): angles.extend(_reflection_angles(nested))
+    elif isinstance(value, (list, tuple)):
+        if len(value) >= 6 and not any(isinstance(item, (dict, list, tuple)) for item in value):
+            try: angles.append(float(value[5]))
+            except (TypeError, ValueError, OverflowError): pass
+        else:
+            for row in value:
+                if isinstance(row, dict):
+                    for key in ("two_theta_deg", "position", "pos", "two_theta"):
+                        if key in row:
+                            try: angles.append(float(row[key]))
+                            except (TypeError, ValueError, OverflowError): pass
+                            break
+                else:
+                    angles.extend(_reflection_angles(row))
+    return [value for value in angles if math.isfinite(value)]
+
+def _build_bragg_positions(g2, hist, phases, profile):
+    x_values = profile.get("two_theta_deg", [])
+    if not x_values:
+        return {rec["phase_name"]: [] for rec, _ in phases}
+    low, high = min(x_values), max(x_values)
+    reflection_lists = hist.data.get("Reflection Lists", {})
+    ip = hist.data.get("Instrument Parameters", [{}])[0]
+    try: zero = float(_get_inst_param_value(ip, "Zero", 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError): zero = 0.0
+    output = {}
+    for rec, phase in phases:
+        name = rec["phase_name"]
+        candidates = [reflection_lists.get(name)] if isinstance(reflection_lists, dict) and name in reflection_lists else []
+        histograms = phase.data.get("Histograms", {})
+        phase_hist = histograms.get(hist.name, {}) if isinstance(histograms, dict) else {}
+        if isinstance(phase_hist, dict):
+            for key in ("Reflection Lists", "Reflection List", "ReflectionList"):
+                if key in phase_hist: candidates.append(phase_hist[key])
+        angles = [a for candidate in candidates for a in _reflection_angles(candidate)]
+        angles = [a for a in angles if low <= a <= high]
+        if not angles:
+            try:
+                sg = phase.data.get("General", {}).get("SGData", {}).get("SpGrp")
+                cell = _normalize_cell(phase.get_cell())
+                theta_max = math.radians(min(179.0, max(0.1, high)) / 2.0)
+                d_min = request["wavelength_angstrom"] / (2.0 * math.sin(theta_max))
+                generated = g2.GenerateReflections(sg, cell, dmin=d_min)
+                shift_key = "Shift" if request["geometry"] == "Bragg-Brentano" else "DisplaceX"
+                shift = float(_sample_parameter_value(hist, shift_key, 0.0) or 0.0)
+                radius = _get_inst_param_value(ip, "Gonio. radius")
+                radius = float(radius) if radius is not None else None
+                for reflection in generated:
+                    d = float(reflection[3])
+                    if d <= 0: continue
+                    arg = request["wavelength_angstrom"] / (2.0 * d)
+                    if not 0 < arg <= 1: continue
+                    angle = math.degrees(2.0 * math.asin(arg)) + zero
+                    if request["geometry"] == "Bragg-Brentano":
+                        angle += shift
+                    elif radius and radius > 0:
+                        angle -= math.degrees(2.0 * shift * math.cos(math.radians(angle / 2.0)) / radius)
+                    if low <= angle <= high: angles.append(angle)
+            except Exception:
+                angles = []
+        output[name] = sorted({round(float(a), 8) for a in angles})
+    return output
+
 root = request.get("gsas2_path")
 if root:
     p = Path(root).resolve()
@@ -671,6 +943,9 @@ if not any("".join(c for c in str(key).casefold() if c.isalnum()) == "polariz" f
 stored_wavelength = _get_inst_param_value(ip, "Lam")
 if stored_wavelength is None or not math.isclose(float(stored_wavelength), request["wavelength_angstrom"], rel_tol=0.0, abs_tol=1e-12):
     raise RuntimeError("GSAS-II did not retain the requested instrument wavelength")
+if request.get("initial_shift") is not None:
+    sample_key = "Shift" if request["geometry"] == "Bragg-Brentano" else "DisplaceX"
+    _set_sample_parameter_value(hist, sample_key, float(request["initial_shift"]))
 phases=[]
 for rec in request["phases"]:
     phases.append((rec, project.add_phase(rec["cif_path"], phasename=rec["phase_name"], histograms=[hist], fmthint="CIF")))
@@ -780,6 +1055,11 @@ if not profile["y_calc"] or max(abs(value) for value in profile["y_calc"]) == 0.
     raise RuntimeError(message)
 if warnings and stages:
     stages[0]["warnings"] = list(warnings)
+bragg_positions = _build_bragg_positions(g2, hist, phases, profile)
+bragg_positions_path = out / "bragg_positions.json"
+with bragg_positions_path.open("x", encoding="utf-8", newline="\\n") as stream:
+    json.dump(bragg_positions, stream, ensure_ascii=False, indent=2, allow_nan=False)
+    stream.write("\\n")
 project.save(str(project_path))
 try:
     vnames=list(project.get_VaryList() or []); cv=project.get_Covariance(tuple(vnames)) if vnames else None
@@ -808,7 +1088,7 @@ for rec,phase in phases:
             value=float(pref[1])
             if math.isfinite(value): march[rec["phase_name"]]=value
     except Exception: pass
-print(json.dumps({"stage_results":stages,"phase_fractions":phase_rows,"project_path":str(project_path),"cells_before":cells_before,"cells_after":{x["phase_name"]:x.get("cell") for x in phase_rows},"parameter_names":vnames,"parameter_correlations":correlations,"parameters":parameters,"march_dollase":march,"warnings":warnings,"method":request["method"],"engine":"gsas2"}))
+print(json.dumps({"stage_results":stages,"phase_fractions":phase_rows,"project_path":str(project_path),"cells_before":cells_before,"cells_after":{x["phase_name"]:x.get("cell") for x in phase_rows},"parameter_names":vnames,"parameter_correlations":correlations,"parameters":parameters,"march_dollase":march,"bragg_positions":bragg_positions,"bragg_positions_json_path":str(bragg_positions_path),"warnings":warnings,"method":request["method"],"engine":"gsas2"}))
 '''
 
 
