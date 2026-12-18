@@ -647,6 +647,9 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
     for parameter_name in ("Shift", "DisplaceX"):
         if parameter_name.casefold() not in requested_sample_parameters:
             _set_sample_parameter_refinement(histogram, parameter_name, False)
+    if not any(stage.get("cell") for stage in request.get("stages", [])):
+        for _, phase in phases:
+            phase.set_refinements({"Cell": False})
 
     method = request["method"]
     if method == "rietveld":
@@ -695,9 +698,6 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         if stage.get("cell"):
             for _, phase in phases:
                 phase.set_refinements({"Cell": True})
-        else:
-            for _, phase in phases:
-                phase.set_refinements({"Cell": False})
         if stage.get("uiso"):
             for _, phase in phases:
                 atom_flags = {atom.label: "U" for atom in phase.atoms()}
@@ -1027,6 +1027,9 @@ requested_sample_parameters = {
 for parameter_name in ("Shift", "DisplaceX"):
     if parameter_name.casefold() not in requested_sample_parameters:
         _set_sample_parameter_refinement(hist, parameter_name, False)
+if not any(stage.get("cell") for stage in request.get("stages", [])):
+    for rec, phase in phases:
+        phase.set_refinements({"Cell": False})
 if request["method"] == "rietveld":
     for rec, phase in phases: phase.set_HAP_refinements({"Scale":True})
     hist.clear_refinements({"Sample Parameters": ["Scale"]})
@@ -1070,8 +1073,6 @@ for stage in request["stages"]:
         for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
     if stage.get("cell"):
         for rec, phase in phases: phase.set_refinements({"Cell": True})
-    else:
-        for rec, phase in phases: phase.set_refinements({"Cell": False})
     if stage.get("uiso"):
         for rec, phase in phases:
             atoms={atom.label:"U" for atom in phase.atoms()}
