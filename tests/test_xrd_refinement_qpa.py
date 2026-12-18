@@ -576,6 +576,9 @@ def _run_scriptable_with_instrument_parameters(
         def set_HAP_refinements(self, _parameters):
             return None
 
+        def set_refinements(self, _parameters):
+            return None
+
         def atoms(self):
             return []
 
