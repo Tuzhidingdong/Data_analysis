@@ -234,7 +234,7 @@ def refine_xrd(
         raise ValueError("project.gpx must be written under output_dir/refinement")
     profile = _read_profile(profile_path)
     refinement_warnings = list(engine_result.get("warnings") or [])
-    if refine_zero is True and not instrument_profile_calibrated:
+    if refine_zero is True and not instrument_profile_calibrated and not lock_shift:
         refinement_warnings.append(
             "Zero and sample Shift/DisplaceX are both released without a calibrated "
             "instrument profile; Bragg-Brentano Zero/Shift can be nearly collinear."
