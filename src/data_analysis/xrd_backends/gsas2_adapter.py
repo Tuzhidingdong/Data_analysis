@@ -30,6 +30,87 @@ def blocked_result(reason: str = "GSAS-II scripting interface is unavailable") -
     return build_blocked_result("gsas2", "GSAS-II", BLOCKED_EXTRA, reason)
 
 
+_CELL_PARAMETER_ALIASES = (
+    ("length_a", ("lengtha", "a")),
+    ("length_b", ("lengthb", "b")),
+    ("length_c", ("lengthc", "c")),
+    ("angle_alpha", ("anglealpha", "alpha")),
+    ("angle_beta", ("anglebeta", "beta")),
+    ("angle_gamma", ("anglegamma", "gamma")),
+)
+_POLARIZ_WARNING = (
+    "Histogram Instrument Parameters do not contain Polariz.; GSAS-II 5.11.2 "
+    "may skip its initial objective-function evaluation and produce an all-zero "
+    "y_calc. Check that the .instprm contains Polariz. (for example Polariz.:0.7) "
+    "and inspect project.lst. The adapter does not modify the .instprm file."
+)
+_ZERO_PROFILE_ERROR = (
+    "GSAS-II calculated profile y_calc is entirely zero; refusing to report "
+    "refinement as completed. Check that the .instprm contains required "
+    "parameters such as Polariz. (for example Polariz.:0.7) and inspect project.lst."
+)
+
+
+def _normalize_cell(raw_cell: Any) -> list[float]:
+    """Normalize GSAS-II cell output (mapping or sequence) to six finite floats."""
+    if isinstance(raw_cell, Mapping):
+        normalized = {
+            "".join(character for character in str(key).casefold() if character.isalnum()): value
+            for key, value in raw_cell.items()
+        }
+        raw_values: list[Any] = []
+        for field, aliases in _CELL_PARAMETER_ALIASES:
+            matches = [normalized[key] for key in aliases if key in normalized]
+            if not matches:
+                raise ValueError(
+                    f"GSAS-II cell mapping is missing required parameter {field!r}"
+                )
+            raw_values.append(matches[0])
+    elif isinstance(raw_cell, Sequence) and not isinstance(raw_cell, (str, bytes, bytearray)):
+        if len(raw_cell) < 6:
+            raise ValueError("GSAS-II cell sequence must contain at least six parameters")
+        raw_values = list(raw_cell[:6])
+    else:
+        raise ValueError("GSAS-II cell must be a mapping or a sequence of six parameters")
+
+    values: list[float] = []
+    for field, value in zip(
+        ("length_a", "length_b", "length_c", "angle_alpha", "angle_beta", "angle_gamma"),
+        raw_values,
+    ):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"GSAS-II cell parameter {field!r} is not numeric") from exc
+        if not math.isfinite(number):
+            raise ValueError(f"GSAS-II cell parameter {field!r} must be finite")
+        values.append(number)
+    return values
+
+
+def _validate_calculated_profile(profile: Mapping[str, Sequence[float]]) -> None:
+    """Reject an all-zero calculated profile before a caller can report success."""
+    y_calc = profile.get("y_calc", [])
+    y_obs = profile.get("y_obs", [])
+    if not y_calc or max(abs(float(value)) for value in y_calc) == 0.0:
+        if any(float(value) != 0.0 for value in y_obs):
+            raise RuntimeError(
+                _ZERO_PROFILE_ERROR.replace(
+                    "is entirely zero",
+                    "is entirely zero while y_obs contains non-zero observations",
+                )
+            )
+        raise RuntimeError(_ZERO_PROFILE_ERROR)
+
+
+def _has_polariz_parameter(instrument_parameters: Mapping[str, Any]) -> bool:
+    return any(
+        "".join(character for character in str(key).casefold() if character.isalnum())
+        == "polariz"
+        for key in instrument_parameters
+    )
+
+
 def _get_inst_param_value(inst_dict: Mapping[str, Any], key: str, default: Any = None) -> Any:
     """Read a scalar from either legacy [value, refine] or current GSAS-II rows.
 
@@ -271,7 +352,7 @@ def _prepare_pawley_reflections(g2: Any, phase: Any) -> None:
     space_group = symmetry.get("SpGrp")
     if not space_group:
         raise ValueError("Pawley refinement requires a valid GSAS-II space-group symbol")
-    cell = list(phase.get_cell())[:6]
+    cell = _normalize_cell(phase.get_cell())
     d_min = float(general.get("Pawley dmin", 1.0))
     d_max = float(general.get("Pawley dmax", 100.0))
     if not (math.isfinite(d_min) and math.isfinite(d_max) and 0 < d_min < d_max):
@@ -342,6 +423,9 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
     _set_inst_param_value(
         instrument_parameters, "Lam", request["wavelength_angstrom"]
     )
+    adapter_warnings: list[str] = []
+    if not _has_polariz_parameter(instrument_parameters):
+        adapter_warnings.append(_POLARIZ_WARNING)
     stored_wavelength = _get_inst_param_value(instrument_parameters, "Lam")
     if stored_wavelength is None or not math.isclose(
         float(stored_wavelength), request["wavelength_angstrom"], rel_tol=0.0, abs_tol=1e-12
@@ -357,14 +441,17 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         phases.append((phase_record, phase))
 
     cells_before = {
-        item["phase_name"]: list(phase.get_cell())[:6]
+        item["phase_name"]: _normalize_cell(phase.get_cell())
         for item, phase in phases
     }
     method = request["method"]
     if method == "rietveld":
         # HAP scale factors encode the relative phase fractions used by QPA.
+        # Clear the duplicate histogram scale so the two scale families cannot
+        # become perfectly collinear.
         for _, phase in phases:
             phase.set_HAP_refinements({"Scale": True})
+        histogram.clear_refinements({"Sample Parameters": ["Scale"]})
     if method == "le_bail":
         for _, phase in phases:
             phase.set_refinements({"LeBail": True})
@@ -379,7 +466,22 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
     for stage in request["stages"]:
         set_parameters: dict[str, Any] = {}
         if "Sample Parameters" in stage:
-            set_parameters["Sample Parameters"] = list(stage["Sample Parameters"])
+            sample_parameters = list(stage["Sample Parameters"])
+            if method == "rietveld":
+                filtered_parameters = [
+                    value for value in sample_parameters
+                    if str(value).strip().casefold() != "scale"
+                ]
+                if len(filtered_parameters) != len(sample_parameters):
+                    warning = (
+                        "Rietveld histogram-level Sample Parameters Scale was "
+                        "removed; phase HAP Scale remains the QPA scale."
+                    )
+                    if warning not in adapter_warnings:
+                        adapter_warnings.append(warning)
+                sample_parameters = filtered_parameters
+            if sample_parameters:
+                set_parameters["Sample Parameters"] = sample_parameters
         if "Background" in stage:
             set_parameters["Background"] = stage["Background"]
         if "Instrument Parameters" in stage:
@@ -428,6 +530,9 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         cif_exports[0]["cif_path"] = str(convenience)
 
     profile = _write_calculated_profile(histogram, refinement_dir / "calculated_profile.csv")
+    _validate_calculated_profile(profile)
+    if adapter_warnings and stage_results:
+        stage_results[0]["warnings"] = list(adapter_warnings)
     mass_fractions = {}
     if method == "rietveld":
         try:
@@ -444,7 +549,7 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
             "weight_fraction_esd": esd,
             "cif_path": cif_match,
             "space_group": phase.data.get("General", {}).get("SGData", {}).get("SpGrp"),
-            "cell": list(phase.get_cell())[:6],
+            "cell": _normalize_cell(phase.get_cell()),
         })
     variable_names, parameter_correlations = _correlation_payload(project, histogram)
     parameters = _phase_parameters(phases)
@@ -461,12 +566,14 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         "parameter_correlations": parameter_correlations,
         "parameters": parameters,
         "march_dollase": march_dollase,
+        "warnings": adapter_warnings,
         "method": method,
         "engine": "gsas2",
     }
 
 
 _SUBPROCESS_SCRIPT = r'''import json, math, sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 request = json.load(sys.stdin)
@@ -492,6 +599,59 @@ def _set_inst_param_value(inst_dict, key, value, refine=None):
         updated = [value, value, bool(refine) if refine is not None else False]
     inst_dict[key] = updated
 
+_CELL_PARAMETER_ALIASES = (
+    ("length_a", ("lengtha", "a")),
+    ("length_b", ("lengthb", "b")),
+    ("length_c", ("lengthc", "c")),
+    ("angle_alpha", ("anglealpha", "alpha")),
+    ("angle_beta", ("anglebeta", "beta")),
+    ("angle_gamma", ("anglegamma", "gamma")),
+)
+
+def _normalize_cell(raw_cell):
+    if isinstance(raw_cell, Mapping):
+        normalized = {
+            "".join(character for character in str(key).casefold() if character.isalnum()): value
+            for key, value in raw_cell.items()
+        }
+        raw_values = []
+        for field, aliases in _CELL_PARAMETER_ALIASES:
+            matches = [normalized[key] for key in aliases if key in normalized]
+            if not matches:
+                raise ValueError("GSAS-II cell mapping is missing required parameter {!r}".format(field))
+            raw_values.append(matches[0])
+    elif isinstance(raw_cell, Sequence) and not isinstance(raw_cell, (str, bytes, bytearray)):
+        if len(raw_cell) < 6:
+            raise ValueError("GSAS-II cell sequence must contain at least six parameters")
+        raw_values = list(raw_cell[:6])
+    else:
+        raise ValueError("GSAS-II cell must be a mapping or a sequence of six parameters")
+    values = []
+    for field, value in zip(
+        ("length_a", "length_b", "length_c", "angle_alpha", "angle_beta", "angle_gamma"),
+        raw_values,
+    ):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("GSAS-II cell parameter {!r} is not numeric".format(field)) from exc
+        if not math.isfinite(number):
+            raise ValueError("GSAS-II cell parameter {!r} must be finite".format(field))
+        values.append(number)
+    return values
+
+_POLARIZ_WARNING = (
+    "Histogram Instrument Parameters do not contain Polariz.; GSAS-II 5.11.2 "
+    "may skip its initial objective-function evaluation and produce an all-zero "
+    "y_calc. Check that the .instprm contains Polariz. (for example Polariz.:0.7) "
+    "and inspect project.lst. The adapter does not modify the .instprm file."
+)
+_ZERO_PROFILE_ERROR = (
+    "GSAS-II calculated profile y_calc is entirely zero; refusing to report "
+    "refinement as completed. Check that the .instprm contains required "
+    "parameters such as Polariz. (for example Polariz.:0.7) and inspect project.lst."
+)
+
 root = request.get("gsas2_path")
 if root:
     p = Path(root).resolve()
@@ -505,15 +665,19 @@ hist.setHistEntryValue(["Sample Parameters", "Type"], request["geometry"])
 ip = hist.data.get("Instrument Parameters", [None])[0]
 if not isinstance(ip, dict): raise RuntimeError("No GSAS-II instrument parameter dictionary")
 _set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])
+warnings = []
+if not any("".join(c for c in str(key).casefold() if c.isalnum()) == "polariz" for key in ip):
+    warnings.append(_POLARIZ_WARNING)
 stored_wavelength = _get_inst_param_value(ip, "Lam")
 if stored_wavelength is None or not math.isclose(float(stored_wavelength), request["wavelength_angstrom"], rel_tol=0.0, abs_tol=1e-12):
     raise RuntimeError("GSAS-II did not retain the requested instrument wavelength")
 phases=[]
 for rec in request["phases"]:
     phases.append((rec, project.add_phase(rec["cif_path"], phasename=rec["phase_name"], histograms=[hist], fmthint="CIF")))
-cells_before={rec["phase_name"]:list(phase.get_cell())[:6] for rec,phase in phases}
+cells_before={rec["phase_name"]:_normalize_cell(phase.get_cell()) for rec,phase in phases}
 if request["method"] == "rietveld":
     for rec, phase in phases: phase.set_HAP_refinements({"Scale":True})
+    hist.clear_refinements({"Sample Parameters": ["Scale"]})
 if request["method"] == "le_bail":
     for rec, phase in phases: phase.set_refinements({"LeBail": True})
 elif request["method"] == "pawley":
@@ -525,7 +689,7 @@ elif request["method"] == "pawley":
             dmin=float(general.get("Pawley dmin",1.0)); dmax=float(general.get("Pawley dmax",100.0))
             if not (math.isfinite(dmin) and math.isfinite(dmax) and 0<dmin<dmax): raise RuntimeError("Invalid Pawley d-spacing bounds")
             refs=[]
-            for h,k,l,d in g2.GenerateReflections(sg,list(phase.get_cell())[:6],dmin=dmin):
+            for h,k,l,d in g2.GenerateReflections(sg,_normalize_cell(phase.get_cell()),dmin=dmin):
                 if d>dmax: continue
                 extinct,mul=GSASIIspc.GenHKLf([h,k,l],symmetry)[:2]
                 if not extinct: refs.append([int(h),int(k),int(l),int(mul)*2,float(d),False,100.0,1.0])
@@ -537,7 +701,18 @@ stages=[]
 for stage in request["stages"]:
     pars={}
     for key in ("Sample Parameters", "Background", "Instrument Parameters"):
-        if key in stage: pars[key] = stage[key]
+        if key in stage:
+            values = list(stage[key]) if key == "Sample Parameters" else stage[key]
+            if key == "Sample Parameters" and request["method"] == "rietveld":
+                filtered = [value for value in values if str(value).strip().casefold() != "scale"]
+                if len(filtered) != len(values):
+                    warning = (
+                        "Rietveld histogram-level Sample Parameters Scale was "
+                        "removed; phase HAP Scale remains the QPA scale."
+                    )
+                    if warning not in warnings: warnings.append(warning)
+                values = filtered
+            if key != "Sample Parameters" or values: pars[key] = values
     if pars: hist.set_refinements(pars)
     if stage.get("hap"):
         for rec, phase in phases: phase.set_HAP_refinements(stage["hap"])
@@ -586,13 +761,25 @@ if request["method"] == "rietveld":
 for rec, phase in phases:
     cif=out / (rec["phase_name"]+"_refined.cif"); phase.export_CIF(str(cif))
     w,e=mass.get(rec["phase_name"],(None,None))
-    phase_rows.append({"phase_name":rec["phase_name"],"weight_fraction":w,"weight_fraction_esd":e,"cif_path":str(cif),"space_group":phase.data.get("General",{}).get("SGData",{}).get("SpGrp"),"cell":list(phase.get_cell())[:6]})
+    phase_rows.append({"phase_name":rec["phase_name"],"weight_fraction":w,"weight_fraction_esd":e,"cif_path":str(cif),"space_group":phase.data.get("General",{}).get("SGData",{}).get("SpGrp"),"cell":_normalize_cell(phase.get_cell())})
 if len(phase_rows)==1:
     src=Path(phase_rows[0]["cif_path"]); dst=out/"refined_structure.cif"; src.replace(dst); phase_rows[0]["cif_path"]=str(dst)
 profile={k:[float(x) for x in hist.getdata(v)] for k,v in (("two_theta_deg","X"),("y_obs","Yobs"),("y_calc","Ycalc"),("y_bkg","Background"),("y_diff","Residual"))}
+profile_lengths = {len(values) for values in profile.values()}
+if len(profile_lengths) != 1 or not next(iter(profile_lengths), 0):
+    raise RuntimeError("GSAS-II profile arrays are empty or have inconsistent lengths")
+if any(not math.isfinite(float(value)) for values in profile.values() for value in values):
+    raise RuntimeError("GSAS-II profile contains non-finite values")
 with (out/"calculated_profile.csv").open("x",newline="",encoding="utf-8") as f:
     import csv
     w=csv.writer(f); cols=["two_theta_deg","y_obs","y_calc","y_bkg","y_diff"]; w.writerow(cols); w.writerows(zip(*(profile[k] for k in cols)))
+if not profile["y_calc"] or max(abs(value) for value in profile["y_calc"]) == 0.0:
+    message = _ZERO_PROFILE_ERROR
+    if any(value != 0.0 for value in profile["y_obs"]):
+        message = message.replace("is entirely zero", "is entirely zero while y_obs contains non-zero observations")
+    raise RuntimeError(message)
+if warnings and stages:
+    stages[0]["warnings"] = list(warnings)
 project.save(str(project_path))
 try:
     vnames=list(project.get_VaryList() or []); cv=project.get_Covariance(tuple(vnames)) if vnames else None
@@ -621,7 +808,7 @@ for rec,phase in phases:
             value=float(pref[1])
             if math.isfinite(value): march[rec["phase_name"]]=value
     except Exception: pass
-print(json.dumps({"stage_results":stages,"phase_fractions":phase_rows,"project_path":str(project_path),"cells_before":cells_before,"cells_after":{x["phase_name"]:x.get("cell") for x in phase_rows},"parameter_names":vnames,"parameter_correlations":correlations,"parameters":parameters,"march_dollase":march,"method":request["method"],"engine":"gsas2"}))
+print(json.dumps({"stage_results":stages,"phase_fractions":phase_rows,"project_path":str(project_path),"cells_before":cells_before,"cells_after":{x["phase_name"]:x.get("cell") for x in phase_rows},"parameter_names":vnames,"parameter_correlations":correlations,"parameters":parameters,"march_dollase":march,"warnings":warnings,"method":request["method"],"engine":"gsas2"}))
 '''
 
 

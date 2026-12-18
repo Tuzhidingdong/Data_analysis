@@ -411,8 +411,12 @@ def test_blocked_non_rietveld_qpa_does_not_claim_internal_standard_normalization
 
 
 def _run_scriptable_with_instrument_parameters(
-    instrument_parameters: dict[str, object], tmp_path: Path
-) -> dict[str, object]:
+    instrument_parameters: dict[str, object],
+    tmp_path: Path,
+    *,
+    cell: object | None = None,
+    y_calc: list[float] | None = None,
+) -> tuple[dict[str, object], dict[str, object]]:
     from types import SimpleNamespace
 
     from data_analysis.xrd_backends.gsas2_adapter import _run_with_scriptable
@@ -431,14 +435,17 @@ def _run_scriptable_with_instrument_parameters(
         def setHistEntryValue(self, _entry, _value):
             return None
 
-        def set_refinements(self, _parameters):
-            return None
+        def set_refinements(self, parameters):
+            assert "Scale" not in parameters.get("Sample Parameters", [])
+
+        def clear_refinements(self, parameters):
+            assert parameters == {"Sample Parameters": ["Scale"]}
 
         def getdata(self, key):
             return {
                 "X": [10.0, 11.0, 12.0, 13.0],
                 "Yobs": [100.0, 120.0, 90.0, 110.0],
-                "Ycalc": [99.0, 119.0, 91.0, 109.0],
+                "Ycalc": y_calc if y_calc is not None else [99.0, 119.0, 91.0, 109.0],
                 "Background": [1.0, 1.0, 1.0, 1.0],
                 "Residual": [1.0, 1.0, -1.0, 1.0],
             }[key]
@@ -451,7 +458,7 @@ def _run_scriptable_with_instrument_parameters(
             self.data = {"General": {"SGData": {"SpGrp": "P 1"}}, "Histograms": {}}
 
         def get_cell(self):
-            return [5.0, 5.0, 5.0, 90.0, 90.0, 90.0, 125.0]
+            return cell if cell is not None else [5.0, 5.0, 5.0, 90.0, 90.0, 90.0, 125.0]
 
         def set_HAP_refinements(self, _parameters):
             return None
@@ -501,7 +508,7 @@ def _run_scriptable_with_instrument_parameters(
     assert result["engine"] == "gsas2"
     assert (refinement_dir / "project.gpx").is_file()
     assert (refinement_dir / "calculated_profile.csv").is_file()
-    return instrument_parameters
+    return instrument_parameters, result
 
 
 @pytest.mark.parametrize(
@@ -519,7 +526,7 @@ def test_gsas2_scriptable_preserves_instrument_parameter_row_shape(
         "Zero": [0.0, 0.0, False],
     }
 
-    instrument_parameters = _run_scriptable_with_instrument_parameters(
+    instrument_parameters, _ = _run_scriptable_with_instrument_parameters(
         instrument_parameters, tmp_path
     )
 
@@ -576,3 +583,72 @@ def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
     assert "def _set_inst_param_value(inst_dict, key, value, refine=None):" in _SUBPROCESS_SCRIPT
     assert '_set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])' in _SUBPROCESS_SCRIPT
     assert '_get_inst_param_value(ip, "Lam")' in _SUBPROCESS_SCRIPT
+    assert "def _normalize_cell(raw_cell):" in _SUBPROCESS_SCRIPT
+    assert '_normalize_cell(phase.get_cell())' in _SUBPROCESS_SCRIPT
+    assert "Polariz." in _SUBPROCESS_SCRIPT
+    assert 'hist.clear_refinements({"Sample Parameters": ["Scale"]})' in _SUBPROCESS_SCRIPT
+    assert "max(abs(value) for value in profile[\"y_calc\"])" in _SUBPROCESS_SCRIPT
+    assert "profile_lengths = {len(values) for values in profile.values()}" in _SUBPROCESS_SCRIPT
+    assert "GSAS-II profile contains non-finite values" in _SUBPROCESS_SCRIPT
+
+
+def test_gsas2_dict_cells_are_normalized_for_cells_before_and_after(tmp_path: Path):
+    from data_analysis.xrd_backends.gsas2_adapter import _normalize_cell
+
+    expected = [4.446, 4.446, 4.446, 90.0, 90.0, 90.0]
+    raw_cell = {
+        "LENGTH_A": 4.446,
+        "length_b": "4.446",
+        "c": 4.446,
+        "angle_alpha": 90,
+        "BETA": 90.0,
+        "gamma": 90.0,
+        "volume": 87.88,
+    }
+    assert _normalize_cell(raw_cell) == pytest.approx(expected)
+    assert _normalize_cell([*expected, 87.88]) == pytest.approx(expected)
+
+    instrument_parameters: dict[str, object] = {
+        "Lam": [1.5406, 1.5406, False],
+        "Zero": [0.0, 0.0, False],
+    }
+    _, result = _run_scriptable_with_instrument_parameters(
+        instrument_parameters, tmp_path, cell=raw_cell
+    )
+    assert result["cells_before"]["phase"] == pytest.approx(expected)
+    assert result["cells_after"]["phase"] == pytest.approx(expected)
+    assert any("Polariz." in warning for warning in result["warnings"])
+    assert any("Polariz." in warning for warning in result["stage_results"][0]["warnings"])
+
+    with pytest.raises(ValueError, match="length_c"):
+        _normalize_cell({"a": 4.4, "b": 4.4, "alpha": 90, "beta": 90, "gamma": 90})
+    with pytest.raises(ValueError, match="finite"):
+        _normalize_cell([4.4, 4.4, float("nan"), 90, 90, 90])
+
+
+def test_gsas2_all_zero_calculated_profile_fails_closed(tmp_path: Path):
+    instrument_parameters: dict[str, object] = {
+        "Lam": [1.5406, 1.5406, False],
+        "Zero": [0.0, 0.0, False],
+    }
+    with pytest.raises(RuntimeError, match=r"Polariz.*project\.lst"):
+        _run_scriptable_with_instrument_parameters(
+            instrument_parameters, tmp_path, y_calc=[0.0, 0.0, 0.0, 0.0]
+        )
+
+    profile_path = tmp_path / "refinement" / "calculated_profile.csv"
+    assert profile_path.is_file()
+    with profile_path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert rows and all(float(row["y_calc"]) == 0.0 for row in rows)
+
+
+def test_gsas2_rietveld_scale_and_missing_polariz_are_reported(tmp_path: Path):
+    instrument_parameters: dict[str, object] = {
+        "Lam": [1.5406, 1.5406, False],
+        "Zero": [0.0, 0.0, False],
+    }
+    _, result = _run_scriptable_with_instrument_parameters(instrument_parameters, tmp_path)
+    warnings = result["warnings"]
+    assert any("Polariz." in warning for warning in warnings)
+    assert any("histogram-level Sample Parameters Scale was removed" in warning for warning in warnings)
