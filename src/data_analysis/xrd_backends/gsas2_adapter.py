@@ -317,7 +317,7 @@ def _write_bragg_positions(
                     displacement_y = float(
                         _sample_parameter_value(histogram, "DisplaceY", 0.0) or 0.0
                     )
-                    if displacement_x and radius <= 0:
+                    if (displacement_x or displacement_y) and radius <= 0:
                         warning = (
                             f"Could not apply {shift_key} to fallback Bragg positions "
                             "because Sample Parameters Gonio. radius is missing or non-positive."
@@ -666,7 +666,7 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         for stage in request.get("stages", [])
         for name in stage.get("Instrument Parameters", [])
     }
-    for parameter_name in ("Zero", "U", "V", "W", "X", "Y"):
+    for parameter_name in ("Zero", "U", "V", "W", "X", "Y", "Z"):
         if parameter_name not in requested_instrument_parameters:
             current_value = _get_inst_param_value(
                 instrument_parameters, parameter_name
@@ -680,7 +680,7 @@ def _run_with_scriptable(g2: Any, request: Mapping[str, Any], refinement_dir: Pa
         for stage in request.get("stages", [])
         for name in stage.get("Sample Parameters", [])
     }
-    for parameter_name in ("Shift", "DisplaceX"):
+    for parameter_name in ("Shift", "DisplaceX", "DisplaceY"):
         if parameter_name.casefold() not in requested_sample_parameters:
             _set_sample_parameter_refinement(histogram, parameter_name, False)
     if not any(stage.get("cell") for stage in request.get("stages", [])):
@@ -1017,7 +1017,7 @@ def _build_bragg_positions(g2, hist, phases, profile, warnings):
                 shift_key = "Shift" if request["geometry"] == "Bragg-Brentano" else "DisplaceX"
                 dx = float(_sample_parameter_value(hist, shift_key, 0.0) or 0.0)
                 dy = float(_sample_parameter_value(hist, "DisplaceY", 0.0) or 0.0)
-                if dx and radius <= 0:
+                if (dx or dy) and radius <= 0:
                     warning = (
                         "Could not apply {} to fallback Bragg positions because "
                         "Sample Parameters Gonio. radius is missing or non-positive."
@@ -1075,7 +1075,7 @@ requested_instrument_parameters = {
     str(name) for stage in request.get("stages", [])
     for name in stage.get("Instrument Parameters", [])
 }
-for parameter_name in ("Zero", "U", "V", "W", "X", "Y"):
+for parameter_name in ("Zero", "U", "V", "W", "X", "Y", "Z"):
     if parameter_name not in requested_instrument_parameters:
         current_value = _get_inst_param_value(ip, parameter_name)
         if current_value is not None:
@@ -1084,7 +1084,7 @@ requested_sample_parameters = {
     str(name).casefold() for stage in request.get("stages", [])
     for name in stage.get("Sample Parameters", [])
 }
-for parameter_name in ("Shift", "DisplaceX"):
+for parameter_name in ("Shift", "DisplaceX", "DisplaceY"):
     if parameter_name.casefold() not in requested_sample_parameters:
         _set_sample_parameter_refinement(hist, parameter_name, False)
 if not any(stage.get("cell") for stage in request.get("stages", [])):
