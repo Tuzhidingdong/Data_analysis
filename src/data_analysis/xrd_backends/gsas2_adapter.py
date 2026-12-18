@@ -161,8 +161,8 @@ def _sample_parameter_row(histogram: Any) -> dict[str, Any]:
             if isinstance(row, dict):
                 return row
     if sample_parameters is None:
-        histogram.data["Sample Parameters"] = [{}]
-        return histogram.data["Sample Parameters"][0]
+        histogram.data["Sample Parameters"] = {}
+        return histogram.data["Sample Parameters"]
     raise ValueError("GSAS-II histogram has no editable Sample Parameters row")
 
 
@@ -858,8 +858,8 @@ def _sample_parameter_row(hist):
             if isinstance(row, dict):
                 return row
     if sample_parameters is None:
-        hist.data["Sample Parameters"] = [{}]
-        return hist.data["Sample Parameters"][0]
+        hist.data["Sample Parameters"] = {}
+        return hist.data["Sample Parameters"]
     raise RuntimeError("No editable GSAS-II Sample Parameters row")
 
 def _sample_parameter_value(hist, key, default=None):
