@@ -208,13 +208,13 @@ def test_zero_shift_cell_ablation_switches_and_warning(tmp_path: Path):
         wavelength_angstrom=1.5406,
         geometry="bragg_brentano",
         refine_zero=True,
-        lock_shift=True,
+        lock_shift=False,
         lock_cell=True,
         runner=_fake_runner,
     )
     lattice = result["report"]["stages"][1]
     assert lattice["Instrument Parameters"] == ["Zero"]
-    assert "Sample Parameters" not in lattice
+    assert lattice["Sample Parameters"] == ["Shift"]
     assert "cell" not in lattice
     assert any("nearly collinear" in warning for warning in result["report"]["warnings"])
 
