@@ -354,9 +354,9 @@ def _write_bragg_positions(
                 except Exception:
                     angles = []
             positions[phase_name] = sorted({round(float(angle), 8) for angle in angles})
-    with target.open("x", encoding="utf-8", newline="\\n") as stream:
+    with target.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(positions, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\\n")
+        stream.write("\n")
     return positions
 
 
