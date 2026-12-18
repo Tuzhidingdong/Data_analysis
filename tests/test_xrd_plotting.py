@@ -134,6 +134,47 @@ def test_rietveld_plot_exports_provenance_and_two_phase_ticks(tmp_path: Path):
     assert sum(row["record_type"] == "bragg_tick" for row in rows) == 4
 
 
+def test_rietveld_plot_auto_loads_adjacent_bragg_positions(tmp_path: Path):
+    _skip_without_plotting_font()
+    from data_analysis.xrd_plotting import plot_rietveld_fit
+
+    refinement_dir = tmp_path / "refinement"
+    refinement_dir.mkdir()
+    profile = _write_profile(refinement_dir / "calculated_profile.csv")
+    bragg_path = refinement_dir / "bragg_positions.json"
+    bragg_path.write_text(
+        json.dumps({"MnO": [10.5, 12.5], "minor-phase": [13.2]}),
+        encoding="utf-8",
+    )
+    output = tmp_path / "auto-bragg-plots"
+    result = plot_rietveld_fit(profile, output)
+
+    assert result["bragg_tick_count"] == 3
+    assert result["warnings"] == []
+    manifest = json.loads((output / "figure_manifest.json").read_text(encoding="utf-8"))
+    bragg_record = next(item for item in manifest["inputs"] if item["role"] == "bragg_positions")
+    assert bragg_record["path"] == str(bragg_path.resolve())
+    assert bragg_record["sha256"] == _sha256(bragg_path)
+
+
+def test_unmatched_peak_prominence_filters_background_maxima():
+    from data_analysis.xrd_plotting import _find_unmatched_peaks
+
+    x = [10.0, 11.0, 12.0, 13.0, 14.0]
+    y = [1.0, 3.0, 9.0, 3.0, 1.0]
+    candidates = [{"peaks": [{"two_theta_deg": 40.0}]}]
+    unfiltered = _find_unmatched_peaks(x, y, candidates, None, [])
+    filtered = _find_unmatched_peaks(
+        x, y, candidates, None, [], min_prominence=5.0
+    )
+    excluded = _find_unmatched_peaks(
+        x, y, candidates, None, [], min_prominence=9.0
+    )
+    assert [item["two_theta_deg"] for item in unfiltered] == [12.0]
+    assert [item["two_theta_deg"] for item in filtered] == [12.0]
+    assert excluded == []
+
+
 def test_phase_comparison_marks_unmatched_peaks_and_candidate_only_status(tmp_path: Path):
     _skip_without_plotting_font()
     from data_analysis.xrd_plotting import plot_phase_comparison
