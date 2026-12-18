@@ -19,7 +19,7 @@ result = refine_xrd(
     profile_mode="balanced",    # fast, balanced, high_accuracy
     instrument_profile_path="instrument.instprm",
     gsas2_python="/opt/gsas2/bin/python",  # optional isolated interpreter
-    initial_shift=-0.32,                  # optional Shift/DisplaceX seed in degrees/mm as GSAS-II expects
+    initial_shift=-100.0,                 # optional Shift/DisplaceX seed in micrometres (GSAS-II units)
     # refine_zero=None, lock_shift=False, lock_cell=False,
     # profile_broadening_mode="auto",
 )
@@ -50,7 +50,7 @@ result = refine_xrd(
 
 `refine_xrd()` 和 `da-xrd refine` 还支持：
 
-- `initial_shift` / `--initial-shift`：在精修前写入 GSAS-II Sample Parameters 的 Shift 或 DisplaceX 初值。
+- `initial_shift` / `--initial-shift`：在精修前写入 GSAS-II Sample Parameters 的 Shift 或 DisplaceX 初值（单位为 μm）。
 - `refine_zero=None|True|False` / `--refine-zero`、`--lock-zero`：选择是否释放 Zero；默认按仪器 profile 校准状态决定。
 - `lock_shift=True` / `--lock-shift`：锁定位移；`lock_cell=True` / `--lock-cell`：锁定晶胞，支持位移/晶胞消融对照。
 - `profile_broadening_mode` / `--profile-broadening-mode`：`auto`、`single_w`、`single_x`、`full_uvwxy`。未标定时 `auto` 只释放 W；已标定时释放 U/V/W/X/Y。显式模式可用于展宽参数消融。
