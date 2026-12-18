@@ -24,6 +24,16 @@ result = refine_xrd(
 
 当 GSAS-II 不可用且未指定可用的独立解释器时，返回 `status="BLOCKED"`、`reason_code="tool_unavailable"`、`engine="gsas2"` 和 `install_extra="xrd-gsas2"`。主环境与 GSAS-II 的 NumPy/SciPy 依赖不兼容时，优先使用独立解释器，不要在主环境中强制替换科学计算栈。
 
+## Windows 隔离环境部署记录（GSAS-II 5.11.2）
+
+在 Windows 的独立 conda 环境中运行 GSAS-II 时，注意以下三个已验证的避坑点：
+
+1. **安装 PyCifRW。** 在实际运行 GSAS-II 的隔离环境中安装 `PyCifRW`（例如 `python -m pip install PyCifRW`）；缺少它时，GSAS-II 的 CIF phase reader 可能为空，导致 CIF phase 无法正常载入。
+2. **MKL 原生崩溃时改用 OpenBLAS。** 若 `numpy.linalg.inv` 在 Windows 上触发原生异常（例如退出码/异常码 `0xC06D007F`），应在该隔离环境中切换为 OpenBLAS 构建的 NumPy（及匹配的 SciPy），而不是继续沿用触发崩溃的 MKL 构建。可用 `numpy.show_config()` 核对实际链接的 BLAS。
+3. **清理 `.instprm` 文件。** 文件中只保留 GSAS-II 能识别的仪器参数记录；不要追加 GSAS-II 不识别的注释行或人工说明，否则可能导致仪器参数读取失败。
+
+这些设置应作用于 `xrd-gsas2` 等隔离环境，不要求替换 Data_analysis 主环境的数值计算栈。
+
 ## 阶段策略
 
 - `fast`：Background + Scale，随后放开 Zero、样品位移和晶胞参数。适合先检查峰位/尺度和输入质量。
