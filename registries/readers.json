@@ -530,6 +530,23 @@
       "notes": "OpenReadout performs the proprietary parsing. This adapter packages extracted file families and exports structured data; it does not independently decode NDC records. Local validation is scoped to the NDC 17 batch above."
     },
     {
+      "reader_id": "thermo-vgd-audit",
+      "kind": "optional_python",
+      "status": "candidate",
+      "capabilities": [
+        "Thermo VG .VGD OLE2 AuditTrail inspection",
+        "manual charge-shift metadata extraction"
+      ],
+      "formats": [
+        "thermo_vgd"
+      ],
+      "dependency": "olefile",
+      "wrapper_status": "implemented_metadata_reader",
+      "wrapper_path": "src/data_analysis/vgd_audit.py",
+      "validation_status": "unit tests; local real-file validation performed outside the repository; vendor schema variants not validated",
+      "notes": "Narrow metadata reader only: it does not decode VGData spectra. The AuditTrail property layout is inferred from reference files and reports a value only when the decoded double is plausible."
+    },
+    {
       "reader_id": "orca-parser",
       "kind": "optional_python",
       "status": "planned",

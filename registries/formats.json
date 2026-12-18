@@ -1051,6 +1051,20 @@
       "notes": "Preserve charge correction and background/fit metadata."
     },
     {
+      "format_id": "thermo_vgd",
+      "family": "xps_aes",
+      "extensions": [
+        ".vgd"
+      ],
+      "detection": "OLE2 compound document (D0CF11E0A1B11AE1) containing VGData and AuditTrail streams.",
+      "reader_candidates": [
+        "thermo-vgd-audit"
+      ],
+      "adapter_status": "candidate",
+      "validation": "not_sample_validated",
+      "notes": "Metadata-only AuditTrail extraction (manual charge shift). The VGData spectral stream is not decoded."
+    },
+    {
       "format_id": "xyz",
       "family": "structure_trajectory",
       "extensions": [

@@ -19,6 +19,7 @@ microscopy = ["tifffile>=2024.1", "scikit-image>=0.22"]
 eis = ["numpy>=1.26", "scipy>=1.11", "matplotlib>=3.8", "Pillow>=10"]
 plotting = ["matplotlib>=3.8", "Pillow>=10"]
 neware = ["openreadout==0.4.0"]
+xps-vgd = ["olefile>=0.46"]
 xrd-vendor = ["openreadout==0.4.0"]
 xrd-dara = ["dara-xrd>=1.0"]
 xrd-gsas2 = []  # GSAS-II runs in an independent environment/subprocess.
@@ -50,6 +51,7 @@ da-xas = "data_analysis.xas:main"
 da-eis = "data_analysis.eis:main"
 da-figure = "data_analysis.figure_preflight:main"
 da-neware-ndax = "data_analysis.neware:main"
+da-vgd-audit = "data_analysis.vgd_audit:main"
 da-crossmodal = "data_analysis.crossmodal:main"
 da-dft = "data_analysis.dft_cli:main"
 da-engine-results = "data_analysis.engine_results:main"
