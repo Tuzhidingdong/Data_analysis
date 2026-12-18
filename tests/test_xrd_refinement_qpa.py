@@ -201,6 +201,7 @@ def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
         instrument_profile_calibrated=True,
         runner=calibrated_runner,
     )
+    assert calibrated["status"] == "completed"
     lattice = calibrated_capture["stages"][1]
     broadening = calibrated_capture["stages"][2]
     assert lattice["Instrument Parameters"] == ["Zero"]
@@ -221,6 +222,7 @@ def test_calibrated_auto_and_explicit_profile_broadening_modes(tmp_path: Path):
         profile_broadening_mode="single_x",
         runner=single_x_runner,
     )
+    assert single_x["status"] == "completed"
     assert single_x_capture["stages"][2]["Instrument Parameters"] == ["X"]
 
 
