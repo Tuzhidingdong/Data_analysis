@@ -792,6 +792,7 @@ def test_gsas2_instrument_parameter_helpers_preserve_flags_and_read_scalar_value
 def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
     from data_analysis.xrd_backends.gsas2_adapter import _SUBPROCESS_SCRIPT
 
+    compile(_SUBPROCESS_SCRIPT, "<GSAS-II subprocess bridge>", "exec")
     assert "def _set_inst_param_value(inst_dict, key, value, refine=None):" in _SUBPROCESS_SCRIPT
     assert '_set_inst_param_value(ip, "Lam", request["wavelength_angstrom"])' in _SUBPROCESS_SCRIPT
     assert '_get_inst_param_value(ip, "Lam")' in _SUBPROCESS_SCRIPT
