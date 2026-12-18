@@ -588,6 +588,8 @@ def test_gsas_subprocess_script_uses_the_same_instrument_parameter_contract():
     assert "Polariz." in _SUBPROCESS_SCRIPT
     assert 'hist.clear_refinements({"Sample Parameters": ["Scale"]})' in _SUBPROCESS_SCRIPT
     assert "max(abs(value) for value in profile[\"y_calc\"])" in _SUBPROCESS_SCRIPT
+    assert "profile_lengths = {len(values) for values in profile.values()}" in _SUBPROCESS_SCRIPT
+    assert "GSAS-II profile contains non-finite values" in _SUBPROCESS_SCRIPT
 
 
 def test_gsas2_dict_cells_are_normalized_for_cells_before_and_after(tmp_path: Path):

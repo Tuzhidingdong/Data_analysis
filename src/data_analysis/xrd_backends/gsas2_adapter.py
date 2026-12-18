@@ -765,6 +765,11 @@ for rec, phase in phases:
 if len(phase_rows)==1:
     src=Path(phase_rows[0]["cif_path"]); dst=out/"refined_structure.cif"; src.replace(dst); phase_rows[0]["cif_path"]=str(dst)
 profile={k:[float(x) for x in hist.getdata(v)] for k,v in (("two_theta_deg","X"),("y_obs","Yobs"),("y_calc","Ycalc"),("y_bkg","Background"),("y_diff","Residual"))}
+profile_lengths = {len(values) for values in profile.values()}
+if len(profile_lengths) != 1 or not next(iter(profile_lengths), 0):
+    raise RuntimeError("GSAS-II profile arrays are empty or have inconsistent lengths")
+if any(not math.isfinite(float(value)) for values in profile.values() for value in values):
+    raise RuntimeError("GSAS-II profile contains non-finite values")
 with (out/"calculated_profile.csv").open("x",newline="",encoding="utf-8") as f:
     import csv
     w=csv.writer(f); cols=["two_theta_deg","y_obs","y_calc","y_bkg","y_diff"]; w.writerow(cols); w.writerows(zip(*(profile[k] for k in cols)))
