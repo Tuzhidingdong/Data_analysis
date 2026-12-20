@@ -9,7 +9,9 @@ from .figure_publication_gates import (
     fit_percolation_law,
     fixed_exponent_control,
     m_matrix_sign_report,
+    panel_label_consistency_gate,
     signed_cumulative_flux,
+    text_contrast_gate,
     zero_overlap_gate,
 )
 
@@ -24,6 +26,8 @@ __all__ = [
     "fit_percolation_law",
     "fixed_exponent_control",
     "m_matrix_sign_report",
+    "panel_label_consistency_gate",
     "signed_cumulative_flux",
+    "text_contrast_gate",
     "zero_overlap_gate",
 ]

@@ -127,6 +127,8 @@ def test_package_exports_the_default_gate_set():
     for name in (
         "zero_overlap_gate",
         "canvas_clip_gate",
+        "panel_label_consistency_gate",
+        "text_contrast_gate",
         "signed_cumulative_flux",
         "capacity_upper_bound",
         "capacity_gate",
@@ -162,5 +164,133 @@ def test_preflight_runs_publication_visual_gates():
     by_id = {item["id"]: item for item in report["checks"]}
     assert by_id["publication_zero_overlap"]["status"] == "PASS"
     assert by_id["publication_canvas_clip"]["status"] == "PASS"
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+
+
+def _panel_figure(nrows=1, ncols=2):
+    mpl = _matplotlib()
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(nrows, ncols, figsize=(6.0, 3.0), squeeze=False)
+    fig.set_layout_engine("constrained")
+    return plt, fig, axes
+
+
+def test_panel_labels_consistent_outside_top_left_pass():
+    plt, fig, axes = _panel_figure(1, 2)
+    for index, ax in enumerate(axes.flat):
+        ax.text(-0.12, 1.06, chr(ord("a") + index), transform=ax.transAxes,
+                ha="right", va="bottom", fontsize=10)
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+    report = panel_label_consistency_gate(fig, axes=list(axes.flat))
+    assert report["ok"], report["failures"]
+    assert len(report["labels"]) == 2
+    plt.close(fig)
+
+
+def test_single_panel_with_letter_fails():
+    plt, fig, axes = _panel_figure(1, 1)
+    ax = axes.flat[0]
+    ax.text(-0.12, 1.06, "a", transform=ax.transAxes, ha="right", va="bottom")
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+    report = panel_label_consistency_gate(fig, axes=[ax])
+    assert not report["ok"]
+    assert report["failures"][0]["kind"] == "single_panel_has_letter"
+    plt.close(fig)
+
+
+def test_single_panel_without_letter_passes():
+    plt, fig, axes = _panel_figure(1, 1)
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+    report = panel_label_consistency_gate(fig, axes=[axes.flat[0]])
+    assert report["ok"], report["failures"]
+    plt.close(fig)
+
+
+def test_panel_label_offset_spread_fails():
+    plt, fig, axes = _panel_figure(1, 2)
+    axes.flat[0].text(-0.12, 1.06, "a", transform=axes.flat[0].transAxes,
+                     ha="right", va="bottom")
+    axes.flat[1].text(-0.01, 1.01, "b", transform=axes.flat[1].transAxes,
+                     ha="right", va="bottom")
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+    report = panel_label_consistency_gate(fig, axes=list(axes.flat), tol_px=6.0)
+    assert not report["ok"]
+    assert any(item["kind"] == "offset_spread" for item in report["failures"])
+    plt.close(fig)
+
+
+def test_text_contrast_gate_flags_low_contrast_cell():
+    plt, fig, ax = _figure()
+    from matplotlib.patches import Rectangle
+    ax.set_axis_off()
+    ax.add_patch(Rectangle((0.1, 0.1), 0.8, 0.8, facecolor="#777777", edgecolor="none"))
+    ax.text(0.5, 0.5, "cell value", ha="center", va="center",
+            fontsize=16, color="#888888")
+    from data_analysis.figure_publication_gates import text_contrast_gate
+    report = text_contrast_gate(fig)
+    assert not report["ok"]
+    assert any(item["kind"] == "low_contrast" for item in report["failures"])
+    plt.close(fig)
+
+
+def test_text_contrast_gate_requires_hatch_backing():
+    plt, fig, ax = _figure()
+    from matplotlib.patches import Rectangle
+    ax.set_axis_off()
+    ax.add_patch(Rectangle((0.1, 0.1), 0.8, 0.8, facecolor="white",
+                           edgecolor="black", hatch="////"))
+    ax.text(0.5, 0.5, "hatched", ha="center", va="center",
+            fontsize=16, color="black")
+    from data_analysis.figure_publication_gates import text_contrast_gate
+    report = text_contrast_gate(fig)
+    assert not report["ok"]
+    assert any(item["kind"] == "missing_hatch_backing" for item in report["failures"])
+    plt.close(fig)
+
+
+def test_text_contrast_gate_accepts_solid_backing_over_hatch():
+    plt, fig, ax = _figure()
+    from matplotlib.patches import Rectangle
+    ax.set_axis_off()
+    ax.add_patch(Rectangle((0.1, 0.1), 0.8, 0.8, facecolor="white",
+                           edgecolor="black", hatch="////"))
+    ax.text(0.5, 0.5, "hatched", ha="center", va="center", fontsize=16,
+            color="black", bbox=dict(facecolor="white", edgecolor="none", alpha=0.9))
+    from data_analysis.figure_publication_gates import text_contrast_gate
+    report = text_contrast_gate(fig)
+    assert report["ok"], report["failures"]
+    plt.close(fig)
+
+
+def test_preflight_runs_panel_label_and_text_contrast_gates():
+    _matplotlib()
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+
+    profile = load_style_profile()
+    fig, axes = create_fixed_figure(8.5, 7.0, profile, nrows=1, ncols=2, squeeze=False)
+    for index, ax in enumerate(axes.flat):
+        ax.plot([0, 1], [0, 1])
+        ax.set_xlabel("Time (s)")
+        ax.set_ylabel("Signal (V)")
+        ax.text(-0.12, 1.06, chr(ord("a") + index), transform=ax.transAxes,
+                ha="right", va="bottom", fontsize=10)
+        ax.set_axis_off()
+    style_axes(list(axes.flat), profile)
+    report = preflight_figure(
+        fig, list(axes.flat), {}, profile,
+        axis_metadata=[
+            {"x": {"label": "Time (s)", "unit": "s"},
+             "y": {"label": "Signal (V)", "unit": "V"}},
+            {"x": {"label": "Time (s)", "unit": "s"},
+             "y": {"label": "Signal (V)", "unit": "V"}},
+        ],
+    )
+    by_id = {item["id"]: item for item in report["checks"]}
+    assert by_id["publication_panel_label_consistency"]["status"] == "PASS"
+    assert by_id["publication_text_contrast"]["status"] == "PASS"
     import matplotlib.pyplot as plt
     plt.close(fig)

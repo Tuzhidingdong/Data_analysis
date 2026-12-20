@@ -243,7 +243,12 @@ def preflight_figure(
     for check in _collision_checks(list(axes), renderer, threshold):
         checks.append(check)
 
-    from .figure_publication_gates import canvas_clip_gate, zero_overlap_gate
+    from .figure_publication_gates import (
+        canvas_clip_gate,
+        panel_label_consistency_gate,
+        text_contrast_gate,
+        zero_overlap_gate,
+    )
     overlap = zero_overlap_gate(fig)
     add("publication_zero_overlap", "PASS" if overlap["ok"] else "FAIL",
         "No label/label or label/data collisions in the rendered figure."
@@ -258,6 +263,22 @@ def preflight_figure(
         f"{len(clipping['failures'])} label-like artist(s) overflow the canvas.",
         pad_px=clipping["pad_px"], min_margin_px=clipping["min_margin_px"],
         closest_artist=clipping["tightest_artist"], failures=clipping["failures"][:20])
+    panel_labels = panel_label_consistency_gate(fig, axes=list(axes))
+    add("publication_panel_label_consistency", "PASS" if panel_labels["ok"] else "FAIL",
+        "Panel letters are absent or consistently placed outside the top-left corner."
+        if panel_labels["ok"] else
+        f"{len(panel_labels['failures'])} panel-label consistency failure(s) detected.",
+        panel_count=panel_labels["panel_count"], labels=panel_labels["labels"][:20],
+        failures=panel_labels["failures"][:20])
+    contrast = text_contrast_gate(fig)
+    add("publication_text_contrast", "PASS" if contrast["ok"] else "FAIL",
+        "In-axes text meets the WCAG contrast and hatch-backing requirements."
+        if contrast["ok"] else
+        f"{len(contrast['failures'])} text contrast/hatch-backing failure(s) detected.",
+        checked_text_count=contrast["checked_text_count"],
+        min_contrast=contrast["min_contrast"],
+        min_contrast_required=contrast["min_contrast_required"],
+        failures=contrast["failures"][:20])
 
     tolerance_cm = float(canvas["physical_size_tolerance_cm"])
     minimum_ppi = int(profile["preflight"]["publication_effective_ppi"]

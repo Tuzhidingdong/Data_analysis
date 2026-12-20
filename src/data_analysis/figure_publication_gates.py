@@ -8,6 +8,12 @@ Two hard visual gates for a rendered Matplotlib figure
                        inside all four canvas edges (default 2 px: a 1 px
                        overflow fails)
 
+    panel_label_consistency_gate
+                        panel letters outside the top-left corner with uniform
+                        offsets; a letter on a single-panel figure fails
+    text_contrast_gate    WCAG 2.1 contrast of in-axes text over the rendered
+                        background, with mandatory backing over hatching
+
 Reusable numerical checks that catch the failure modes behind misleading plots
     signed_cumulative_flux      integrate the signed net boundary flux, never |J|
     capacity_upper_bound        analytic storage ceiling before trusting a total
@@ -22,6 +28,8 @@ in a minimal environment.
 """
 from __future__ import annotations
 
+import math
+import re
 from typing import Any, Iterable, Sequence
 
 
@@ -194,6 +202,285 @@ def canvas_clip_gate(fig: Any, *, pad_px: float = 2.0) -> dict[str, Any]:
             "min_margin_px": tightest["margin_px"] if tightest else None,
             "tightest_artist": tightest["label"] if tightest else None,
             "failures": failures}
+
+
+def _nearest_axes(axes: Sequence[Any], point: tuple[float, float]) -> Any:
+    def distance(ax: Any) -> float:
+        bbox = ax.bbox
+        dx = max(float(bbox.x0) - point[0], 0.0, point[0] - float(bbox.x1))
+        dy = max(float(bbox.y0) - point[1], 0.0, point[1] - float(bbox.y1))
+        return math.hypot(dx, dy)
+
+    return min(axes, key=distance)
+
+
+def panel_label_consistency_gate(
+    fig: Any,
+    *,
+    axes: Sequence[Any] | None = None,
+    tol_px: float = 6.0,
+    inside_tol_px: float = 1.0,
+    pattern: str = r"^[a-z]$",
+) -> dict[str, Any]:
+    """Panel letters must sit outside the top-left corner with identical offsets.
+
+    Every visible text artist matching ``pattern`` is treated as a panel label.
+    In a multi-panel figure each label must lie fully outside its host axes at
+    the top-left (``inside_tol_px`` allows a sub-pixel touch), and the spread of
+    ``(dx, dy)`` offsets from ``(ax_bbox.x0, ax_bbox.y1)`` must not exceed
+    ``tol_px``. A letter on a single-panel figure is a hard failure: it implies
+    a missing sibling panel.
+    """
+    from matplotlib.text import Text
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    axes_list = list(fig.axes) if axes is None else list(axes)
+    regex = re.compile(pattern)
+    records: list[dict[str, Any]] = []
+
+    def collect(artist: Any, host: Any, level: str) -> None:
+        label = str(artist.get_text()).strip()
+        if not label or not artist.get_visible() or regex.fullmatch(label) is None:
+            return
+        records.append({"artist": artist, "label": label, "host": host,
+                        "axes_index": axes_list.index(host) if host in axes_list else None,
+                        "level": level})
+
+    for ax in axes_list:
+        for artist in ax.texts:
+            if isinstance(artist, Text):
+                collect(artist, ax, "axes")
+    for artist in fig.texts:
+        if not isinstance(artist, Text) or not axes_list:
+            continue
+        anchor = artist.get_transform().transform(artist.get_position())
+        collect(artist, _nearest_axes(axes_list, (float(anchor[0]), float(anchor[1]))),
+                "figure")
+
+    failures: list[dict[str, Any]] = []
+    if len(axes_list) <= 1:
+        if records:
+            failures.append({
+                "kind": "single_panel_has_letter",
+                "labels": [record["label"] for record in records],
+            })
+        return {
+            "gate": "panel_label_consistency_gate", "ok": not failures,
+            "panel_count": len(axes_list), "tol_px": float(tol_px),
+            "inside_tol_px": float(inside_tol_px), "labels": [], "failures": failures,
+        }
+
+    measured: list[dict[str, Any]] = []
+    for record in records:
+        host = record["host"]
+        ax_bbox = host.bbox
+        bbox = record["artist"].get_window_extent(renderer=renderer)
+        anchor = record["artist"].get_transform().transform(record["artist"].get_position())
+        dx = float(anchor[0]) - float(ax_bbox.x0)
+        dy = float(anchor[1]) - float(ax_bbox.y1)
+        item = {
+            "label": record["label"], "axes_index": record["axes_index"],
+            "level": record["level"], "dx_px": round(dx, 3), "dy_px": round(dy, 3),
+            "bbox_px": _bbox_record(bbox),
+            "axes_bbox_px": _bbox_record(ax_bbox),
+        }
+        measured.append(item)
+        outside_left = float(bbox.x1) <= float(ax_bbox.x0) + float(inside_tol_px)
+        outside_top = float(bbox.y0) >= float(ax_bbox.y1) - float(inside_tol_px)
+        if not (outside_left and outside_top):
+            failures.append({"kind": "not_top_left_outside", **item})
+
+    if measured:
+        dx_values = [item["dx_px"] for item in measured]
+        dy_values = [item["dy_px"] for item in measured]
+        dx_range = max(dx_values) - min(dx_values)
+        dy_range = max(dy_values) - min(dy_values)
+        if dx_range > float(tol_px) or dy_range > float(tol_px):
+            failures.append({
+                "kind": "offset_spread", "dx_range_px": round(dx_range, 3),
+                "dy_range_px": round(dy_range, 3), "tol_px": float(tol_px),
+            })
+    return {
+        "gate": "panel_label_consistency_gate", "ok": not failures,
+        "panel_count": len(axes_list), "tol_px": float(tol_px),
+        "inside_tol_px": float(inside_tol_px), "labels": measured,
+        "failures": failures,
+    }
+
+
+def _wcag_luminance(rgb: Sequence[float]) -> float:
+    def channel(value: float) -> float:
+        value = float(value)
+        value = value / 255.0 if value > 1.0 else value
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+    red, green, blue = (channel(value) for value in rgb[:3])
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _wcag_contrast(first: Sequence[float], second: Sequence[float]) -> float:
+    high, low = sorted((_wcag_luminance(first), _wcag_luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _composite_rgb(foreground: Sequence[float], background: Sequence[float]) -> tuple[float, ...]:
+    alpha = float(foreground[3]) if len(foreground) > 3 else 1.0
+    return tuple(
+        float(foreground[index]) * alpha + float(background[index]) * (1.0 - alpha)
+        for index in range(3)
+    )
+
+
+def _rgba(values: Any) -> tuple[float, float, float, float]:
+    from matplotlib.colors import to_rgba
+
+    return tuple(float(value) for value in to_rgba(values, None))
+
+
+def _canvas_background(fig: Any, artists: Sequence[Any]) -> Any:
+    import numpy as np
+
+    patches = []
+    for artist in artists:
+        getter = getattr(artist, "get_bbox_patch", None)
+        patch = getter() if callable(getter) else None
+        if patch is not None and all(patch is not item for item in patches):
+            patches.append(patch)
+    states = [(item, item.get_visible()) for item in [*artists, *patches]]
+    try:
+        for item, _state in states:
+            item.set_visible(False)
+        fig.canvas.draw()
+        width, height = fig.canvas.get_width_height()
+        return np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(
+            height, width, 4
+        ).copy()
+    finally:
+        for item, state in states:
+            item.set_visible(state)
+        fig.canvas.draw()
+
+
+def _sample_background(background: Any, bbox: Any) -> list[tuple[int, int, int]]:
+    height, width = background.shape[:2]
+    x0 = max(0, int(math.floor(float(bbox.x0))))
+    x1 = min(width, int(math.ceil(float(bbox.x1))))
+    y0 = max(0, int(math.floor(height - float(bbox.y1))))
+    y1 = min(height, int(math.ceil(height - float(bbox.y0))))
+    if x1 <= x0 or y1 <= y0:
+        return []
+    step_x = max(1, (x1 - x0) // 24)
+    step_y = max(1, (y1 - y0) // 12)
+    region = background[y0:y1:step_y, x0:x1:step_x, :3]
+    counts: dict[tuple[int, int, int], int] = {}
+    for pixel in region.reshape(-1, 3):
+        color = tuple(int(value) // 8 * 8 for value in pixel)
+        counts[color] = counts.get(color, 0) + 1
+    return [color for color, _count in sorted(counts.items(), key=lambda item: -item[1])]
+
+
+def text_contrast_gate(
+    fig: Any,
+    *,
+    min_contrast: float = 4.5,
+    min_hatch_backing_alpha: float = 0.7,
+) -> dict[str, Any]:
+    """WCAG 2.1 contrast of in-axes text over its rendered background.
+
+    The background is captured from the canvas with the checked texts hidden,
+    so glyph antialiasing cannot contaminate the measurement. When a text
+    overlaps a hatched patch it must carry a visible bbox backing whose face
+    alpha is at least ``min_hatch_backing_alpha``; hatching alone cuts glyphs.
+    """
+    from matplotlib.text import Text
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    records: list[dict[str, Any]] = []
+    for axis_index, ax in enumerate(fig.axes):
+        for artist in ax.texts:
+            if not isinstance(artist, Text) or not artist.get_visible():
+                continue
+            if not str(artist.get_text()).strip():
+                continue
+            alpha = artist.get_alpha()
+            if alpha is not None and float(alpha) <= 0.0:
+                continue
+            bbox = artist.get_window_extent(renderer=renderer)
+            if bbox.width <= 0 or bbox.height <= 0:
+                continue
+            records.append({"artist": artist, "axes_index": axis_index,
+                            "label": str(artist.get_text()), "bbox": bbox})
+    if not records:
+        return {"gate": "text_contrast_gate", "ok": True, "checked_text_count": 0,
+                "min_contrast": None, "min_contrast_required": float(min_contrast),
+                "failures": []}
+
+    background = _canvas_background(fig, [record["artist"] for record in records])
+    failures: list[dict[str, Any]] = []
+    contrasts: list[float] = []
+    for record in records:
+        artist = record["artist"]
+        text_color = _rgba(artist.get_color())
+        if artist.get_alpha() is not None:
+            text_color = (*text_color[:3], text_color[3] * float(artist.get_alpha()))
+        backing = None
+        patch = artist.get_bbox_patch()
+        if patch is not None and patch.get_visible():
+            face = _rgba(patch.get_facecolor())
+            if face[3] > 0.0:
+                backing = face
+        colors = _sample_background(background, record["bbox"])
+        if not colors:
+            failures.append({"kind": "no_background_sample", "label": record["label"]})
+            continue
+        local: list[float] = []
+        for color in colors:
+            base = tuple(value / 255.0 for value in color)
+            base = (base[0], base[1], base[2], 1.0)
+            if backing is not None:
+                base = (*_composite_rgb(backing, base), 1.0)
+            effective_text = _composite_rgb(text_color, base)
+            local.append(_wcag_contrast(effective_text, base))
+        worst = min(local)
+        contrasts.append(worst)
+        if worst < float(min_contrast):
+            worst_index = local.index(worst)
+            failures.append({
+                "kind": "low_contrast", "label": record["label"],
+                "axes_index": record["axes_index"], "contrast": round(worst, 3),
+                "minimum": float(min_contrast),
+                "text_color": [round(value, 4) for value in text_color],
+                "background_rgb": list(colors[worst_index]),
+                "backing_bbox": backing is not None,
+            })
+
+        hatched = []
+        for ax in fig.axes:
+            for item in ax.patches:
+                hatch = item.get_hatch()
+                if not hatch or not item.get_visible():
+                    continue
+                if _overlap(record["bbox"], item.get_window_extent(renderer=renderer)):
+                    hatched.append(item)
+        if hatched:
+            alpha = backing[3] if backing is not None else 0.0
+            if alpha < float(min_hatch_backing_alpha):
+                failures.append({
+                    "kind": "missing_hatch_backing", "label": record["label"],
+                    "axes_index": record["axes_index"],
+                    "hatch_count": len(hatched),
+                    "backing_alpha": round(alpha, 3),
+                    "minimum_backing_alpha": float(min_hatch_backing_alpha),
+                })
+    return {
+        "gate": "text_contrast_gate", "ok": not failures,
+        "checked_text_count": len(records),
+        "min_contrast": round(min(contrasts), 3) if contrasts else None,
+        "min_contrast_required": float(min_contrast),
+        "min_hatch_backing_alpha": float(min_hatch_backing_alpha),
+        "failures": failures,
+    }
 
 
 # ---------------------------------------------------------------------------

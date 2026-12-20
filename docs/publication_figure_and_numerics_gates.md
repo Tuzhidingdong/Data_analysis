@@ -9,7 +9,7 @@ numerical sanity of the data behind it. Scientific validity and provenance are
 governed by `universal_academic_figure_standard.md`; journal-specific
 typography is governed by `data_analysis_figure_style.md`.
 
-## 1. The two hard visual gates
+## 1. The hard visual gates
 
 Every exported figure is rendered once and checked in display coordinates.
 
@@ -37,6 +37,28 @@ canvas edges. The default is 2 px, so a 1 px overflow fails.
 - A fixed canvas plus `bbox_inches='tight'` are incompatible: tight cropping
   hides overflow instead of fixing it. Layout must be adjusted explicitly
   (margins, subplot spacing, font size, tick count).
+
+### 1.3 `panel_label_consistency_gate`
+
+Panel letters (`a`, `b`, `c`, …) must be placed by one rule, not by eye.
+
+- Each letter must lie fully outside the top-left corner of its host axes
+  (`inside_tol_px` permits a sub-pixel touch only).
+- The offsets `(dx, dy)` measured from `(ax_bbox.x0, ax_bbox.y1)` must have a
+  spread no larger than `tol_px` across the panels.
+- A letter on a single-panel figure is a hard failure
+  (`single_panel_has_letter`): it implies a sibling panel that does not exist.
+
+### 1.4 `text_contrast_gate`
+
+Text drawn inside an axes must remain legible over the rendered background.
+
+- The background is captured from the canvas with the checked texts hidden,
+  then WCAG 2.1 contrast is computed against every distinct underlying colour;
+  the worst colour must reach `min_contrast` (default 4.5:1).
+- Text overlapping a patch with `hatch` must carry a visible bbox backing with
+  face alpha at least `min_hatch_backing_alpha` (default 0.7). Hatching alone
+  cuts the glyphs and is reported as `missing_hatch_backing`.
 
 ## 2. Publication visual details
 
@@ -105,6 +127,8 @@ visually perfect and scientifically wrong.
 |---|---|
 | `zero_overlap_gate` | label/label and label/data collisions |
 | `canvas_clip_gate` | 2 px containment of every label-like artist |
+| `panel_label_consistency_gate` | top-left outside placement and uniform offsets of panel letters |
+| `text_contrast_gate` | WCAG 2.1 contrast over the rendered background and hatch backing |
 | `signed_cumulative_flux` | signed net boundary integral |
 | `capacity_upper_bound` | analytic storage ceiling |
 | `capacity_gate` | cumulative total versus the ceiling |
