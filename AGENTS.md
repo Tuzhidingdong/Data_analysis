@@ -19,6 +19,15 @@ This repository defines a reusable, script-first scientific data ingestion and a
 13. Do not route ordinary file operations or deterministic processing through a model worker. If no parser exists, ask for a vendor-neutral export or a narrowly scoped parser-development task.
 14. Research data, confidential documents and credentials do not belong in this framework repository.
 
+## Publication figure and numerics gates
+
+`docs/publication_figure_and_numerics_gates.md` is normative for every publication-level figure. The default pre- and post-render gate set is implemented in `data_analysis.figure_publication_gates` and exported from the `data_analysis` package:
+
+- before drawing: signed net boundary flux (`signed_cumulative_flux`), analytic capacity ceiling (`capacity_upper_bound`, `capacity_gate`), diffusion-operator M-matrix signs (`m_matrix_sign_report`) and multi-parameter collinearity control (`fixed_exponent_control`);
+- after rendering, before export or handoff: `zero_overlap_gate` and `canvas_clip_gate`.
+
+Both visual gates are hard: a single label collision or a 1 px canvas overflow blocks export. A numerical gate failure blocks the figure and is reported with the raw values. When an input is unavailable, mark the figure unresolved; never mark it passed, interpolate the missing value or round a result to fit.
+
 ## Intake order
 1. Resolve the active project root from the user-selected workspace; never assume a fixed project path.
 2. Inventory the complete requested scope and hash files before parsing.

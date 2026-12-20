@@ -505,13 +505,13 @@ def _write_outputs(
     )
     artifacts: dict[str, dict[str, str]] = {
         "calculated_profile_csv": {
-            "path": str(profile_path.relative_to(output_dir)),
+            "path": profile_path.relative_to(output_dir).as_posix(),
             "sha256": _sha256(profile_path),
         }
     }
     if refined_cif is not None:
         artifacts["refined_structure_cif"] = {
-            "path": str(refined_cif.relative_to(output_dir)),
+            "path": refined_cif.relative_to(output_dir).as_posix(),
             "sha256": _sha256(refined_cif),
         }
     history_raw = raw_result.get("history_path")

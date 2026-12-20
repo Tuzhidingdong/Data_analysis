@@ -119,7 +119,7 @@ def test_output_cannot_be_inside_source(tmp_path: Path):
 
 
 def test_auxiliary_only_is_not_dataset(tmp_path: Path):
-    folder = tmp_path / "aux"
+    folder = tmp_path / "auxiliary"
     folder.mkdir()
     _ndc(folder / "data_AUX_1_3_1.ndc", 5, 14)
     with pytest.raises(NewareInputError, match="No data.ndc"):

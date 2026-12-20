@@ -76,7 +76,14 @@ def _label_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
         artists = [*ax.texts, ax.title, ax.xaxis.label, ax.yaxis.label,
                    ax._left_title, ax._right_title]
         for axis in (ax.xaxis, ax.yaxis):
+            low, high = sorted(axis.get_view_interval())
             for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+                location = tick.get_loc()
+                # Matplotlib keeps Text objects for ticks outside the current
+                # view limits even though they are never drawn; their stale
+                # extents would otherwise produce false collisions/overflows.
+                if location is None or not (low - 1e-12 <= location <= high + 1e-12):
+                    continue
                 artists.extend([tick.label1, tick.label2])
         for artist in artists:
             if not artist.get_visible() or not str(artist.get_text()).strip():

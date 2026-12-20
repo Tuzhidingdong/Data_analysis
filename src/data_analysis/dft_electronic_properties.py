@@ -27,6 +27,15 @@ OPERATION_VERSION = "1.0.0"
 BOHR_TO_ANGSTROM = 0.529177210903
 
 
+def _trapezoid(y: Any, x: Any) -> Any:
+    """NumPy 2 renamed ``trapz`` to ``trapezoid``; support both."""
+    import numpy as np
+
+    if hasattr(np, "trapezoid"):
+        return np.trapezoid(y, x)
+    return getattr(np, "trapz")(y, x)
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -788,7 +797,7 @@ def _center_metrics(energy: Any, density: Any) -> dict[str, float | None]:
     y = np.asarray(density, dtype=float)
     if x.ndim != 1 or y.shape != x.shape or len(x) < 2:
         raise ValueError("PDOS integration requires matching one-dimensional energy and density arrays")
-    area = float(np.trapz(y, x))
+    area = float(_trapezoid(y, x))
     if not math.isfinite(area) or area <= 1.0e-14:
         return {
             "center_ev": None,
@@ -796,12 +805,12 @@ def _center_metrics(energy: Any, density: Any) -> dict[str, float | None]:
             "occupation_e": 0.0,
             "integrated_d_states": area,
         }
-    first = float(np.trapz(x * y, x))
+    first = float(_trapezoid(x * y, x))
     center = first / area
-    variance = max(0.0, float(np.trapz(((x - center) ** 2) * y, x) / area))
+    variance = max(0.0, float(_trapezoid(((x - center) ** 2) * y, x) / area))
     occupied_mask = x <= 0.0
     occupation = (
-        float(np.trapz(y[occupied_mask], x[occupied_mask]))
+        float(_trapezoid(y[occupied_mask], x[occupied_mask]))
         if int(np.count_nonzero(occupied_mask)) >= 2
         else 0.0
     )

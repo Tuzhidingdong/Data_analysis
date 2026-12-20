@@ -118,3 +118,49 @@ def test_canvas_clip_gate_detects_one_pixel_overflow():
     assert not report["ok"]
     assert report["failures"]
     assert report["min_margin_px"] < 2.0
+
+
+def test_package_exports_the_default_gate_set():
+    import data_analysis
+    from data_analysis import figure_publication_gates
+
+    for name in (
+        "zero_overlap_gate",
+        "canvas_clip_gate",
+        "signed_cumulative_flux",
+        "capacity_upper_bound",
+        "capacity_gate",
+        "m_matrix_sign_report",
+        "fit_percolation_law",
+        "fixed_exponent_control",
+        "close_profile_to_boundary",
+    ):
+        assert getattr(data_analysis, name) is getattr(figure_publication_gates, name)
+        assert name in data_analysis.__all__
+    assert "figure_publication_gates" in data_analysis.__all__
+
+
+def test_preflight_runs_publication_visual_gates():
+    _matplotlib()
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(8.5, 7.0, profile)
+    ax.plot([0, 1, 2], [0, 1, 0])
+    ax.set_xlabel("Potential (V)")
+    ax.set_ylabel("Current (mA)")
+    style_axes([ax], profile)
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[{
+            "x": {"label": "Potential (V)", "unit": "V"},
+            "y": {"label": "Current (mA)", "unit": "mA"},
+        }],
+    )
+    by_id = {item["id"]: item for item in report["checks"]}
+    assert by_id["publication_zero_overlap"]["status"] == "PASS"
+    assert by_id["publication_canvas_clip"]["status"] == "PASS"
+    import matplotlib.pyplot as plt
+    plt.close(fig)

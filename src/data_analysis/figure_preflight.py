@@ -243,6 +243,22 @@ def preflight_figure(
     for check in _collision_checks(list(axes), renderer, threshold):
         checks.append(check)
 
+    from .figure_publication_gates import canvas_clip_gate, zero_overlap_gate
+    overlap = zero_overlap_gate(fig)
+    add("publication_zero_overlap", "PASS" if overlap["ok"] else "FAIL",
+        "No label/label or label/data collisions in the rendered figure."
+        if overlap["ok"] else
+        f"{len(overlap['collisions'])} label collision(s) detected.",
+        n_labels=overlap["n_labels"], n_data_elements=overlap["n_data_elements"],
+        collisions=overlap["collisions"][:20])
+    clipping = canvas_clip_gate(fig)
+    add("publication_canvas_clip", "PASS" if clipping["ok"] else "FAIL",
+        "Every label-like artist is inside the canvas."
+        if clipping["ok"] else
+        f"{len(clipping['failures'])} label-like artist(s) overflow the canvas.",
+        pad_px=clipping["pad_px"], min_margin_px=clipping["min_margin_px"],
+        closest_artist=clipping["tightest_artist"], failures=clipping["failures"][:20])
+
     tolerance_cm = float(canvas["physical_size_tolerance_cm"])
     minimum_ppi = int(profile["preflight"]["publication_effective_ppi"]
                       if export_mode == "publication"

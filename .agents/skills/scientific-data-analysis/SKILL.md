@@ -259,6 +259,14 @@ PDF page rendering, OCR, visual microscopy review, manual parser debugging and s
 
 For Data_manager-managed sources, use `da-import-managed` only when the user supplies the Handoff and explicitly configured storage root. Do not modify upstream files. Resolve the Artifact with `data_analysis.artifact_store.resolve_artifact_path` before passing it to an existing Reader; missing or hash-mismatched sources must be blocked. Direct user-supplied files and folders continue through `da-register`.
 
+## Publication figure and numerics gates (mandatory)
+
+`docs/publication_figure_and_numerics_gates.md` is normative for every publication-level figure. Run the default gate set from `data_analysis.figure_publication_gates` (exported by the `data_analysis` package) as both a pre-plot and a post-render gate:
+
+1. Pre-plot numerical checks before drawing: integrate the signed net boundary flux (`signed_cumulative_flux`, never `|J|`), verify the cumulative total against the analytic ceiling (`capacity_upper_bound`, `capacity_gate`), confirm the diffusion operator is an M-matrix (`m_matrix_sign_report`), and report a fixed-exponent control fit whenever a multi-parameter power law is fitted (`fixed_exponent_control`).
+2. Post-render visual gates on the drawn figure, before export or handoff: `zero_overlap_gate(fig)` (no label/label or label/data collision) and `canvas_clip_gate(fig)` (every label-like artist at least 2 px inside the canvas).
+3. Record both reports beside the Manifest and Preflight JSON. A hard gate failure blocks export and handoff. Fix layout or data explicitly; never weaken the gate, use `bbox_inches='tight'` to hide overflow, or round values to pass.
+
 ## Figure production (v1.1)
 
 Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
