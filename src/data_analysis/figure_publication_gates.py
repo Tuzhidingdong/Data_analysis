@@ -631,7 +631,7 @@ def zero_overlap_gate(fig: Any, *, tolerance_px: float = 0.05) -> dict[str, Any]
     collisions: list[dict[str, Any]] = []
     segment_kinds = {"line", "errorbar_cap", "errorbar_bar"}
 
-    for first in labels:
+    for position, first in enumerate(labels):
         for second in labels[position + 1:]:
             if _overlap(first["bbox"], second["bbox"], tolerance_px):
                 collisions.append({
@@ -678,7 +678,7 @@ def zero_overlap_gate(fig: Any, *, tolerance_px: float = 0.05) -> dict[str, Any]
             # frame is audited against decorations/spines, not the parent's data.
             if other["axes"] == frame["parent_axes"]:
                 continue
-            if other["axes"] in {frame["axes"], frame["parent_axes"]} and other["axes"] == frame["axes"]:
+            if other["axes"] == frame["axes"]:
                 continue
             collided = (
                 _segment_intersects_bbox(*other["segment"], frame["bbox"])
