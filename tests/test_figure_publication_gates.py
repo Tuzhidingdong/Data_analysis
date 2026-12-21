@@ -376,7 +376,7 @@ def test_figure_text_integrity_gate_rejects_formula_unit_identifier_and_ghost_le
         "unsubscripted_formula", "ascii_angstrom",
         "code_identifier", "ghost_legend_item",
     }.issubset(kinds)
-    plt.close(fig)
+    _plt.close(fig)
 
 
 def test_figure_text_integrity_gate_allows_math_formula_and_explicit_exceptions():
@@ -390,7 +390,7 @@ def test_figure_text_integrity_gate_allows_math_formula_and_explicit_exceptions(
         fig, allow_formulas={"CO2"}, allow_identifiers={"sample_value"},
     )
     assert report["ok"], report["failures"]
-    plt.close(fig)
+    _plt.close(fig)
 
 
 def test_panel_label_consistency_gate_rejects_isolated_label_in_homogeneous_grid():
