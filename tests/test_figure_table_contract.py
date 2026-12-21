@@ -222,13 +222,15 @@ def test_displayed_values_must_be_scalar_strings_or_numbers():
         _entry(displayed_values={"metric": {"value": 1.25, "unit": "V"}})
 
 
-def test_schema_requires_flat_counts_and_scalar_displayed_values():
+def test_schema_requires_flat_counts_and_scalar_displayed_values(tmp_path: Path):
     pytest.importorskip("jsonschema")
     from jsonschema import ValidationError, validate
 
     schema_path = Path(__file__).resolve().parents[1] / "schemas" / "figure_table_contract.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    good = export_figure_table_contract([_entry()], [])
+    good = export_figure_table_contract(
+        [_entry()], [], output_path=tmp_path / "contract.json"
+    )
     validate(good, schema)
     bad_counts = dict(good)
     bad_counts["counts"] = {
