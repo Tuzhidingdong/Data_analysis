@@ -610,7 +610,7 @@ def _data_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
                                                           max(first[0], second[0]),
                                                           max(first[1], second[1])),
                             })
-    for inset_index, inset_ax, parent in inset_axes:
+    for inset_index, _inset_ax, parent in inset_axes:
         if parent is None:
             continue
         for spine_name, spine in parent.spines.items():
@@ -631,7 +631,7 @@ def zero_overlap_gate(fig: Any, *, tolerance_px: float = 0.05) -> dict[str, Any]
     collisions: list[dict[str, Any]] = []
     segment_kinds = {"line", "errorbar_cap", "errorbar_bar"}
 
-    for position, first in enumerate(labels):
+    for first in labels:
         for second in labels[position + 1:]:
             if _overlap(first["bbox"], second["bbox"], tolerance_px):
                 collisions.append({

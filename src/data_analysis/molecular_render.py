@@ -161,7 +161,6 @@ def render_atomic_structure(
 ) -> dict[str, Any]:
     """Render atoms/bonds with stable CPK colors and return provenance metadata."""
     import numpy as np
-    from matplotlib.colors import to_rgb
     from matplotlib.lines import Line2D
 
     if not bond_zorder < atom_zorder < label_zorder:
@@ -198,10 +197,6 @@ def render_atomic_structure(
     actual_elements = sorted(set(elements))
     for element in actual_elements:
         indices = [index for index, symbol in enumerate(elements) if symbol == element]
-        rgb = to_rgb(CPK_COLORS[element])
-        luminance = (
-            0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
-        )
         edgecolor = "#333333"
         radii = np.asarray([COVALENT_RADII[element]] * len(indices), dtype=float)
         scatter = ax.scatter(
@@ -225,8 +220,6 @@ def render_atomic_structure(
     if show_legend and actual_elements:
         handles = []
         for element in actual_elements:
-            rgb = to_rgb(CPK_COLORS[element])
-            luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
             edgecolor = "#333333"
             handles.append(Line2D(
                 [], [], marker="o", linestyle="None", markersize=5.5,
