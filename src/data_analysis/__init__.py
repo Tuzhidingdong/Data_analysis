@@ -2,32 +2,53 @@
 
 from . import figure_publication_gates
 from .figure_publication_gates import (
+    axes_bounds_gate,
     canvas_clip_gate,
     capacity_gate,
     capacity_upper_bound,
     close_profile_to_boundary,
+    data_sanity_gate,
+    figure_text_integrity_gate,
     fit_percolation_law,
     fixed_exponent_control,
     m_matrix_sign_report,
+    palette_semantic_lock_gate,
     panel_label_consistency_gate,
     signed_cumulative_flux,
     text_contrast_gate,
     zero_overlap_gate,
 )
 
+from .molecular_render import (
+    COVALENT_RADII,
+    CPK_COLORS,
+    compute_projection_width_ratios,
+    infer_bonds,
+    render_atomic_structure,
+)
+
 __version__ = "0.1.0"
 
 __all__ = [
     "figure_publication_gates",
+    "axes_bounds_gate",
     "canvas_clip_gate",
     "capacity_gate",
     "capacity_upper_bound",
     "close_profile_to_boundary",
+    "data_sanity_gate",
+    "figure_text_integrity_gate",
     "fit_percolation_law",
     "fixed_exponent_control",
     "m_matrix_sign_report",
+    "palette_semantic_lock_gate",
     "panel_label_consistency_gate",
     "signed_cumulative_flux",
     "text_contrast_gate",
     "zero_overlap_gate",
+    "COVALENT_RADII",
+    "CPK_COLORS",
+    "compute_projection_width_ratios",
+    "infer_bonds",
+    "render_atomic_structure",
 ]

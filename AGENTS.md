@@ -24,7 +24,9 @@ This repository defines a reusable, script-first scientific data ingestion and a
 `docs/publication_figure_and_numerics_gates.md` is normative for every publication-level figure. The default pre- and post-render gate set is implemented in `data_analysis.figure_publication_gates` and exported from the `data_analysis` package:
 
 - before drawing: signed net boundary flux (`signed_cumulative_flux`), analytic capacity ceiling (`capacity_upper_bound`, `capacity_gate`), diffusion-operator M-matrix signs (`m_matrix_sign_report`) and multi-parameter collinearity control (`fixed_exponent_control`);
-- after rendering, before export or handoff: `zero_overlap_gate` and `canvas_clip_gate`.
+- before drawing: `data_sanity_gate` rejects empty plot series and near-zero sign-flipping noise (declare intentional zero series explicitly with `allow_zero_keys`);
+- after rendering, before export or handoff: `axes_bounds_gate`, `zero_overlap_gate`, `canvas_clip_gate` and `figure_text_integrity_gate`;
+- for composite figures: use `panel_label_consistency_gate(homogeneous_grid=True)` for homogeneous grids and `palette_semantic_lock_gate` to preserve entity-color meaning across panels.
 
 Both visual gates are hard: a single label collision or a 1 px canvas overflow blocks export. A numerical gate failure blocks the figure and is reported with the raw values. When an input is unavailable, mark the figure unresolved; never mark it passed, interpolate the missing value or round a result to fit.
 
@@ -52,3 +54,7 @@ Never collapse these categories.
 - Cache identity must include source hash, adapter/tool version, configuration and schema version.
 - Stop ambiguous or corrupted parsing with a machine-readable status such as AMBIGUOUS_FORMAT, UNSUPPORTED_FORMAT, CORRUPT_INPUT, INSUFFICIENT_METADATA or AUTHOR_DECISION_REQUIRED.
 - Preserve partial outputs, warnings and non-zero tool exit codes. Never report a partial parse as complete.
+
+## Molecular structure figures
+
+Use the shared `data_analysis.molecular_render` renderer for atomic/molecular structure diagrams. Keep the CPK palette and covalent-radius table domain-neutral; use MIC whenever a periodic cell is supplied, and never draw bonds beyond `max_bond_length`. Preserve the enforced bond < atom < label z-order, dark outlines for high-luminance atoms, and the returned `atom_color_key`/element metadata. Select multi-column `width_ratios` from projected structure bounds rather than equal-width defaults. Matplotlib and NumPy remain lazily imported.

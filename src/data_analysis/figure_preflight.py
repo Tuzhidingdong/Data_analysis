@@ -244,7 +244,9 @@ def preflight_figure(
         checks.append(check)
 
     from .figure_publication_gates import (
+        axes_bounds_gate,
         canvas_clip_gate,
+        figure_text_integrity_gate,
         panel_label_consistency_gate,
         text_contrast_gate,
         zero_overlap_gate,
@@ -256,6 +258,20 @@ def preflight_figure(
         f"{len(overlap['collisions'])} label collision(s) detected.",
         n_labels=overlap["n_labels"], n_data_elements=overlap["n_data_elements"],
         collisions=overlap["collisions"][:20])
+    axes_bounds = axes_bounds_gate(fig)
+    add("publication_axes_bounds", "PASS" if axes_bounds["ok"] else "FAIL",
+        "Non-axis text and annotations remain inside their owning axes."
+        if axes_bounds["ok"] else
+        f"{len(axes_bounds['failures'])} text/annotation bound(s) exceed their axes.",
+        checked_artists=axes_bounds["checked_artists"],
+        failures=axes_bounds["failures"][:20])
+    text_integrity = figure_text_integrity_gate(fig)
+    add("publication_text_integrity", "PASS" if text_integrity["ok"] else "FAIL",
+        "Visible figure text uses valid chemistry, units and semantic legend labels."
+        if text_integrity["ok"] else
+        f"{len(text_integrity['failures'])} figure text-integrity issue(s) detected.",
+        checked_text_count=text_integrity["checked_text_count"],
+        failures=text_integrity["failures"][:20])
     clipping = canvas_clip_gate(fig)
     add("publication_canvas_clip", "PASS" if clipping["ok"] else "FAIL",
         "Every label-like artist is inside the canvas."

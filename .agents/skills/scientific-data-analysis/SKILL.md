@@ -264,8 +264,10 @@ For Data_manager-managed sources, use `da-import-managed` only when the user sup
 `docs/publication_figure_and_numerics_gates.md` is normative for every publication-level figure. Run the default gate set from `data_analysis.figure_publication_gates` (exported by the `data_analysis` package) as both a pre-plot and a post-render gate:
 
 1. Pre-plot numerical checks before drawing: integrate the signed net boundary flux (`signed_cumulative_flux`, never `|J|`), verify the cumulative total against the analytic ceiling (`capacity_upper_bound`, `capacity_gate`), confirm the diffusion operator is an M-matrix (`m_matrix_sign_report`), and report a fixed-exponent control fit whenever a multi-parameter power law is fitted (`fixed_exponent_control`).
-2. Post-render visual gates on the drawn figure, before export or handoff: `zero_overlap_gate(fig)` (no label/label or label/data collision) and `canvas_clip_gate(fig)` (every label-like artist at least 2 px inside the canvas).
-3. Record both reports beside the Manifest and Preflight JSON. A hard gate failure blocks export and handoff. Fix layout or data explicitly; never weaken the gate, use `bbox_inches='tight'` to hide overflow, or round values to pass.
+2. Pre-plot data integrity: run `data_sanity_gate(series_map)` to reject empty series and near-zero high-frequency sign-flipping noise; explicitly list intentional zero series in `allow_zero_keys`.
+3. Post-render visual gates on the drawn figure, before export or handoff: `axes_bounds_gate(fig)`, `zero_overlap_gate(fig)` (including error bars and inset frames), `canvas_clip_gate(fig)` and `figure_text_integrity_gate(fig)` (chemical subscripts, Å units, code identifiers and ghost legends).
+4. For composite figures, preserve panel semantics with `panel_label_consistency_gate(homogeneous_grid=True)` and `palette_semantic_lock_gate(panel_entity_colors)` where applicable.
+5. Record all reports beside the Manifest and Preflight JSON. A hard gate failure blocks export and handoff. Fix layout or data explicitly; never weaken the gate, use `bbox_inches='tight'` to hide overflow, or round values to pass.
 
 ## Figure production (v1.1)
 
@@ -314,3 +316,7 @@ Use the shared figure engine for every new Data_analysis scientific plot; do not
 
 Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC family. The adapter validates the `data.ndc` type/version, all required version-specific companion files, and consistent member versions before calling the pinned OpenReadout Python reader. Preserve each source member's name, size and SHA-256; write parsed tables only to a separate derived directory. Never silently combine multiple traces, reconstruct missing logged-only capacity/energy values, or infer scientific QC from parser success. Unsupported NDC versions and incomplete bundles must stop with an explicit error. Representative real NDC samples and comparison with the Neware BTSDA export remain necessary before claiming vendor/sample validation.
 
+
+## Molecular structure rendering
+
+For generic atom/molecule diagrams, use `data_analysis.molecular_render`: `infer_bonds`, `render_atomic_structure` and `compute_projection_width_ratios`. Keep the standard CPK colors and shared covalent radii, use MIC for periodic cells, enforce bond < atom < label z-order, and preserve the returned `atom_color_key` and actual element list. Matplotlib and NumPy must remain lazily imported so numeric-only workflows do not require plotting dependencies.

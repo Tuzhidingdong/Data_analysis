@@ -124,23 +124,26 @@ def test_package_exports_the_default_gate_set():
     import data_analysis
     from data_analysis import figure_publication_gates
 
-    for name in (
-        "zero_overlap_gate",
-        "canvas_clip_gate",
-        "panel_label_consistency_gate",
-        "text_contrast_gate",
-        "signed_cumulative_flux",
-        "capacity_upper_bound",
-        "capacity_gate",
-        "m_matrix_sign_report",
-        "fit_percolation_law",
-        "fixed_exponent_control",
+    gate_names = (
+        "zero_overlap_gate", "axes_bounds_gate", "data_sanity_gate",
+        "figure_text_integrity_gate", "palette_semantic_lock_gate",
+        "canvas_clip_gate", "panel_label_consistency_gate", "text_contrast_gate",
+        "signed_cumulative_flux", "capacity_upper_bound", "capacity_gate",
+        "m_matrix_sign_report", "fit_percolation_law", "fixed_exponent_control",
         "close_profile_to_boundary",
-    ):
+    )
+    for name in gate_names:
         assert getattr(data_analysis, name) is getattr(figure_publication_gates, name)
         assert name in data_analysis.__all__
-    assert "figure_publication_gates" in data_analysis.__all__
 
+    molecular_names = (
+        "COVALENT_RADII", "CPK_COLORS", "compute_projection_width_ratios",
+        "infer_bonds", "render_atomic_structure",
+    )
+    for name in molecular_names:
+        assert hasattr(data_analysis, name)
+        assert name in data_analysis.__all__
+    assert "figure_publication_gates" in data_analysis.__all__
 
 def test_preflight_runs_publication_visual_gates():
     _matplotlib()
@@ -163,6 +166,8 @@ def test_preflight_runs_publication_visual_gates():
     )
     by_id = {item["id"]: item for item in report["checks"]}
     assert by_id["publication_zero_overlap"]["status"] == "PASS"
+    assert by_id["publication_axes_bounds"]["status"] == "PASS"
+    assert by_id["publication_text_integrity"]["status"] == "PASS"
     assert by_id["publication_canvas_clip"]["status"] == "PASS"
     import matplotlib.pyplot as plt
     plt.close(fig)
@@ -294,3 +299,119 @@ def test_preflight_runs_panel_label_and_text_contrast_gates():
     assert by_id["publication_text_contrast"]["status"] == "PASS"
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+
+
+def test_axes_bounds_gate_rejects_outside_annotation_bbox():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import axes_bounds_gate
+
+    ax.annotate("value", xy=(1.08, 0.55), xycoords="axes fraction")
+    report = axes_bounds_gate(fig)
+    assert not report["ok"]
+    assert report["failures"][0]["kind"] == "text_outside_axes"
+    assert "bbox_px" in report["failures"][0]
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+
+
+def test_zero_overlap_gate_audits_errorbar_segments():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import zero_overlap_gate
+
+    ax.errorbar([0.5], [0.5], yerr=[0.25], fmt="none", capsize=8)
+    ax.text(0.5, 0.5, "overlap", ha="center", va="center")
+    report = zero_overlap_gate(fig)
+    assert not report["ok"]
+    assert any(
+        item.get("data_kind") in {"errorbar_bar", "errorbar_cap"}
+        for item in report["collisions"]
+    )
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+
+
+def test_zero_overlap_gate_detects_inset_frame_over_legend():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import zero_overlap_gate
+
+    ax.legend(loc="upper right")
+    inset = ax.inset_axes([0.70, 0.72, 0.27, 0.22])
+    inset.plot([0, 1], [1, 0])
+    report = zero_overlap_gate(fig)
+    assert not report["ok"]
+    assert any(item["kind"] == "inset_axes_collision" for item in report["collisions"])
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+
+
+def test_data_sanity_gate_rejects_empty_and_subthreshold_oscillation():
+    from data_analysis.figure_publication_gates import data_sanity_gate
+
+    report = data_sanity_gate({
+        "missing": [],
+        "noise": [1e-9, -1e-9, 1e-9, -1e-9],
+        "allowed_zero": [0.0, 0.0, 0.0],
+    }, allow_zero_keys={"allowed_zero"})
+    assert not report["ok"]
+    assert {item["kind"] for item in report["failures"]} == {
+        "empty_series", "floating_point_noise",
+    }
+    assert data_sanity_gate({"noise": [1e-9, -1e-9]}, allow_zero_keys={"noise"})["ok"]
+
+
+def test_figure_text_integrity_gate_rejects_formula_unit_identifier_and_ghost_legend():
+    _plt, fig, ax = _figure()
+    from matplotlib.lines import Line2D
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.text(0.1, 0.2, "CO2")
+    ax.text(0.1, 0.3, "eV/A")
+    ax.text(0.1, 0.4, "sample_value")
+    ax.legend(handles=[Line2D([], [], label="ghost")])
+    report = figure_text_integrity_gate(fig)
+    kinds = {item["kind"] for item in report["failures"]}
+    assert {
+        "unsubscripted_formula", "ascii_angstrom",
+        "code_identifier", "ghost_legend_item",
+    }.issubset(kinds)
+    plt.close(fig)
+
+
+def test_figure_text_integrity_gate_allows_math_formula_and_explicit_exceptions():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.text(0.1, 0.2, r"$CO_2$")
+    ax.text(0.1, 0.3, "CO2")
+    ax.text(0.1, 0.4, "sample_value")
+    report = figure_text_integrity_gate(
+        fig, allow_formulas={"CO2"}, allow_identifiers={"sample_value"},
+    )
+    assert report["ok"], report["failures"]
+    plt.close(fig)
+
+
+def test_panel_label_consistency_gate_rejects_isolated_label_in_homogeneous_grid():
+    plt, fig, axes = _panel_figure(1, 3)
+    axes.flat[0].text(-0.12, 1.06, "a", transform=axes.flat[0].transAxes,
+                      ha="right", va="bottom")
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+
+    report = panel_label_consistency_gate(
+        fig, axes=list(axes.flat), homogeneous_grid=True,
+    )
+    assert not report["ok"]
+    assert any(item["kind"] == "isolated_panel_label" for item in report["failures"])
+    plt.close(fig)
+
+
+def test_palette_semantic_lock_gate_rejects_cross_panel_color_reversal():
+    from data_analysis.figure_publication_gates import palette_semantic_lock_gate
+
+    report = palette_semantic_lock_gate({
+        "left": {"entity_A": "#ff0000", "entity_B": "#0000ff"},
+        "right": {"entity_A": "#0000ff", "entity_B": "#ff0000"},
+    })
+    assert not report["ok"]
+    assert report["conflicts"]

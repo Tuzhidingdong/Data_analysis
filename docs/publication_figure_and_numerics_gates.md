@@ -27,7 +27,40 @@ drawn data.
 - Any positive-area intersection fails the gate. The report lists the colliding
   pair with pixel bounding boxes so the layout can be fixed.
 
-### 1.2 `canvas_clip_gate`
+### 1.2 `axes_bounds_gate` and renderer-coordinate audit
+
+After `fig.canvas.draw()`, collect visible Text, Annotation, Legend and InsetAxes
+extents from the renderer in display-pixel coordinates. Axis titles, axis labels,
+tick labels and deliberately external top-left panel letters are classified
+separately; other in-axes text/annotations must remain inside their owning
+`ax.bbox`. Any overflow is a hard failure with both artist and axes pixel
+bounding boxes in the report. An inset legend is not exempt from this check.
+
+### 1.3 `zero_overlap_gate` data-artist coverage
+
+The collision inventory includes line segments, scatter markers, bar rectangles,
+ErrorbarContainer cap lines and bar segments, and InsetAxes frames. Error-bar
+segments are tested as rendered line geometry rather than omitted because they
+are stored inside a container. Inset-frame intersections with labels, legends,
+data or the parent axes frame are hard failures; reports identify both sides
+and their pixel bounding boxes.
+
+### 1.4 `figure_text_integrity_gate`, `data_sanity_gate` and semantic locks
+
+Visible text is checked for unsubscripted common chemical formulae, ASCII A
+used as an angstrom unit, code-style identifiers outside math mode, and legend
+entries that have no matching visible data artist on the owning axes.
+`allow_formulas` and `allow_identifiers` are explicit per-figure exceptions.
+Pre-plot `data_sanity_gate` rejects empty series and high-frequency sign-flipping
+values whose absolute range remains below the configured noise threshold;
+known intentional zero series must be named in `allow_zero_keys`.
+
+For composite figures, `panel_label_consistency_gate(homogeneous_grid=True)`
+rejects an isolated panel letter in an otherwise homogeneous one-theme grid.
+`palette_semantic_lock_gate` prevents an entity's color from being reassigned
+to a different entity in another panel.
+
+### 1.5 `canvas_clip_gate`
 
 Every label-like artist must stay at least `pad_px` pixels inside all four
 canvas edges. The default is 2 px, so a 1 px overflow fails.
@@ -38,7 +71,7 @@ canvas edges. The default is 2 px, so a 1 px overflow fails.
   hides overflow instead of fixing it. Layout must be adjusted explicitly
   (margins, subplot spacing, font size, tick count).
 
-### 1.3 `panel_label_consistency_gate`
+### 1.6 `panel_label_consistency_gate`
 
 Panel letters (`a`, `b`, `c`, …) must be placed by one rule, not by eye.
 
@@ -49,7 +82,7 @@ Panel letters (`a`, `b`, `c`, …) must be placed by one rule, not by eye.
 - A letter on a single-panel figure is a hard failure
   (`single_panel_has_letter`): it implies a sibling panel that does not exist.
 
-### 1.4 `text_contrast_gate`
+### 1.7 `text_contrast_gate`
 
 Text drawn inside an axes must remain legible over the rendered background.
 
@@ -60,7 +93,7 @@ Text drawn inside an axes must remain legible over the rendered background.
   face alpha at least `min_hatch_backing_alpha` (default 0.7). Hatching alone
   cuts the glyphs and is reported as `missing_hatch_backing`.
 
-## 2. Publication visual details
+## 2. Molecular structure rendering\n\nUse `data_analysis.molecular_render` for reusable 2D atom/bond diagrams. The renderer uses a shared covalent-radius table and CPK palette, MIC when a periodic cell is supplied, a fixed bond/atom/label z-order hierarchy, dark outlines for high-luminance atoms such as hydrogen, and a compact legend containing only elements present in the rendered structure. Record the returned `atom_color_key` and element list with the figure metadata. Use `compute_projection_width_ratios` to size multi-structure columns from projected geometric aspect ratios; the configured `min_ratio` is a hard lower bound.\n\n## 3. Publication visual details
 
 | Rule | Reason |
 |---|---|
@@ -73,7 +106,7 @@ Text drawn inside an axes must remain legible over the rendered background.
 | A column annotation is centred over its target column | left-aligned notes are read as belonging to the wrong column |
 | A spatial profile reaches the domain boundary | append the face value of the last cell; a stopping curve is a gap, not a depth profile |
 
-## 3. Pre-plot numerical and physical self-checks
+## 4. Pre-plot numerical and physical self-checks
 
 These run before the figure is drawn. They protect against a plot that is
 visually perfect and scientifically wrong.
@@ -121,11 +154,11 @@ visually perfect and scientifically wrong.
   not independently interpretable.
 - Report both fits, not only the better one.
 
-## 4. Gate inventory
+## 5. Gate inventory
 
 | Function | Purpose |
 |---|---|
-| `zero_overlap_gate` | label/label and label/data collisions |
+| `zero_overlap_gate` | label/label and label/data collisions, including error bars and inset frames |\n| `axes_bounds_gate` | non-axis text/annotation containment within its owning axes |\n| `figure_text_integrity_gate` | chemistry/unit/code formatting and ghost-legend checks |\n| `data_sanity_gate` | empty-series and near-zero oscillatory-noise checks |\n| `palette_semantic_lock_gate` | stable entity-to-color semantics across panels |
 | `canvas_clip_gate` | 2 px containment of every label-like artist |
 | `panel_label_consistency_gate` | top-left outside placement and uniform offsets of panel letters |
 | `text_contrast_gate` | WCAG 2.1 contrast over the rendered background and hatch backing |
@@ -137,7 +170,7 @@ visually perfect and scientifically wrong.
 | `fixed_exponent_control` | collinearity of threshold and exponent |
 | `close_profile_to_boundary` | append the domain-end point to a profile |
 
-## 5. Failure policy
+## 6. Failure policy
 
 Both visual gates are hard: a figure with a single collision or a 1 px overflow
 is not exported. Numerical self-check failures block the figure and are

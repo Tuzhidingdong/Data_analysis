@@ -99,6 +99,36 @@ def _label_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
             entries.append({"kind": "text", "label": str(artist.get_text()),
                             "axes": index,
                             "bbox": artist.get_window_extent(renderer=renderer)})
+        for child in getattr(ax, "child_axes", []):
+            child_bbox = child.bbox
+            parent_bbox = ax.bbox
+            checked += 1
+            if not (
+                child_bbox.x0 >= parent_bbox.x0 - float(pad_px)
+                and child_bbox.y0 >= parent_bbox.y0 - float(pad_px)
+                and child_bbox.x1 <= parent_bbox.x1 + float(pad_px)
+                and child_bbox.y1 <= parent_bbox.y1 + float(pad_px)
+            ):
+                failures.append({
+                    "kind": "inset_axes_outside_parent", "axes_index": axes_index,
+                    "bbox_px": _bbox_record(child_bbox),
+                    "axes_bbox_px": _bbox_record(parent_bbox),
+                })
+        for child in getattr(ax, "child_axes", []):
+            child_bbox = child.bbox
+            parent_bbox = ax.bbox
+            checked += 1
+            if not (
+                child_bbox.x0 >= parent_bbox.x0 - float(pad_px)
+                and child_bbox.y0 >= parent_bbox.y0 - float(pad_px)
+                and child_bbox.x1 <= parent_bbox.x1 + float(pad_px)
+                and child_bbox.y1 <= parent_bbox.y1 + float(pad_px)
+            ):
+                failures.append({
+                    "kind": "inset_axes_outside_parent", "axes_index": axes_index,
+                    "bbox_px": _bbox_record(child_bbox),
+                    "axes_bbox_px": _bbox_record(parent_bbox),
+                })
         legend = ax.get_legend()
         if legend is not None and legend.get_visible():
             entries.append({"kind": "legend", "label": "legend", "axes": index,
@@ -112,76 +142,6 @@ def _label_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
         entries.append({"kind": "figure_legend", "label": "legend", "axes": None,
                         "bbox": legend.get_window_extent(renderer=renderer)})
     return entries
-
-
-def _data_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
-    """Display-space bounding boxes of drawn data: line segments, markers, bars."""
-    from matplotlib.patches import Rectangle
-    from matplotlib.transforms import Bbox
-
-    entries: list[dict[str, Any]] = []
-    for index, ax in enumerate(fig.axes):
-        for line in ax.lines:
-            if not line.get_visible():
-                continue
-            points = line.get_transform().transform(line.get_xydata())
-            for first, second in zip(points[:-1], points[1:]):
-                entries.append({"kind": "line", "axes": index,
-                                "segment": (tuple(map(float, first)),
-                                            tuple(map(float, second))),
-                                "bbox": Bbox.from_extents(min(first[0], second[0]),
-                                                          min(first[1], second[1]),
-                                                          max(first[0], second[0]),
-                                                          max(first[1], second[1]))})
-        for collection in ax.collections:
-            if not collection.get_visible():
-                continue
-            offsets = collection.get_offsets()
-            if len(offsets) == 0:
-                continue
-            points = collection.get_offset_transform().transform(offsets)
-            entries.append({"kind": "markers", "axes": index,
-                            "bbox": Bbox.from_extents(min(p[0] for p in points),
-                                                      min(p[1] for p in points),
-                                                      max(p[0] for p in points),
-                                                      max(p[1] for p in points))})
-        for container in getattr(ax, "containers", []):
-            for patch in getattr(container, "patches", []):
-                if not isinstance(patch, Rectangle) or not patch.get_visible():
-                    continue
-                entries.append({"kind": "bar", "axes": index,
-                                "bbox": patch.get_window_extent(renderer=renderer)})
-    return entries
-
-
-def zero_overlap_gate(fig: Any, *, tolerance_px: float = 0.05) -> dict[str, Any]:
-    """Hard gate: no label collides with another label or with drawn data."""
-    renderer = _renderer(fig)
-    labels = _label_entries(fig, renderer)
-    data = _data_entries(fig, renderer)
-    collisions: list[dict[str, Any]] = []
-    for position, first in enumerate(labels):
-        for second in labels[position + 1:]:
-            if _overlap(first["bbox"], second["bbox"], tolerance_px):
-                collisions.append({"kind": "label_label",
-                                    "first": {"kind": first["kind"], "label": first["label"],
-                                              "bbox_px": _bbox_record(first["bbox"])},
-                                    "second": {"kind": second["kind"], "label": second["label"],
-                                               "bbox_px": _bbox_record(second["bbox"])}})
-        for element in data:
-            if element["kind"] == "line":
-                collided = _segment_intersects_bbox(*element["segment"], first["bbox"])
-            else:
-                collided = _overlap(first["bbox"], element["bbox"], tolerance_px)
-            if collided:
-                collisions.append({"kind": "label_data", "label": first["label"],
-                                    "data_kind": element["kind"],
-                                    "bbox_px": _bbox_record(first["bbox"]),
-                                    "data_bbox_px": _bbox_record(element["bbox"])})
-                break
-    return {"gate": "zero_overlap_gate", "ok": not collisions,
-            "tolerance_px": tolerance_px, "n_labels": len(labels),
-            "n_data_elements": len(data), "collisions": collisions}
 
 
 def canvas_clip_gate(fig: Any, *, pad_px: float = 2.0) -> dict[str, Any]:
@@ -212,100 +172,6 @@ def _nearest_axes(axes: Sequence[Any], point: tuple[float, float]) -> Any:
         return math.hypot(dx, dy)
 
     return min(axes, key=distance)
-
-
-def panel_label_consistency_gate(
-    fig: Any,
-    *,
-    axes: Sequence[Any] | None = None,
-    tol_px: float = 6.0,
-    inside_tol_px: float = 1.0,
-    pattern: str = r"^[a-z]$",
-) -> dict[str, Any]:
-    """Panel letters must sit outside the top-left corner with identical offsets.
-
-    Every visible text artist matching ``pattern`` is treated as a panel label.
-    In a multi-panel figure each label must lie fully outside its host axes at
-    the top-left (``inside_tol_px`` allows a sub-pixel touch), and the spread of
-    ``(dx, dy)`` offsets from ``(ax_bbox.x0, ax_bbox.y1)`` must not exceed
-    ``tol_px``. A letter on a single-panel figure is a hard failure: it implies
-    a missing sibling panel.
-    """
-    from matplotlib.text import Text
-    fig.canvas.draw()
-    renderer = fig.canvas.get_renderer()
-    axes_list = list(fig.axes) if axes is None else list(axes)
-    regex = re.compile(pattern)
-    records: list[dict[str, Any]] = []
-
-    def collect(artist: Any, host: Any, level: str) -> None:
-        label = str(artist.get_text()).strip()
-        if not label or not artist.get_visible() or regex.fullmatch(label) is None:
-            return
-        records.append({"artist": artist, "label": label, "host": host,
-                        "axes_index": axes_list.index(host) if host in axes_list else None,
-                        "level": level})
-
-    for ax in axes_list:
-        for artist in ax.texts:
-            if isinstance(artist, Text):
-                collect(artist, ax, "axes")
-    for artist in fig.texts:
-        if not isinstance(artist, Text) or not axes_list:
-            continue
-        anchor = artist.get_transform().transform(artist.get_position())
-        collect(artist, _nearest_axes(axes_list, (float(anchor[0]), float(anchor[1]))),
-                "figure")
-
-    failures: list[dict[str, Any]] = []
-    if len(axes_list) <= 1:
-        if records:
-            failures.append({
-                "kind": "single_panel_has_letter",
-                "labels": [record["label"] for record in records],
-            })
-        return {
-            "gate": "panel_label_consistency_gate", "ok": not failures,
-            "panel_count": len(axes_list), "tol_px": float(tol_px),
-            "inside_tol_px": float(inside_tol_px), "labels": [], "failures": failures,
-        }
-
-    measured: list[dict[str, Any]] = []
-    for record in records:
-        host = record["host"]
-        ax_bbox = host.bbox
-        bbox = record["artist"].get_window_extent(renderer=renderer)
-        anchor = record["artist"].get_transform().transform(record["artist"].get_position())
-        dx = float(anchor[0]) - float(ax_bbox.x0)
-        dy = float(anchor[1]) - float(ax_bbox.y1)
-        item = {
-            "label": record["label"], "axes_index": record["axes_index"],
-            "level": record["level"], "dx_px": round(dx, 3), "dy_px": round(dy, 3),
-            "bbox_px": _bbox_record(bbox),
-            "axes_bbox_px": _bbox_record(ax_bbox),
-        }
-        measured.append(item)
-        outside_left = float(bbox.x1) <= float(ax_bbox.x0) + float(inside_tol_px)
-        outside_top = float(bbox.y0) >= float(ax_bbox.y1) - float(inside_tol_px)
-        if not (outside_left and outside_top):
-            failures.append({"kind": "not_top_left_outside", **item})
-
-    if measured:
-        dx_values = [item["dx_px"] for item in measured]
-        dy_values = [item["dy_px"] for item in measured]
-        dx_range = max(dx_values) - min(dx_values)
-        dy_range = max(dy_values) - min(dy_values)
-        if dx_range > float(tol_px) or dy_range > float(tol_px):
-            failures.append({
-                "kind": "offset_spread", "dx_range_px": round(dx_range, 3),
-                "dy_range_px": round(dy_range, 3), "tol_px": float(tol_px),
-            })
-    return {
-        "gate": "panel_label_consistency_gate", "ok": not failures,
-        "panel_count": len(axes_list), "tol_px": float(tol_px),
-        "inside_tol_px": float(inside_tol_px), "labels": measured,
-        "failures": failures,
-    }
 
 
 def _wcag_luminance(rgb: Sequence[float]) -> float:
@@ -650,3 +516,541 @@ def close_profile_to_boundary(xi: Iterable[float], values: Iterable[float], *,
         xi_values.append(float(boundary))
         data_values.append(data_values[-1])
     return {"xi": xi_values, "values": data_values}
+
+
+# Wave 1 visual integrity upgrades. These definitions intentionally supersede
+# the earlier basic implementations while preserving their public signatures.
+def _data_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
+    """Display-space geometry for data artists, error bars and inset frames."""
+    from matplotlib.patches import Rectangle
+    from matplotlib.transforms import Bbox
+
+    entries: list[dict[str, Any]] = []
+    inset_axes: list[tuple[int, Any, Any]] = []
+    for index, ax in enumerate(fig.axes):
+        parent = next((candidate for candidate in fig.axes
+                       if ax in getattr(candidate, "child_axes", [])), None)
+        is_inset = parent is not None or getattr(ax, "_axes_locator", None) is not None
+        if is_inset:
+            inset_axes.append((index, ax, parent))
+            entries.append({
+                "kind": "inset_axes_frame", "axes": index,
+                "parent_axes": fig.axes.index(parent) if parent in fig.axes else None,
+                "bbox": ax.bbox,
+            })
+
+        for line in ax.lines:
+            if not line.get_visible():
+                continue
+            points = line.get_transform().transform(line.get_xydata())
+            for first, second in zip(points[:-1], points[1:]):
+                entries.append({
+                    "kind": "line", "axes": index,
+                    "segment": (tuple(map(float, first)), tuple(map(float, second))),
+                    "bbox": Bbox.from_extents(min(first[0], second[0]),
+                                              min(first[1], second[1]),
+                                              max(first[0], second[0]),
+                                              max(first[1], second[1])),
+                })
+        for collection in ax.collections:
+            if not collection.get_visible():
+                continue
+            offsets = collection.get_offsets()
+            if len(offsets) == 0:
+                continue
+            points = collection.get_offset_transform().transform(offsets)
+            entries.append({
+                "kind": "markers", "axes": index,
+                "bbox": Bbox.from_extents(min(p[0] for p in points),
+                                          min(p[1] for p in points),
+                                          max(p[0] for p in points),
+                                          max(p[1] for p in points)),
+            })
+        for container in getattr(ax, "containers", []):
+            for patch in getattr(container, "patches", []):
+                if isinstance(patch, Rectangle) and patch.get_visible():
+                    entries.append({
+                        "kind": "bar", "axes": index,
+                        "bbox": patch.get_window_extent(renderer=renderer),
+                    })
+            parts = getattr(container, "lines", None)
+            if isinstance(parts, tuple) and len(parts) == 3:
+                _data_line, caplines, barlinecols = parts
+                for capline in caplines:
+                    if not capline.get_visible():
+                        continue
+                    points = capline.get_transform().transform(capline.get_xydata())
+                    if len(points) == 1:
+                        entries.append({
+                            "kind": "errorbar_cap", "axes": index,
+                            "bbox": capline.get_window_extent(renderer=renderer),
+                        })
+                    for first, second in zip(points[:-1], points[1:]):
+                        entries.append({
+                            "kind": "errorbar_cap", "axes": index,
+                            "segment": (tuple(map(float, first)), tuple(map(float, second))),
+                            "bbox": Bbox.from_extents(min(first[0], second[0]),
+                                                      min(first[1], second[1]),
+                                                      max(first[0], second[0]),
+                                                      max(first[1], second[1])),
+                        })
+                for bar_collection in barlinecols:
+                    if not bar_collection.get_visible():
+                        continue
+                    for segment in bar_collection.get_segments():
+                        points = bar_collection.get_transform().transform(segment)
+                        if len(points) < 2:
+                            continue
+                        for first, second in zip(points[:-1], points[1:]):
+                            entries.append({
+                                "kind": "errorbar_bar", "axes": index,
+                                "segment": (tuple(map(float, first)), tuple(map(float, second))),
+                                "bbox": Bbox.from_extents(min(first[0], second[0]),
+                                                          min(first[1], second[1]),
+                                                          max(first[0], second[0]),
+                                                          max(first[1], second[1])),
+                            })
+    for inset_index, inset_ax, parent in inset_axes:
+        if parent is None:
+            continue
+        for spine_name, spine in parent.spines.items():
+            if spine.get_visible():
+                entries.append({
+                    "kind": "inset_parent_spine", "axes": fig.axes.index(parent),
+                    "inset_axes": inset_index, "spine": spine_name,
+                    "bbox": spine.get_window_extent(renderer=renderer),
+                })
+    return entries
+
+
+def zero_overlap_gate(fig: Any, *, tolerance_px: float = 0.05) -> dict[str, Any]:
+    """No label/label, label/data or inset-frame collision in rendered pixels."""
+    renderer = _renderer(fig)
+    labels = _label_entries(fig, renderer)
+    data = _data_entries(fig, renderer)
+    collisions: list[dict[str, Any]] = []
+    segment_kinds = {"line", "errorbar_cap", "errorbar_bar"}
+
+    for position, first in enumerate(labels):
+        for second in labels[position + 1:]:
+            if _overlap(first["bbox"], second["bbox"], tolerance_px):
+                collisions.append({
+                    "kind": "label_label",
+                    "first": {"kind": first["kind"], "label": first["label"],
+                              "bbox_px": _bbox_record(first["bbox"])},
+                    "second": {"kind": second["kind"], "label": second["label"],
+                               "bbox_px": _bbox_record(second["bbox"])},
+                })
+        for element in data:
+            if element["kind"] == "inset_parent_spine":
+                continue
+            if element["kind"] == "inset_axes_frame" and first["axes"] == element["axes"]:
+                continue
+            collided = (
+                _segment_intersects_bbox(*element["segment"], first["bbox"])
+                if element["kind"] in segment_kinds and "segment" in element
+                else _overlap(first["bbox"], element["bbox"], tolerance_px)
+            )
+            if collided:
+                collisions.append({
+                    "kind": "label_data", "label": first["label"],
+                    "data_kind": element["kind"],
+                    "bbox_px": _bbox_record(first["bbox"]),
+                    "data_bbox_px": _bbox_record(element["bbox"]),
+                })
+
+    frames = [item for item in data if item["kind"] == "inset_axes_frame"]
+    for frame in frames:
+        for label in labels:
+            if label["axes"] == frame["axes"]:
+                continue
+            if _overlap(frame["bbox"], label["bbox"], tolerance_px):
+                collisions.append({
+                    "kind": "inset_axes_collision", "inset_axes": frame["axes"],
+                    "other_kind": label["kind"], "other_label": label["label"],
+                    "inset_bbox_px": _bbox_record(frame["bbox"]),
+                    "other_bbox_px": _bbox_record(label["bbox"]),
+                })
+        for other in data:
+            if other is frame or other["kind"] in {"inset_axes_frame", "inset_parent_spine"}:
+                continue
+            # An inset commonly overlays the parent's plot area by design; the
+            # frame is audited against decorations/spines, not the parent's data.
+            if other["axes"] == frame["parent_axes"]:
+                continue
+            if other["axes"] in {frame["axes"], frame["parent_axes"]} and other["axes"] == frame["axes"]:
+                continue
+            collided = (
+                _segment_intersects_bbox(*other["segment"], frame["bbox"])
+                if other["kind"] in segment_kinds and "segment" in other
+                else _overlap(frame["bbox"], other["bbox"], tolerance_px)
+            )
+            if collided:
+                collisions.append({
+                    "kind": "inset_axes_collision", "inset_axes": frame["axes"],
+                    "other_kind": other["kind"], "other_axes": other["axes"],
+                    "inset_bbox_px": _bbox_record(frame["bbox"]),
+                    "other_bbox_px": _bbox_record(other["bbox"]),
+                })
+        for spine in (item for item in data
+                      if item["kind"] == "inset_parent_spine"
+                      and item["inset_axes"] == frame["axes"]):
+            if _overlap(frame["bbox"], spine["bbox"], tolerance_px):
+                collisions.append({
+                    "kind": "inset_axes_collision", "inset_axes": frame["axes"],
+                    "other_kind": "parent_spine", "spine": spine["spine"],
+                    "inset_bbox_px": _bbox_record(frame["bbox"]),
+                    "other_bbox_px": _bbox_record(spine["bbox"]),
+                })
+
+    return {
+        "gate": "zero_overlap_gate", "ok": not collisions,
+        "tolerance_px": tolerance_px, "n_labels": len(labels),
+        "n_data_elements": len(data), "collisions": collisions,
+    }
+
+
+def axes_bounds_gate(fig: Any, *, pad_px: float = 0.0) -> dict[str, Any]:
+    """Check non-axis annotation/text and legends against their owning axes."""
+    from matplotlib.text import Text
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    failures: list[dict[str, Any]] = []
+    checked = 0
+    for axes_index, ax in enumerate(fig.axes):
+        excluded = {
+            id(ax.title), id(ax.xaxis.label), id(ax.yaxis.label),
+            id(ax._left_title), id(ax._right_title),
+        }
+        for axis in (ax.xaxis, ax.yaxis):
+            for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+                excluded.update((id(tick.label1), id(tick.label2)))
+        for artist in ax.texts:
+            if not isinstance(artist, Text) or not artist.get_visible():
+                continue
+            label = str(artist.get_text()).strip()
+            if not label or id(artist) in excluded:
+                continue
+            bbox = artist.get_window_extent(renderer=renderer)
+            is_external_panel_letter = (
+                re.fullmatch(r"[a-z]", label) is not None
+                and bbox.x1 <= ax.bbox.x0 + float(pad_px)
+                and bbox.y0 >= ax.bbox.y1 - float(pad_px)
+            )
+            if is_external_panel_letter:
+                continue
+            checked += 1
+            bounds = ax.bbox
+            inside = (
+                bbox.x0 >= bounds.x0 - float(pad_px)
+                and bbox.y0 >= bounds.y0 - float(pad_px)
+                and bbox.x1 <= bounds.x1 + float(pad_px)
+                and bbox.y1 <= bounds.y1 + float(pad_px)
+            )
+            if not inside:
+                failures.append({
+                    "kind": "text_outside_axes", "axes_index": axes_index,
+                    "label": label, "bbox_px": _bbox_record(bbox),
+                    "axes_bbox_px": _bbox_record(bounds),
+                })
+        legend = ax.get_legend()
+        if legend is not None and legend.get_visible():
+            bbox = legend.get_window_extent(renderer=renderer)
+            checked += 1
+            bounds = ax.bbox
+            if not (
+                bbox.x0 >= bounds.x0 - float(pad_px)
+                and bbox.y0 >= bounds.y0 - float(pad_px)
+                and bbox.x1 <= bounds.x1 + float(pad_px)
+                and bbox.y1 <= bounds.y1 + float(pad_px)
+            ):
+                failures.append({
+                    "kind": "legend_outside_axes", "axes_index": axes_index,
+                    "bbox_px": _bbox_record(bbox), "axes_bbox_px": _bbox_record(bounds),
+                })
+    return {
+        "gate": "axes_bounds_gate", "ok": not failures,
+        "pad_px": float(pad_px), "checked_artists": checked, "failures": failures,
+    }
+
+
+def figure_text_integrity_gate(
+    fig: Any,
+    *,
+    allow_formulas: Iterable[str] = (),
+    allow_identifiers: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Detect unformatted formulas, ASCII angstroms, identifiers and ghost legends."""
+    from matplotlib.text import Text
+
+    formulas_allowed = set(allow_formulas)
+    identifiers_allowed = set(allow_identifiers)
+    formula_re = re.compile(r"\b(?:[A-Z][a-z]?\d*){2,}\b")
+    identifier_re = re.compile(r"\b[A-Za-z]+_[A-Za-z0-9_]+\b")
+    unit_re = re.compile(
+        r"(?:\(\s*A\s*\)|\b(?:eV|meV|keV|J|kJ|nm|pm|cm|mm|m)\s*/\s*A\b|/\s*A\b)"
+    )
+    failures: list[dict[str, Any]] = []
+    scanned: list[dict[str, Any]] = []
+    seen: set[int] = set()
+
+    def inspect(artist: Any, source: str) -> None:
+        if id(artist) in seen or not isinstance(artist, Text):
+            return
+        seen.add(id(artist))
+        if not artist.get_visible():
+            return
+        raw = str(artist.get_text()).strip()
+        if not raw:
+            return
+        # Formulas inside mathtext are already explicitly subscripted/controlled.
+        plain = re.sub(r"\$(?:\\.|[^$])*\$", " ", raw)
+        scanned.append({"text": raw, "source": source})
+        for match in formula_re.finditer(plain):
+            token = match.group(0)
+            if any(character.isdigit() for character in token) and token not in formulas_allowed:
+                failures.append({
+                    "kind": "unsubscripted_formula", "token": token,
+                    "text": raw, "source": source,
+                })
+        if unit_re.search(plain):
+            failures.append({"kind": "ascii_angstrom", "text": raw, "source": source})
+        for match in identifier_re.finditer(plain):
+            token = match.group(0)
+            if token not in identifiers_allowed:
+                failures.append({
+                    "kind": "code_identifier", "token": token,
+                    "text": raw, "source": source,
+                })
+
+    def visible_labels(ax: Any) -> set[str]:
+        candidates = [*ax.lines, *ax.collections, *ax.patches, *ax.artists, *ax.images]
+        visible_container_labels = set()
+        for container in getattr(ax, "containers", []):
+            parts = []
+            for part in getattr(container, "lines", ()) or ():
+                if isinstance(part, (tuple, list)):
+                    parts.extend(part)
+                elif part is not None:
+                    parts.append(part)
+            parts.extend(getattr(container, "patches", ()) or ())
+            if any(getattr(part, "get_visible", lambda: False)() for part in parts):
+                label = str(getattr(container, "get_label", lambda: "")())
+                if label and not label.startswith("_"):
+                    visible_container_labels.add(label)
+            candidates.extend(parts)
+        result: set[str] = set()
+        for item in candidates:
+            getter = getattr(item, "get_label", None)
+            if callable(getter) and getattr(item, "get_visible", lambda: False)():
+                label = str(getter())
+                if label and not label.startswith("_"):
+                    result.add(label)
+        return result | visible_container_labels
+
+    fig.canvas.draw()
+    for axes_index, ax in enumerate(fig.axes):
+        for artist in ax.texts:
+            inspect(artist, f"axes[{axes_index}].text")
+        for axis_name, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+            for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+                inspect(tick.label1, f"axes[{axes_index}].{axis_name}tick")
+                inspect(tick.label2, f"axes[{axes_index}].{axis_name}tick")
+        for source, artist in (
+            ("xlabel", ax.xaxis.label), ("ylabel", ax.yaxis.label),
+            ("title", ax.title), ("left_title", ax._left_title),
+            ("right_title", ax._right_title),
+        ):
+            inspect(artist, f"axes[{axes_index}].{source}")
+        legend = ax.get_legend()
+        if legend is not None and legend.get_visible():
+            labels = visible_labels(ax)
+            for text_artist in legend.get_texts():
+                inspect(text_artist, f"axes[{axes_index}].legend")
+                label = str(text_artist.get_text()).strip()
+                if label and label not in labels:
+                    failures.append({
+                        "kind": "ghost_legend_item", "axes_index": axes_index,
+                        "label": label,
+                    })
+    for index, artist in enumerate(fig.texts):
+        inspect(artist, f"figure.text[{index}]")
+    all_labels = set().union(*(visible_labels(ax) for ax in fig.axes)) if fig.axes else set()
+    for legend_index, legend in enumerate(getattr(fig, "legends", [])):
+        for text_artist in legend.get_texts():
+            inspect(text_artist, f"figure.legend[{legend_index}]")
+            label = str(text_artist.get_text()).strip()
+            if label and label not in all_labels:
+                failures.append({
+                    "kind": "ghost_legend_item", "legend_index": legend_index,
+                    "label": label,
+                })
+    return {
+        "gate": "figure_text_integrity_gate", "ok": not failures,
+        "checked_text_count": len(scanned), "texts": scanned, "failures": failures,
+    }
+
+
+def panel_label_consistency_gate(
+    fig: Any,
+    *,
+    axes: Sequence[Any] | None = None,
+    tol_px: float = 6.0,
+    inside_tol_px: float = 1.0,
+    pattern: str = r"^[a-z]$",
+    homogeneous_grid: bool = False,
+) -> dict[str, Any]:
+    """Validate panel letters and reject a single isolated letter in a homogeneous grid."""
+    from matplotlib.text import Text
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    axes_list = list(fig.axes) if axes is None else list(axes)
+    regex = re.compile(pattern)
+    records: list[dict[str, Any]] = []
+
+    def collect(artist: Any, host: Any, level: str) -> None:
+        label = str(artist.get_text()).strip()
+        if label and artist.get_visible() and regex.fullmatch(label):
+            records.append({
+                "artist": artist, "label": label, "host": host,
+                "axes_index": axes_list.index(host) if host in axes_list else None,
+                "level": level,
+            })
+
+    for ax in axes_list:
+        for artist in ax.texts:
+            if isinstance(artist, Text):
+                collect(artist, ax, "axes")
+    for artist in fig.texts:
+        if isinstance(artist, Text) and axes_list:
+            point = artist.get_transform().transform(artist.get_position())
+            collect(artist, _nearest_axes(axes_list, (float(point[0]), float(point[1]))), "figure")
+
+    failures: list[dict[str, Any]] = []
+    if len(axes_list) <= 1:
+        if records:
+            failures.append({
+                "kind": "single_panel_has_letter",
+                "labels": [record["label"] for record in records],
+            })
+        return {
+            "gate": "panel_label_consistency_gate", "ok": not failures,
+            "panel_count": len(axes_list), "tol_px": float(tol_px),
+            "inside_tol_px": float(inside_tol_px), "labels": [], "failures": failures,
+        }
+    if homogeneous_grid and len(records) == 1:
+        failures.append({
+            "kind": "isolated_panel_label", "label": records[0]["label"],
+            "axes_index": records[0]["axes_index"],
+        })
+
+    measured: list[dict[str, Any]] = []
+    for record in records:
+        host = record["host"]
+        axes_bbox = host.bbox
+        bbox = record["artist"].get_window_extent(renderer=renderer)
+        anchor = record["artist"].get_transform().transform(record["artist"].get_position())
+        dx = float(anchor[0]) - float(axes_bbox.x0)
+        dy = float(anchor[1]) - float(axes_bbox.y1)
+        item = {
+            "label": record["label"], "axes_index": record["axes_index"],
+            "level": record["level"], "dx_px": round(dx, 3), "dy_px": round(dy, 3),
+            "bbox_px": _bbox_record(bbox), "axes_bbox_px": _bbox_record(axes_bbox),
+        }
+        measured.append(item)
+        if not (
+            float(bbox.x1) <= float(axes_bbox.x0) + float(inside_tol_px)
+            and float(bbox.y0) >= float(axes_bbox.y1) - float(inside_tol_px)
+        ):
+            failures.append({"kind": "not_top_left_outside", **item})
+    if measured:
+        dxs = [item["dx_px"] for item in measured]
+        dys = [item["dy_px"] for item in measured]
+        if max(dxs) - min(dxs) > float(tol_px) or max(dys) - min(dys) > float(tol_px):
+            failures.append({
+                "kind": "offset_spread", "dx_range_px": round(max(dxs) - min(dxs), 3),
+                "dy_range_px": round(max(dys) - min(dys), 3), "tol_px": float(tol_px),
+            })
+    return {
+        "gate": "panel_label_consistency_gate", "ok": not failures,
+        "panel_count": len(axes_list), "tol_px": float(tol_px),
+        "inside_tol_px": float(inside_tol_px), "labels": measured, "failures": failures,
+    }
+
+
+def palette_semantic_lock_gate(
+    panel_entity_colors: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Fail when a color is reused for a different entity in another panel."""
+    from matplotlib.colors import to_rgba
+
+    owners: dict[Any, tuple[str, str]] = {}
+    conflicts: list[dict[str, Any]] = []
+    for panel_id, mapping in panel_entity_colors.items():
+        for entity, color in mapping.items():
+            try:
+                normalized = tuple(round(float(value), 6) for value in to_rgba(color))
+            except (TypeError, ValueError):
+                normalized = (str(color).casefold(),)
+            previous = owners.get(normalized)
+            if previous is not None and previous[0] != str(panel_id) and previous[1] != str(entity):
+                conflicts.append({
+                    "kind": "semantic_color_reversal", "color": str(color),
+                    "first_panel": previous[0], "first_entity": previous[1],
+                    "second_panel": str(panel_id), "second_entity": str(entity),
+                })
+            else:
+                owners[normalized] = (str(panel_id), str(entity))
+    return {
+        "gate": "palette_semantic_lock_gate", "ok": not conflicts,
+        "conflicts": conflicts,
+    }
+
+
+def data_sanity_gate(
+    series_map: dict[str, Sequence[float]],
+    *,
+    noise_threshold: float = 1e-7,
+    sign_flip_ratio: float = 0.5,
+    allow_zero_keys: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Reject empty series and high-frequency sign-flipping values near zero."""
+    allowed = set(allow_zero_keys)
+    if not 0.0 <= float(sign_flip_ratio) <= 1.0:
+        raise ValueError("sign_flip_ratio must be between 0 and 1")
+    if float(noise_threshold) < 0.0:
+        raise ValueError("noise_threshold must be non-negative")
+    failures: list[dict[str, Any]] = []
+    reports: list[dict[str, Any]] = []
+    for key, values in series_map.items():
+        try:
+            count = len(values)
+        except TypeError:
+            count = 0
+        if count == 0:
+            failures.append({"kind": "empty_series", "key": str(key), "length": 0})
+            continue
+        numeric = [float(value) for value in values]
+        maximum = max((abs(value) for value in numeric), default=0.0)
+        diffs = [right - left for left, right in zip(numeric[:-1], numeric[1:])]
+        signs = [1 if value > 0 else -1 for value in diffs if value != 0]
+        flip_count = sum(a != b for a, b in zip(signs[:-1], signs[1:]))
+        ratio = flip_count / max(1, len(signs) - 1) if len(signs) >= 2 else 0.0
+        noise = (
+            str(key) not in allowed and 0.0 < maximum < float(noise_threshold)
+            and ratio >= float(sign_flip_ratio) and len(signs) >= 2
+        )
+        record = {
+            "key": str(key), "length": count, "max_abs": maximum,
+            "sign_flip_ratio": ratio, "floating_point_noise": noise,
+        }
+        reports.append(record)
+        if noise:
+            failures.append({"kind": "floating_point_noise", **record})
+    return {
+        "gate": "data_sanity_gate", "ok": not failures,
+        "noise_threshold": float(noise_threshold), "sign_flip_ratio": float(sign_flip_ratio),
+        "series": reports, "failures": failures,
+    }
