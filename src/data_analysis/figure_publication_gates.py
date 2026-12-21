@@ -590,6 +590,28 @@ def _data_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
                     "inset_axes": inset_index, "spine": spine_name,
                     "bbox": spine.get_window_extent(renderer=renderer),
                 })
+    # Axes.inset_axes() stores inset axes in parent.child_axes rather than
+    # fig.axes on supported Matplotlib versions. Walk those children explicitly.
+    seen_insets = {id(inset_ax) for _index, inset_ax, _parent in inset_axes}
+    child_number = 0
+    for parent_index, parent in enumerate(fig.axes):
+        for child in getattr(parent, "child_axes", []):
+            if id(child) in seen_insets:
+                continue
+            seen_insets.add(id(child))
+            inset_index = len(fig.axes) + child_number
+            child_number += 1
+            entries.append({
+                "kind": "inset_axes_frame", "axes": inset_index,
+                "parent_axes": parent_index, "bbox": child.bbox,
+            })
+            for spine_name, spine in parent.spines.items():
+                if spine.get_visible():
+                    entries.append({
+                        "kind": "inset_parent_spine", "axes": parent_index,
+                        "inset_axes": inset_index, "spine": spine_name,
+                        "bbox": spine.get_window_extent(renderer=renderer),
+                    })
     return entries
 
 
@@ -738,6 +760,22 @@ def axes_bounds_gate(fig: Any, *, pad_px: float = 0.0) -> dict[str, Any]:
                 failures.append({
                     "kind": "legend_outside_axes", "axes_index": axes_index,
                     "bbox_px": _bbox_record(bbox), "axes_bbox_px": _bbox_record(bounds),
+                })
+        for inset_index, child in enumerate(getattr(ax, "child_axes", [])):
+            child_bbox = child.get_window_extent(renderer=renderer)
+            checked += 1
+            parent_bbox = ax.bbox
+            if not (
+                child_bbox.x0 >= parent_bbox.x0 - float(pad_px)
+                and child_bbox.y0 >= parent_bbox.y0 - float(pad_px)
+                and child_bbox.x1 <= parent_bbox.x1 + float(pad_px)
+                and child_bbox.y1 <= parent_bbox.y1 + float(pad_px)
+            ):
+                failures.append({
+                    "kind": "inset_axes_outside_parent",
+                    "axes_index": axes_index, "inset_index": inset_index,
+                    "bbox_px": _bbox_record(child_bbox),
+                    "axes_bbox_px": _bbox_record(parent_bbox),
                 })
     return {
         "gate": "axes_bounds_gate", "ok": not failures,
