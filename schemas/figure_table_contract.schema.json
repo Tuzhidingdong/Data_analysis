@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tuzhidingdong/scientific-paper-agent/schemas/figure_table_contract.schema.json",
+  "title": "Cross-repository figure and table writing contract",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "figures",
+    "tables",
+    "counts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/figure"
+      }
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/table"
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "figure_count",
+        "table_count",
+        "si"
+      ],
+      "properties": {
+        "figure_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "table_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "si": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "figure": {
+      "type": "object",
+      "required": [
+        "figure_id",
+        "file_path",
+        "coordinate_system",
+        "panels",
+        "entity_colors",
+        "atom_color_key",
+        "atom_legend_panel",
+        "displayed_values",
+        "preflight_passed",
+        "preflight_sha256"
+      ],
+      "properties": {
+        "figure_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "coordinate_system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "entity_colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "atom_color_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "atom_legend_panel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "displayed_values": {
+          "type": "object"
+        },
+        "preflight_passed": {
+          "type": "boolean"
+        },
+        "preflight_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": true
+    },
+    "table": {
+      "type": "object",
+      "required": [
+        "table_id",
+        "file_path"
+      ],
+      "properties": {
+        "table_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

@@ -135,3 +135,20 @@ def compact_figure_summary(
         "preflight_report_path": str(preflight_path),
         "issues": issues,
     }
+
+
+from .figure_table_contract import (
+    build_figure_contract_entry,
+    export_figure_table_contract,
+    format_shared_metric,
+)
+
+__all__ = [
+    "sha256_file",
+    "write_json_atomic",
+    "build_figure_manifest",
+    "compact_figure_summary",
+    "build_figure_contract_entry",
+    "export_figure_table_contract",
+    "format_shared_metric",
+]

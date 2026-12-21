@@ -320,3 +320,17 @@ Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC
 ## Molecular structure rendering
 
 For generic atom/molecule diagrams, use `data_analysis.molecular_render`: `infer_bonds`, `render_atomic_structure` and `compute_projection_width_ratios`. Keep the standard CPK colors and shared covalent radii, use MIC for periodic cells, enforce bond < atom < label z-order, and preserve the returned `atom_color_key` and actual element list. Matplotlib and NumPy must remain lazily imported so numeric-only workflows do not require plotting dependencies.
+
+
+## Figure/table contract export (mandatory writing handoff)
+
+After the finished figure/table set has passed its preflight review, build one
+v1.0.0 figure_table_contract.json using
+data_analysis.figure_table_contract.build_figure_contract_entry for every
+figure and export_figure_table_contract for the complete set. Validate the
+output against schemas/figure_table_contract.schema.json. The writing side
+consumes this contract read-only; it must not reconstruct displayed values from
+images or change paths, units, panel identities or entity colours. Preserve
+preflight state and SHA-256, normalize paths to project-relative POSIX form,
+and use format_shared_metric for matching figure annotations and table
+values. Include SI counts when applicable.

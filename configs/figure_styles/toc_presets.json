@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Physical-canvas presets for journal Table of Contents and summary graphics.",
+  "presets": {
+    "angew_toc": {
+      "journal_group": "Angewandte Chemie",
+      "width_cm": 5.5,
+      "height_cm": 5,
+      "minimum_dpi": 300,
+      "default_dpi": 600,
+      "recommended_min_font_pt": 7
+    },
+    "acs_toc": {
+      "journal_group": "ACS journals (including JACS and ES&T)",
+      "width_cm": 8.25,
+      "height_cm": 4.45,
+      "minimum_dpi": 300,
+      "default_dpi": 600,
+      "recommended_min_font_pt": 7
+    },
+    "rsc_toc": {
+      "journal_group": "Royal Society of Chemistry journals",
+      "width_cm": 8,
+      "height_cm": 4,
+      "minimum_dpi": 300,
+      "default_dpi": 600,
+      "recommended_min_font_pt": 7
+    },
+    "nature_summary": {
+      "journal_group": "Nature summary graphic",
+      "width_cm": 8.9,
+      "height_cm": 6,
+      "minimum_dpi": 300,
+      "default_dpi": 600,
+      "recommended_min_font_pt": 7
+    }
+  }
+}

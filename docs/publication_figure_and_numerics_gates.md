@@ -177,3 +177,30 @@ is not exported. Numerical self-check failures block the figure and are
 reported with the raw values, never rounded away. When a check cannot be run
 because its input is unavailable, the figure is marked unresolved rather than
 passed.
+
+
+## 7. Cross-repository figure/table writing contract (v1.0.0)
+
+After figure and table production is complete and the final preflight reports are
+available, **export figure_table_contract.json before manuscript handoff**.
+Use data_analysis.figure_table_contract.build_figure_contract_entry for every
+figure and export_figure_table_contract once for the complete figure/table set.
+The contract is a read-only input for the writing side: writing agents may read
+the paths, panel/entity metadata, displayed values, preflight state and hashes,
+but must not rewrite, reinterpret or regenerate scientific values from figure
+pixels.
+
+- The v1.0.0 top-level structure is exactly schema_version, figures, tables
+  and counts; validate against schemas/figure_table_contract.schema.json.
+- Every figure entry records preflight_passed and a canonical-JSON
+  preflight_sha256. FAIL remains explicitly false; WARN is recorded as no hard
+  preflight failure. Unknown states are rejected.
+- Store asset paths as project-relative POSIX paths. Windows separators and
+  drive prefixes are normalised before export.
+- For molecular diagrams, pass the metadata returned by render_atomic_structure
+  through entity_colors; preserve its atom_color_key and legend panel association.
+- Use format_shared_metric for both in-figure numeric annotations and table
+  exports. It applies decimal half-up rounding so the same source value is not
+  displayed differently in the figure and table.
+- Supply SI figure/table totals through si_counts. The resulting contract is
+  UTF-8 JSON with a terminal newline and is written atomically.

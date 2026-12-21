@@ -27,6 +27,13 @@ from .molecular_render import (
     render_atomic_structure,
 )
 
+from .figure_manifest import (
+    build_figure_contract_entry,
+    export_figure_table_contract,
+    format_shared_metric,
+)
+from .figure_presets import create_toc_figure, validate_toc_image
+
 __version__ = "0.1.0"
 
 __all__ = [
@@ -51,4 +58,9 @@ __all__ = [
     "compute_projection_width_ratios",
     "infer_bonds",
     "render_atomic_structure",
+    "build_figure_contract_entry",
+    "export_figure_table_contract",
+    "format_shared_metric",
+    "create_toc_figure",
+    "validate_toc_image",
 ]

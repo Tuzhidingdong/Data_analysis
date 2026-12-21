@@ -149,6 +149,7 @@ def render_atomic_structure(
     cell: Any = None,
     view: str = "xz",
     show_legend: bool = True,
+    panel_id: str | None = None,
     label_atoms: bool = False,
     atom_size_scale: float = 220.0,
     bond_color: str = "#555555",
@@ -165,6 +166,8 @@ def render_atomic_structure(
 
     if not bond_zorder < atom_zorder < label_zorder:
         raise ValueError("zorder must satisfy bond_zorder < atom_zorder < label_zorder")
+    if panel_id is not None and (not isinstance(panel_id, str) or not panel_id.strip()):
+        raise ValueError("panel_id must be a non-empty string or None")
     coords = _as_positions(positions)
     elements = [str(symbol) for symbol in symbols]
     if len(elements) != len(coords):
@@ -241,6 +244,8 @@ def render_atomic_structure(
     )
     return {
         "atom_color_key": color_key,
+        "entity_colors": {element: CPK_COLORS[element] for element in actual_elements},
+        "atom_legend_panel": panel_id if legend is not None else None,
         "elements": actual_elements,
         "bonds": bonds,
         "bond_zorder": bond_zorder,

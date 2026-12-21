@@ -58,3 +58,17 @@ Never collapse these categories.
 ## Molecular structure figures
 
 Use the shared `data_analysis.molecular_render` renderer for atomic/molecular structure diagrams. Keep the CPK palette and covalent-radius table domain-neutral; use MIC whenever a periodic cell is supplied, and never draw bonds beyond `max_bond_length`. Preserve the enforced bond < atom < label z-order, dark outlines for high-luminance atoms, and the returned `atom_color_key`/element metadata. Select multi-column `width_ratios` from projected structure bounds rather than equal-width defaults. Matplotlib and NumPy remain lazily imported.
+
+
+## Figure/table handoff contract (mandatory)
+
+When the requested figure and table set is complete, export
+figure_table_contract.json with
+data_analysis.figure_table_contract.build_figure_contract_entry and
+export_figure_table_contract before handing work to a writing agent. Validate
+it against schemas/figure_table_contract.schema.json. The contract is a
+read-only writing-side input: do not ask writing agents to infer values from
+pixels, alter asset paths, change panel/entity semantics, or regenerate source
+numbers. Preserve each preflight state and SHA-256, use project-relative POSIX
+paths, and pass molecular-render metadata through unchanged. Figure annotations
+and exported tables must share format_shared_metric.
