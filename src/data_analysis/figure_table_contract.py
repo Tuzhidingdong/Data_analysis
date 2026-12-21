@@ -90,6 +90,13 @@ def build_figure_contract_entry(
         displayed = dict(displayed_values)
     else:
         raise ValueError("displayed_values must be a mapping")
+    if any(
+        not isinstance(key, str)
+        or isinstance(value, bool)
+        or not isinstance(value, (str, int, float))
+        for key, value in displayed.items()
+    ):
+        raise ValueError("displayed_values values must be strings or numbers")
     _validate_json_value(displayed, "displayed_values")
 
     if isinstance(panels, str):
@@ -183,6 +190,13 @@ def _normalise_figure_entry(entry: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"figure entry {key} must be a string or null")
     if not isinstance(normalized["displayed_values"], Mapping):
         raise ValueError("figure entry displayed_values must be an object")
+    if any(
+        not isinstance(key, str)
+        or isinstance(value, bool)
+        or not isinstance(value, (str, int, float))
+        for key, value in normalized["displayed_values"].items()
+    ):
+        raise ValueError("figure entry displayed_values values must be strings or numbers")
     if not isinstance(normalized["preflight_passed"], bool):
         raise ValueError("figure entry preflight_passed must be a boolean")
     digest = normalized["preflight_sha256"]
@@ -229,16 +243,31 @@ def export_figure_table_contract(
     normalized_tables = [_normalise_table_entry(entry) for entry in tables]
 
     if si_counts is None:
-        si_payload: dict[str, int] = {}
+        supplied_si_counts: dict[str, int] = {}
     elif isinstance(si_counts, Mapping):
-        si_payload = dict(si_counts)
+        supplied_si_counts = dict(si_counts)
     else:
         raise ValueError("si_counts must be a mapping")
-    for key, value in si_payload.items():
-        if not isinstance(key, str) or not key.strip():
-            raise ValueError("si_counts keys must be non-empty strings")
+
+    aliases = {
+        "si_figures": ("si_figures", "figures"),
+        "si_tables": ("si_tables", "tables"),
+        "si_references": ("si_references", "references"),
+    }
+    accepted_keys = {alias for group in aliases.values() for alias in group}
+    unknown_keys = sorted(set(supplied_si_counts) - accepted_keys)
+    if unknown_keys:
+        raise ValueError(f"unknown si_counts key(s): {', '.join(map(str, unknown_keys))}")
+
+    normalized_si_counts: dict[str, int] = {}
+    for canonical, names in aliases.items():
+        present = [(name, supplied_si_counts[name]) for name in names if name in supplied_si_counts]
+        if len(present) == 2 and present[0][1] != present[1][1]:
+            raise ValueError(f"conflicting aliases supplied for {canonical}")
+        value = present[0][1] if present else 0
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError("si_counts values must be non-negative integers")
+            raise ValueError(f"si_counts values must be non-negative integers ({canonical})")
+        normalized_si_counts[canonical] = value
 
     payload = {
         "schema_version": _CONTRACT_VERSION,
@@ -247,7 +276,7 @@ def export_figure_table_contract(
         "counts": {
             "figure_count": len(normalized_figures),
             "table_count": len(normalized_tables),
-            "si": si_payload,
+            **normalized_si_counts,
         },
     }
     _validate_json_value(payload, "figure_table_contract")

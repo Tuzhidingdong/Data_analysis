@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Tuzhidingdong/scientific-paper-agent/schemas/figure_table_contract.schema.json",
+  "$id": "https://github.com/Tuzhidingdong/Data_analysis/schemas/figure_table_contract.schema.json",
   "title": "Cross-repository figure and table writing contract",
   "type": "object",
   "required": [
@@ -31,7 +31,9 @@
       "required": [
         "figure_count",
         "table_count",
-        "si"
+        "si_figures",
+        "si_tables",
+        "si_references"
       ],
       "properties": {
         "figure_count": {
@@ -42,12 +44,17 @@
           "type": "integer",
           "minimum": 0
         },
-        "si": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "integer",
-            "minimum": 0
-          }
+        "si_figures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "si_tables": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "si_references": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -114,7 +121,13 @@
           ]
         },
         "displayed_values": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
         },
         "preflight_passed": {
           "type": "boolean"

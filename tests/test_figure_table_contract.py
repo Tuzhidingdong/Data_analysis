@@ -29,7 +29,7 @@ def _entry(**overrides):
         "preflight_report": _preflight(),
         "coordinate_system": "cartesian",
         "panels": ["panel-a"],
-        "displayed_values": {"peak": {"value": 1.25, "unit": "a.u."}},
+        "displayed_values": {"peak": format_shared_metric(1.25, unit="a.u.")},
     }
     values.update(overrides)
     return build_figure_contract_entry(**values)
@@ -74,7 +74,7 @@ def test_export_validates_schema_and_writes_utf8_contract(tmp_path: Path):
     payload = export_figure_table_contract(
         [entry],
         [{"table_id": "TABLE-1", "file_path": r"tables\summary.csv", "row_count": 3}],
-        si_counts={"figures": 2, "tables": 1},
+        si_counts={"figures": 2, "tables": 1, "references": 4},
         output_path=output,
     )
     schema_path = Path(__file__).resolve().parents[1] / "schemas" / "figure_table_contract.schema.json"
@@ -84,7 +84,7 @@ def test_export_validates_schema_and_writes_utf8_contract(tmp_path: Path):
     assert written.endswith("\n")
     assert json.loads(written) == payload
     assert payload["counts"] == {
-        "figure_count": 1, "table_count": 1, "si": {"figures": 2, "tables": 1}
+        "figure_count": 1, "table_count": 1, "si_figures": 2, "si_tables": 1, "si_references": 4
     }
     assert payload["tables"][0]["file_path"] == "tables/summary.csv"
 
@@ -175,3 +175,68 @@ def test_export_defaults_to_figure_table_contract_json(tmp_path: Path, monkeypat
     monkeypatch.chdir(tmp_path)
     export_figure_table_contract([_entry()], [])
     assert (tmp_path / "figure_table_contract.json").is_file()
+
+
+def test_counts_are_flat_with_zero_defaults_and_canonical_keys(tmp_path: Path):
+    payload = export_figure_table_contract(
+        [_entry()], [], output_path=tmp_path / "contract.json"
+    )
+    assert payload["counts"] == {
+        "figure_count": 1,
+        "table_count": 0,
+        "si_figures": 0,
+        "si_tables": 0,
+        "si_references": 0,
+    }
+
+
+def test_si_counts_accepts_canonical_and_legacy_aliases(tmp_path: Path):
+    canonical = export_figure_table_contract(
+        [], [], si_counts={
+            "si_figures": 2, "si_tables": 3, "si_references": 5
+        }, output_path=tmp_path / "canonical.json"
+    )
+    aliases = export_figure_table_contract(
+        [], [], si_counts={
+            "figures": 2, "tables": 3, "references": 5
+        }, output_path=tmp_path / "aliases.json"
+    )
+    expected = {
+        "figure_count": 0, "table_count": 0,
+        "si_figures": 2, "si_tables": 3, "si_references": 5,
+    }
+    assert canonical["counts"] == expected
+    assert aliases["counts"] == expected
+
+
+def test_si_counts_rejects_conflicting_alias_values(tmp_path: Path):
+    with pytest.raises(ValueError, match="conflicting aliases"):
+        export_figure_table_contract(
+            [], [], si_counts={"si_figures": 1, "figures": 2},
+            output_path=tmp_path / "conflict.json"
+        )
+
+
+def test_displayed_values_must_be_scalar_strings_or_numbers():
+    with pytest.raises(ValueError, match="strings or numbers"):
+        _entry(displayed_values={"metric": {"value": 1.25, "unit": "V"}})
+
+
+def test_schema_requires_flat_counts_and_scalar_displayed_values():
+    pytest.importorskip("jsonschema")
+    from jsonschema import ValidationError, validate
+
+    schema_path = Path(__file__).resolve().parents[1] / "schemas" / "figure_table_contract.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    good = export_figure_table_contract([_entry()], [])
+    validate(good, schema)
+    bad_counts = dict(good)
+    bad_counts["counts"] = {
+        "figure_count": 1, "table_count": 0, "si": {}
+    }
+    with pytest.raises(ValidationError):
+        validate(bad_counts, schema)
+    bad_figure = dict(good)
+    bad_figure["figures"] = [dict(good["figures"][0], displayed_values={"peak": {"value": "1.25"}})]
+    with pytest.raises(ValidationError):
+        validate(bad_figure, schema)
