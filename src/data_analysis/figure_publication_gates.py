@@ -99,36 +99,6 @@ def _label_entries(fig: Any, renderer: Any) -> list[dict[str, Any]]:
             entries.append({"kind": "text", "label": str(artist.get_text()),
                             "axes": index,
                             "bbox": artist.get_window_extent(renderer=renderer)})
-        for child in getattr(ax, "child_axes", []):
-            child_bbox = child.bbox
-            parent_bbox = ax.bbox
-            checked += 1
-            if not (
-                child_bbox.x0 >= parent_bbox.x0 - float(pad_px)
-                and child_bbox.y0 >= parent_bbox.y0 - float(pad_px)
-                and child_bbox.x1 <= parent_bbox.x1 + float(pad_px)
-                and child_bbox.y1 <= parent_bbox.y1 + float(pad_px)
-            ):
-                failures.append({
-                    "kind": "inset_axes_outside_parent", "axes_index": axes_index,
-                    "bbox_px": _bbox_record(child_bbox),
-                    "axes_bbox_px": _bbox_record(parent_bbox),
-                })
-        for child in getattr(ax, "child_axes", []):
-            child_bbox = child.bbox
-            parent_bbox = ax.bbox
-            checked += 1
-            if not (
-                child_bbox.x0 >= parent_bbox.x0 - float(pad_px)
-                and child_bbox.y0 >= parent_bbox.y0 - float(pad_px)
-                and child_bbox.x1 <= parent_bbox.x1 + float(pad_px)
-                and child_bbox.y1 <= parent_bbox.y1 + float(pad_px)
-            ):
-                failures.append({
-                    "kind": "inset_axes_outside_parent", "axes_index": axes_index,
-                    "bbox_px": _bbox_record(child_bbox),
-                    "axes_bbox_px": _bbox_record(parent_bbox),
-                })
         legend = ax.get_legend()
         if legend is not None and legend.get_visible():
             entries.append({"kind": "legend", "label": "legend", "axes": index,
