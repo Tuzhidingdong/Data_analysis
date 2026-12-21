@@ -102,3 +102,38 @@ def test_compute_projection_width_ratios_follow_projected_bbox():
     ratios = compute_projection_width_ratios([wide, tall], view="xz", min_ratio=0.35)
     assert ratios[0] > ratios[1]
     assert ratios[1] == pytest.approx(0.35)
+
+
+def test_render_structure_passes_preflight_publication_gates():
+    _deps()
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.molecular_render import render_atomic_structure
+
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(8.5, 7.0, profile)
+    render_atomic_structure(
+        ax,
+        ["P", "O", "H"],
+        [[0.0, 0.0, 0.0], [1.6, 0.0, 0.0], [0.0, 0.9, 0.0]],
+        view="xz",
+    )
+    style_axes([ax], profile)
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[{
+            "x": {"label": "x", "unit": "nm"},
+            "y": {"label": "z", "unit": "nm"},
+        }],
+    )
+    by_id = {item["id"]: item for item in report["checks"]}
+    for gate in ("publication_zero_overlap", "publication_axes_bounds",
+                 "publication_text_integrity", "publication_canvas_clip"):
+        assert by_id[gate]["status"] == "PASS", by_id[gate]
+    assert not [
+        failure for failure in by_id["publication_text_integrity"]["failures"]
+        if failure["kind"] == "ghost_legend_item"
+    ]
+    import matplotlib.pyplot as plt
+    plt.close(fig)

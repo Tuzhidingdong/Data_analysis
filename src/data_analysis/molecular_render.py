@@ -206,7 +206,7 @@ def render_atomic_structure(
             projected[indices, 0], projected[indices, 1],
             s=atom_size_scale * radii ** 2,
             c=[CPK_COLORS[element]], edgecolors=edgecolor,
-            linewidths=0.8, zorder=atom_zorder,
+            linewidths=0.8, zorder=atom_zorder, label=element,
         )
         atom_artists.append(scatter)
 
