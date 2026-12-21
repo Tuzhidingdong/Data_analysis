@@ -8,6 +8,12 @@ import platform
 from pathlib import Path
 from typing import Any
 
+from .figure_table_contract import (
+    build_figure_contract_entry,
+    export_figure_table_contract,
+    format_shared_metric,
+)
+
 
 def sha256_file(path: str | Path) -> str:
     digest = hashlib.sha256()
@@ -136,12 +142,6 @@ def compact_figure_summary(
         "issues": issues,
     }
 
-
-from .figure_table_contract import (
-    build_figure_contract_entry,
-    export_figure_table_contract,
-    format_shared_metric,
-)
 
 __all__ = [
     "sha256_file",
