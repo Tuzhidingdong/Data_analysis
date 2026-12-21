@@ -61,7 +61,7 @@ def _as_positions(positions: Any) -> Any:
 
 
 def _minimum_image_delta(delta: Any, cell: Any) -> Any:
-    """Exact nearest image among the 27 cells around the rounded fractional shift."""
+    """Return the exact nearest periodic image, including for skewed cells."""
     import itertools
     import numpy as np
 
@@ -256,6 +256,10 @@ def render_atomic_structure(
 def _structure_positions(structure: Any) -> Any:
     if hasattr(structure, "get_positions"):
         return structure.get_positions()
+    if hasattr(structure, "cart_coords"):
+        return structure.cart_coords
+    if hasattr(structure, "positions"):
+        return structure.positions
     if isinstance(structure, dict):
         return structure.get("positions")
     if isinstance(structure, (tuple, list)) and len(structure) == 2:

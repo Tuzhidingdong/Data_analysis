@@ -111,7 +111,7 @@ Text drawn inside an axes must remain legible over the rendered background.
 These run before the figure is drawn. They protect against a plot that is
 visually perfect and scientifically wrong.
 
-### 3.1 Capacity ceiling and signed conservation
+### 4.1 Capacity ceiling and signed conservation
 
 - Hand-check an analytic storage ceiling before trusting any cumulative total.
   For a filling layer the ceiling is
@@ -124,7 +124,7 @@ visually perfect and scientifically wrong.
 - A total above the analytic ceiling is a hard failure: check units, sign
   convention and whether a source term is non-conservative.
 
-### 3.2 PDE sign and dimension gates
+### 4.2 PDE sign and dimension gates
 
 - A conservative diffusion discretisation must be an M-matrix: positive
   diagonal, non-positive nearest-neighbour off-diagonals
@@ -133,7 +133,7 @@ visually perfect and scientifically wrong.
   unit of each term once and assert it; a factor `1000` (L ↔ m³) or a missing
   `delta` is invisible in a plot but changes the result by orders of magnitude.
 
-### 3.3 Boundary and reaction gating
+### 4.3 Boundary and reaction gating
 
 - When testing a transport mechanism, never pin the reacting boundary cell to
   its bulk value: a strong Dirichlet condition hides the boundary flux that the
@@ -145,7 +145,7 @@ visually perfect and scientifically wrong.
 - Separate forward and reverse branches explicitly; one shared gate silently
   disables dissolution after clogging.
 
-### 3.4 Parameter collinearity
+### 4.4 Parameter collinearity
 
 - Any multi-parameter power-law fit (threshold and exponent, offset and slope)
   must be accompanied by a fixed-exponent control fit

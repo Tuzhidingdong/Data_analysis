@@ -28,7 +28,7 @@ This repository defines a reusable, script-first scientific data ingestion and a
 - after rendering, before export or handoff: `axes_bounds_gate`, `zero_overlap_gate`, `canvas_clip_gate` and `figure_text_integrity_gate`;
 - for composite figures: use `panel_label_consistency_gate(homogeneous_grid=True)` for homogeneous grids and `palette_semantic_lock_gate` to preserve entity-color meaning across panels.
 
-Both visual gates are hard: a single label collision or a 1 px canvas overflow blocks export. A numerical gate failure blocks the figure and is reported with the raw values. When an input is unavailable, mark the figure unresolved; never mark it passed, interpolate the missing value or round a result to fit.
+All post-render visual gates are hard: a single label collision or a 1 px canvas overflow blocks export. A numerical gate failure blocks the figure and is reported with the raw values. When an input is unavailable, mark the figure unresolved; never mark it passed, interpolate the missing value or round a result to fit.
 
 ## Intake order
 1. Resolve the active project root from the user-selected workspace; never assume a fixed project path.
