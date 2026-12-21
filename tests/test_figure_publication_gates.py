@@ -366,6 +366,7 @@ def test_figure_text_integrity_gate_rejects_formula_unit_identifier_and_ghost_le
     from data_analysis.figure_publication_gates import figure_text_integrity_gate
 
     ax.text(0.1, 0.2, "CO2")
+    ax.text(0.1, 0.25, "O2")
     ax.text(0.1, 0.3, "eV/A")
     ax.text(0.1, 0.4, "sample_value")
     ax.legend(handles=[Line2D([], [], label="ghost")])

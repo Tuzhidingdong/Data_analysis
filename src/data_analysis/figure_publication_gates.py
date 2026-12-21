@@ -786,7 +786,7 @@ def figure_text_integrity_gate(
 
     formulas_allowed = set(allow_formulas)
     identifiers_allowed = set(allow_identifiers)
-    formula_re = re.compile(r"\b(?:[A-Z][a-z]?\d*){2,}\b")
+    formula_re = re.compile(r"\b(?:[A-Z][a-z]?\d*)+\b")
     identifier_re = re.compile(r"\b[A-Za-z]+_[A-Za-z0-9_]+\b")
     unit_re = re.compile(
         r"(?:\(\s*A\s*\)|\b(?:eV|meV|keV|J|kJ|nm|pm|cm|mm|m)\s*/\s*A\b|/\s*A\b)"
