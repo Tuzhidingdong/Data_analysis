@@ -340,7 +340,7 @@ def render_atomic_structure(
             bond_index,
         ))
 
-    bond_artists = []
+    bond_artists_by_index: dict[int, Any] = {}
     for bond_index in bond_order:
         first, second = bonds[bond_index]
         endpoint = coords[second]
@@ -356,7 +356,11 @@ def render_atomic_structure(
             color=to_rgba(bond_color, alpha), linewidth=bond_width,
             zorder=bond_zorder, solid_capstyle="round",
         )
-        bond_artists.append(line)
+        bond_artists_by_index[bond_index] = line
+
+    # Preserve the original bond_artists-to-bonds positional contract; the
+    # independent bond_draw_order field records the actual Painter draw order.
+    bond_artists = [bond_artists_by_index[index] for index in range(len(bonds))]
 
     atom_artist_by_index: dict[int, Any] = {}
     for atom_index in atom_order:
