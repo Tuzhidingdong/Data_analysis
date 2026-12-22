@@ -123,3 +123,103 @@ def test_five_step_pathway_and_contrast_panels_respect_layout_bounds():
     assert pathway["clarity_gate"]["ok"], pathway["clarity_gate"]["failures"]
     assert pathway["clarity_gate"]["label_counts"]["0"] == 5
     plt.close(fig)
+
+
+def test_all_schematic_templates_pass_publication_preflight_gates():
+    plt = _plt()
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.mechanism_schematic import (
+        ROLE_STYLES,
+        build_contrast_panel,
+        build_cycle_diagram,
+        build_interface_cross_section,
+        build_pathway_flow,
+    )
+
+    profile = load_style_profile()
+    builders = (
+        ("contrast", lambda ax: build_contrast_panel(
+            ax,
+            control_spec={"nodes": ["Control input", "Control state"]},
+            proposed_spec={"nodes": ["Input", "Active state", "Final output"]},
+        )),
+        ("pathway", lambda ax: build_pathway_flow(
+            ax, ["Input", "Intermediate", "Transition", "Output"],
+        )),
+        ("interface", lambda ax: build_interface_cross_section(
+            ax, ["Upper region", "Interface layer", "Lower region"],
+            callout="Local detail",
+        )),
+        ("cycle", lambda ax: build_cycle_diagram(
+            ax, ["State A", "State B", "State C"],
+            center_label="Core", side_branches=[{"label": "Side route", "source_index": 0}],
+        )),
+    )
+    required = (
+        "publication_text_contrast",
+        "publication_zero_overlap",
+        "publication_axes_bounds",
+        "publication_canvas_clip",
+        "publication_schematic_clarity",
+    )
+
+    def luminance(hex_color):
+        channels = [int(hex_color[index:index + 2], 16) / 255.0
+                    for index in (1, 3, 5)]
+        linear = [
+            value / 12.92 if value <= 0.04045
+            else ((value + 0.055) / 1.055) ** 2.4
+            for value in channels
+        ]
+        return sum(value * weight for value, weight in zip(
+            linear, (0.2126, 0.7152, 0.0722),
+        ))
+
+    def contrast_ratio(first, second):
+        high, low = sorted((luminance(first), luminance(second)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    assert ROLE_STYLES["background"]["textcolor"] == "#52606D"
+    assert contrast_ratio("#52606D", "#F7F9FB") > 6.0
+    assert contrast_ratio("#52606D", "#FFFFFF") > 6.0
+
+    for name, builder in builders:
+        fig, ax = create_fixed_figure(16.0, 10.0, profile)
+        style_axes([ax], profile)
+        builder(ax)
+
+        background_boxes = [
+            patch for patch in ax.patches
+            if getattr(patch, "_schematic_role", None) == "background"
+        ]
+        background_texts = [
+            item for item in ax.texts
+            if getattr(item, "_schematic_role", None) == "background"
+        ]
+        secondary_texts = [
+            item for item in ax.texts
+            if getattr(item, "_schematic_role", None) == "secondary"
+        ]
+        assert all(patch.get_alpha() == pytest.approx(0.48)
+                   for patch in background_boxes), name
+        assert all(item.get_alpha() == pytest.approx(1.0)
+                   for item in background_texts + secondary_texts), name
+
+        if name == "pathway":
+            assert any("\n" in item.get_text() for item in ax.texts)
+            assert not any("\\n" in item.get_text() for item in ax.texts)
+
+        report = preflight_figure(
+            fig, [ax], {}, profile,
+            axis_metadata=[{
+                "x": {"label": "position", "unit": "a.u."},
+                "y": {"label": "response", "unit": "a.u."},
+            }],
+            figure_kind="schematic",
+        )
+        by_id = {item["id"]: item for item in report["checks"]}
+        for gate in required:
+            assert by_id[gate]["status"] == "PASS", (name, by_id[gate])
+        plt.close(fig)

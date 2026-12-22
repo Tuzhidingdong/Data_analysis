@@ -486,6 +486,56 @@ def _xy_point(point: Sequence[float], name: str) -> tuple[float, float]:
         raise ValueError(f"{name} coordinates must be finite")
     return x, y
 
+def _normal_offset_label_position(
+    ax: Any,
+    start: tuple[float, float],
+    end: tuple[float, float],
+    offset_pt: float,
+    *,
+    curvature: float = 0.0,
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Return a data-space anchor and a display-space normal offset in points."""
+    import math
+
+    distance = float(offset_pt)
+    bend = float(curvature)
+    if not math.isfinite(distance) or distance < 0.0:
+        raise ValueError("label_offset_pt must be a finite non-negative number")
+    if not math.isfinite(bend):
+        raise ValueError("curvature must be finite")
+
+    display_start, display_end = ax.transData.transform((start, end))
+    dx = float(display_end[0] - display_start[0])
+    dy = float(display_end[1] - display_start[1])
+    length = math.hypot(dx, dy)
+    midpoint = (
+        (float(display_start[0]) + float(display_end[0])) / 2.0,
+        (float(display_start[1]) + float(display_end[1])) / 2.0,
+    )
+    if length <= 1e-12:
+        normal = (0.0, 1.0)
+        curve_midpoint = midpoint
+    else:
+        normal = (-dy / length, dx / length)
+        # Matplotlib arc3 uses a quadratic Bezier control point displaced
+        # by curvature times the perpendicular chord in display space.
+        curve_midpoint = (
+            midpoint[0] + 0.5 * bend * dy,
+            midpoint[1] - 0.5 * bend * dx,
+        )
+        side = (
+            (curve_midpoint[0] - midpoint[0]) * normal[0]
+            + (curve_midpoint[1] - midpoint[1]) * normal[1]
+        )
+        if side < 0.0:
+            normal = (-normal[0], -normal[1])
+
+    anchor = ax.transData.inverted().transform(curve_midpoint)
+    return (
+        (float(anchor[0]), float(anchor[1])),
+        (normal[0] * distance, normal[1] * distance),
+    )
+
 
 def draw_interaction_bond(
     ax: Any,
@@ -496,6 +546,7 @@ def draw_interaction_bond(
     kind: str = "forming",
     color: str = "#D55E00",
     linewidth: float = 1.4,
+    label_offset_pt: float = 6.0,
     zorder: float = 2.6,
 ) -> dict[str, Any]:
     """Draw a labelled forming/breaking/hydrogen-bond interaction."""
@@ -513,8 +564,12 @@ def draw_interaction_bond(
     )
     text = None
     if label is not None:
-        text = ax.text(
-            (start[0] + end[0]) / 2.0, (start[1] + end[1]) / 2.0, str(label),
+        label_anchor, label_offset = _normal_offset_label_position(
+            ax, start, end, label_offset_pt,
+        )
+        text = ax.annotate(
+            str(label), xy=label_anchor, xycoords="data",
+            xytext=label_offset, textcoords="offset points",
             ha="center", va="center", color="#222222", fontsize="small",
             zorder=zorder + 0.1,
             bbox={"boxstyle": "round,pad=0.18", "facecolor": "white",
@@ -558,6 +613,7 @@ def draw_curved_transfer_arrow(
     *,
     label: str | None = None,
     rad: float = 0.25,
+    label_offset_pt: float = 6.0,
     color: str = "#0072B2",
     linewidth: float = 1.6,
     zorder: float = 2.8,
@@ -579,10 +635,13 @@ def draw_curved_transfer_arrow(
     )
     text = None
     if label is not None:
-        text = ax.text(
-            (p_start[0] + p_end[0]) / 2.0,
-            (p_start[1] + p_end[1]) / 2.0,
-            str(label), ha="center", va="center", color="#222222",
+        label_anchor, label_offset = _normal_offset_label_position(
+            ax, p_start, p_end, label_offset_pt, curvature=float(rad),
+        )
+        text = ax.annotate(
+            str(label), xy=label_anchor, xycoords="data",
+            xytext=label_offset, textcoords="offset points",
+            ha="center", va="center", color="#222222",
             fontsize="small", zorder=zorder + 0.1,
             bbox={"boxstyle": "round,pad=0.18", "facecolor": "white",
                   "edgecolor": "#DDDDDD", "linewidth": 0.4, "alpha": 0.92},
@@ -603,7 +662,6 @@ def compose_structure_with_backdrop(
 ) -> dict[str, Any]:
     """Place an external 3D render under vector legend and scale annotations."""
     from matplotlib.image import imread
-    from matplotlib.lines import Line2D
 
     if palette not in {"cpk", "academic"}:
         raise ValueError("palette must be either 'cpk' or 'academic'")
@@ -623,14 +681,15 @@ def compose_structure_with_backdrop(
 
     legend = None
     if show_legend and actual_elements:
-        handles = [
-            Line2D(
+        handles = []
+        for element in actual_elements:
+            # Register each legend proxy with the Axes for text-integrity checks.
+            handle, = ax.plot(
                 [], [], marker="o", linestyle="None", markersize=5.5,
                 markerfacecolor=palette_colors[element], markeredgecolor="#333333",
                 label=element,
             )
-            for element in actual_elements
-        ]
+            handles.append(handle)
         legend = ax.legend(
             handles=handles, loc="upper right", frameon=True, fontsize="small",
             borderpad=0.35, labelspacing=0.25, handletextpad=0.45, framealpha=0.94,

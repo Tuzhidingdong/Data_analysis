@@ -28,7 +28,7 @@ ROLE_STYLES = MappingProxyType({
     }),
     "background": MappingProxyType({
         "color": "#AAB4C0", "edgecolor": "#C4CDD6", "facecolor": "#F7F9FB",
-        "textcolor": "#8793A1", "linewidth": 0.85, "linestyle": "dashed",
+        "textcolor": "#52606D", "linewidth": 0.85, "linestyle": "dashed",
         "alpha": 0.48, "fontsize": 8.5, "fontweight": "normal",
         "mutation_scale": 9.0,
     }),
@@ -89,12 +89,13 @@ def _get_axes(ax_or_fig: Any) -> tuple[Any, Any]:
 
 def _draw_text(ax: Any, text: str, xy: tuple[float, float], role: str,
                *, fontsize: float | None = None, ha: str = "center",
-               va: str = "center", weight: str | None = None) -> Any:
+               va: str = "center", weight: str | None = None,
+               text_alpha: float = 1.0) -> Any:
     style = _style(role)
     artist = ax.text(
         xy[0], xy[1], text, transform=ax.transAxes, ha=ha, va=va,
         color=style["textcolor"], fontsize=fontsize or style["fontsize"],
-        fontweight=weight or style["fontweight"], alpha=style["alpha"],
+        fontweight=weight or style["fontweight"], alpha=float(text_alpha),
         clip_on=False,
     )
     return _tag_role(artist, role)
@@ -232,7 +233,7 @@ def build_pathway_flow(
                      f"Step {index + 1}")
         # Keep the top short tag and node name in one annotation so a five-step
         # pathway stays within the default eight-label-per-axes clarity limit.
-        _draw_text(plot_ax, f"{tag}\\n{label}", (x, y), "primary", fontsize=7.7)
+        _draw_text(plot_ax, f"{tag}\n{label}", (x, y), "primary", fontsize=7.7)
         if index < count - 1:
             nx, ny = positions[index + 1]
             if direction == "horizontal":

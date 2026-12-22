@@ -266,3 +266,64 @@ def test_compose_backdrop_builds_contract_metadata_and_runs_preflight(tmp_path):
     assert entry["entity_colors"] == metadata["entity_colors"]
     assert entry["atom_legend_panel"] == "panel-synthetic"
     plt.close(fig)
+
+
+def test_labelled_mechanism_primitives_and_backdrop_pass_preflight_without_manual_fixes(
+    tmp_path,
+):
+    plt = _deps()
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.molecular_render import (
+        compose_structure_with_backdrop,
+        draw_curved_transfer_arrow,
+        draw_interaction_bond,
+    )
+
+    backdrop_path = tmp_path / "mechanism_backdrop.png"
+    plt.imsave(backdrop_path, [
+        [[0.96, 0.97, 0.98], [0.90, 0.92, 0.94]],
+        [[0.88, 0.90, 0.92], [0.98, 0.98, 0.99]],
+    ])
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(16.0, 10.0, profile)
+    style_axes([ax], profile)
+    metadata = compose_structure_with_backdrop(
+        ax, str(backdrop_path), elements=["C", "O", "H"],
+        extent=(0.0, 1.0, 0.0, 1.0), palette="academic",
+        panel_id="panel-synthetic",
+    )
+    bond = draw_interaction_bond(
+        ax, (0.16, 0.28), (0.78, 0.28), label="interaction",
+    )
+    transfer = draw_curved_transfer_arrow(
+        ax, (0.18, 0.58), (0.72, 0.58), label="transfer", rad=0.22,
+    )
+
+    assert metadata["legend"] is not None
+    assert bond["label"] is not None and transfer["label"] is not None
+    assert sum(value * value for value in bond["label"].get_position()) ** 0.5 == pytest.approx(6.0)
+    assert sum(value * value for value in transfer["label"].get_position()) ** 0.5 == pytest.approx(6.0)
+
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[{
+            "x": {"label": "position", "unit": "a.u."},
+            "y": {"label": "response", "unit": "a.u."},
+        }],
+    )
+    by_id = {item["id"]: item for item in report["checks"]}
+    for gate in (
+        "publication_text_contrast",
+        "publication_zero_overlap",
+        "publication_axes_bounds",
+        "publication_text_integrity",
+        "publication_canvas_clip",
+    ):
+        assert by_id[gate]["status"] == "PASS", by_id[gate]
+    assert not [
+        failure for failure in by_id["publication_text_integrity"]["failures"]
+        if failure["kind"] == "ghost_legend_item"
+    ]
+    plt.close(fig)
