@@ -363,7 +363,7 @@ def render_atomic_structure(
         if is_context:
             color = _context_color(color, float(context_desaturate))
         alpha = (float(context_alpha) if is_context else 1.0) * cue_factor
-        edgecolor = "#777777" if is_context else "#333333"
+        edgecolor = "#333333" if element == "H" or not is_context else "#777777"
         collection = ax.scatter(
             [projected[atom_index, 0]], [projected[atom_index, 1]],
             s=[float(atom_size_scale) * radius ** 2 * size_factor ** 2],
