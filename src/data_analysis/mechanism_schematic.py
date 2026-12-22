@@ -239,7 +239,7 @@ def build_pathway_flow(
                 start, end = (x + node_w / 2, y), (nx - node_w / 2, ny)
             else:
                 start, end = (x, y - node_h / 2), (nx, ny + node_h / 2)
-            _draw_arrow(plot_ax, start, end, "primary")
+            _draw_arrow(plot_ax, start, end, "primary", shrink=0.0)
     return _contract_metadata(fig, "pathway-flow", [f"step-{i + 1}" for i in range(count)])
 
 
@@ -273,7 +273,7 @@ def build_interface_cross_section(
         callout_label = _label(callout, "Local detail")
         _draw_box(plot_ax, (0.78, 0.38), 0.19, 0.23, "primary")
         _draw_text(plot_ax, callout_label, (0.875, 0.495), "primary", fontsize=8.0)
-        _draw_arrow(plot_ax, (0.72, 0.50), (0.78, 0.50), "primary")
+        _draw_arrow(plot_ax, (0.72, 0.50), (0.78, 0.50), "primary", shrink=0.0)
     else:
         _draw_text(plot_ax, "Interface", (0.86, 0.50), "secondary", fontsize=8.0)
     return _contract_metadata(fig, "interface-cross-section", [
