@@ -177,11 +177,14 @@ def test_render_structure_painter_order_uses_projection_normal():
     fig, ax = plt.subplots()
     metadata = render_atomic_structure(
         ax, ["C", "O", "N"],
-        [[0.0, 3.0, 0.0], [1.0, -1.0, 0.0], [2.0, 1.0, 0.0]],
-        view="xz", depth_sort=True, show_legend=False,
+        [[0.0, 0.8, 0.0], [0.3, 0.4, 0.0], [0.6, 0.0, 0.0]],
+        view="xz", depth_sort=True, depth_cueing=True, show_legend=False,
     )
     assert metadata["depth_axis"] == 1
-    assert metadata["atom_draw_order"] == [1, 2, 0]
+    assert metadata["atom_draw_order"] == [2, 1, 0]
+    assert metadata["bond_draw_order"] == [(1, 2), (0, 2), (0, 1)]
+    assert metadata["atom_artist_by_index"][0].get_alpha() == pytest.approx(1.0)
+    assert metadata["atom_artist_by_index"][2].get_alpha() == pytest.approx(0.65)
     plt.close(fig)
 
 
