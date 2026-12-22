@@ -137,3 +137,125 @@ def test_render_structure_passes_preflight_publication_gates():
     ]
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+
+def test_academic_palette_and_focus_context_hierarchy():
+    plt = _deps()
+    from data_analysis.molecular_render import ACADEMIC_CPK_COLORS, render_atomic_structure
+
+    fig, ax = plt.subplots()
+    metadata = render_atomic_structure(
+        ax, ["C", "C", "O", "H"],
+        [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0],
+         [2.8, 0.0, 0.0], [4.0, 0.0, 0.0]],
+        palette="academic", focus_indices=[0],
+        context_alpha=0.28, context_scale=0.72, context_desaturate=0.55,
+        depth_sort=False,
+    )
+    assert metadata["entity_colors"]["C"] == ACADEMIC_CPK_COLORS["C"]
+    assert metadata["entity_colors"]["O"] == ACADEMIC_CPK_COLORS["O"]
+    assert metadata["entity_colors"]["H"] == "#FFFFFF"
+    assert metadata["focus_count"] == 1
+    assert metadata["context_count"] == 3
+    assert metadata["has_visual_hierarchy"] is True
+    focus = metadata["atom_artist_by_index"][0]
+    context = metadata["atom_artist_by_index"][1]
+    assert focus.get_alpha() == pytest.approx(1.0)
+    assert context.get_alpha() == pytest.approx(0.28)
+    assert context.get_sizes()[0] / focus.get_sizes()[0] == pytest.approx(0.72 ** 2)
+    assert context.get_edgecolors()[0][:3] != focus.get_edgecolors()[0][:3]
+    plt.close(fig)
+
+
+def test_render_structure_painter_order_uses_projection_normal():
+    plt = _deps()
+    from data_analysis.molecular_render import render_atomic_structure
+
+    fig, ax = plt.subplots()
+    metadata = render_atomic_structure(
+        ax, ["C", "O", "N"],
+        [[0.0, 3.0, 0.0], [1.0, -1.0, 0.0], [2.0, 1.0, 0.0]],
+        view="xz", depth_sort=True, show_legend=False,
+    )
+    assert metadata["depth_axis"] == 1
+    assert metadata["atom_draw_order"] == [1, 2, 0]
+    plt.close(fig)
+
+
+def test_render_structure_clean_frame_and_angstrom_scale_bar():
+    plt = _deps()
+    from data_analysis.molecular_render import render_atomic_structure
+
+    fig, ax = plt.subplots()
+    metadata = render_atomic_structure(
+        ax, ["C", "O"], [[0.0, 0.0, 0.0], [1.3, 0.0, 0.0]],
+        clean_frame=True, scale_bar_angstrom=2.0,
+    )
+    assert all(not spine.get_visible() for spine in ax.spines.values())
+    assert len(ax.get_xticks()) == 0 and len(ax.get_yticks()) == 0
+    assert metadata["scale_bar_artist"] is not None
+    assert metadata["scale_bar_text"].get_text() == "2 Å"
+    plt.close(fig)
+
+
+def test_mechanism_primitives_return_layered_artists_with_backed_labels():
+    plt = _deps()
+    from data_analysis.molecular_render import (
+        draw_curved_transfer_arrow, draw_focus_halo, draw_interaction_bond,
+    )
+
+    fig, ax = plt.subplots()
+    interaction = draw_interaction_bond(
+        ax, (0.0, 0.0), (1.0, 0.0), label="2.14 Å", kind="forming",
+    )
+    halo = draw_focus_halo(ax, (0.5, 0.5), 0.35)
+    transfer = draw_curved_transfer_arrow(
+        ax, (0.1, 0.8), (0.9, 0.8), label="e⁻", rad=0.3,
+    )
+    assert interaction["line"].get_linestyle() == "--"
+    assert interaction["label"].get_bbox_patch().get_facecolor()[3] > 0.8
+    assert halo.get_zorder() == pytest.approx(1.5)
+    assert halo.get_facecolor()[3] == pytest.approx(0.08)
+    assert transfer["arrow"].get_zorder() == pytest.approx(2.8)
+    assert transfer["label"].get_bbox_patch().get_facecolor()[3] > 0.8
+    plt.close(fig)
+
+
+def test_compose_backdrop_builds_contract_metadata_and_runs_preflight(tmp_path):
+    plt = _deps()
+    from data_analysis.figure_manifest import build_figure_contract_entry
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.molecular_render import compose_structure_with_backdrop
+
+    backdrop_path = tmp_path / "synthetic_backdrop.png"
+    plt.imsave(backdrop_path, [[[1.0, 1.0, 1.0], [0.9, 0.9, 0.9]],
+                               [[0.8, 0.8, 0.8], [1.0, 1.0, 1.0]]])
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(8.5, 7.0, profile)
+    style_axes([ax], profile)
+    metadata = compose_structure_with_backdrop(
+        ax, str(backdrop_path), elements=["C", "O", "H"],
+        palette="academic", panel_id="panel-synthetic",
+        scale_bar_label="2 Å",
+    )
+    assert metadata["backdrop_artist"] is not None
+    assert metadata["backdrop_path"] == str(backdrop_path)
+    assert metadata["atom_color_key"].startswith("Atom colors (academic)")
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[{
+            "x": {"label": "x", "unit": "Å"},
+            "y": {"label": "y", "unit": "Å"},
+        }],
+    )
+    entry = build_figure_contract_entry(
+        "FIG-SYNTHETIC-BACKDROP", "figures/synthetic_backdrop.png",
+        preflight_report=report, panels=["panel-synthetic"],
+        entity_colors=metadata,
+    )
+    assert entry["atom_color_key"] == metadata["atom_color_key"]
+    assert entry["entity_colors"] == metadata["entity_colors"]
+    assert entry["atom_legend_panel"] == "panel-synthetic"
+    plt.close(fig)
