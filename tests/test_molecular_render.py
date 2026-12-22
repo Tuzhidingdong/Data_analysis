@@ -163,7 +163,7 @@ def test_academic_palette_and_focus_context_hierarchy():
     assert focus.get_alpha() == pytest.approx(1.0)
     assert context.get_alpha() == pytest.approx(0.28)
     assert context.get_sizes()[0] / focus.get_sizes()[0] == pytest.approx(0.72 ** 2)
-    assert context.get_edgecolors()[0][:3] != focus.get_edgecolors()[0][:3]
+    assert tuple(context.get_edgecolors()[0][:3]) != tuple(focus.get_edgecolors()[0][:3])
     hydrogen = metadata["atom_artist_by_index"][3]
     assert hydrogen.get_facecolors()[0][:3] == pytest.approx([1.0, 1.0, 1.0])
     assert hydrogen.get_edgecolors()[0][:3] == pytest.approx([0.2, 0.2, 0.2])
