@@ -20,8 +20,13 @@ from .figure_publication_gates import (
 )
 
 from .molecular_render import (
+    ACADEMIC_CPK_COLORS,
     COVALENT_RADII,
     CPK_COLORS,
+    compose_structure_with_backdrop,
+    draw_curved_transfer_arrow,
+    draw_focus_halo,
+    draw_interaction_bond,
     compute_projection_width_ratios,
     infer_bonds,
     render_atomic_structure,
@@ -53,8 +58,13 @@ __all__ = [
     "signed_cumulative_flux",
     "text_contrast_gate",
     "zero_overlap_gate",
+    "ACADEMIC_CPK_COLORS",
     "COVALENT_RADII",
     "CPK_COLORS",
+    "compose_structure_with_backdrop",
+    "draw_curved_transfer_arrow",
+    "draw_focus_halo",
+    "draw_interaction_bond",
     "compute_projection_width_ratios",
     "infer_bonds",
     "render_atomic_structure",

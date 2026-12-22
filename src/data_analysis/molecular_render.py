@@ -29,6 +29,19 @@ CPK_COLORS: dict[str, str] = {
     "Pt": "#D0D0E0", "Au": "#FFD123",
 }
 
+# Muted, publication-oriented colors that retain familiar element semantics.
+# Hydrogen remains white with a dark outline in both palettes.
+ACADEMIC_CPK_COLORS: dict[str, str] = {
+    "H": "#FFFFFF", "B": "#D9A8A3", "C": "#555B61", "N": "#557CA8",
+    "O": "#C96F68", "F": "#8FB58A", "Na": "#9D83B8", "Mg": "#9BB77B",
+    "Al": "#B9A3A0", "Si": "#C6AE92", "P": "#D58A4B", "S": "#C7B66F",
+    "Cl": "#83AA83", "K": "#947EB0", "Ca": "#9DBA85", "Ti": "#9B9DB0",
+    "V": "#8A9CAF", "Cr": "#8797B5", "Mn": "#A18DB8", "Fe": "#BE806B",
+    "Co": "#B78B9B", "Ni": "#7FA58D", "Cu": "#B58D70", "Zn": "#8292B3",
+    "Br": "#A76F70", "Pd": "#63999B", "Ag": "#AEB3B7", "I": "#9479A0",
+    "Pt": "#A7A6B8", "Au": "#C6A65F",
+}
+
 _COLOR_NAMES = {
     "H": "white", "B": "salmon", "C": "grey", "N": "blue", "O": "red",
     "F": "green", "Na": "violet", "Mg": "green", "Al": "salmon",
@@ -141,6 +154,63 @@ def infer_bonds(
     return bonds
 
 
+def _context_color(color: str, amount: float) -> Any:
+    """Move an RGB color toward a light neutral grey without changing its identity."""
+    from matplotlib.colors import to_rgb
+
+    red, green, blue = to_rgb(color)
+    grey = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    grey = 0.72 * grey + 0.28
+    return tuple((1.0 - amount) * value + amount * grey
+                 for value in (red, green, blue))
+
+
+def _clean_axes(ax: Any) -> None:
+    """Remove all axis furniture without suppressing data artists."""
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.tick_params(
+        axis="both", which="both", bottom=False, top=False,
+        left=False, right=False, labelbottom=False, labelleft=False,
+    )
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+
+
+def _draw_scale_bar(ax: Any, length: float, *, zorder: float) -> tuple[Any, Any]:
+    """Draw a dimensioned scale bar in data coordinates."""
+    import math
+
+    if not math.isfinite(float(length)) or float(length) <= 0:
+        raise ValueError("scale_bar_angstrom must be a finite positive number")
+    xlim = tuple(map(float, ax.get_xlim()))
+    ylim = tuple(map(float, ax.get_ylim()))
+    x_span = max(abs(xlim[1] - xlim[0]), 1e-9)
+    y_span = max(abs(ylim[1] - ylim[0]), 1e-9)
+    required_span = float(length) / 0.72
+    if required_span > x_span:
+        ax.set_xlim(xlim[0], xlim[0] + required_span)
+        xlim = tuple(map(float, ax.get_xlim()))
+        x_span = max(abs(xlim[1] - xlim[0]), 1e-9)
+    x1 = xlim[1] - 0.06 * x_span
+    x0 = x1 - float(length)
+    y0 = ylim[0] + 0.08 * y_span
+    line, = ax.plot(
+        [x0, x1], [y0, y0], color="#222222", linewidth=2.0,
+        solid_capstyle="butt", zorder=zorder,
+    )
+    label = ax.text(
+        (x0 + x1) / 2.0, y0 + 0.035 * y_span, f"{float(length):g} Å",
+        ha="center", va="bottom", fontsize="small", color="#222222",
+        zorder=zorder + 0.1,
+        bbox={"boxstyle": "round,pad=0.16", "facecolor": "white",
+              "edgecolor": "none", "alpha": 0.88},
+    )
+    return line, label
+
+
 def render_atomic_structure(
     ax: Any,
     symbols: Sequence[str],
@@ -159,92 +229,227 @@ def render_atomic_structure(
     label_zorder: float = 3.0,
     scale: float = 1.2,
     max_bond_length: float = 3.0,
+    palette: str = "cpk",
+    depth_sort: bool = True,
+    depth_cueing: bool = False,
+    focus_indices: Sequence[int] | None = None,
+    context_alpha: float = 0.28,
+    context_scale: float = 0.72,
+    context_desaturate: float = 0.55,
+    clean_frame: bool = False,
+    scale_bar_angstrom: float | None = None,
 ) -> dict[str, Any]:
-    """Render atoms/bonds with stable CPK colors and return provenance metadata."""
+    """Render a domain-neutral atomic diagram with optional visual hierarchy.
+
+    Depth sorting uses the coordinate normal to the selected projection and
+    paints increasing normal coordinates last (far-to-near for the standard
+    positive-normal viewing convention). NumPy and Matplotlib remain lazy imports.
+    """
+    import math
     import numpy as np
     from matplotlib.lines import Line2D
+    from matplotlib.colors import to_rgba
 
     if not bond_zorder < atom_zorder < label_zorder:
         raise ValueError("zorder must satisfy bond_zorder < atom_zorder < label_zorder")
     if panel_id is not None and (not isinstance(panel_id, str) or not panel_id.strip()):
         raise ValueError("panel_id must be a non-empty string or None")
+    if palette not in {"cpk", "academic"}:
+        raise ValueError("palette must be either 'cpk' or 'academic'")
+    if not math.isfinite(float(context_alpha)) or not 0.0 <= float(context_alpha) <= 1.0:
+        raise ValueError("context_alpha must be between 0 and 1")
+    if not math.isfinite(float(context_scale)) or not 0.0 < float(context_scale) <= 1.0:
+        raise ValueError("context_scale must be greater than 0 and at most 1")
+    if (not math.isfinite(float(context_desaturate))
+            or not 0.0 <= float(context_desaturate) <= 1.0):
+        raise ValueError("context_desaturate must be between 0 and 1")
+    if scale_bar_angstrom is not None and (
+        not math.isfinite(float(scale_bar_angstrom)) or float(scale_bar_angstrom) <= 0
+    ):
+        raise ValueError("scale_bar_angstrom must be a finite positive number")
+
     coords = _as_positions(positions)
     elements = [str(symbol) for symbol in symbols]
     if len(elements) != len(coords):
         raise ValueError("symbols and positions must have the same length")
-    unknown = sorted(set(elements) - set(CPK_COLORS))
+    palette_colors = CPK_COLORS if palette == "cpk" else ACADEMIC_CPK_COLORS
+    unknown = sorted(set(elements) - set(palette_colors))
     if unknown:
-        raise ValueError(f"no CPK color is defined for: {', '.join(unknown)}")
+        raise ValueError(f"no {palette} color is defined for: {', '.join(unknown)}")
+
     i, j = _view_indices(view)
+    depth_axis = next(axis for axis in range(3) if axis not in (i, j))
     projected = coords[:, (i, j)]
+    depth_values = coords[:, depth_axis] if len(coords) else np.asarray([], dtype=float)
+
+    if focus_indices is None:
+        focus_set: set[int] = set()
+        hierarchy_enabled = False
+    else:
+        if isinstance(focus_indices, (str, bytes)):
+            raise ValueError("focus_indices must be a sequence of integer atom indices")
+        focus_set = set()
+        for index in focus_indices:
+            if isinstance(index, bool) or not isinstance(index, (int, np.integer)):
+                raise ValueError("focus_indices must contain integer atom indices")
+            if index < 0 or index >= len(elements):
+                raise ValueError(f"focus atom index {index} is out of range")
+            focus_set.add(int(index))
+        hierarchy_enabled = True
+
+    context_set = set(range(len(elements))) - focus_set if hierarchy_enabled else set()
+    focus_count = len(focus_set)
+    context_count = len(context_set)
+
+    if len(depth_values):
+        minimum_depth = float(np.min(depth_values))
+        maximum_depth = float(np.max(depth_values))
+        depth_span = maximum_depth - minimum_depth
+        depth_strength = (
+            (depth_values - minimum_depth) / depth_span
+            if depth_span > 1e-12 else np.ones(len(depth_values), dtype=float)
+        )
+    else:
+        depth_strength = np.asarray([], dtype=float)
+
+    def depth_factor(atom_index: int) -> float:
+        if not depth_cueing or (hierarchy_enabled and atom_index in focus_set):
+            return 1.0
+        return 0.65 + 0.35 * float(depth_strength[atom_index])
+
+    atom_order = list(range(len(elements)))
+    if depth_sort:
+        atom_order.sort(key=lambda index: (
+            index in focus_set if hierarchy_enabled else False,
+            float(depth_values[index]), index,
+        ))
+    elif hierarchy_enabled:
+        # Focus remains a true foreground layer even when geometric depth
+        # sorting is explicitly disabled.
+        atom_order.sort(key=lambda index: (index in focus_set, index))
+
     bonds = infer_bonds(
         elements, coords, cell=cell, scale=scale, max_bond_length=max_bond_length,
     )
-
     matrix = None if cell is None else np.asarray(cell, dtype=float)
-    bond_artists = []
-    for first, second in bonds:
+    bond_order = list(range(len(bonds)))
+    if depth_sort:
+        bond_order.sort(key=lambda bond_index: (
+            float((depth_values[bonds[bond_index][0]] +
+                   depth_values[bonds[bond_index][1]]) / 2.0),
+            bond_index,
+        ))
+
+    bond_artists_by_index: dict[int, Any] = {}
+    for bond_index in bond_order:
+        first, second = bonds[bond_index]
         endpoint = coords[second]
         delta = coords[second] - coords[first]
         if matrix is not None:
             delta = _minimum_image_delta(delta, matrix)
             endpoint = coords[first] + delta
+        both_context = hierarchy_enabled and first in context_set and second in context_set
+        factor = 0.5 * (depth_factor(first) + depth_factor(second))
+        alpha = (float(context_alpha) if both_context else 1.0) * factor
         line, = ax.plot(
             [coords[first, i], endpoint[i]], [coords[first, j], endpoint[j]],
-            color=bond_color, linewidth=bond_width, zorder=bond_zorder,
-            solid_capstyle="round",
+            color=to_rgba(bond_color, alpha), linewidth=bond_width,
+            zorder=bond_zorder, solid_capstyle="round",
         )
-        bond_artists.append(line)
+        bond_artists_by_index[bond_index] = line
 
-    atom_artists = []
-    actual_elements = sorted(set(elements))
-    for element in actual_elements:
-        indices = [index for index, symbol in enumerate(elements) if symbol == element]
-        edgecolor = "#333333"
-        radii = np.asarray([COVALENT_RADII[element]] * len(indices), dtype=float)
-        scatter = ax.scatter(
-            projected[indices, 0], projected[indices, 1],
-            s=atom_size_scale * radii ** 2,
-            c=[CPK_COLORS[element]], edgecolors=edgecolor,
-            linewidths=0.8, zorder=atom_zorder, label=element,
+    # Preserve the original bond_artists-to-bonds positional contract; the
+    # independent bond_draw_order field records the actual Painter draw order.
+    bond_artists = [bond_artists_by_index[index] for index in range(len(bonds))]
+
+    atom_artist_by_index: dict[int, Any] = {}
+    for atom_index in atom_order:
+        element = elements[atom_index]
+        is_context = atom_index in context_set
+        radius = float(COVALENT_RADII[element])
+        cue_factor = depth_factor(atom_index)
+        size_factor = float(context_scale) if is_context else 1.0
+        size_factor *= (0.88 + 0.12 * cue_factor) if depth_cueing else 1.0
+        color = palette_colors[element]
+        if is_context:
+            color = _context_color(color, float(context_desaturate))
+        alpha = (float(context_alpha) if is_context else 1.0) * cue_factor
+        edgecolor = "#333333" if element == "H" or not is_context else "#777777"
+        collection = ax.scatter(
+            [projected[atom_index, 0]], [projected[atom_index, 1]],
+            s=[float(atom_size_scale) * radius ** 2 * size_factor ** 2],
+            c=[color], edgecolors=edgecolor, alpha=alpha,
+            linewidths=0.65 if is_context else 0.9,
+            zorder=atom_zorder, label=element,
         )
-        atom_artists.append(scatter)
+        atom_artist_by_index[atom_index] = collection
 
-    label_artists = []
+    # Preserve the historical element/index ordering of atom_artists while
+    # creating the collections in painter order.
+    atom_artists = [
+        atom_artist_by_index[index]
+        for index in sorted(range(len(elements)), key=lambda value: (elements[value], value))
+    ]
+
+    label_artists_by_index: dict[int, Any] = {}
     if label_atoms:
-        for index, element in enumerate(elements):
-            label_artists.append(ax.text(
-                projected[index, 0], projected[index, 1], element,
-                ha="center", va="center", color="#222222",
+        for atom_index in atom_order:
+            is_context = atom_index in context_set
+            label_artists_by_index[atom_index] = ax.text(
+                projected[atom_index, 0], projected[atom_index, 1], elements[atom_index],
+                ha="center", va="center",
+                color="#777777" if is_context else "#222222",
+                alpha=float(context_alpha) if is_context else 1.0,
                 zorder=label_zorder,
-            ))
+                bbox=({"boxstyle": "round,pad=0.08", "facecolor": "white",
+                       "edgecolor": "none", "alpha": 0.72} if is_context else None),
+            )
+    label_artists = [
+        label_artists_by_index[index]
+        for index in range(len(elements)) if index in label_artists_by_index
+    ]
 
     legend = None
+    actual_elements = sorted(set(elements))
     if show_legend and actual_elements:
-        handles = []
-        for element in actual_elements:
-            edgecolor = "#333333"
-            handles.append(Line2D(
+        handles = [
+            Line2D(
                 [], [], marker="o", linestyle="None", markersize=5.5,
-                markerfacecolor=CPK_COLORS[element], markeredgecolor=edgecolor,
+                markerfacecolor=palette_colors[element], markeredgecolor="#333333",
                 label=element,
-            ))
+            )
+            for element in actual_elements
+        ]
         legend = ax.legend(
             handles=handles, loc="best", frameon=True, fontsize="small",
             borderpad=0.35, labelspacing=0.25, handletextpad=0.45,
         )
 
     axis_names = ("x", "y", "z")
-    ax.set_xlabel(axis_names[i])
-    ax.set_ylabel(axis_names[j])
+    if not clean_frame:
+        ax.set_xlabel(axis_names[i])
+        ax.set_ylabel(axis_names[j])
     ax.set_aspect("equal", adjustable="datalim")
-    color_key = "Atom colors: " + ", ".join(
+    if clean_frame:
+        _clean_axes(ax)
+
+    scale_bar_artist = None
+    scale_bar_text = None
+    if scale_bar_angstrom is not None:
+        scale_bar_artist, scale_bar_text = _draw_scale_bar(
+            ax, float(scale_bar_angstrom), zorder=label_zorder + 1.0,
+        )
+        if clean_frame:
+            _clean_axes(ax)
+
+    color_label = "Atom colors" if palette == "cpk" else "Atom colors (academic)"
+    color_key = color_label + ": " + ", ".join(
         f"{element} ({_COLOR_NAMES.get(element, 'standard')})"
         for element in actual_elements
     )
     return {
         "atom_color_key": color_key,
-        "entity_colors": {element: CPK_COLORS[element] for element in actual_elements},
+        "entity_colors": {element: palette_colors[element] for element in actual_elements},
         "atom_legend_panel": panel_id if legend is not None else None,
         "elements": actual_elements,
         "bonds": bonds,
@@ -253,10 +458,223 @@ def render_atomic_structure(
         "label_zorder": label_zorder,
         "bond_artists": bond_artists,
         "atom_artists": atom_artists,
+        "atom_artist_by_index": atom_artist_by_index,
+        "atom_draw_order": atom_order,
+        "bond_draw_order": [bonds[index] for index in bond_order],
         "label_artists": label_artists,
         "legend": legend,
+        "palette": palette,
+        "depth_axis": depth_axis,
+        "depth_cueing": bool(depth_cueing),
+        "focus_count": focus_count,
+        "context_count": context_count,
+        "has_visual_hierarchy": hierarchy_enabled,
+        "focus_indices": sorted(focus_set),
+        "context_indices": sorted(context_set),
+        "clean_frame": bool(clean_frame),
+        "scale_bar_angstrom": scale_bar_angstrom,
+        "scale_bar_artist": scale_bar_artist,
+        "scale_bar_text": scale_bar_text,
     }
 
+
+def _xy_point(point: Sequence[float], name: str) -> tuple[float, float]:
+    if isinstance(point, (str, bytes)) or len(point) < 2:
+        raise ValueError(f"{name} must contain at least two coordinates")
+    x, y = float(point[0]), float(point[1])
+    if not (float("-inf") < x < float("inf") and float("-inf") < y < float("inf")):
+        raise ValueError(f"{name} coordinates must be finite")
+    return x, y
+
+
+def draw_interaction_bond(
+    ax: Any,
+    p1: Sequence[float],
+    p2: Sequence[float],
+    *,
+    label: str | None = None,
+    kind: str = "forming",
+    color: str = "#D55E00",
+    linewidth: float = 1.4,
+    zorder: float = 2.6,
+) -> dict[str, Any]:
+    """Draw a labelled forming/breaking/hydrogen-bond interaction."""
+    styles = {
+        "forming": "--", "breaking": "-.", "hydrogen": ":",
+        "hydrogen_bond": ":", "hydrogen-bond": ":",
+    }
+    if kind not in styles:
+        raise ValueError("kind must be 'forming', 'breaking' or 'hydrogen'")
+    start = _xy_point(p1, "p1")
+    end = _xy_point(p2, "p2")
+    line, = ax.plot(
+        [start[0], end[0]], [start[1], end[1]],
+        linestyle=styles[kind], color=color, linewidth=linewidth, zorder=zorder,
+    )
+    text = None
+    if label is not None:
+        text = ax.text(
+            (start[0] + end[0]) / 2.0, (start[1] + end[1]) / 2.0, str(label),
+            ha="center", va="center", color="#222222", fontsize="small",
+            zorder=zorder + 0.1,
+            bbox={"boxstyle": "round,pad=0.18", "facecolor": "white",
+                  "edgecolor": "#DDDDDD", "linewidth": 0.4, "alpha": 0.92},
+        )
+    return {"line": line, "label": text}
+
+
+def draw_focus_halo(
+    ax: Any,
+    center: Sequence[float],
+    radius: float,
+    *,
+    color: str = "#0072B2",
+    linestyle: str = "--",
+    fill_alpha: float = 0.08,
+    zorder: float = 1.5,
+) -> Any:
+    """Draw a subtle, high-contrast halo around an active centre."""
+    import math
+    from matplotlib.colors import to_rgba
+    from matplotlib.patches import Circle
+
+    x, y = _xy_point(center, "center")
+    if not math.isfinite(float(radius)) or float(radius) <= 0:
+        raise ValueError("radius must be a finite positive number")
+    if not 0.0 <= float(fill_alpha) <= 1.0:
+        raise ValueError("fill_alpha must be between 0 and 1")
+    patch = Circle(
+        (x, y), float(radius), facecolor=to_rgba(color, float(fill_alpha)),
+        edgecolor=color, linewidth=1.5, linestyle=linestyle, zorder=zorder,
+    )
+    ax.add_patch(patch)
+    return patch
+
+
+def draw_curved_transfer_arrow(
+    ax: Any,
+    start: Sequence[float],
+    end: Sequence[float],
+    *,
+    label: str | None = None,
+    rad: float = 0.25,
+    color: str = "#0072B2",
+    linewidth: float = 1.6,
+    zorder: float = 2.8,
+) -> dict[str, Any]:
+    """Draw a curved transfer arrow and an optional backed annotation."""
+    import math
+
+    p_start = _xy_point(start, "start")
+    p_end = _xy_point(end, "end")
+    if not math.isfinite(float(rad)):
+        raise ValueError("rad must be finite")
+    arrow = ax.annotate(
+        "", xy=p_end, xytext=p_start,
+        arrowprops={
+            "arrowstyle": "-|>", "connectionstyle": f"arc3,rad={float(rad):g}",
+            "color": color, "linewidth": linewidth, "shrinkA": 1.0, "shrinkB": 1.0,
+        },
+        zorder=zorder,
+    )
+    text = None
+    if label is not None:
+        text = ax.text(
+            (p_start[0] + p_end[0]) / 2.0,
+            (p_start[1] + p_end[1]) / 2.0,
+            str(label), ha="center", va="center", color="#222222",
+            fontsize="small", zorder=zorder + 0.1,
+            bbox={"boxstyle": "round,pad=0.18", "facecolor": "white",
+                  "edgecolor": "#DDDDDD", "linewidth": 0.4, "alpha": 0.92},
+        )
+    return {"arrow": arrow, "label": text}
+
+
+def compose_structure_with_backdrop(
+    ax: Any,
+    image_path: str,
+    *,
+    elements: Sequence[str],
+    extent: Sequence[float] | None = None,
+    palette: str = "academic",
+    show_legend: bool = True,
+    panel_id: str | None = None,
+    scale_bar_label: str | None = None,
+) -> dict[str, Any]:
+    """Place an external 3D render under vector legend and scale annotations."""
+    from matplotlib.image import imread
+    from matplotlib.lines import Line2D
+
+    if palette not in {"cpk", "academic"}:
+        raise ValueError("palette must be either 'cpk' or 'academic'")
+    if panel_id is not None and (not isinstance(panel_id, str) or not panel_id.strip()):
+        raise ValueError("panel_id must be a non-empty string or None")
+    palette_colors = CPK_COLORS if palette == "cpk" else ACADEMIC_CPK_COLORS
+    actual_elements = sorted({str(element) for element in elements})
+    unknown = sorted(set(actual_elements) - set(palette_colors))
+    if unknown:
+        raise ValueError(f"no {palette} color is defined for: {', '.join(unknown)}")
+
+    image = imread(str(image_path))
+    image_kwargs: dict[str, Any] = {"aspect": "auto", "zorder": 0}
+    if extent is not None:
+        image_kwargs["extent"] = extent
+    backdrop = ax.imshow(image, **image_kwargs)
+
+    legend = None
+    if show_legend and actual_elements:
+        handles = [
+            Line2D(
+                [], [], marker="o", linestyle="None", markersize=5.5,
+                markerfacecolor=palette_colors[element], markeredgecolor="#333333",
+                label=element,
+            )
+            for element in actual_elements
+        ]
+        legend = ax.legend(
+            handles=handles, loc="upper right", frameon=True, fontsize="small",
+            borderpad=0.35, labelspacing=0.25, handletextpad=0.45, framealpha=0.94,
+        )
+        legend.set_zorder(4.0)
+
+    scale_bar_artist = None
+    scale_bar_text = None
+    if scale_bar_label is not None:
+        if not isinstance(scale_bar_label, str) or not scale_bar_label.strip():
+            raise ValueError("scale_bar_label must be a non-empty string or None")
+        x0, x1, y = 0.78, 0.94, 0.085
+        scale_bar_artist, = ax.plot(
+            [x0, x1], [y, y], transform=ax.transAxes,
+            color="#222222", linewidth=2.0, solid_capstyle="butt", zorder=4.2,
+        )
+        scale_bar_text = ax.text(
+            (x0 + x1) / 2.0, y + 0.025, scale_bar_label,
+            transform=ax.transAxes, ha="center", va="bottom",
+            color="#222222", fontsize="small", zorder=4.3,
+            bbox={"boxstyle": "round,pad=0.16", "facecolor": "white",
+                  "edgecolor": "none", "alpha": 0.90},
+        )
+
+    _clean_axes(ax)
+    ax.set_aspect("auto")
+    color_label = "Atom colors" if palette == "cpk" else "Atom colors (academic)"
+    color_key = color_label + ": " + ", ".join(
+        f"{element} ({_COLOR_NAMES.get(element, 'standard')})"
+        for element in actual_elements
+    )
+    return {
+        "atom_color_key": color_key,
+        "entity_colors": {element: palette_colors[element] for element in actual_elements},
+        "atom_legend_panel": panel_id if legend is not None else None,
+        "elements": actual_elements,
+        "legend": legend,
+        "backdrop_path": str(image_path),
+        "backdrop_artist": backdrop,
+        "scale_bar_label": scale_bar_label,
+        "scale_bar_artist": scale_bar_artist,
+        "scale_bar_text": scale_bar_text,
+        "palette": palette,
+    }
 
 def _structure_positions(structure: Any) -> Any:
     if hasattr(structure, "get_positions"):
@@ -308,6 +726,11 @@ def compute_projection_width_ratios(
 __all__ = [
     "COVALENT_RADII",
     "CPK_COLORS",
+    "ACADEMIC_CPK_COLORS",
+    "draw_interaction_bond",
+    "draw_focus_halo",
+    "draw_curved_transfer_arrow",
+    "compose_structure_with_backdrop",
     "compute_projection_width_ratios",
     "infer_bonds",
     "render_atomic_structure",

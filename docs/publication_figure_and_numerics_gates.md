@@ -93,7 +93,20 @@ Text drawn inside an axes must remain legible over the rendered background.
   face alpha at least `min_hatch_backing_alpha` (default 0.7). Hatching alone
   cuts the glyphs and is reported as `missing_hatch_backing`.
 
-## 2. Molecular structure rendering\n\nUse `data_analysis.molecular_render` for reusable 2D atom/bond diagrams. The renderer uses a shared covalent-radius table and CPK palette, MIC when a periodic cell is supplied, a fixed bond/atom/label z-order hierarchy, dark outlines for high-luminance atoms such as hydrogen, and a compact legend containing only elements present in the rendered structure. Record the returned `atom_color_key` and element list with the figure metadata. Use `compute_projection_width_ratios` to size multi-structure columns from projected geometric aspect ratios; the configured `min_ratio` is a hard lower bound.\n\n## 3. Publication visual details
+## 2. Molecular structure rendering
+
+Use data_analysis.molecular_render for reusable 2D atom/bond diagrams and vector overlays on external 3D renders.
+
+- The default palette="cpk" preserves established CPK colors and compatibility; palette="academic" selects a muted publication palette. Hydrogen stays white with a dark outline in either palette.
+- depth_sort=True applies a painter's algorithm using the coordinate normal to the selected projection (for example, y for the xz view), drawing far atoms and bonds before near ones. The bond/atom/label z-order contract remains strict. Optional depth_cueing=True adds restrained distance-dependent fading and size attenuation.
+- Supplying focus_indices promotes those atoms to the foreground. Other atoms and bonds between two context atoms are reduced in opacity, size and saturation. Returned metadata records focus_count, context_count and has_visual_hierarchy.
+- clean_frame=True removes spines and ticks; scale_bar_angstrom adds a dimensioned lower-right scale bar.
+- draw_interaction_bond, draw_focus_halo and draw_curved_transfer_arrow provide reusable forming/breaking/hydrogen-bond, active-centre halo and transfer-arrow annotations. Text annotations carry a light backing for contrast.
+- compose_structure_with_backdrop places a PNG rendered externally beneath vector element legends and an optional scale-bar label. Its entity_colors, atom_color_key and atom_legend_panel fields can be passed directly to build_figure_contract_entry; backdrop_path is retained as provenance metadata.
+
+Record the returned atom_color_key and element list with figure metadata. Use compute_projection_width_ratios to size multi-structure columns from projected geometric aspect ratios; min_ratio is a hard lower bound.
+
+## 3. Publication visual details
 
 | Rule | Reason |
 |---|---|
