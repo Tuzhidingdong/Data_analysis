@@ -137,8 +137,11 @@ def preflight_figure(
     font_info: dict[str, str] | None = None,
     export_mode: str = "draft",
     required_formats: Sequence[str] = ("tiff", "svg"),
+    figure_kind: str = "data",
 ) -> dict[str, Any]:
     """Inspect the rendered figure and saved files. Returns a compact check report."""
+    if figure_kind not in {"data", "schematic", "toc"}:
+        raise ValueError("figure_kind must be data, schematic, or toc")
     fig.canvas.draw()
     checks: list[dict[str, Any]] = []
 
@@ -248,6 +251,7 @@ def preflight_figure(
         canvas_clip_gate,
         figure_text_integrity_gate,
         panel_label_consistency_gate,
+        schematic_clarity_gate,
         text_contrast_gate,
         zero_overlap_gate,
     )
@@ -295,6 +299,32 @@ def preflight_figure(
         min_contrast=contrast["min_contrast"],
         min_contrast_required=contrast["min_contrast_required"],
         failures=contrast["failures"][:20])
+
+    if figure_kind in {"schematic", "toc"}:
+        roles_present: set[str] = set()
+        for current_axes in fig.axes:
+            for artist in current_axes.get_children():
+                role = getattr(artist, "_schematic_role", None)
+                if role in {"primary", "secondary", "background"}:
+                    roles_present.add(role)
+                gid = getattr(artist, "get_gid", lambda: None)()
+                if isinstance(gid, str) and gid.startswith("schematic-role-"):
+                    roles_present.add(gid.removeprefix("schematic-role-"))
+        schematic_clarity = schematic_clarity_gate(
+            fig, require_hierarchy=True, roles_present=roles_present,
+        )
+        add(
+            "publication_schematic_clarity",
+            "PASS" if schematic_clarity["ok"] else "FAIL",
+            "Schematic labels, whitespace and visual hierarchy meet the clarity gate."
+            if schematic_clarity["ok"] else
+            f"{len(schematic_clarity['failures'])} schematic clarity issue(s) detected.",
+            figure_kind=figure_kind,
+            whitespace_ratio=schematic_clarity["whitespace_ratio"],
+            label_counts=schematic_clarity["label_counts"],
+            roles_present=schematic_clarity["roles_present"],
+            failures=schematic_clarity["failures"][:20],
+        )
 
     tolerance_cm = float(canvas["physical_size_tolerance_cm"])
     minimum_ppi = int(profile["preflight"]["publication_effective_ppi"]

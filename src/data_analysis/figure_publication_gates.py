@@ -1062,3 +1062,141 @@ def data_sanity_gate(
         "noise_threshold": float(noise_threshold), "sign_flip_ratio": float(sign_flip_ratio),
         "series": reports, "failures": failures,
     }
+
+
+
+def schematic_clarity_gate(
+    fig: Any,
+    *,
+    max_words_per_label: int = 6,
+    max_labels_per_axes: int = 8,
+    min_whitespace_ratio: float = 0.30,
+    whitespace_luminance: float = 0.92,
+    require_hierarchy: bool = False,
+    roles_present: Iterable[str] | None = None,
+) -> dict[str, Any]:
+    """Enforce concise labels, panel label density, whitespace and role hierarchy.
+
+    Axis titles/labels and tick labels are deliberately excluded: this gate is
+    for explanatory schematic text, not quantitative-axis annotation.
+    """
+    import numpy as np
+
+    for name, value in (
+        ("max_words_per_label", max_words_per_label),
+        ("max_labels_per_axes", max_labels_per_axes),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    for name, value in (
+        ("min_whitespace_ratio", min_whitespace_ratio),
+        ("whitespace_luminance", whitespace_luminance),
+    ):
+        if not math.isfinite(float(value)) or not 0.0 <= float(value) <= 1.0:
+            raise ValueError(f"{name} must be between zero and one")
+
+    fig.canvas.draw()
+    labels_by_axes: dict[int, list[str]] = {}
+    failures: list[dict[str, Any]] = []
+
+    def add_label(text: Any, axes_index: int) -> None:
+        value = str(text).strip()
+        if not value:
+            return
+        labels_by_axes.setdefault(axes_index, []).append(value)
+        words = re.findall(r"[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*", value)
+        if len(words) > max_words_per_label:
+            failures.append({
+                "kind": "verbose_label", "axes_index": axes_index,
+                "label": value, "word_count": len(words),
+                "maximum": max_words_per_label,
+            })
+
+    for axes_index, ax in enumerate(fig.axes):
+        candidates = list(ax.texts) + [ax.title, ax._left_title, ax._right_title]
+        legend = ax.get_legend()
+        if legend is not None and legend.get_visible():
+            candidates.extend(legend.get_texts())
+            if legend.get_title().get_text().strip():
+                candidates.append(legend.get_title())
+        seen: set[int] = set()
+        for artist in candidates:
+            if id(artist) in seen or not artist.get_visible():
+                continue
+            seen.add(id(artist))
+            add_label(artist.get_text(), axes_index)
+
+    for artist in fig.texts:
+        if artist.get_visible():
+            add_label(artist.get_text(), -1)
+
+    label_counts = {str(index): len(values) for index, values in labels_by_axes.items()}
+    for axes_index, values in labels_by_axes.items():
+        if axes_index >= 0 and len(values) > max_labels_per_axes:
+            failures.append({
+                "kind": "too_many_labels", "axes_index": axes_index,
+                "label_count": len(values), "maximum": max_labels_per_axes,
+            })
+    if len(labels_by_axes.get(-1, [])) > max_labels_per_axes:
+        failures.append({
+            "kind": "too_many_labels", "axes_index": None,
+            "label_count": len(labels_by_axes[-1]), "maximum": max_labels_per_axes,
+        })
+
+    width, height = fig.canvas.get_width_height()
+    rgba = np.frombuffer(fig.canvas.buffer_rgba(), dtype=np.uint8).reshape(height, width, 4)
+    rgb = rgba[..., :3].astype(np.float64) / 255.0
+    alpha = rgba[..., 3:4].astype(np.float64) / 255.0
+    rgb = rgb * alpha + (1.0 - alpha)
+    linear = np.where(rgb <= 0.04045, rgb / 12.92,
+                      ((rgb + 0.055) / 1.055) ** 2.4)
+    luminance = (
+        0.2126 * linear[..., 0] +
+        0.7152 * linear[..., 1] +
+        0.0722 * linear[..., 2]
+    )
+    whitespace_ratio = float(np.mean(luminance >= float(whitespace_luminance)))
+    if whitespace_ratio < float(min_whitespace_ratio):
+        failures.append({
+            "kind": "overcrowded_canvas",
+            "whitespace_ratio": round(whitespace_ratio, 5),
+            "minimum": float(min_whitespace_ratio),
+            "whitespace_luminance": float(whitespace_luminance),
+        })
+
+    if roles_present is None:
+        discovered: set[str] = set()
+        for ax in fig.axes:
+            for artist in ax.get_children():
+                role = getattr(artist, "_schematic_role", None)
+                if role in {"primary", "secondary", "background"}:
+                    discovered.add(role)
+                gid = getattr(artist, "get_gid", lambda: None)()
+                if isinstance(gid, str) and gid.startswith("schematic-role-"):
+                    discovered.add(gid.removeprefix("schematic-role-"))
+        roles = discovered
+    else:
+        roles = {str(role) for role in roles_present}
+    has_background = "background" in roles or "secondary" in roles
+    if require_hierarchy and not ("primary" in roles and has_background):
+        failures.append({
+            "kind": "missing_visual_hierarchy",
+            "roles_present": sorted(roles),
+            "required": ["primary", "background_or_secondary"],
+        })
+
+    return {
+        "gate": "schematic_clarity_gate",
+        "ok": not failures,
+        "thresholds": {
+            "max_words_per_label": max_words_per_label,
+            "max_labels_per_axes": max_labels_per_axes,
+            "min_whitespace_ratio": float(min_whitespace_ratio),
+            "whitespace_luminance": float(whitespace_luminance),
+            "require_hierarchy": bool(require_hierarchy),
+        },
+        "label_counts": label_counts,
+        "whitespace_ratio": whitespace_ratio,
+        "roles_present": sorted(roles),
+        "failures": failures,
+    }

@@ -416,3 +416,87 @@ def test_palette_semantic_lock_gate_rejects_cross_panel_color_reversal():
     })
     assert not report["ok"]
     assert report["conflicts"]
+
+
+
+def test_schematic_clarity_gate_flags_verbose_and_overcrowded_labels():
+    plt, fig, ax = _figure()
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "This explanatory sentence contains far too many words",
+            ha="center", va="center")
+    ax.text(0.5, 0.35, "another label")
+    from data_analysis.figure_publication_gates import schematic_clarity_gate
+
+    report = schematic_clarity_gate(fig, max_words_per_label=6, max_labels_per_axes=1)
+    kinds = {item["kind"] for item in report["failures"]}
+    assert {"verbose_label", "too_many_labels"}.issubset(kinds)
+    plt.close(fig)
+
+
+def test_schematic_clarity_gate_flags_low_whitespace_and_missing_hierarchy():
+    plt, fig, ax = _figure()
+    ax.set_axis_off()
+    ax.set_facecolor("#111111")
+    fig.patch.set_facecolor("#111111")
+    from data_analysis.figure_publication_gates import schematic_clarity_gate
+
+    report = schematic_clarity_gate(
+        fig, min_whitespace_ratio=0.95, require_hierarchy=True,
+        roles_present={"secondary"},
+    )
+    kinds = {item["kind"] for item in report["failures"]}
+    assert {"overcrowded_canvas", "missing_visual_hierarchy"}.issubset(kinds)
+    plt.close(fig)
+
+
+def test_schematic_clarity_gate_accepts_minimal_hierarchical_schematic():
+    plt, fig, ax = _figure()
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "Core state")
+    from data_analysis.figure_publication_gates import schematic_clarity_gate
+
+    report = schematic_clarity_gate(
+        fig, require_hierarchy=True, roles_present={"primary", "background"},
+    )
+    assert report["ok"], report["failures"]
+    assert report["whitespace_ratio"] >= 0.30
+    plt.close(fig)
+
+
+def test_preflight_runs_schematic_clarity_only_for_schematic_kind():
+    _matplotlib()
+    from matplotlib.patches import Rectangle
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+
+    profile = load_style_profile()
+    _plt_unused, fig, axes = _panel_figure(1, 1)
+    ax = axes.flat[0]
+    ax.set_xlabel("Position (m)")
+    ax.set_ylabel("Signal (a.u.)")
+    ax.set_axis_off()
+    primary = Rectangle((0.2, 0.2), 0.2, 0.2, transform=ax.transAxes,
+                        facecolor="#E6F4F7", edgecolor="#155E75")
+    primary._schematic_role = "primary"
+    background = Rectangle((0.6, 0.2), 0.2, 0.2, transform=ax.transAxes,
+                           facecolor="#F7F9FB", edgecolor="#C4CDD6")
+    background._schematic_role = "background"
+    ax.add_patch(primary)
+    ax.add_patch(background)
+    metadata = [{
+        "x": {"label": "Position", "unit": "m"},
+        "y": {"label": "Signal", "unit": "a.u."},
+    }]
+    kwargs = dict(
+        axes=[ax], outputs={}, profile=profile, axis_metadata=metadata,
+        font_info={"font_status": "OK", "resolved_font": "DejaVu Sans"},
+    )
+    schematic = preflight_figure(fig, figure_kind="schematic", **kwargs)
+    schematic_checks = {item["id"]: item for item in schematic["checks"]}
+    assert "publication_schematic_clarity" in schematic_checks
+
+    ordinary = preflight_figure(fig, **kwargs)
+    ordinary_ids = {item["id"] for item in ordinary["checks"]}
+    assert "publication_schematic_clarity" not in ordinary_ids
+    import matplotlib.pyplot as plt
+    plt.close(fig)

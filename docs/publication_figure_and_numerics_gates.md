@@ -217,3 +217,24 @@ pixels.
   displayed differently in the figure and table.
 - Supply SI figure/table totals through si_counts. The resulting contract is
   UTF-8 JSON with a terminal newline and is written atomically.
+
+
+## Mechanism schematic and ToC visual-script standard
+
+Before rendering any mechanism schematic or atomic-structure illustration, write a
+four-item visual script and keep it with the figure plan:
+
+1. **Core conclusion:** one sentence stating the single conclusion the image must communicate.
+2. **Foreground focus:** name the dominant actor(s), explicitly assigned the `primary` / `focus` role.
+3. **Background context:** name what must be visually de-emphasized, explicitly assigned the `background` / `context` role.
+4. **Layout and labels:** select one mechanism template and list no more than five short labels; each label is at most six words.
+
+Use the role-locked templates in `data_analysis.mechanism_schematic`: contrast panel,
+pathway flow, interface cross-section, or cycle diagram. Keep supporting context low
+saturation and preserve at least 30% high-luminance whitespace. Run
+`schematic_clarity_gate` through `preflight_figure(..., figure_kind="schematic")`
+or `figure_kind="toc"`; ordinary data figures retain the default `figure_kind="data"`.
+
+For complex, large 3D systems, prefer an externally rendered, high-quality 3D
+backdrop combined with `compose_structure_with_backdrop`. Do not approximate a
+large 3D system by piling up 2D scatter points.

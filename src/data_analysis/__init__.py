@@ -38,6 +38,15 @@ from .figure_manifest import (
     format_shared_metric,
 )
 from .figure_presets import create_toc_figure, validate_toc_image
+from .mechanism_schematic import (
+    ROLE_STYLES,
+    build_contrast_panel,
+    build_cycle_diagram,
+    build_interface_cross_section,
+    build_pathway_flow,
+    export_schematic,
+)
+from .figure_publication_gates import schematic_clarity_gate
 
 __version__ = "0.1.0"
 
@@ -73,4 +82,11 @@ __all__ = [
     "format_shared_metric",
     "create_toc_figure",
     "validate_toc_image",
+    "ROLE_STYLES",
+    "build_contrast_panel",
+    "build_pathway_flow",
+    "build_interface_cross_section",
+    "build_cycle_diagram",
+    "export_schematic",
+    "schematic_clarity_gate",
 ]

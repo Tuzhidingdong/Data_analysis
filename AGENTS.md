@@ -72,3 +72,14 @@ pixels, alter asset paths, change panel/entity semantics, or regenerate source
 numbers. Preserve each preflight state and SHA-256, use project-relative POSIX
 paths, and pass molecular-render metadata through unchanged. Figure annotations
 and exported tables must share format_shared_metric.
+
+
+## Mechanism / atomic-figure visual script (mandatory)
+
+Before drawing a mechanism schematic or atomic-structure illustration, first record:
+(1) one-sentence core conclusion; (2) foreground focus assigned `primary` / `focus`;
+(3) background-noise objects assigned `background` / `context`; and
+(4) the selected layout template plus no more than five short labels, each at most
+six words. Apply role-locked visual hierarchy and run the schematic clarity gate.
+For complex large 3D systems, use an external 3D rendered backdrop with
+`compose_structure_with_backdrop`; never pile 2D scatter points into a pseudo-3D scene.

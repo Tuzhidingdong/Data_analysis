@@ -334,3 +334,16 @@ images or change paths, units, panel identities or entity colours. Preserve
 preflight state and SHA-256, normalize paths to project-relative POSIX form,
 and use format_shared_metric for matching figure annotations and table
 values. Include SI counts when applicable.
+
+
+## Mechanism schematic and atomic illustration visual script (mandatory)
+
+Before any mechanism or atomic-structure figure is rendered, prepare a four-item
+visual script: (1) one-sentence core conclusion; (2) foreground focus (`primary` /
+`focus`); (3) background-noise objects (`background` / `context`); and
+(4) chosen layout template with at most five short labels, each no longer than six
+words. Use `data_analysis.mechanism_schematic` role-locked templates and run
+`preflight_figure(..., figure_kind="schematic")` or `figure_kind="toc"`.
+Complex large 3D systems should use an externally rendered 3D backdrop with
+`compose_structure_with_backdrop`; do not fake 3D depth by accumulating 2D scatter
+points.
