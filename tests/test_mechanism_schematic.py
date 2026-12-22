@@ -33,6 +33,9 @@ def test_all_schematic_templates_render_with_roles_and_export(tmp_path):
     assert (tmp_path / "contrast.png").is_file()
     assert (tmp_path / "contrast.svg").is_file()
     assert exported["dpi"] == 600
+    from PIL import Image
+    with Image.open(tmp_path / "contrast.png") as image:
+        assert image.info["dpi"][0] == pytest.approx(600, abs=1.0)
     assert "<text" in (tmp_path / "contrast.svg").read_text(encoding="utf-8")
     plt.close(fig)
 
@@ -83,4 +86,40 @@ def test_templates_accept_figure_for_contrast_panel():
         title_left="Control", title_right="New",
     )
     assert result["figure_table_contract"]["coordinate_system"] == "schematic"
+    plt.close(fig)
+
+
+
+def test_five_step_pathway_and_contrast_panels_respect_layout_bounds():
+    plt = _plt()
+    from data_analysis.mechanism_schematic import (
+        build_contrast_panel,
+        build_pathway_flow,
+    )
+
+    fig, ax = plt.subplots(figsize=(7, 3), facecolor="white")
+    contrast = build_contrast_panel(
+        ax,
+        control_spec={"nodes": ["Control state", "Control output"]},
+        proposed_spec={"nodes": ["Input", "Active state", "Final output"]},
+    )
+    fig.canvas.draw()
+    axes_bbox = ax.bbox
+    renderer = fig.canvas.get_renderer()
+    for artist in ax.patches:
+        if getattr(artist, "_schematic_role", None):
+            bbox = artist.get_window_extent(renderer=renderer)
+            assert bbox.x0 >= axes_bbox.x0 - 1
+            assert bbox.y0 >= axes_bbox.y0 - 1
+            assert bbox.x1 <= axes_bbox.x1 + 1
+            assert bbox.y1 <= axes_bbox.y1 + 1
+    assert contrast["clarity_gate"]["ok"], contrast["clarity_gate"]["failures"]
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(8, 3), facecolor="white")
+    pathway = build_pathway_flow(
+        ax, ["Input", "Adsorption", "Rearrangement", "Transition", "Output"],
+    )
+    assert pathway["clarity_gate"]["ok"], pathway["clarity_gate"]["failures"]
+    assert pathway["clarity_gate"]["label_counts"]["0"] == 5
     plt.close(fig)
