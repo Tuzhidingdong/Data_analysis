@@ -221,5 +221,8 @@ def test_all_schematic_templates_pass_publication_preflight_gates():
         )
         by_id = {item["id"]: item for item in report["checks"]}
         for gate in required:
-            assert by_id[gate]["status"] == "PASS", (name, by_id[gate])
+            detail = by_id[gate]
+            assert detail["status"] == "PASS", (
+                f"{name} {gate} failures={detail.get('failures', [])!r}"
+            )
         plt.close(fig)

@@ -301,9 +301,26 @@ def build_cycle_diagram(
                   node_w, node_h, "primary")
         _draw_text(plot_ax, label, (x, y), "primary", fontsize=8.5)
         nx, ny = positions[(index + 1) % count]
+        dx, dy = nx - x, ny - y
+
+        def edge_point(
+            center: tuple[float, float], direction: tuple[float, float],
+            half_width: float, half_height: float, sign: float,
+        ) -> tuple[float, float]:
+            horizontal = half_width / abs(direction[0]) if abs(direction[0]) > 1e-12 else math.inf
+            vertical = half_height / abs(direction[1]) if abs(direction[1]) > 1e-12 else math.inf
+            scale = min(horizontal, vertical)
+            return (
+                center[0] + sign * direction[0] * scale,
+                center[1] + sign * direction[1] * scale,
+            )
+
+        start = edge_point((x, y), (dx, dy), node_w / 2, node_h / 2, 1.0)
+        end = edge_point((nx, ny), (dx, dy), node_w / 2, node_h / 2, -1.0)
         _draw_arrow(
-            plot_ax, (x, y), (nx, ny), "primary",
-            connectionstyle="arc3,rad=0.12",
+            plot_ax, start, end, "primary",
+            # Route the cycle outside its node ring, keeping the centre label clear.
+            connectionstyle="arc3,rad=-0.12",
         )
     if center_label:
         _draw_text(plot_ax, str(center_label), (0.5, 0.5), "secondary", fontsize=9.0)
@@ -317,10 +334,21 @@ def build_cycle_diagram(
         x, y = positions[source_index]
         bx = min(0.90, max(0.10, x + (0.22 if x < 0.5 else -0.22)))
         by = min(0.91, max(0.09, y + (0.20 if y < 0.5 else -0.20)))
-        _draw_box(plot_ax, (bx - 0.075, by - 0.045), 0.15, 0.09, "background")
+        branch_width, branch_height = 0.15, 0.09
+        _draw_box(
+            plot_ax, (bx - branch_width / 2, by - branch_height / 2),
+            branch_width, branch_height, "background",
+        )
         _draw_text(plot_ax, branch_label, (bx, by), "background", fontsize=7.7)
-        _draw_arrow(plot_ax, (x, y), (bx, by), "background",
-                    connectionstyle="arc3,rad=0.18")
+        dx, dy = bx - x, by - y
+        start = edge_point((x, y), (dx, dy), node_w / 2, node_h / 2, 1.0)
+        end = edge_point(
+            (bx, by), (dx, dy), branch_width / 2, branch_height / 2, -1.0,
+        )
+        _draw_arrow(
+            plot_ax, start, end, "background",
+            connectionstyle="arc3,rad=0.12",
+        )
     return _contract_metadata(fig, "cycle-diagram", [
         f"cycle-{index + 1}" for index in range(count)
     ])
