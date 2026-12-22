@@ -225,11 +225,11 @@ def build_pathway_flow(
     node_w, node_h = (0.15, 0.19) if direction == "horizontal" else (0.35, 0.105)
     for index, ((x, y), label, step) in enumerate(zip(positions, labels, steps)):
         _draw_box(plot_ax, (x - node_w / 2, y - node_h / 2), node_w, node_h, "primary")
-        _draw_text(plot_ax, label, (x, y), "primary", fontsize=8.6)
         tag = _label(step.get("tag") if isinstance(step, Mapping) else None,
                      f"Step {index + 1}")
-        tag_xy = (x, y + 0.17) if direction == "horizontal" else (x + 0.27, y)
-        _draw_text(plot_ax, tag, tag_xy, "secondary", fontsize=7.8)
+        # Keep the top short tag and node name in one annotation so a five-step
+        # pathway stays within the default eight-label-per-axes clarity limit.
+        _draw_text(plot_ax, f"{tag}\\n{label}", (x, y), "primary", fontsize=7.7)
         if index < count - 1:
             nx, ny = positions[index + 1]
             if direction == "horizontal":
