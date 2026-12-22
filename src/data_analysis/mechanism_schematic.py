@@ -189,18 +189,21 @@ def build_contrast_panel(
         _draw_box(ax, (x0, 0.12), 0.44, 0.76, role, radius=0.025)
         _draw_text(ax, heading, (x0 + 0.22, 0.79), role, fontsize=10.0)
         count = min(len(labels), 3)
-        node_width = min(0.34, 0.34 / max(count, 1))
-        positions = [0.5] if count == 1 else [
-            0.32 + index * (0.36 / (count - 1)) for index in range(count)
+        node_width, node_height = 0.34, 0.12
+        positions = [0.50] if count == 1 else [
+            0.67 - index * (0.34 / (count - 1)) for index in range(count)
         ]
+        center_x = x0 + 0.22
         for index, label in enumerate(labels[:3]):
-            _draw_box(ax, (x0 + positions[index] - node_width / 2, 0.40),
-                      node_width, 0.20, role, radius=0.02)
-            _draw_text(ax, label, (x0 + positions[index], 0.50), role, fontsize=8.8)
+            y = positions[index]
+            _draw_box(ax, (center_x - node_width / 2, y - node_height / 2),
+                      node_width, node_height, role, radius=0.02)
+            _draw_text(ax, label, (center_x, y), role, fontsize=8.8)
             if index < count - 1:
+                next_y = positions[index + 1]
                 _draw_arrow(
-                    ax, (x0 + positions[index] + node_width / 2, 0.50),
-                    (x0 + positions[index + 1] - node_width / 2, 0.50), role,
+                    ax, (center_x, y - node_height / 2),
+                    (center_x, next_y + node_height / 2), role, shrink=0.0,
                 )
     return _contract_metadata(fig, "contrast-panel", ["control", "proposed"])
 
