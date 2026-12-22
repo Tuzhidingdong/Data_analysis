@@ -319,7 +319,14 @@ def render_atomic_structure(
 
     atom_order = list(range(len(elements)))
     if depth_sort:
-        atom_order.sort(key=lambda index: (float(depth_values[index]), index))
+        atom_order.sort(key=lambda index: (
+            index in focus_set if hierarchy_enabled else False,
+            float(depth_values[index]), index,
+        ))
+    elif hierarchy_enabled:
+        # Focus remains a true foreground layer even when geometric depth
+        # sorting is explicitly disabled.
+        atom_order.sort(key=lambda index: (index in focus_set, index))
 
     bonds = infer_bonds(
         elements, coords, cell=cell, scale=scale, max_bond_length=max_bond_length,

@@ -158,6 +158,7 @@ def test_academic_palette_and_focus_context_hierarchy():
     assert metadata["focus_count"] == 1
     assert metadata["context_count"] == 3
     assert metadata["has_visual_hierarchy"] is True
+    assert metadata["atom_draw_order"][-1] == 0
     focus = metadata["atom_artist_by_index"][0]
     context = metadata["atom_artist_by_index"][1]
     assert focus.get_alpha() == pytest.approx(1.0)
