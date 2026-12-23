@@ -400,3 +400,9 @@ def test_figure_text_helpers_normalize_case_and_format_unit_mathtext():
         r"Potential ($\mathrm{mA\ cm^{-2}}$)"
     )
 
+def test_format_axis_label_does_not_match_unit_inside_word():
+    from data_analysis.figure_labels import format_axis_label
+
+    assert format_axis_label("Voltage", "V") == "Voltage (V)"
+    assert format_axis_label("Current", "mA") == "Current (mA)"
+    assert format_axis_label("x", "V") == "x (V)"

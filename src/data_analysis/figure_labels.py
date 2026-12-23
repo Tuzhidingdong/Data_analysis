@@ -107,7 +107,7 @@ def format_axis_label(
     if re.search(rf"\(\s*{re.escape(unit_text)}\s*\)\s*$", base):
         return base
     display_unit = format_unit_mathtext(unit_text) if format_unit else unit_text
-    if display_unit and display_unit in base:
+    if format_unit and display_unit and display_unit in base:
         return base
     return f"{base} ({display_unit})"
 
