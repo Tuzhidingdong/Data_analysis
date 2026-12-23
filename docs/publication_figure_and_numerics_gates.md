@@ -260,11 +260,11 @@ and ghost-legend checks, and additionally enforces:
   `Zn2+` or `10^-3`.
 - Mathtext must have paired dollar delimiters, braced multi-character
   subscripts/superscripts and Matplotlib-supported macros. In particular,
-  `\\text{}`, `\\AA` and `\\degree` are not accepted.
+  `\text{}`, `\AA` and `\degree` are not accepted.
 
 Use standard Matplotlib mathtext such as
-`$\\mathrm{mA\\ cm^{-2}}$`, `$\\mathrm{Zn^{2+}}$` and
-`$E_{\\mathrm{ads}}$`. The style profile sets
+`$\mathrm{mA\ cm^{-2}}$`, `$\mathrm{Zn^{2+}}$` and
+`$E_{\mathrm{ads}}$`. The style profile sets
 `mathtext.fallback="stixsans"` while retaining Arial/Liberation Sans as the
 primary sans-serif family. A figure-specific exception must be supplied
 explicitly through the gate's `allow_*` parameters or

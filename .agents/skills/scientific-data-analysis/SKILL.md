@@ -358,7 +358,7 @@ points.
   text. Missing glyph reports include the character and Unicode code point.
 - Write chemical formulae, ionic charges and unit exponents with standard
   Matplotlib mathtext and braced scripts, for example
-  `$\\mathrm{H_3PO_4}$`, `$\\mathrm{Zn^{2+}}$` and
-  `$\\mathrm{mA\\ cm^{-2}}$`. Avoid bare Unicode subscripts/superscripts.
-- Do not use unsupported mathtext macros such as `\\text{}`, `\\AA` or
-  `\\degree`. Always run the text-integrity publication gate via preflight.
+  `$\mathrm{H_3PO_4}$`, `$\mathrm{Zn^{2+}}$` and
+  `$\mathrm{mA\ cm^{-2}}$`. Avoid bare Unicode subscripts/superscripts.
+- Do not use unsupported mathtext macros such as `\text{}`, `\AA` or
+  `\degree`. Always run the text-integrity publication gate via preflight.
