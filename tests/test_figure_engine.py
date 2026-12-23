@@ -381,6 +381,9 @@ def test_figure_text_helpers_normalize_case_and_format_unit_mathtext():
 
     assert normalize_sentence_case("time (s)") == "Time (s)"
     assert normalize_sentence_case("bare water") == "Bare water"
+    assert normalize_sentence_case("phase diagram") == "Phase diagram"
+    assert normalize_sentence_case("everyday response") == "Everyday response"
+    assert normalize_sentence_case("x₁ coordinate") == "x₁ coordinate"
     for token in ("pH", "pKa", "pKb", "pI", "mRNA", "d-spacing", "k-space",
                   "i-V", "m/z", "eV", "g(r)", "c/c_0", "ln(x)", "log(x)",
                   "exp(x)", "x", "y", "z", "t", "r", "q", "k", "p", "n",

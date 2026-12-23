@@ -598,3 +598,26 @@ def test_preflight_figure_passes_text_gate_exemptions_through_options():
     import matplotlib.pyplot as plt
     plt.close(fig)
 
+def test_preflight_stops_before_drawing_malformed_mathtext():
+    _matplotlib()
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.figure_plotting import create_fixed_figure
+
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(8.5, 7.0, profile)
+    ax.set_xlabel(r"$E_ads$")
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[
+            {"x": {"label": "Energy", "unit": "eV"},
+             "y": {"label": "Signal", "unit": "a.u."}},
+        ],
+    )
+    assert report["status"] == "FAIL"
+    by_id = {item["id"]: item for item in report["checks"]}
+    assert by_id["publication_text_integrity"]["status"] == "FAIL"
+    assert by_id["figure_render"]["status"] == "FAIL"
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+

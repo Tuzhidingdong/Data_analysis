@@ -35,11 +35,12 @@ def _is_scientific_leading_token(text: str, preserve_tokens: Sequence[str] = ())
     if candidate[0] in _GREEK_LETTERS:
         return True
     for token in (*_SCIENTIFIC_PREFIXES, *preserve_tokens):
-        if candidate.casefold().startswith(str(token).casefold()):
+        boundary = r"(?=$|[\s(\[{_\^+\-*/=<>])"
+        if re.match(re.escape(str(token)) + boundary, candidate, flags=re.IGNORECASE):
             return True
     if re.match(r"^(?:ln|log|exp)\s*\(", candidate, flags=re.IGNORECASE):
         return True
-    if re.match(r"^[xyztrqkpn](?=$|[\s()₍_\^+\-*/=<>])", candidate):
+    if re.match(r"^[xyztrqkpn](?=$|[\s()₍_\^+\-*/=<>\u2080-\u209f\u00b2\u00b3\u00b9])", candidate):
         return True
     return False
 
