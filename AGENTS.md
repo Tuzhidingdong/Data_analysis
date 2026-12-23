@@ -83,3 +83,17 @@ Before drawing a mechanism schematic or atomic-structure illustration, first rec
 six words. Apply role-locked visual hierarchy and run the schematic clarity gate.
 For complex large 3D systems, use an external 3D rendered backdrop with
 `compose_structure_with_backdrop`; never pile 2D scatter points into a pseudo-3D scene.
+
+## Figure text typography and publication hard gates
+
+For all generated figures, use Sentence case for ordinary English axis labels,
+titles and legend entries. Preserve recognized scientific notation and symbols
+(\`pH\`, \`pKa\`, \`d-spacing\`, \`i-V\`, \`m/z\`, \`eV\`, Greek letters, numeric
+starts and single-letter variables). Never ship replacement/question-mark
+corruption or a missing font glyph. Unit exponents, ionic charges and chemical
+formulae must use standard Matplotlib mathtext with braced superscripts or
+subscripts (for example, \`$\\mathrm{mA\\ cm^{-2}}$\`,
+\`$\\mathrm{Zn^{2+}}$\`, \`$\\mathrm{H_3PO_4}$\`). Do not use bare Unicode
+sub/superscripts or unsupported macros such as \`\\text{}\`, \`\\AA\` and
+\`\\degree\`. Run \`figure_text_integrity_gate\` through \`preflight_figure\`;
+figure-specific exceptions must be explicit and narrowly scoped.

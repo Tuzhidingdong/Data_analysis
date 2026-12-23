@@ -27,6 +27,7 @@ def test_style_context_restores_global_rcparams():
     before_svg = mpl.rcParams["svg.fonttype"]
     with publication_style(profile) as font_info:
         assert mpl.rcParams["svg.fonttype"] == "none"
+        assert mpl.rcParams["mathtext.fallback"] == "stixsans"
         assert font_info["resolved_font"]
     assert mpl.rcParams["svg.fonttype"] == before_svg
 
@@ -370,3 +371,29 @@ def test_missing_axis_units_are_a_hard_preflight_failure(tmp_path: Path):
         assert any(item["id"] == "axis_units" and item["status"] == "FAIL"
                    for item in report["issues"])
         plt.close(fig)
+
+def test_figure_text_helpers_normalize_case_and_format_unit_mathtext():
+    from data_analysis.figure_labels import (
+        format_axis_label,
+        format_unit_mathtext,
+        normalize_sentence_case,
+    )
+
+    assert normalize_sentence_case("time (s)") == "Time (s)"
+    assert normalize_sentence_case("bare water") == "Bare water"
+    for token in ("pH", "pKa", "pKb", "pI", "mRNA", "d-spacing", "k-space",
+                  "i-V", "m/z", "eV", "g(r)", "c/c_0", "ln(x)", "log(x)",
+                  "exp(x)", "x", "y", "z", "t", "r", "q", "k", "p", "n",
+                  "2θ", "α-Phase", r"$\mathrm{H_2O}$"):
+        assert normalize_sentence_case(token) == token
+
+    assert format_unit_mathtext("mAh g-1") == r"$\mathrm{mAh\ g^{-1}}$"
+    assert format_unit_mathtext("mA cm-2") == r"$\mathrm{mA\ cm^{-2}}$"
+    assert format_unit_mathtext("cm-1") == r"$\mathrm{cm^{-1}}$"
+    assert format_unit_mathtext("s-1") == r"$\mathrm{s^{-1}}$"
+    assert format_unit_mathtext("m2/g") == r"$\mathrm{m^{2}\ g^{-1}}$"
+    assert format_unit_mathtext("eV/A") == "eV Å$^{-1}$"
+    assert format_axis_label("potential", "mA cm-2", format_unit=True) == (
+        r"Potential ($\mathrm{mA\ cm^{-2}}$)"
+    )
+

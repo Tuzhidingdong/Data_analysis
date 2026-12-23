@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Sequence
 
 _DIMENSIONLESS_UNITS = {
     "", "-", "−", "—", "1", "dimensionless", "unitless", "none", "n/a", "na"
@@ -11,6 +11,14 @@ _DIMENSIONLESS_SUFFIX = re.compile(
     r"\s*\((?:-|−|—|1|dimensionless|unitless)\)\s*$",
     flags=re.IGNORECASE,
 )
+_SCIENTIFIC_PREFIXES = (
+    "pH", "pKa", "pKb", "pI", "mRNA", "d-spacing", "k-space",
+    "i-V", "m/z", "eV", "g(r)", "c/c_0",
+)
+_GREEK_LETTERS = set(
+    "αβγδεζηθικλμνξοπρστυφχψω"
+    "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ"
+)
 
 
 def is_dimensionless_unit(unit: str | None) -> bool:
@@ -18,19 +26,89 @@ def is_dimensionless_unit(unit: str | None) -> bool:
     return (unit or "").strip().casefold() in _DIMENSIONLESS_UNITS
 
 
-def format_axis_label(label: str, unit: str | None) -> str:
-    """Format quantity plus unit, omitting placeholders for dimensionless axes."""
+def _is_scientific_leading_token(text: str, preserve_tokens: Sequence[str] = ()) -> bool:
+    """Return whether the first token is a conventional case-sensitive symbol."""
+    opening = re.match(r"""^[\s"'“‘([{]*""", text)
+    candidate = text[opening.end():] if opening else text.lstrip()
+    if not candidate or candidate.startswith("$") or candidate[0].isdigit():
+        return True
+    if candidate[0] in _GREEK_LETTERS:
+        return True
+    for token in (*_SCIENTIFIC_PREFIXES, *preserve_tokens):
+        if candidate.casefold().startswith(str(token).casefold()):
+            return True
+    if re.match(r"^(?:ln|log|exp)\s*\(", candidate, flags=re.IGNORECASE):
+        return True
+    if re.match(r"^[xyztrqkpn](?=$|[\s()₍_\^+\-*/=<>])", candidate):
+        return True
+    return False
+
+
+def normalize_sentence_case(text: str, *, preserve_tokens: Sequence[str] = ()) -> str:
+    """Capitalize the first ordinary English word without altering scientific symbols."""
+    value = str(text)
+    if not value or _is_scientific_leading_token(value, preserve_tokens):
+        return value
+    opening = re.match(r"""^([\s"'“‘([{]*)""", value)
+    start = opening.end() if opening else 0
+    match = re.match(r"[A-Za-z]{2,}", value[start:])
+    if not match:
+        return value
+    word = match.group(0)
+    if not word[0].islower():
+        return value
+    return value[:start] + word[0].upper() + value[start + 1:]
+
+
+def format_unit_mathtext(unit: str) -> str:
+    """Convert common ASCII unit exponents to Matplotlib-safe upright mathtext."""
+    value = re.sub(r"\s+", " ", str(unit).strip())
+    if not value:
+        return value
+    if value.casefold() == "ev/a":
+        # Keep Angstrom as ordinary Unicode text; Matplotlib mathtext does not
+        # support the legacy \AA macro.
+        return r"eV Å$^{-1}$"
+    reciprocal = re.fullmatch(r"([A-Za-zµμÅ]+)(\d+)/([A-Za-zµμÅ]+)", value)
+    if reciprocal:
+        numerator, power, denominator = reciprocal.groups()
+        return (r"$\mathrm{" + numerator + "^{" + power + r"}\ "
+                + denominator + r"^{-1}}$")
+    compound = re.fullmatch(r"([A-Za-zµμÅ]+)\s+([A-Za-zµμÅ]+)([-+]?\d+)", value)
+    if compound:
+        first, second, exponent = compound.groups()
+        return (r"$\mathrm{" + first + r"\ " + second + "^{" + exponent + r"}}$")
+    single = re.fullmatch(r"([A-Za-zµμÅ]+)([-+]\d+)", value)
+    if single:
+        base, exponent = single.groups()
+        return r"$\mathrm{" + base + "^{" + exponent + r"}}$"
+    return value
+
+
+def format_axis_label(
+    label: str,
+    unit: str | None,
+    *,
+    capitalize_first: bool = True,
+    format_unit: bool = False,
+) -> str:
+    """Format a quantity plus unit, omitting dimensionless placeholders."""
     base = (label or "").strip()
     unit_text = (unit or "").strip()
     if not base:
         raise ValueError("axis quantity label must not be empty")
+    if capitalize_first:
+        base = normalize_sentence_case(base)
     if is_dimensionless_unit(unit_text):
         return _DIMENSIONLESS_SUFFIX.sub("", base).strip()
     if not unit_text:
         return base
     if re.search(rf"\(\s*{re.escape(unit_text)}\s*\)\s*$", base):
         return base
-    return f"{base} ({unit_text})"
+    display_unit = format_unit_mathtext(unit_text) if format_unit else unit_text
+    if display_unit and display_unit in base:
+        return base
+    return f"{base} ({display_unit})"
 
 
 def apply_axis_labels(axis: Any, metadata: dict[str, Any]) -> None:

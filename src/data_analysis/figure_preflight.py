@@ -138,15 +138,37 @@ def preflight_figure(
     export_mode: str = "draft",
     required_formats: Sequence[str] = ("tiff", "svg"),
     figure_kind: str = "data",
+    text_integrity_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Inspect the rendered figure and saved files. Returns a compact check report."""
     if figure_kind not in {"data", "schematic", "toc"}:
         raise ValueError("figure_kind must be data, schematic, or toc")
-    fig.canvas.draw()
     checks: list[dict[str, Any]] = []
 
     def add(check_id: str, status: str, message: str, **details: Any) -> None:
         checks.append({"id": check_id, "status": status, "message": message, **details})
+
+    # Check math syntax before a renderer attempts to parse it.
+    from .figure_publication_gates import figure_text_integrity_gate
+    text_integrity = figure_text_integrity_gate(fig, **(text_integrity_options or {}))
+    malformed = [item for item in text_integrity["failures"]
+                 if item.get("kind") == "malformed_mathtext"]
+    if malformed:
+        add(
+            "publication_text_integrity", "FAIL",
+            f"{len(text_integrity['failures'])} figure text-integrity issue(s) detected.",
+            checked_text_count=text_integrity["checked_text_count"],
+            failures=text_integrity["failures"][:20],
+        )
+        add("figure_render", "FAIL",
+            "Rendering was stopped because figure text contains malformed mathtext.",
+            malformed_mathtext=malformed[:20])
+        return {
+            "schema_version": "1.0.0", "figure_id": None, "status": "FAIL",
+            "checks": checks, "issues": checks,
+            "summary": {"pass_count": 0, "warning_count": 0, "failure_count": len(checks)},
+        }
+    fig.canvas.draw()
 
     width_in, height_in = fig.get_size_inches()
     if width_in > 0 and height_in > 0:
@@ -249,7 +271,6 @@ def preflight_figure(
     from .figure_publication_gates import (
         axes_bounds_gate,
         canvas_clip_gate,
-        figure_text_integrity_gate,
         panel_label_consistency_gate,
         schematic_clarity_gate,
         text_contrast_gate,
@@ -269,7 +290,6 @@ def preflight_figure(
         f"{len(axes_bounds['failures'])} text/annotation bound(s) exceed their axes.",
         checked_artists=axes_bounds["checked_artists"],
         failures=axes_bounds["failures"][:20])
-    text_integrity = figure_text_integrity_gate(fig)
     add("publication_text_integrity", "PASS" if text_integrity["ok"] else "FAIL",
         "Visible figure text uses valid chemistry, units and semantic legend labels."
         if text_integrity["ok"] else

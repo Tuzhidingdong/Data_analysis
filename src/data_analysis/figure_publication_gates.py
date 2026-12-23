@@ -783,25 +783,105 @@ def axes_bounds_gate(fig: Any, *, pad_px: float = 0.0) -> dict[str, Any]:
     }
 
 
+def _split_mathtext(text: str) -> tuple[str, list[str], bool]:
+    """Return ordinary text, math segments, and whether dollar delimiters are balanced."""
+    dollars: list[int] = []
+    for index, char in enumerate(text):
+        if char != "$":
+            continue
+        slash_count = 0
+        cursor = index - 1
+        while cursor >= 0 and text[cursor] == "\\":
+            slash_count += 1
+            cursor -= 1
+        if slash_count % 2 == 0:
+            dollars.append(index)
+    balanced = len(dollars) % 2 == 0
+    plain_parts: list[str] = []
+    math_parts: list[str] = []
+    cursor = 0
+    for start, end in zip(dollars[0::2], dollars[1::2]):
+        plain_parts.append(text[cursor:start])
+        math_parts.append(text[start + 1:end])
+        cursor = end + 1
+    plain_parts.append(text[cursor:])
+    return " ".join(plain_parts), math_parts, balanced
+
+
+def _sentence_case_source(source: str) -> bool:
+    tail = source.rsplit(".", 1)[-1]
+    return (tail in {"xlabel", "ylabel", "title", "left_title", "right_title", "legend"}
+            or source.startswith("figure.text") or source.startswith("figure.legend"))
+
+
+def _garbled_question_mark(text: str) -> bool:
+    """Detect replacement-like question marks, but allow ordinary sentence-final '?'."""
+    return bool(re.search(
+        r"(?:^|[\s([{])\?(?=[A-Za-z0-9µμÅ°])"
+        r"|(?<=[A-Za-z0-9])\?(?=[A-Za-z0-9])"
+        r"|(?<=[A-Za-z])\?(?=[+\-0-9])",
+        text,
+    ))
+
+
 def figure_text_integrity_gate(
     fig: Any,
     *,
     allow_formulas: Iterable[str] = (),
     allow_identifiers: Iterable[str] = (),
+    allow_lowercase: Iterable[str] = (),
+    allow_garbled: Iterable[str] = (),
+    allow_missing_glyphs: Iterable[str] = (),
+    allow_unit_exponents: Iterable[str] = (),
+    allow_ion_charges: Iterable[str] = (),
+    allow_raw_carets: Iterable[str] = (),
+    allow_malformed_mathtext: Iterable[str] = (),
+    preserve_tokens: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Detect unformatted formulas, ASCII angstroms, identifiers and ghost legends."""
+    """Enforce scientific figure text, mathtext, unit, capitalization and glyph integrity.
+
+    All allow-lists are explicit per-figure exceptions. Ordinary text is checked
+    against the actual resolved font file; math segments are checked separately
+    because Matplotlib mathtext owns their glyph fallback and syntax.
+    """
+    import unicodedata
+    from matplotlib import font_manager
+    from matplotlib.ft2font import FT2Font
     from matplotlib.text import Text
 
     formulas_allowed = set(allow_formulas)
     identifiers_allowed = set(allow_identifiers)
+    lowercase_allowed = set(allow_lowercase)
+    garbled_allowed = set(allow_garbled)
+    glyphs_allowed = set(allow_missing_glyphs)
+    units_allowed = set(allow_unit_exponents)
+    ions_allowed = set(allow_ion_charges)
+    carets_allowed = set(allow_raw_carets)
+    mathtext_allowed = set(allow_malformed_mathtext)
+
     formula_re = re.compile(r"\b(?:[A-Z][a-z]?\d*)+\b")
     identifier_re = re.compile(r"\b[A-Za-z]+_[A-Za-z0-9_]+\b")
     unit_re = re.compile(
         r"(?:\(\s*A\s*\)|\b(?:eV|meV|keV|J|kJ|nm|pm|cm|mm|m)\s*/\s*A\b|/\s*A\b)"
     )
+    unit_exponent_re = re.compile(
+        r"(?<![A-Za-z0-9])(?:mAh|mA|cm|mm|nm|pm|km|m|s|L|mol|K|g|M|Pa|kPa|MPa|Hz|W|J|C|A|V|F|S|Ohm|Ω)\s*-\s*\d+\b"
+        r"|(?<![A-Za-z0-9])10-\d+\b"
+        r"|(?<![A-Za-z0-9])(?:cm|mm|nm|m)\d+/\s*[A-Za-zµμ]+"
+    )
+    ion_charge_re = re.compile(
+        r"(?<![A-Za-z0-9])(?:Zn2\+|Fe3\+|Cu2\+|Li\+|Na\+|H\+|OH-|SO42-|PO43-)(?![A-Za-z0-9])"
+    )
+    unsupported_macro_re = re.compile(r"\\(?:text|AA|degree)\b")
+    unbraced_script_re = re.compile(r"(?<!\\)[_^](?:-[A-Za-z0-9]+|[A-Za-z0-9]{2,})")
+
     failures: list[dict[str, Any]] = []
     scanned: list[dict[str, Any]] = []
     seen: set[int] = set()
+    font_cache: dict[str, Any] = {}
+
+    def fail(kind: str, token: str, raw: str, source: str, **details: Any) -> None:
+        failures.append({"kind": kind, "token": token, "text": raw, "source": source, **details})
 
     def inspect(artist: Any, source: str) -> None:
         if id(artist) in seen or not isinstance(artist, Text):
@@ -812,25 +892,94 @@ def figure_text_integrity_gate(
         raw = str(artist.get_text()).strip()
         if not raw:
             return
-        # Formulas inside mathtext are already explicitly subscripted/controlled.
-        plain = re.sub(r"\$(?:\\.|[^$])*\$", " ", raw)
+        plain, math_parts, dollars_balanced = _split_mathtext(raw)
+        plain = plain.strip()
         scanned.append({"text": raw, "source": source})
+
+        if not dollars_balanced and raw not in mathtext_allowed:
+            fail("malformed_mathtext", "unpaired_dollar", raw, source)
+        for segment in math_parts:
+            if unsupported_macro_re.search(segment) and raw not in mathtext_allowed:
+                match = unsupported_macro_re.search(segment)
+                fail("malformed_mathtext", match.group(0), raw, source)
+            if unbraced_script_re.search(segment) and raw not in mathtext_allowed:
+                match = unbraced_script_re.search(segment)
+                fail("malformed_mathtext", match.group(0), raw, source)
+            depth = 0
+            for char in segment:
+                if char == "{":
+                    depth += 1
+                elif char == "}":
+                    depth -= 1
+                if depth < 0:
+                    break
+            if depth != 0 and raw not in mathtext_allowed:
+                fail("malformed_mathtext", "unbalanced_braces", raw, source)
+        # The unsupported-macro guard also catches accidental LaTeX commands
+        # pasted into ordinary text before they reach Matplotlib's math parser.
+        if unsupported_macro_re.search(raw) and raw not in mathtext_allowed:
+            match = unsupported_macro_re.search(raw)
+            if not any(item.get("token") == match.group(0) and item.get("text") == raw
+                       for item in failures if item.get("kind") == "malformed_mathtext"):
+                fail("malformed_mathtext", match.group(0), raw, source)
+
+        if _sentence_case_source(source) and raw not in lowercase_allowed:
+            from .figure_labels import normalize_sentence_case
+            normalized = normalize_sentence_case(raw, preserve_tokens=preserve_tokens)
+            if normalized != raw:
+                first_word = re.match(r"""^[\s"'“‘([{]*([A-Za-z]{2,})""", raw)
+                fail("lowercase_leading_word", first_word.group(1) if first_word else raw,
+                     raw, source)
+
+        for index, char in enumerate(raw):
+            if char == "\uFFFD":
+                token = f"U+{ord(char):04X}"
+                if raw not in garbled_allowed and token not in garbled_allowed:
+                    fail("garbled_text", token, raw, source)
+        for char in plain:
+            if unicodedata.category(char) == "Cc" and char not in "\t\r\n" and raw not in garbled_allowed:
+                fail("garbled_text", f"U+{ord(char):04X}", raw, source)
+        if _garbled_question_mark(plain) and raw not in garbled_allowed:
+            fail("garbled_text", "unexpected_question_mark", raw, source)
+
         for match in formula_re.finditer(plain):
             token = match.group(0)
             if any(character.isdigit() for character in token) and token not in formulas_allowed:
-                failures.append({
-                    "kind": "unsubscripted_formula", "token": token,
-                    "text": raw, "source": source,
-                })
+                fail("unsubscripted_formula", token, raw, source)
         if unit_re.search(plain):
-            failures.append({"kind": "ascii_angstrom", "text": raw, "source": source})
+            fail("ascii_angstrom", "A", raw, source)
         for match in identifier_re.finditer(plain):
             token = match.group(0)
             if token not in identifiers_allowed:
-                failures.append({
-                    "kind": "code_identifier", "token": token,
-                    "text": raw, "source": source,
-                })
+                fail("code_identifier", token, raw, source)
+        for match in unit_exponent_re.finditer(plain):
+            token = match.group(0).strip()
+            if raw not in units_allowed and token not in units_allowed:
+                fail("unformatted_unit_exponent", token, raw, source)
+        for match in ion_charge_re.finditer(plain):
+            token = match.group(0)
+            if raw not in ions_allowed and token not in ions_allowed:
+                fail("unformatted_ion_charge", token, raw, source)
+        if "^" in plain and raw not in carets_allowed:
+            fail("raw_caret_outside_math", "^", raw, source)
+
+        if plain:
+            try:
+                font_path = font_manager.findfont(artist.get_fontproperties())
+                font = font_cache.get(font_path)
+                if font is None:
+                    font = FT2Font(font_path)
+                    font_cache[font_path] = font
+                missing = sorted({
+                    char for char in plain
+                    if not char.isspace() and font.get_char_index(ord(char)) == 0
+                }, key=ord)
+                for char in missing:
+                    token = f"U+{ord(char):04X}"
+                    if char not in glyphs_allowed and token not in glyphs_allowed and raw not in glyphs_allowed:
+                        fail("missing_font_glyph", token, raw, source, character=char)
+            except (OSError, RuntimeError, ValueError) as exc:
+                fail("missing_font_glyph", "font_load_error", raw, source, error=str(exc))
 
     def visible_labels(ax: Any) -> set[str]:
         candidates = [*ax.lines, *ax.collections, *ax.patches, *ax.artists, *ax.images]
@@ -857,7 +1006,6 @@ def figure_text_integrity_gate(
                     result.add(label)
         return result | visible_container_labels
 
-    fig.canvas.draw()
     for axes_index, ax in enumerate(fig.axes):
         for artist in ax.texts:
             inspect(artist, f"axes[{axes_index}].text")

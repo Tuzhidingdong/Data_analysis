@@ -129,7 +129,7 @@ def publication_style(profile: dict[str, Any]) -> Iterator[dict[str, str]]:
         "mathtext.sf": family,
         "mathtext.cal": f"{family}:italic",
         "mathtext.default": "it",
-        "mathtext.fallback": None,
+        "mathtext.fallback": "stixsans",
         "svg.fonttype": str(rendering["svg_fonttype"]),
         "savefig.bbox": None,
         "figure.autolayout": False,

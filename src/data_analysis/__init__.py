@@ -47,6 +47,7 @@ from .mechanism_schematic import (
     export_schematic,
 )
 from .figure_publication_gates import schematic_clarity_gate
+from .figure_labels import format_unit_mathtext, normalize_sentence_case
 
 __version__ = "0.1.0"
 
@@ -59,6 +60,8 @@ __all__ = [
     "close_profile_to_boundary",
     "data_sanity_gate",
     "figure_text_integrity_gate",
+    "format_unit_mathtext",
+    "normalize_sentence_case",
     "fit_percolation_law",
     "fixed_exponent_control",
     "m_matrix_sign_report",

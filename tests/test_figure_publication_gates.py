@@ -500,3 +500,101 @@ def test_preflight_runs_schematic_clarity_only_for_schematic_kind():
     assert "publication_schematic_clarity" not in ordinary_ids
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+def test_figure_text_integrity_gate_enforces_sentence_case_and_scientific_exemptions():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.set_xlabel("time (s)")
+    ax.set_ylabel("bare water")
+    ax.set_title("Control")
+    ax.plot([0, 1], [0, 1], label="control")
+    ax.legend()
+    report = figure_text_integrity_gate(fig)
+    lowercase = [item for item in report["failures"]
+                 if item["kind"] == "lowercase_leading_word"]
+    assert {item["token"] for item in lowercase} >= {"time", "bare", "control"}
+
+    for token in ("pH", "pKa", "d-spacing", "x", "2θ"):
+        ax.set_xlabel(token)
+        clean = figure_text_integrity_gate(fig)
+        assert not any(
+            item["kind"] == "lowercase_leading_word" and item["source"].endswith(".xlabel")
+            for item in clean["failures"]
+        ), token
+    _plt.close(fig)
+
+
+def test_figure_text_integrity_gate_detects_corruption_and_missing_glyphs():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.set_xlabel("?C")
+    ax.set_ylabel("replacement \uFFFD")
+    ax.set_title("unassigned \u0378")
+    report = figure_text_integrity_gate(fig)
+    kinds = {item["kind"] for item in report["failures"]}
+    assert "garbled_text" in kinds
+    assert "missing_font_glyph" in kinds
+    glyph_failures = [item for item in report["failures"]
+                      if item["kind"] == "missing_font_glyph"]
+    assert any(item["token"] == "U+0378" for item in glyph_failures)
+    _plt.close(fig)
+
+
+def test_figure_text_integrity_gate_rejects_unformatted_units_charges_and_mathtext():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    for value in ("mAh g-1", "Zn2+", "10^-3", "$cm^-2$", "$E_ads$", r"$\text{unit}$"):
+        ax.text(0.1, 0.2, value)
+    report = figure_text_integrity_gate(fig)
+    kinds = {item["kind"] for item in report["failures"]}
+    assert {
+        "unformatted_unit_exponent", "unformatted_ion_charge",
+        "raw_caret_outside_math", "malformed_mathtext",
+    }.issubset(kinds)
+    assert any(item["token"] == "^-2" or item["token"] == "_ads"
+               for item in report["failures"] if item["kind"] == "malformed_mathtext")
+    _plt.close(fig)
+
+
+def test_figure_text_integrity_gate_accepts_braced_mathtext_and_scoped_exceptions():
+    _plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    for value in (r"$\mathrm{mA\ cm^{-2}}$", r"$\mathrm{Zn^{2+}}$",
+                  r"$E_{\mathrm{ads}}$"):
+        ax.text(0.1, 0.2, value)
+    ax.set_xlabel("time (s)")
+    report = figure_text_integrity_gate(fig, allow_lowercase={"time (s)"})
+    assert report["ok"], report["failures"]
+    _plt.close(fig)
+
+
+def test_preflight_figure_passes_text_gate_exemptions_through_options():
+    _matplotlib()
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+    from data_analysis.figure_plotting import create_fixed_figure, style_axes
+
+    profile = load_style_profile()
+    fig, ax = create_fixed_figure(8.5, 7.0, profile)
+    ax.plot([0, 1], [0, 1], label="Sample")
+    ax.set_xlabel("time (s)")
+    ax.set_ylabel("Signal (V)")
+    ax.legend()
+    style_axes([ax], profile)
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[
+            {"x": {"label": "time (s)", "unit": "s"},
+             "y": {"label": "Signal", "unit": "V"}},
+        ],
+        text_integrity_options={"allow_lowercase": {"time (s)"}},
+    )
+    by_id = {item["id"]: item for item in report["checks"]}
+    assert by_id["publication_text_integrity"]["status"] == "PASS"
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+

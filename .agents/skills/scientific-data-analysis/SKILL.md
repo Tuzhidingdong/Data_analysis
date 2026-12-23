@@ -347,3 +347,18 @@ words. Use `data_analysis.mechanism_schematic` role-locked templates and run
 Complex large 3D systems should use an externally rendered 3D backdrop with
 `compose_structure_with_backdrop`; do not fake 3D depth by accumulating 2D scatter
 points.
+
+## Figure text typography and glyph safety
+
+- Axis labels, ordinary titles and legend entries use Sentence case.
+- Preserve conventional scientific symbols/tokens (\`pH\`, \`pKa\`, \`d-spacing\`,
+  \`i-V\`, \`m/z\`, \`eV\`, Greek-letter starts, numeric starts and single-letter
+  physical variables); do not capitalize them as prose.
+- Do not allow \`?\`, U+FFFD, control characters or missing font glyphs in visible
+  text. Missing glyph reports include the character and Unicode code point.
+- Write chemical formulae, ionic charges and unit exponents with standard
+  Matplotlib mathtext and braced scripts, for example
+  \`$\\mathrm{H_3PO_4}$\`, \`$\\mathrm{Zn^{2+}}$\` and
+  \`$\\mathrm{mA\\ cm^{-2}}$\`. Avoid bare Unicode subscripts/superscripts.
+- Do not use unsupported mathtext macros such as \`\\text{}\`, \`\\AA\` or
+  \`\\degree\`. Always run the text-integrity publication gate via preflight.
