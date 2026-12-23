@@ -241,32 +241,32 @@ large 3D system by piling up 2D scatter points.
 
 ## 1.8 Figure text typography and glyph integrity
 
-The \`figure_text_integrity_gate\` is a hard publication gate, also run by
-\`preflight_figure()\`. It retains the existing chemistry, ASCII-A, code-identifier
+The `figure_text_integrity_gate` is a hard publication gate, also run by
+`preflight_figure()`. It retains the existing chemistry, ASCII-A, code-identifier
 and ghost-legend checks, and additionally enforces:
 
 - Sentence case for ordinary English axis labels, titles, side titles and legend
   entries. It skips numerical tick labels, panel letters, mathtext and recognized
-  scientific tokens/variables such as \`pH\`, \`pKa\`, \`d-spacing\`, \`i-V\`,
-  \`m/z\`, \`eV\`, \`g(r)\`, \`c/c_0\`, \`ln(...)\`, Greek-letter starts,
+  scientific tokens/variables such as `pH`, `pKa`, `d-spacing`, `i-V`,
+  `m/z`, `eV`, `g(r)`, `c/c_0`, `ln(...)`, Greek-letter starts,
   numeric starts and single-letter physical variables.
 - No Unicode replacement character, unexpected replacement-like question mark,
   or control character in visible text.
 - Every character in ordinary text must exist in the actual font selected by
-  \`font_manager.findfont(artist.get_fontproperties())\`; missing glyphs are
-  reported with the character and its \`U+XXXX\` code point.
+  `font_manager.findfont(artist.get_fontproperties())`; missing glyphs are
+  reported with the character and its `U+XXXX` code point.
 - Unit powers, ionic charges and carets must be typeset as superscripts inside
-  mathtext, not as plain-text strings such as \`g-1\`, \`cm-2\`, \`m2/g\`,
-  \`Zn2+\` or \`10^-3\`.
+  mathtext, not as plain-text strings such as `g-1`, `cm-2`, `m2/g`,
+  `Zn2+` or `10^-3`.
 - Mathtext must have paired dollar delimiters, braced multi-character
   subscripts/superscripts and Matplotlib-supported macros. In particular,
-  \`\\text{}\`, \`\\AA\` and \`\\degree\` are not accepted.
+  `\\text{}`, `\\AA` and `\\degree` are not accepted.
 
 Use standard Matplotlib mathtext such as
-\`$\\mathrm{mA\\ cm^{-2}}$\`, \`$\\mathrm{Zn^{2+}}$\` and
-\`$E_{\\mathrm{ads}}$\`. The style profile sets
-\`mathtext.fallback="stixsans"\` while retaining Arial/Liberation Sans as the
+`$\\mathrm{mA\\ cm^{-2}}$`, `$\\mathrm{Zn^{2+}}$` and
+`$E_{\\mathrm{ads}}$`. The style profile sets
+`mathtext.fallback="stixsans"` while retaining Arial/Liberation Sans as the
 primary sans-serif family. A figure-specific exception must be supplied
-explicitly through the gate's \`allow_*\` parameters or
-\`preflight_figure(text_integrity_options=...)\`; do not suppress a class of
+explicitly through the gate's `allow_*` parameters or
+`preflight_figure(text_integrity_options=...)`; do not suppress a class of
 errors globally.
