@@ -365,6 +365,8 @@ points.
 
 
 ## Data-figure legends and footer text (mandatory)
+For plotting, prefer `select_gallery_reference` first, then `create_panel_grid` and `place_panel_legends` for automatic template selection, hole-free panels and semantic legend placement.
+
 
 - Every data figure must use a real Matplotlib legend (`ax.legend()` or
   `fig.legend()`) for plotted series, entities and conditions. A shared legend
