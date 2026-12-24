@@ -40,7 +40,6 @@ def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
         assert len(axes) == 3
         fig.canvas.draw()
         bottom = min(axes, key=lambda ax: ax.get_position().y0)
-        boxes = [ax.get_position() for ax in axes]
         spec = bottom.get_subplotspec()
         assert spec.get_gridspec().get_geometry() == (2, 2)
         assert spec.colspan.start == 0
