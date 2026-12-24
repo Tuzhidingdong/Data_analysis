@@ -306,9 +306,10 @@ template-selection prompts.
    scripts/charges, not unsupported macros or bare Unicode scripts. Use the Analysis
    Run palette registry keyed by stable `sample_id`, never curve position. For molecular
    diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
-   bond < atom < label z-order. For mechanism
-   schematics, define the conclusion, foreground, background and a role-locked layout
-   with no more than five labels (each at most six words).
+   bond < atom < label z-order. For mechanism schematics, conceptual frameworks,
+   and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
+   → Spec → render workflow, zero AI-generated rasters) and convert the final vector
+   output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
 
 4. **Place semantic legends.** Call
    `place_panel_legends(fig, axes, profile)`. Share a compact outside-top legend only
