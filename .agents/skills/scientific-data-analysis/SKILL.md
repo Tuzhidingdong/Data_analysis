@@ -301,8 +301,11 @@ template-selection prompts.
    notation, chemical formulae and symbols (for example `$\beta_3$`); never print
    code notation such as `4.4e-16` or bare identifiers such as `beta3`. Use
    Sentence case while preserving conventional tokens (`pH`, `pKa`, `m/z`,
-   `d-spacing`, `eV`). For molecular diagrams use `molecular_render`, standard
-   CPK colours, MIC for periodic cells and bond < atom < label z-order. For mechanism
+   `d-spacing`, `eV`). Keep visible glyphs valid; use braced mathtext for chemical
+   scripts/charges, not unsupported macros or bare Unicode scripts. Use the Analysis
+   Run palette registry keyed by stable `sample_id`, never curve position. For molecular
+   diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
+   bond < atom < label z-order. For mechanism
    schematics, define the conclusion, foreground, background and a role-locked layout
    with no more than five labels (each at most six words).
 
@@ -311,6 +314,8 @@ template-selection prompts.
    when populated panels have identical labels and colour semantics; otherwise force
    separate `ax.legend(frameon=False, loc="best")` legends on the corresponding axes.
    Never combine unrelated series or reserve a large blank band above the panels.
+   Do not substitute footer text, colour narration or repeated captions for legends;
+   keep pipeline placeholders and QA/workflow tokens out of visible labels.
 
 5. **Preflight and visually inspect before handoff.** Run
    `preflight_figure(...)` and the existing publication preflight checks; do not add,
