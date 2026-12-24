@@ -441,13 +441,9 @@ def create_panel_grid(
         6: (2, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3),
                    (1, 0, 1), (1, 1, 2), (1, 2, 3)], 1.6),
     }
-    if panel_count in layouts:
-        nrows, ncols, spans, aspect_ratio = layouts[panel_count]
-    else:
-        nrows, ncols, spans, aspect_ratio = (2, 3, [
-            (0, 0, 1), (0, 1, 2), (0, 2, 3),
-            (1, 0, 1), (1, 1, 2), (1, 2, 3),
-        ], 1.6)
+    if panel_count not in layouts:
+        raise ValueError("panel_count must be between 1 and 6")
+    nrows, ncols, spans, aspect_ratio = layouts[panel_count]
     if panel_count == 3 and layout == "top2_bottom1":
         nrows, ncols = 2, 2
         spans = [(0, 0, 1), (0, 1, 2), (1, 0, 2)]
