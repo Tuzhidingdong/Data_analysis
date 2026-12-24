@@ -286,11 +286,10 @@ template-selection prompts.
    choose a template. Load `configs/figure_styles/default_v1.json` and a registered
    domain preset when available.
 
-2. **Create a publication-ready panel grid.** For multiple panels, first call
-   `recommend_panel_layout(panel_specs)` and pass its layout, panel_weights and width_cm
-   to `create_panel_grid` for a compact, hole-free grid. Never stretch low-information
-   plots (2–4 bars or two points) across double-column width; y-axis categories require
-   horizontal error bars via `xerr`, not `yerr`.
+2. **Create a publication-ready panel grid.** For multiple panels, call `recommend_panel_layout(panel_specs)` first;
+   pass its layout, panel_weights and width_cm to `create_panel_grid` for a compact, hole-free grid.
+   Never stretch low-information plots (2–4 bars or two points) across double-column width;
+   y-axis categories require horizontal error bars via `xerr`, not `yerr`.
 
 3. **Draw and label the science.** Plot source-derived data and uncertainty only;
    never invent replicates, units or error bars. Set every axis title with
