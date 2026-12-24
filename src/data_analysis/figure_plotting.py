@@ -438,7 +438,8 @@ def recommend_panel_layout(
     panel_specs contains lightweight plotting metadata, not data arrays.
     Each mapping may provide chart_type, category_count and/or series_count.
     A horizontal forest plot with at least eight categories is treated as a
-    dense bottom panel in a three-panel composition.
+    dense bottom panel in a three-panel composition. For dense layouts,
+    panel_order gives original spec indices in the order to render them.
     """
     if isinstance(panel_specs, (str, bytes)) or not isinstance(panel_specs, Sequence):
         raise TypeError("panel_specs must be a sequence of panel mappings")
