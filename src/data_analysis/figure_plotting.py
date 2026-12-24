@@ -150,7 +150,17 @@ def create_fixed_figure(
     return fig, axes
 
 
-def style_axes(axes: Iterable[Any], profile: dict[str, Any]) -> None:
+def style_axes(
+    axes: Iterable[Any],
+    profile: dict[str, Any],
+    *,
+    despine: bool = True,
+) -> None:
+    """Apply publication styling and remove the top/right frame by default.
+
+    A right-positioned y axis created by twinx keeps its right spine;
+    ordinary Cartesian axes retain only the left and bottom spines.
+    """
     rendering = profile["rendering"]
     typography = profile["typography"]
     axis_list = list(axes)
@@ -167,14 +177,20 @@ def style_axes(axes: Iterable[Any], profile: dict[str, Any]) -> None:
         for spine in ax.spines.values():
             spine.set_linewidth(float(rendering["axes_linewidth_pt"]))
             spine.set_color(typography["text_color"])
+        if despine:
+            if "top" in ax.spines:
+                ax.spines["top"].set_visible(False)
+            y_ticks_position = getattr(ax.yaxis, "get_ticks_position", lambda: "left")()
+            y_label_position = getattr(ax.yaxis, "get_label_position", lambda: "left")()
+            is_right_y_axis = y_ticks_position == "right" or y_label_position == "right"
+            if "right" in ax.spines and not is_right_y_axis:
+                ax.spines["right"].set_visible(False)
         ax.xaxis.label.set_color(typography["text_color"])
         ax.yaxis.label.set_color(typography["text_color"])
         ax.xaxis.label.set_size(float(typography["body_pt"]))
         ax.yaxis.label.set_size(float(typography["body_pt"]))
         if not rendering.get("grid", False):
             ax.grid(False)
-
-
 def plot_dual_axis(
     ax: Any,
     x: Sequence[float],
@@ -434,12 +450,12 @@ def create_panel_grid(
 
     layouts: dict[int, tuple[int, int, list[tuple[int, int, int]], float]] = {
         1: (1, 1, [(0, 0, 1)], 1.25),
-        2: (1, 2, [(0, 0, 1), (0, 1, 2)], 2.15),
-        3: (1, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3)], 2.7),
-        4: (2, 2, [(0, 0, 1), (0, 1, 2), (1, 0, 1), (1, 1, 2)], 1.25),
-        5: (2, 6, [(0, 0, 2), (0, 2, 4), (0, 4, 6), (1, 0, 3), (1, 3, 6)], 1.6),
+        2: (1, 2, [(0, 0, 1), (0, 1, 2)], 2.05),
+        3: (1, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3)], 2.55),
+        4: (2, 2, [(0, 0, 1), (0, 1, 2), (1, 0, 1), (1, 1, 2)], 1.2),
+        5: (2, 6, [(0, 0, 2), (0, 2, 4), (0, 4, 6), (1, 0, 3), (1, 3, 6)], 1.5),
         6: (2, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3),
-                   (1, 0, 1), (1, 1, 2), (1, 2, 3)], 1.6),
+                   (1, 0, 1), (1, 1, 2), (1, 2, 3)], 1.5),
     }
     if panel_count not in layouts:
         raise ValueError("panel_count must be between 1 and 6")
@@ -447,7 +463,7 @@ def create_panel_grid(
     if panel_count == 3 and layout == "top2_bottom1":
         nrows, ncols = 2, 2
         spans = [(0, 0, 1), (0, 1, 2), (1, 0, 2)]
-        aspect_ratio = 1.55
+        aspect_ratio = 1.45
 
     canvas = profile.get("canvas", {}) if isinstance(profile, dict) else {}
     available_widths = canvas.get("width_cm", {}) if isinstance(canvas, dict) else {}
@@ -477,9 +493,18 @@ def create_panel_grid(
     grid = fig.add_gridspec(nrows=nrows, ncols=ncols)
     axes = [fig.add_subplot(grid[row, start:stop]) for row, start, stop in spans]
     layout_engine = rendering.get("layout_engine")
-    if layout_engine:
+    if layout_engine == "constrained":
+        fig.set_layout_engine(
+            "constrained",
+            h_pad=0.025,
+            w_pad=0.025,
+            hspace=0.025,
+            wspace=0.025,
+        )
+    elif layout_engine:
         fig.set_layout_engine(layout_engine)
     fig.patch.set_facecolor(background)
+    style_axes(axes, profile, despine=True)
 
     if add_panel_labels and panel_count > 1:
         typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
@@ -549,10 +574,11 @@ def place_panel_legends(
     *,
     shared_location: str = "top",
 ) -> dict[str, Any]:
-    """Use one shared legend only when all populated panels have matching series semantics.
+    """Share a compact legend only when populated panels have identical semantics.
 
-    Matching requires the same visible label set and corresponding colour
-    signatures. Different panel meanings retain their own compact local legends.
+    Constrained-layout figures use Matplotlib's native outside-legend placement.
+    Older Matplotlib versions anchor the legend immediately against the axes;
+    no large reserved top band is introduced.
     """
     if shared_location not in {"top", "bottom"}:
         raise ValueError("shared_location must be 'top' or 'bottom'")
@@ -579,16 +605,49 @@ def place_panel_legends(
 
     if shared:
         _, handles, labels, _ = populated[0]
-        location = "upper center" if shared_location == "top" else "lower center"
-        anchor = (0.5, 1.0) if shared_location == "top" else (0.5, 0.0)
-        fig.legend(
-            handles, labels,
-            loc=location,
-            bbox_to_anchor=anchor,
-            ncol=max(1, len(labels)),
-            frameon=False,
-            fontsize=fontsize,
+        legend_kwargs = {
+            "ncol": max(1, len(labels)),
+            "frameon": False,
+            "fontsize": fontsize,
+        }
+        layout_engine = getattr(fig, "get_layout_engine", lambda: None)()
+        is_constrained = (
+            layout_engine is not None
+            and type(layout_engine).__name__ == "ConstrainedLayoutEngine"
         )
+        native_location = (
+            "outside upper center" if shared_location == "top"
+            else "outside lower center"
+        )
+        placed = False
+        if is_constrained:
+            try:
+                fig.legend(handles, labels, loc=native_location, **legend_kwargs)
+                placed = True
+            except (TypeError, ValueError):
+                # Matplotlib before native outside-legend support uses the
+                # compact axes-edge anchor below.
+                placed = False
+        if not placed:
+            fig.canvas.draw()
+            positions = [ax.get_position() for ax in axis_list]
+            if positions and shared_location == "top":
+                anchor_y = min(0.995, max(position.y1 for position in positions) + 0.008)
+                anchor_location = "lower center"
+            elif positions:
+                anchor_y = max(0.005, min(position.y0 for position in positions) - 0.008)
+                anchor_location = "upper center"
+            else:
+                anchor_y = 0.995 if shared_location == "top" else 0.005
+                anchor_location = "lower center" if shared_location == "top" else "upper center"
+            fig.legend(
+                handles,
+                labels,
+                loc=anchor_location,
+                bbox_to_anchor=(0.5, anchor_y),
+                bbox_transform=fig.transFigure,
+                **legend_kwargs,
+            )
         return {
             "mode": "shared",
             "legend_count": 1,
@@ -598,7 +657,14 @@ def place_panel_legends(
         }
 
     for ax, handles, labels, _ in populated:
-        ax.legend(handles, labels, frameon=False, fontsize=fontsize, ncol=1)
+        ax.legend(
+            handles,
+            labels,
+            frameon=False,
+            loc="best",
+            fontsize=fontsize,
+            ncol=1,
+        )
     return {
         "mode": "local",
         "legend_count": len(populated),
