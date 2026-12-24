@@ -286,13 +286,13 @@ template-selection prompts.
    choose a template. Load `configs/figure_styles/default_v1.json` and a registered
    domain preset when available.
 
-2. **Create a publication-ready panel grid.** Call
-   `create_panel_grid(n, profile)`; it chooses a compact, hole-free layout (including
-   1×3, 2×2 and the five-panel 2×6 tiling), applies outward ticks and default despine,
-   and adds consistent bold `a`, `b`, `c` panel labels. Do not create empty axes or
-   manually reposition panels. Resolve canvas width with `resolve_figure_width`;
-   record the selected width class and reason, and use a fixed physical canvas with
-   constrained layout.
+2. **Create a publication-ready panel grid.** For multiple panels, first call
+   `recommend_panel_layout(panel_specs)` and pass its layout, panel weights and canvas
+   width to `create_panel_grid`; it allocates columns by information density while
+   retaining a compact, hole-free grid and consistent bold panel labels. Never stretch
+   low-information plots (e.g. 2–4 bars or two data points) across a double-column
+   canvas; categories on the y axis require horizontal error bars via `xerr`, not `yerr`.
+   Resolve and record the physical canvas width and reason; use constrained layout.
 
 3. **Draw and label the science.** Plot source-derived data and uncertainty only;
    never invent replicates, units or error bars. Set every axis title with
