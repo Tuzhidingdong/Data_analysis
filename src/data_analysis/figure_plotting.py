@@ -408,3 +408,206 @@ def export_figure(
             "dpi": dpi if extension in {"png", "tiff"} else None,
         }
     return outputs
+
+
+def create_panel_grid(
+    panel_count: int,
+    profile: dict[str, Any],
+    *,
+    width_cm: float | None = None,
+    height_cm: float | None = None,
+    layout: str = "auto",
+    add_panel_labels: bool = True,
+) -> tuple[Any, list[Any]]:
+    """Create a compact GridSpec with exactly panel_count occupied axes.
+
+    The five-panel arrangement deliberately uses a 2x6 grid: three two-column
+    panels above and two three-column panels below. The optional three-panel
+    top2_bottom1 layout spans the lower axis across both columns.
+    """
+    if isinstance(panel_count, bool) or not isinstance(panel_count, int) or panel_count < 1:
+        raise ValueError("panel_count must be a positive integer")
+    if layout not in {"auto", "top2_bottom1"}:
+        raise ValueError("layout must be 'auto' or 'top2_bottom1'")
+    if layout == "top2_bottom1" and panel_count != 3:
+        raise ValueError("layout='top2_bottom1' is available only for three panels")
+
+    layouts: dict[int, tuple[int, int, list[tuple[int, int, int]], float]] = {
+        1: (1, 1, [(0, 0, 1)], 1.25),
+        2: (1, 2, [(0, 0, 1), (0, 1, 2)], 2.15),
+        3: (1, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3)], 2.7),
+        4: (2, 2, [(0, 0, 1), (0, 1, 2), (1, 0, 1), (1, 1, 2)], 1.25),
+        5: (2, 6, [(0, 0, 2), (0, 2, 4), (0, 4, 6), (1, 0, 3), (1, 3, 6)], 1.6),
+        6: (2, 3, [(0, 0, 1), (0, 1, 2), (0, 2, 3),
+                   (1, 0, 1), (1, 1, 2), (1, 2, 3)], 1.6),
+    }
+    if panel_count in layouts:
+        nrows, ncols, spans, aspect_ratio = layouts[panel_count]
+    else:
+        nrows, ncols, spans, aspect_ratio = (2, 3, [
+            (0, 0, 1), (0, 1, 2), (0, 2, 3),
+            (1, 0, 1), (1, 1, 2), (1, 2, 3),
+        ], 1.6)
+    if panel_count == 3 and layout == "top2_bottom1":
+        nrows, ncols = 2, 2
+        spans = [(0, 0, 1), (0, 1, 2), (1, 0, 2)]
+        aspect_ratio = 1.55
+
+    canvas = profile.get("canvas", {}) if isinstance(profile, dict) else {}
+    available_widths = canvas.get("width_cm", {}) if isinstance(canvas, dict) else {}
+    if width_cm is None:
+        preferred = ("full", "half", "one_third") if panel_count >= 3 else (
+            "half", "one_third", "full"
+        )
+        width_cm = next(
+            (float(available_widths[key]) for key in preferred if key in available_widths),
+            17.6 if panel_count >= 3 else 8.6,
+        )
+    if isinstance(width_cm, bool) or not math.isfinite(float(width_cm)) or float(width_cm) <= 0:
+        raise ValueError("width_cm must be a finite positive number")
+    if height_cm is None:
+        height_cm = float(width_cm) / aspect_ratio
+    if isinstance(height_cm, bool) or not math.isfinite(float(height_cm)) or float(height_cm) <= 0:
+        raise ValueError("height_cm must be a finite positive number")
+
+    import matplotlib.pyplot as plt
+
+    rendering = profile.get("rendering", {}) if isinstance(profile, dict) else {}
+    background = rendering.get("background", "white")
+    fig = plt.figure(
+        figsize=(float(width_cm) / 2.54, float(height_cm) / 2.54),
+        facecolor=background,
+    )
+    grid = fig.add_gridspec(nrows=nrows, ncols=ncols)
+    axes = [fig.add_subplot(grid[row, start:stop]) for row, start, stop in spans]
+    layout_engine = rendering.get("layout_engine")
+    if layout_engine:
+        fig.set_layout_engine(layout_engine)
+    fig.patch.set_facecolor(background)
+
+    if add_panel_labels and panel_count > 1:
+        typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
+        fontsize = float(typography.get("panel_label_pt", typography.get("body_pt", 10)))
+        for index, ax in enumerate(axes):
+            label = chr(ord("a") + index)
+            ax.text(
+                -0.10, 1.035, label,
+                transform=ax.transAxes,
+                ha="right", va="bottom",
+                fontsize=fontsize, fontweight="bold",
+                clip_on=False,
+            )
+    return fig, axes
+
+
+def _visible_handle_color(handle: Any) -> str:
+    """Return a stable colour signature for a Matplotlib legend handle."""
+    for attribute in ("get_color", "get_facecolor", "get_edgecolor", "get_colors"):
+        getter = getattr(handle, attribute, None)
+        if not callable(getter):
+            continue
+        try:
+            value = getter()
+        except (TypeError, ValueError, RuntimeError):
+            continue
+        if value is None:
+            continue
+        try:
+            from matplotlib.colors import to_rgba
+
+            try:
+                rgba = to_rgba(value)
+                return repr(tuple(round(float(channel), 6) for channel in rgba))
+            except (TypeError, ValueError):
+                values = value.tolist() if callable(getattr(value, "tolist", None)) else value
+                if isinstance(values, (list, tuple)) and values:
+                    first = values[0]
+                    rgba = to_rgba(first)
+                    return repr(tuple(round(float(channel), 6) for channel in rgba))
+        except ImportError:
+            pass
+        return repr(value)
+    return "unspecified"
+
+
+def _axis_legend_payload(ax: Any) -> tuple[list[Any], list[str], dict[str, str]]:
+    handles, labels = ax.get_legend_handles_labels()
+    visible_handles: list[Any] = []
+    visible_labels: list[str] = []
+    semantics: dict[str, str] = {}
+    for handle, label in zip(handles, labels):
+        cleaned = str(label).strip()
+        visible = getattr(handle, "get_visible", lambda: True)()
+        if not visible or not cleaned or cleaned.startswith("_"):
+            continue
+        visible_handles.append(handle)
+        visible_labels.append(cleaned)
+        semantics[cleaned] = _visible_handle_color(handle)
+    return visible_handles, visible_labels, semantics
+
+
+def place_panel_legends(
+    fig: Any,
+    axes: Sequence[Any],
+    profile: dict[str, Any],
+    *,
+    shared_location: str = "top",
+) -> dict[str, Any]:
+    """Use one shared legend only when all populated panels have matching series semantics.
+
+    Matching requires the same visible label set and corresponding colour
+    signatures. Different panel meanings retain their own compact local legends.
+    """
+    if shared_location not in {"top", "bottom"}:
+        raise ValueError("shared_location must be 'top' or 'bottom'")
+    axis_list = list(axes)
+    payloads = [(ax, *_axis_legend_payload(ax)) for ax in axis_list]
+    populated = [item for item in payloads if item[2]]
+    for legend in list(getattr(fig, "legends", [])):
+        legend.remove()
+    for ax in axis_list:
+        current = ax.get_legend()
+        if current is not None:
+            current.remove()
+
+    typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
+    fontsize = float(typography.get("legend_pt", 8))
+    shared = bool(populated)
+    if populated:
+        reference_semantics = populated[0][3]
+        reference_labels = set(reference_semantics)
+        shared = all(
+            set(item[3]) == reference_labels and item[3] == reference_semantics
+            for item in populated[1:]
+        )
+
+    if shared:
+        first_ax, handles, labels, _ = populated[0]
+        del first_ax
+        location = "upper center" if shared_location == "top" else "lower center"
+        anchor = (0.5, 1.0) if shared_location == "top" else (0.5, 0.0)
+        fig.legend(
+            handles, labels,
+            loc=location,
+            bbox_to_anchor=anchor,
+            ncol=max(1, len(labels)),
+            frameon=False,
+            fontsize=fontsize,
+        )
+        return {
+            "mode": "shared",
+            "legend_count": 1,
+            "axes_with_legends": len(populated),
+            "labels": list(labels),
+            "location": shared_location,
+        }
+
+    for ax, handles, labels, _ in populated:
+        ax.legend(handles, labels, frameon=False, fontsize=fontsize, ncol=1)
+    return {
+        "mode": "local",
+        "legend_count": len(populated),
+        "axes_with_legends": len(populated),
+        "labels_by_axes": [list(item[2]) for item in populated],
+        "location": "axes",
+    }
