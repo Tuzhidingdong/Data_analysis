@@ -46,18 +46,20 @@ def _is_scientific_leading_token(text: str, preserve_tokens: Sequence[str] = ())
 
 
 def normalize_sentence_case(text: str, *, preserve_tokens: Sequence[str] = ()) -> str:
-    """Capitalize the first ordinary English word without altering scientific symbols."""
+    """Capitalize only the first ordinary English word on the first line."""
     value = str(text)
-    if not value or _is_scientific_leading_token(value, preserve_tokens):
+    first_line = value.split("\n", 1)[0]
+    if not first_line or _is_scientific_leading_token(first_line, preserve_tokens):
         return value
-    opening = re.match(r"""^([\s"'“‘([{]*)""", value)
+    opening = re.match(r"""^([\s"'“‘([{]*)""", first_line)
     start = opening.end() if opening else 0
-    match = re.match(r"[A-Za-z]{2,}", value[start:])
+    match = re.match(r"[A-Za-z]{2,}", first_line[start:])
     if not match:
         return value
     word = match.group(0)
     if not word[0].islower():
         return value
+    # Keep every continuation line byte-for-byte unchanged.
     return value[:start] + word[0].upper() + value[start + 1:]
 
 

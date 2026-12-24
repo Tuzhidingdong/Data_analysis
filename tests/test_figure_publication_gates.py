@@ -621,3 +621,91 @@ def test_preflight_stops_before_drawing_malformed_mathtext():
     import matplotlib.pyplot as plt
     plt.close(fig)
 
+
+
+
+def test_figure_text_integrity_gate_rejects_footer_color_pseudo_legend():
+    plt, fig, _ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    fig.text(0.5, 0.01, "Blue: fitted curve; red: measured data", ha="center")
+    report = figure_text_integrity_gate(fig)
+    assert any(
+        item["kind"] == "figure_footer_text_dump"
+        and "color_pseudo_legend" in item.get("token", "")
+        for item in report["failures"]
+    )
+    plt.close(fig)
+
+
+def test_figure_text_integrity_gate_rejects_long_footer_and_below_axes_text():
+    plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    fig.text(
+        0.5, 0.01,
+        "This long footer sentence contains more than fifteen words and is not a legend and should be replaced by a real legend.",
+        ha="center",
+    )
+    ax.text(
+        0.5, -0.35,
+        "Another explanatory footer sentence contains more than fifteen words overall and should be removed from the figure canvas.",
+        transform=ax.transAxes,
+    )
+    report = figure_text_integrity_gate(fig)
+    footer_failures = [
+        item for item in report["failures"]
+        if item["kind"] == "figure_footer_text_dump"
+    ]
+    assert len(footer_failures) >= 2
+    assert any(item["source"].startswith("figure.text") for item in footer_failures)
+    assert any("footer_text" in item["source"] for item in footer_failures)
+    plt.close(fig)
+
+
+def test_figure_text_integrity_gate_rejects_pipeline_jargon_and_code_scientific_notation():
+    plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.text(0.1, 0.2, "<NA>")
+    ax.text(0.1, 0.3, "4.4e-16")
+    ax.text(0.1, 0.4, "6.0e-4")
+    ax.text(0.1, 0.5, "v1")
+    ax.text(0.1, 0.6, "w5 prior")
+    ax.text(0.1, 0.7, "PASS")
+    ax.text(0.1, 0.8, "drop study")
+    report = figure_text_integrity_gate(fig)
+    kinds = {item["kind"] for item in report["failures"]}
+    assert "code_scientific_notation" in kinds
+    assert "figure_pipeline_jargon" in kinds
+    assert any(
+        item["kind"] == "figure_pipeline_jargon" and item["token"] == "<NA>"
+        for item in report["failures"]
+    )
+    assert any(
+        item["kind"] == "code_scientific_notation" and item["token"] == "4.4e-16"
+        for item in report["failures"]
+    )
+
+    allowed = figure_text_integrity_gate(
+        fig,
+        allow_identifiers={"<NA>", "4.4e-16", "6.0e-4", "v1", "w5 prior", "PASS", "drop study"},
+    )
+    assert not any(
+        item["kind"] in {"code_scientific_notation", "figure_pipeline_jargon"}
+        for item in allowed["failures"]
+    )
+    plt.close(fig)
+
+
+def test_figure_text_integrity_gate_checks_only_first_line_sentence_case():
+    plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.set_xlabel("Fitted response\nslope remains lower-case on the continuation line")
+    report = figure_text_integrity_gate(fig)
+    assert not any(
+        item["kind"] == "lowercase_leading_word"
+        for item in report["failures"]
+    )
+    plt.close(fig)

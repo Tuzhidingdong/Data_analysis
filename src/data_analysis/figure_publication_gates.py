@@ -861,6 +861,19 @@ def figure_text_integrity_gate(
 
     formula_re = re.compile(r"\b(?:[A-Z][a-z]?\d*)+\b")
     identifier_re = re.compile(r"\b[A-Za-z]+_[A-Za-z0-9_]+\b")
+    code_scientific_notation_re = re.compile(
+        r"(?<![A-Za-z0-9])[-+]?(?:\d+(?:\.\d*)?|\.\d+)[eE][-+]?\d+(?![A-Za-z0-9])"
+    )
+    figure_pipeline_jargon_re = re.compile(
+        r"(?i:<NA>|(?<!\w)NaN(?!\w)|(?<!\w)None(?!\w)|"
+        r"(?<!\w)w5\s+prior(?!\w)|(?<!\w)PASS(?!\w)|"
+        r"(?<!\w)drop\s+study(?!\w))|"
+        r"(?<![A-Za-z0-9])v[12](?![A-Za-z0-9])"
+    )
+    footer_color_pseudolegend_re = re.compile(
+        r"(?i)\b(?:blue|red|orange|grey|gray|green)\s*:\s*[^;\n]+;\s*"
+        r"(?:blue|red|orange|grey|gray|green)\s*:"
+    )
     unit_re = re.compile(
         r"(?:\(\s*A\s*\)|\b(?:eV|meV|keV|J|kJ|nm|pm|cm|mm|m)\s*/\s*A\b|/\s*A\b)"
     )
@@ -896,6 +909,17 @@ def figure_text_integrity_gate(
         plain = plain.strip()
         scanned.append({"text": raw, "source": source})
 
+        # Scientific values must use mathematical notation, never code-style e notation.
+        for match in code_scientific_notation_re.finditer(raw):
+            token = match.group(0)
+            if token not in identifiers_allowed and raw not in identifiers_allowed:
+                fail("code_scientific_notation", token, raw, source)
+        # Internal pipeline states and dataframe placeholders are not figure language.
+        for match in figure_pipeline_jargon_re.finditer(raw):
+            token = match.group(0)
+            if token not in identifiers_allowed and raw not in identifiers_allowed:
+                fail("figure_pipeline_jargon", token, raw, source)
+
         if not dollars_balanced and raw not in mathtext_allowed:
             fail("malformed_mathtext", "unpaired_dollar", raw, source)
         for segment in math_parts:
@@ -925,10 +949,11 @@ def figure_text_integrity_gate(
 
         if _sentence_case_source(source) and raw not in lowercase_allowed:
             from .figure_labels import normalize_sentence_case
-            normalized = normalize_sentence_case(raw, preserve_tokens=preserve_tokens)
-            if normalized != raw:
-                first_word = re.match(r"""^[\s"'“‘([{]*([A-Za-z]{2,})""", raw)
-                fail("lowercase_leading_word", first_word.group(1) if first_word else raw,
+            first_line = raw.split("\n", 1)[0]
+            normalized = normalize_sentence_case(first_line, preserve_tokens=preserve_tokens)
+            if normalized != first_line:
+                first_word = re.match(r"""^[\s"'“‘([{]*([A-Za-z]{2,})""", first_line)
+                fail("lowercase_leading_word", first_word.group(1) if first_word else first_line,
                      raw, source)
 
         for index, char in enumerate(raw):
@@ -980,6 +1005,52 @@ def figure_text_integrity_gate(
                         fail("missing_font_glyph", token, raw, source, character=char)
             except (OSError, RuntimeError, ValueError) as exc:
                 fail("missing_font_glyph", "font_load_error", raw, source, error=str(exc))
+
+    def figure_y_for_text(artist: Any) -> float | None:
+        try:
+            display_xy = artist.get_transform().transform(artist.get_position())
+            figure_xy = fig.transFigure.inverted().transform(display_xy)
+            return float(figure_xy[1])
+        except (AttributeError, TypeError, ValueError):
+            return None
+
+    visible_axes = [ax for ax in fig.axes if ax.get_visible()]
+    lowest_main_axes_bottom = (
+        min(float(ax.get_position().y0) for ax in visible_axes)
+        if visible_axes else None
+    )
+
+    def inspect_footer_text(artist: Any, source: str) -> None:
+        if not artist.get_visible():
+            return
+        raw = str(artist.get_text()).strip()
+        if not raw:
+            return
+        word_count = len(re.findall(r"\b[\w]+(?:[-'][\w]+)*\b", raw))
+        color_match = footer_color_pseudolegend_re.search(raw)
+        reasons = []
+        if word_count > 15:
+            reasons.append("more_than_15_words")
+        if color_match:
+            reasons.append("color_pseudo_legend")
+        if reasons:
+            fail(
+                "figure_footer_text_dump", ",".join(reasons), raw, source,
+                word_count=word_count,
+            )
+
+    # Figure-level text is always scanned for footer-like prose; axes text is
+    # checked only when its anchor lies below the bottom of every visible axes.
+    for index, artist in enumerate(fig.texts):
+        inspect_footer_text(artist, f"figure.text[{index}]")
+    if lowest_main_axes_bottom is not None:
+        for axes_index, ax in enumerate(fig.axes):
+            for text_index, artist in enumerate(ax.texts):
+                artist_y = figure_y_for_text(artist)
+                if artist_y is not None and artist_y < lowest_main_axes_bottom - 1e-6:
+                    inspect_footer_text(
+                        artist, f"axes[{axes_index}].footer_text[{text_index}]"
+                    )
 
     def visible_labels(ax: Any) -> set[str]:
         candidates = [*ax.lines, *ax.collections, *ax.patches, *ax.artists, *ax.images]

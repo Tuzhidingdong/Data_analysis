@@ -406,3 +406,13 @@ def test_format_axis_label_does_not_match_unit_inside_word():
     assert format_axis_label("Voltage", "V") == "Voltage (V)"
     assert format_axis_label("Current", "mA") == "Current (mA)"
     assert format_axis_label("x", "V") == "x (V)"
+
+
+
+def test_normalize_sentence_case_changes_only_the_first_line():
+    from data_analysis.figure_labels import normalize_sentence_case
+
+    assert normalize_sentence_case("fitted\nSlope") == "Fitted\nSlope"
+    assert normalize_sentence_case("zero sign\nFlips") == "Zero sign\nFlips"
+    assert normalize_sentence_case("fitted\nzero sign") == "Fitted\nzero sign"
+    assert normalize_sentence_case("\nzero sign") == "\nzero sign"

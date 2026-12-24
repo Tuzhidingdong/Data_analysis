@@ -270,3 +270,25 @@ primary sans-serif family. A figure-specific exception must be supplied
 explicitly through the gate's `allow_*` parameters or
 `preflight_figure(text_integrity_options=...)`; do not suppress a class of
 errors globally.
+
+
+## 1.9 Data-figure legend and footer-text integrity
+
+Data figures must identify plotted series, entities and conditions with a real
+Matplotlib legend created by `ax.legend()` or `fig.legend()`. A shared legend
+may be placed outside the axes along the top edge, including a horizontal
+multi-column layout, when that improves panel readability.
+
+Do not replace a legend with explanatory prose at the bottom of the canvas.
+Do not stack multiline footer notes, repeat the figure caption inside the image,
+or use color narration such as `Blue: ...; red: ...` as a pseudo-legend.
+The hard `figure_footer_text_dump` check rejects any figure-level text block
+over 15 words and color-narrated pseudo-legends; it also checks axes text whose
+anchor lies below every visible main axes.
+
+The text-integrity gate also rejects code-style scientific notation such as
+`4.4e-16` and internal pipeline placeholders such as `<NA>`, `NaN`,
+`None`, `v1`/`v2`, `w5 prior`, `PASS` and `drop study`. Express numeric
+powers with Matplotlib mathtext, for example `$4.4 \\times 10^{-16}$`.
+Use `allow_identifiers` only for a narrow, figure-specific exception that is
+scientifically justified; it must not become a global bypass.

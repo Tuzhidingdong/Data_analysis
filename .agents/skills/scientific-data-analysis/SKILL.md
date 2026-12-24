@@ -362,3 +362,22 @@ points.
   `$\mathrm{mA\ cm^{-2}}$`. Avoid bare Unicode subscripts/superscripts.
 - Do not use unsupported mathtext macros such as `\text{}`, `\AA` or
   `\degree`. Always run the text-integrity publication gate via preflight.
+
+
+## Data-figure legends and footer text (mandatory)
+
+- Every data figure must use a real Matplotlib legend (`ax.legend()` or
+  `fig.legend()`) for plotted series, entities and conditions. A shared legend
+  may sit above the axes in a horizontal, multi-column layout.
+- Never pile up multiline explanatory text at the bottom of a figure as a
+  substitute for a legend, and never repeat the figure caption inside the image.
+  Color narration such as `Blue: ...; red: ...` is not a legend.
+- The publication gate hard-fails figure-level footer text over 15 words,
+  color-narrated pseudo-legends and long axes text below every main axes
+  (`figure_footer_text_dump`).
+- Do not expose dataframe or pipeline placeholders (`<NA>`, `NaN`, `None`),
+  internal version labels (`v1`/`v2`), QA states (`PASS`, `w5 prior`) or
+  workflow terms such as `drop study` in a figure. Do not print code scientific
+  notation such as `4.4e-16`; render powers with Matplotlib mathtext.
+- Keep `allow_identifiers` exceptions local to a scientifically justified
+  figure; never weaken the global gate.
