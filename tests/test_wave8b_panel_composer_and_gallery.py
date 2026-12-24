@@ -34,16 +34,6 @@ def test_create_panel_grid_returns_exact_number_of_axes(panel_count: int) -> Non
         plt.close(fig)
 
 
-def _covered_area_ratio(axes) -> float:
-    boxes = [ax.get_position() for ax in axes]
-    left = min(box.x0 for box in boxes)
-    right = max(box.x1 for box in boxes)
-    bottom = min(box.y0 for box in boxes)
-    top = max(box.y1 for box in boxes)
-    occupied = sum(box.width * box.height for box in boxes)
-    return occupied / ((right - left) * (top - bottom))
-
-
 def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
     fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1")
     try:
@@ -51,10 +41,12 @@ def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
         fig.canvas.draw()
         bottom = min(axes, key=lambda ax: ax.get_position().y0)
         boxes = [ax.get_position() for ax in axes]
-        assert bottom.get_position().width == pytest.approx(
-            max(box.x1 for box in boxes) - min(box.x0 for box in boxes), abs=0.03
-        )
-        assert _covered_area_ratio(axes) == pytest.approx(1.0, abs=0.03)
+        spec = bottom.get_subplotspec()
+        assert spec.get_gridspec().get_geometry() == (2, 2)
+        assert spec.colspan.start == 0
+        assert spec.colspan.stop == 2
+        assert sorted((ax.get_subplotspec().colspan.start, ax.get_subplotspec().colspan.stop)
+                      for ax in axes[:2]) == [(0, 1), (1, 2)]
     finally:
         plt.close(fig)
 
@@ -64,7 +56,18 @@ def test_five_panel_grid_tiles_its_grid_without_empty_cells() -> None:
     try:
         fig.canvas.draw()
         assert len(axes) == 5
-        assert _covered_area_ratio(axes) == pytest.approx(1.0, abs=0.03)
+        specs = [ax.get_subplotspec() for ax in axes]
+        assert specs[0].get_gridspec().get_geometry() == (2, 6)
+        upper = sorted(
+            (spec.colspan.start, spec.colspan.stop)
+            for spec in specs if spec.rowspan.start == 0
+        )
+        lower = sorted(
+            (spec.colspan.start, spec.colspan.stop)
+            for spec in specs if spec.rowspan.start == 1
+        )
+        assert upper == [(0, 2), (2, 4), (4, 6)]
+        assert lower == [(0, 3), (3, 6)]
         widths = sorted(round(ax.get_position().width, 3) for ax in axes)
         assert widths.count(widths[0]) == 3
         assert widths.count(widths[-1]) == 2
