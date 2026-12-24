@@ -11,13 +11,19 @@ matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 
 from data_analysis.figure_gallery_selector import select_gallery_reference
-from data_analysis.figure_plotting import create_panel_grid, place_panel_legends
+from data_analysis.figure_plotting import create_panel_grid, place_panel_legends, style_axes
 
 
 _PROFILE = {
     "canvas": {"width_cm": {"one_third": 5.8, "half": 8.6, "full": 17.6}},
-    "rendering": {"background": "white", "layout_engine": "constrained"},
-    "typography": {"panel_label_pt": 11, "legend_pt": 8},
+    "rendering": {
+        "background": "white", "layout_engine": "constrained",
+        "axes_linewidth_pt": 0.8, "tick_width_pt": 0.8,
+    },
+    "typography": {
+        "panel_label_pt": 11, "legend_pt": 8, "text_color": "#222222",
+        "tick_pt": 8, "body_pt": 9,
+    },
     "legend": {"shared_ncol": 4},
 }
 
@@ -207,3 +213,48 @@ def test_gallery_selector_rejects_paths_outside_gallery_root(tmp_path: Path) -> 
     assert result["source"] == "agent_figure_gallery"
     assert result["selected_id"] == "outside"
     assert result["code_path"] is None
+
+
+def test_create_panel_grid_defaults_to_despined_cartesian_axes() -> None:
+    fig, axes = create_panel_grid(2, _PROFILE, add_panel_labels=False)
+    try:
+        for ax in axes:
+            assert not ax.spines["top"].get_visible()
+            assert not ax.spines["right"].get_visible()
+    finally:
+        plt.close(fig)
+
+
+def test_style_axes_preserves_right_spine_for_twinx() -> None:
+    fig, axes = create_panel_grid(1, _PROFILE, add_panel_labels=False)
+    try:
+        base = axes[0]
+        twin = base.twinx()
+        style_axes([base, twin], _PROFILE, despine=True)
+        assert not base.spines["top"].get_visible()
+        assert not base.spines["right"].get_visible()
+        assert twin.spines["right"].get_visible()
+        assert twin.yaxis.get_ticks_position() == "right"
+    finally:
+        plt.close(fig)
+
+
+def test_shared_top_legend_stays_tight_to_panels_without_large_white_band() -> None:
+    fig, axes = create_panel_grid(2, _PROFILE, add_panel_labels=False)
+    try:
+        for ax in axes:
+            ax.plot([0, 1], [0, 1], color="#0072B2", label="control")
+            ax.plot([0, 1], [1, 0], color="#D55E00", label="treated")
+        report = place_panel_legends(fig, axes, _PROFILE, shared_location="top")
+        fig.canvas.draw()
+        assert report["mode"] == "shared"
+        legend = fig.legends[0]
+        legend_box = legend.get_window_extent(fig.canvas.get_renderer())
+        axes_top = max(ax.get_position().y1 for ax in axes)
+        legend_bottom = legend_box.y0 / fig.bbox.height
+        legend_top = legend_box.y1 / fig.bbox.height
+        assert -0.02 <= legend_bottom - axes_top <= 0.12
+        assert legend_top >= 0.90
+        assert axes_top >= 0.72
+    finally:
+        plt.close(fig)
