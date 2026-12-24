@@ -287,7 +287,7 @@ template-selection prompts.
    domain preset when available.
 
 2. **Create a publication-ready panel grid.** For multiple panels, call `recommend_panel_layout(panel_specs)` first;
-   pass its layout, panel_weights and width_cm to `create_panel_grid` for a compact, hole-free grid.
+   honor its panel_order, and pass layout, panel_weights and width_cm to `create_panel_grid`.
    Never stretch low-information plots (2–4 bars or two points) across double-column width;
    y-axis categories require horizontal error bars via `xerr`, not `yerr`.
 
