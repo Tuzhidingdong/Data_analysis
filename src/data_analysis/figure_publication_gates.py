@@ -1093,6 +1093,7 @@ def figure_text_integrity_gate(
         legend = ax.get_legend()
         if legend is not None and legend.get_visible():
             labels = visible_labels(ax)
+            inspect(legend.get_title(), f"axes[{axes_index}].legend")
             for text_artist in legend.get_texts():
                 inspect(text_artist, f"axes[{axes_index}].legend")
                 label = str(text_artist.get_text()).strip()
@@ -1105,6 +1106,7 @@ def figure_text_integrity_gate(
         inspect(artist, f"figure.text[{index}]")
     all_labels = set().union(*(visible_labels(ax) for ax in fig.axes)) if fig.axes else set()
     for legend_index, legend in enumerate(getattr(fig, "legends", [])):
+        inspect(legend.get_title(), f"figure.legend[{legend_index}]")
         for text_artist in legend.get_texts():
             inspect(text_artist, f"figure.legend[{legend_index}]")
             label = str(text_artist.get_text()).strip()

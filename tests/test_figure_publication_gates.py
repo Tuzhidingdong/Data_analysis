@@ -709,3 +709,20 @@ def test_figure_text_integrity_gate_checks_only_first_line_sentence_case():
         for item in report["failures"]
     )
     plt.close(fig)
+
+
+
+def test_figure_text_integrity_gate_scans_axis_legend_titles():
+    plt, fig, ax = _figure()
+    from data_analysis.figure_publication_gates import figure_text_integrity_gate
+
+    ax.plot([0, 1], [0, 1], label="reference")
+    ax.legend(title="<NA>")
+    report = figure_text_integrity_gate(fig)
+    assert any(
+        item["kind"] == "figure_pipeline_jargon"
+        and item["token"] == "<NA>"
+        and item["source"].endswith(".legend")
+        for item in report["failures"]
+    )
+    plt.close(fig)
