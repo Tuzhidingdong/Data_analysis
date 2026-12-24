@@ -14,6 +14,7 @@ from data_analysis.figure_gallery_selector import select_gallery_reference
 from data_analysis.figure_plotting import (
     create_panel_grid,
     place_panel_legends,
+    recommend_panel_layout,
     plot_dual_axis,
     style_axes,
 )
@@ -45,6 +46,63 @@ def test_create_panel_grid_returns_exact_number_of_axes(panel_count: int) -> Non
         plt.close(fig)
 
 
+
+
+def test_three_panel_grid_weights_set_relative_column_widths() -> None:
+    weights = [1.0, 1.2, 0.8]
+    fig, axes = create_panel_grid(3, _PROFILE, panel_weights=weights)
+    try:
+        assert len(axes) == 3
+        assert axes[0].get_subplotspec().get_gridspec().get_width_ratios() == weights
+    finally:
+        plt.close(fig)
+
+
+def test_explicit_top2_bottom1_falls_back_to_one_row_when_not_declared_dense() -> None:
+    fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1")
+    try:
+        assert len(axes) == 3
+        specs = [ax.get_subplotspec() for ax in axes]
+        assert specs[0].get_gridspec().get_geometry() == (1, 3)
+        assert all(spec.rowspan.start == 0 for spec in specs)
+    finally:
+        plt.close(fig)
+
+
+def test_recommend_panel_layout_uses_half_width_for_two_to_four_bar_categories() -> None:
+    recommendation = recommend_panel_layout([
+        {"chart_type": "bar", "category_count": 3}
+    ])
+    assert recommendation["layout"] == "auto"
+    assert recommendation["width_class"] == "half"
+    assert recommendation["width_cm"] == pytest.approx(8.5)
+    assert recommendation["bottom_panel_dense"] is False
+
+
+def test_recommend_panel_layout_uses_weighted_one_by_three_for_compact_panels() -> None:
+    recommendation = recommend_panel_layout([
+        {"chart_type": "bar", "category_count": 2},
+        {"chart_type": "line", "series_count": 2},
+        {"chart_type": "bar", "category_count": 4},
+    ])
+    assert recommendation["layout"] == "1x3"
+    assert recommendation["width_cm"] == pytest.approx(17.6)
+    assert len(recommendation["panel_weights"]) == 3
+    assert all(weight > 0 for weight in recommendation["panel_weights"])
+    assert recommendation["bottom_panel_dense"] is False
+
+
+def test_recommend_panel_layout_reserves_full_width_bottom_for_dense_forest() -> None:
+    recommendation = recommend_panel_layout([
+        {"chart_type": "bar", "category_count": 3},
+        {"chart_type": "line", "series_count": 2},
+        {"chart_type": "horizontal_forest_plot", "category_count": 10},
+    ])
+    assert recommendation["layout"] == "top2_bottom1"
+    assert recommendation["bottom_panel_dense"] is True
+    assert recommendation["panel_order"] == [0, 1, 2]
+    assert recommendation["width_cm"] == pytest.approx(17.6)
+
 def test_three_panel_auto_layout_is_one_row_without_empty_cells() -> None:
     fig, axes = create_panel_grid(3, _PROFILE)
     try:
@@ -59,7 +117,7 @@ def test_three_panel_auto_layout_is_one_row_without_empty_cells() -> None:
 
 
 def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
-    fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1")
+    fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1", bottom_panel_dense=True)
     try:
         assert len(axes) == 3
         fig.canvas.draw()
