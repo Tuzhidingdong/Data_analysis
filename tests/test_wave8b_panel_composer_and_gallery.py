@@ -150,14 +150,14 @@ def test_gallery_selector_picks_highest_scoring_matplotlib_candidate(tmp_path: P
         "results": [
             {
                 "candidate_id": "wrong-type",
-                "plot_type": "bar_plot",
+                "plot_type": "bar_chart",
                 "panel_count": 2,
                 "journal_style": "nature",
                 "script_path": "code/wrong_type.py",
             },
             {
                 "candidate_id": "missing-code",
-                "plot_type": "line_plot",
+                "plot_type": "line_chart",
                 "panel_count": 2,
                 "journal_style": "nature",
                 "script_path": "code/no_matplotlib.py",
