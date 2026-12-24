@@ -469,16 +469,26 @@ def recommend_panel_layout(
         chart_type = str(spec.get("chart_type", "")).strip().lower()
         chart_type = chart_type.replace("-", "_").replace(" ", "_")
         orientation = str(spec.get("orientation", "horizontal")).strip().lower()
-        is_dense_forest = (
-            "forest" in chart_type
-            and category_count >= 8
-            and orientation in {"horizontal", "h", "y"}
+        is_dense_panel = (
+            (
+                "forest" in chart_type
+                and category_count >= 8
+                and orientation in {"horizontal", "h", "y"}
+            )
+            or (
+                "heatmap" in chart_type
+                and (category_count >= 8 or series_count >= 5)
+            )
+            or (
+                any(token in chart_type for token in ("time", "line"))
+                and (category_count >= 12 or series_count >= 5)
+            )
         )
         normalized.append({
             "category_count": category_count,
             "series_count": series_count,
             "chart_type": chart_type,
-            "is_dense_forest": is_dense_forest,
+            "is_dense_panel": is_dense_panel,
         })
 
     raw_weights = [
@@ -494,7 +504,7 @@ def recommend_panel_layout(
     ]
 
     dense_forest_indices = [
-        index for index, item in enumerate(normalized) if item["is_dense_forest"]
+        index for index, item in enumerate(normalized) if item["is_dense_panel"]
     ]
     panel_order = list(range(len(specs)))
     if len(specs) == 3 and len(dense_forest_indices) == 1:
@@ -510,8 +520,7 @@ def recommend_panel_layout(
             "width_cm": 17.6,
             "width_class": "full",
             "selection_reason": (
-                "three-panel composition with one horizontal forest plot "
-                "containing at least eight categories"
+                "three-panel composition with one high-density forest, time-series or heatmap panel"
             ),
         }
 
