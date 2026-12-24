@@ -1,0 +1,195 @@
+"""Regression tests for hole-free panel composition and headless gallery selection."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+matplotlib = pytest.importorskip("matplotlib")
+matplotlib.use("Agg", force=True)
+import matplotlib.pyplot as plt
+
+from data_analysis.figure_gallery_selector import select_gallery_reference
+from data_analysis.figure_plotting import create_panel_grid, place_panel_legends
+
+
+_PROFILE = {
+    "canvas": {"width_cm": {"one_third": 5.8, "half": 8.6, "full": 17.6}},
+    "rendering": {"background": "white", "layout_engine": "constrained"},
+    "typography": {"panel_label_pt": 11, "legend_pt": 8},
+    "legend": {"shared_ncol": 4},
+}
+
+
+@pytest.mark.parametrize("panel_count", range(1, 7))
+def test_create_panel_grid_returns_exact_number_of_axes(panel_count: int) -> None:
+    fig, axes = create_panel_grid(panel_count, _PROFILE)
+    try:
+        assert len(axes) == panel_count
+        assert len(fig.axes) == panel_count
+        assert all(ax in fig.axes for ax in axes)
+        assert (len(fig.texts) + sum(len(ax.texts) for ax in axes)) == (panel_count if panel_count > 1 else 0)
+    finally:
+        plt.close(fig)
+
+
+def _covered_area_ratio(axes) -> float:
+    boxes = [ax.get_position() for ax in axes]
+    left = min(box.x0 for box in boxes)
+    right = max(box.x1 for box in boxes)
+    bottom = min(box.y0 for box in boxes)
+    top = max(box.y1 for box in boxes)
+    occupied = sum(box.width * box.height for box in boxes)
+    return occupied / ((right - left) * (top - bottom))
+
+
+def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
+    fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1")
+    try:
+        assert len(axes) == 3
+        fig.canvas.draw()
+        bottom = min(axes, key=lambda ax: ax.get_position().y0)
+        boxes = [ax.get_position() for ax in axes]
+        assert bottom.get_position().width == pytest.approx(
+            max(box.x1 for box in boxes) - min(box.x0 for box in boxes), abs=0.03
+        )
+        assert _covered_area_ratio(axes) == pytest.approx(1.0, abs=0.03)
+    finally:
+        plt.close(fig)
+
+
+def test_five_panel_grid_tiles_its_grid_without_empty_cells() -> None:
+    fig, axes = create_panel_grid(5, _PROFILE)
+    try:
+        fig.canvas.draw()
+        assert len(axes) == 5
+        assert _covered_area_ratio(axes) == pytest.approx(1.0, abs=0.03)
+        widths = sorted(round(ax.get_position().width, 3) for ax in axes)
+        assert widths.count(widths[0]) == 3
+        assert widths.count(widths[-1]) == 2
+    finally:
+        plt.close(fig)
+
+
+def test_same_panel_series_semantics_create_one_shared_legend() -> None:
+    fig, axes = create_panel_grid(2, _PROFILE, add_panel_labels=False)
+    try:
+        for ax in axes:
+            ax.plot([0, 1], [0, 1], color="#0072B2", label="control")
+            ax.plot([0, 1], [1, 0], color="#D55E00", label="treated")
+        report = place_panel_legends(fig, axes, _PROFILE)
+        assert report["mode"] == "shared"
+        assert len(fig.legends) == 1
+        assert all(ax.get_legend() is None for ax in axes)
+        assert [text.get_text() for text in fig.legends[0].get_texts()] == ["control", "treated"]
+    finally:
+        plt.close(fig)
+
+
+def test_different_panel_series_semantics_keep_local_legends() -> None:
+    fig, axes = create_panel_grid(2, _PROFILE, add_panel_labels=False)
+    try:
+        axes[0].plot([0, 1], [0, 1], color="#0072B2", label="capacity")
+        axes[0].plot([0, 1], [1, 0], color="#D55E00", label="efficiency")
+        axes[1].plot([0, 1], [0, 1], color="#009E73", label="temperature")
+        axes[1].plot([0, 1], [1, 0], color="#CC79A7", label="pressure")
+        report = place_panel_legends(fig, axes, _PROFILE)
+        assert report["mode"] == "local"
+        assert fig.legends == []
+        assert all(ax.get_legend() is not None for ax in axes)
+        assert [text.get_text() for text in axes[0].get_legend().get_texts()] == [
+            "capacity", "efficiency"
+        ]
+        assert [text.get_text() for text in axes[1].get_legend().get_texts()] == [
+            "temperature", "pressure"
+        ]
+    finally:
+        plt.close(fig)
+
+
+def test_gallery_selector_uses_builtin_recipe_without_environment(monkeypatch) -> None:
+    monkeypatch.delenv("AGENT_FIGURE_GALLERY_ROOT", raising=False)
+    monkeypatch.delenv("DRAWING_KB_ROOT", raising=False)
+    result = select_gallery_reference(chart_types=["line", "scatter"], panel_count=5)
+    assert result["source"] == "builtin_recipe"
+    assert result["selected_id"].startswith("builtin:")
+    assert result["layout_hint"]["mode"] == "grid_spec"
+    assert result["layout_hint"]["grid_spec"]["nrows"] == 2
+    assert result["layout_hint"]["grid_spec"]["ncols"] == 6
+    assert result["palette_hint"]["family"] == "nature_soft"
+    assert result["code_path"] is None
+
+
+def test_gallery_selector_picks_highest_scoring_matplotlib_candidate(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "gallery"
+    data_dir = root / "data"
+    code_dir = root / "code"
+    data_dir.mkdir(parents=True)
+    code_dir.mkdir()
+    (code_dir / "best.py").write_text(
+        "import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\n", encoding="utf-8"
+    )
+    (code_dir / "wrong_type.py").write_text(
+        "import matplotlib.pyplot as plt\n", encoding="utf-8"
+    )
+    (code_dir / "no_matplotlib.py").write_text("print('not a plotting source')\n", encoding="utf-8")
+    index = {
+        "results": [
+            {
+                "candidate_id": "wrong-type",
+                "plot_type": "bar_plot",
+                "panel_count": 2,
+                "journal_style": "nature",
+                "script_path": "code/wrong_type.py",
+            },
+            {
+                "candidate_id": "missing-code",
+                "plot_type": "line_plot",
+                "panel_count": 2,
+                "journal_style": "nature",
+                "script_path": "code/no_matplotlib.py",
+            },
+            {
+                "candidate_id": "best-match",
+                "plot_type": "line_plot",
+                "panel_count": 2,
+                "journal_style": "nature",
+                "script_path": "code/best.py",
+                "layout_hint": {"template": "two-column"},
+                "palette_hint": {"family": "custom", "colors": ["#123456"]},
+            },
+        ]
+    }
+    (data_dir / "reference_candidate_index.json").write_text(
+        json.dumps(index), encoding="utf-8"
+    )
+    monkeypatch.setenv("AGENT_FIGURE_GALLERY_ROOT", str(root))
+    result = select_gallery_reference(chart_types=["line"], panel_count=2, journal_style="nature")
+    assert result["source"] == "agent_figure_gallery"
+    assert result["selected_id"] == "best-match"
+    assert result["code_path"] == str((code_dir / "best.py").resolve())
+    assert result["layout_hint"] == {"template": "two-column"}
+    assert result["palette_hint"]["family"] == "custom"
+    assert result["score"] == pytest.approx(1.0)
+
+
+def test_gallery_selector_rejects_paths_outside_gallery_root(tmp_path: Path) -> None:
+    root = tmp_path / "gallery"
+    (root / "data").mkdir(parents=True)
+    outside = tmp_path / "external.py"
+    outside.write_text("import matplotlib.pyplot as plt\n", encoding="utf-8")
+    (root / "data" / "reference_candidate_index.json").write_text(
+        json.dumps({
+            "candidates": [{
+                "candidate_id": "outside",
+                "plot_type": "line",
+                "panel_count": 1,
+                "journal_style": "nature",
+                "script_path": str(outside),
+            }]
+        }),
+        encoding="utf-8",
+    )
+    result = select_gallery_reference(chart_types=["line"], gallery_root=root)
+    assert result["source"] == "builtin_recipe"
