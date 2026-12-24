@@ -34,6 +34,19 @@ def test_create_panel_grid_returns_exact_number_of_axes(panel_count: int) -> Non
         plt.close(fig)
 
 
+def test_three_panel_auto_layout_is_one_row_without_empty_cells() -> None:
+    fig, axes = create_panel_grid(3, _PROFILE)
+    try:
+        assert len(axes) == 3
+        specs = [ax.get_subplotspec() for ax in axes]
+        assert specs[0].get_gridspec().get_geometry() == (1, 3)
+        assert sorted((spec.colspan.start, spec.colspan.stop) for spec in specs) == [
+            (0, 1), (1, 2), (2, 3)
+        ]
+    finally:
+        plt.close(fig)
+
+
 def test_three_panel_top2_bottom1_uses_full_width_lower_panel() -> None:
     fig, axes = create_panel_grid(3, _PROFILE, layout="top2_bottom1")
     try:
