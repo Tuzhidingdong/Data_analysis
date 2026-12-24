@@ -298,7 +298,7 @@ template-selection prompts.
    never invent replicates, units or error bars. Set every axis title with
    `format_axis_label(..., format_unit=True)` or semantic axis metadata: do not omit
    axis titles or display dimensionless suffixes. Use mathtext for powers, scientific
-   notation, chemical formulae and symbols (for example `$\\beta_3$`); never print
+   notation, chemical formulae and symbols (for example `$\beta_3$`); never print
    code notation such as `4.4e-16` or bare identifiers such as `beta3`. Use
    Sentence case while preserving conventional tokens (`pH`, `pKa`, `m/z`,
    `d-spacing`, `eV`). For molecular diagrams use `molecular_render`, standard
