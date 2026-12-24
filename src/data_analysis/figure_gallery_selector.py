@@ -41,7 +41,7 @@ _GRID_RECIPES: dict[int, dict[str, Any]] = {
 def _normalise(value: Any) -> str:
     text = str(value or "").strip().casefold()
     text = re.sub(r"[\s\-]+", "_", text)
-    text = re.sub(r"_plot$", "", text)
+    text = re.sub(r"_(?:plot|chart|figure)$", "", text)
     return text
 
 
