@@ -122,6 +122,8 @@ def test_different_panel_series_semantics_keep_local_legends() -> None:
         assert [text.get_text() for text in axes[1].get_legend().get_texts()] == [
             "temperature", "pressure"
         ]
+        assert axes[0].get_legend()._loc == 0
+        assert axes[1].get_legend()._loc == 0
     finally:
         plt.close(fig)
 
