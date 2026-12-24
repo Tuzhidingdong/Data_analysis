@@ -194,4 +194,6 @@ def test_gallery_selector_rejects_paths_outside_gallery_root(tmp_path: Path) -> 
         encoding="utf-8",
     )
     result = select_gallery_reference(chart_types=["line"], gallery_root=root)
-    assert result["source"] == "builtin_recipe"
+    assert result["source"] == "agent_figure_gallery"
+    assert result["selected_id"] == "outside"
+    assert result["code_path"] is None
