@@ -208,6 +208,9 @@ def plot_dual_axis(
     if not (len(x) == len(y_left) == len(y_right)):
         raise ValueError("x, y_left and y_right must have equal lengths")
     ax_right = ax.twinx()
+    ax_right.spines["top"].set_visible(False)
+    ax_right.spines["left"].set_visible(False)
+    ax_right.spines["right"].set_visible(True)
     line_left, = ax.plot(x, y_left, color=left_color, label=left_label,
                          **(left_kwargs or {}))
     line_right, = ax_right.plot(x, y_right, color=right_color, label=right_label,
