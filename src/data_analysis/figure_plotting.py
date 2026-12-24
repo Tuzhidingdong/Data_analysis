@@ -170,13 +170,13 @@ def style_axes(
             axis="both",
             which="both",
             direction="out",
-            width=float(rendering["tick_width_pt"]),
-            colors=typography["text_color"],
-            labelsize=float(typography["tick_pt"]),
+            width=float(rendering.get("tick_width_pt", 0.8)),
+            colors=typography.get("text_color", "#222222"),
+            labelsize=float(typography.get("tick_pt", 8)),
         )
         for spine in ax.spines.values():
-            spine.set_linewidth(float(rendering["axes_linewidth_pt"]))
-            spine.set_color(typography["text_color"])
+            spine.set_linewidth(float(rendering.get("axes_linewidth_pt", 0.8)))
+            spine.set_color(typography.get("text_color", "#222222"))
         if despine:
             if "top" in ax.spines:
                 ax.spines["top"].set_visible(False)
@@ -185,10 +185,10 @@ def style_axes(
             is_right_y_axis = y_ticks_position == "right" or y_label_position == "right"
             if "right" in ax.spines and not is_right_y_axis:
                 ax.spines["right"].set_visible(False)
-        ax.xaxis.label.set_color(typography["text_color"])
-        ax.yaxis.label.set_color(typography["text_color"])
-        ax.xaxis.label.set_size(float(typography["body_pt"]))
-        ax.yaxis.label.set_size(float(typography["body_pt"]))
+        ax.xaxis.label.set_color(typography.get("text_color", "#222222"))
+        ax.yaxis.label.set_color(typography.get("text_color", "#222222"))
+        ax.xaxis.label.set_size(float(typography.get("body_pt", 9)))
+        ax.yaxis.label.set_size(float(typography.get("body_pt", 9)))
         if not rendering.get("grid", False):
             ax.grid(False)
 def plot_dual_axis(
