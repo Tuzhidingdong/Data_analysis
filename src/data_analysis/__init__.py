@@ -49,7 +49,7 @@ from .mechanism_schematic import (
 from .figure_publication_gates import schematic_clarity_gate
 from .figure_labels import format_unit_mathtext, normalize_sentence_case
 from .figure_gallery_selector import select_gallery_reference
-from .figure_plotting import create_panel_grid, place_panel_legends
+from .figure_plotting import create_panel_grid, place_panel_legends, recommend_panel_layout
 
 __version__ = "0.1.0"
 
@@ -57,6 +57,7 @@ __all__ = [
     "figure_publication_gates",
     "select_gallery_reference",
     "create_panel_grid",
+    "recommend_panel_layout",
     "place_panel_legends",
     "axes_bounds_gate",
     "canvas_clip_gate",
