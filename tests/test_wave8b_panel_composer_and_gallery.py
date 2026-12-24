@@ -92,6 +92,23 @@ def test_recommend_panel_layout_uses_weighted_one_by_three_for_compact_panels() 
     assert recommendation["bottom_panel_dense"] is False
 
 
+def test_recommend_panel_layout_detects_dense_heatmap_or_long_time_series() -> None:
+    heatmap = recommend_panel_layout([
+        {"chart_type": "bar", "category_count": 2},
+        {"chart_type": "bar", "category_count": 3},
+        {"chart_type": "wide_heatmap", "category_count": 10},
+    ])
+    time_series = recommend_panel_layout([
+        {"chart_type": "bar", "category_count": 2},
+        {"chart_type": "bar", "category_count": 3},
+        {"chart_type": "long_time_series", "category_count": 40},
+    ])
+    assert heatmap["layout"] == "top2_bottom1"
+    assert heatmap["bottom_panel_dense"] is True
+    assert time_series["layout"] == "top2_bottom1"
+    assert time_series["bottom_panel_dense"] is True
+
+
 def test_recommend_panel_layout_reserves_full_width_bottom_for_dense_forest() -> None:
     recommendation = recommend_panel_layout([
         {"chart_type": "bar", "category_count": 3},
