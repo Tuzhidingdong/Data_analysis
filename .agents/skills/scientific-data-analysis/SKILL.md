@@ -269,117 +269,56 @@ For Data_manager-managed sources, use `da-import-managed` only when the user sup
 4. For composite figures, preserve panel semantics with `panel_label_consistency_gate(homogeneous_grid=True)` and `palette_semantic_lock_gate(panel_entity_colors)` where applicable.
 5. Record all reports beside the Manifest and Preflight JSON. A hard gate failure blocks export and handoff. Fix layout or data explicitly; never weaken the gate, use `bbox_inches='tight'` to hide overflow, or round values to pass.
 
-## Figure production (v1.1)
-
-Use the shared figure engine for every new Data_analysis scientific plot; do not create independent Matplotlib rcParams or export logic.
-
-1. Load `configs/figure_styles/default_v1.json` and prefer a registered domain preset.
-2. **Do not default every plot to full width.** Use `resolve_figure_width(profile, width_class="auto", series_count=..., panel_count=..., legend_mode=..., axis_labels=..., annotation_count=...)`. Record the returned width class, centimetres and selection reason in the Plot Plan and Manifest.
-   - One-third width (5.5 cm): compact, single-panel figures with at most two series, short labels, and no inside legend or annotations.
-   - Half width (8.5 cm): normal figures with at most four series and up to two panels.
-   - Full width (17.6 cm): only for dense figures that exceed the half-width limits, including five or more series, three or more panels, long labels, dense legends or multiple annotations.
-   - Intermediate width (12 cm) is an explicit option when useful.
-   - Number of raw data points is not a reason to enlarge a figure.
-   - Never hard-code 17.6 cm as a universal figure width. Explicitly choosing full width requires a reason in the Plot Plan.
-   - `series_count` means the number of distinct visible curves, not the number of rows or data points.
-   - Standard usage:
-     ```python
-     width = resolve_figure_width(
-         profile,
-         width_class="auto",
-         series_count=number_of_visible_series,
-         panel_count=number_of_panels,
-         legend_mode=legend_mode,
-         axis_labels=axis_label_texts,
-         annotation_count=annotation_count,
-     )
-     fig, axes = create_fixed_figure(
-         width["width_cm"], height_cm, profile,
-         width_decision=width,
-         ...
-     )
-     plot_plan.update({
-         "width_class": width["width_class"],
-         "width_cm": width["width_cm"],
-         "width_selection_reason": width["selection_reason"],
-     })
-     ```
-3. Set axis labels from semantic axis metadata using `apply_axis_metadata` or `format_axis_label`. Keep dimensionless-unit metadata for provenance if needed, but never display `(-)`, `(1)` or `(dimensionless)`. For example, display `Cycle`, not `Cycle (-)`. Display real units normally, e.g. `Voltage (V)`, `Capacity (mAh)`, and `Efficiency (%)`.
-4. Use a fixed physical canvas and constrained layout. Do not use `bbox_inches="tight"`; layout must fit inside the selected width.
-5. Default delivery is exactly **TIFF + SVG**. Draft TIFF uses 300 DPI; Publication TIFF uses 600 DPI, RGB, sRGB ICC and LZW. Do not generate PDF or PNG previews.
-6. Persist the full Manifest and Preflight JSON beside the assets. The compact response should point to the TIFF preview and report files.
-7. Use the Analysis Run palette registry keyed by stable `sample_id`; never assign colours by series position.
-8. Treat missing/ambiguous physical units as FAIL. A dimensionless quantity is valid when explicitly marked dimensionless; only its visible unit suffix is omitted. Missing error-bar semantics means raw observations without error bars plus WARN; never invent replicate structure.
-9. Inspect the TIFF/SVG output and Preflight deltas before publication handoff. Photoshop_agents owns multi-panel composition and final PSD layout; Data_analysis owns data semantics and plot rendering.
-
 ## Neware NDAX/NDC reader safeguards
 
 Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC family. The adapter validates the `data.ndc` type/version, all required version-specific companion files, and consistent member versions before calling the pinned OpenReadout Python reader. Preserve each source member's name, size and SHA-256; write parsed tables only to a separate derived directory. Never silently combine multiple traces, reconstruct missing logged-only capacity/energy values, or infer scientific QC from parser success. Unsupported NDC versions and incomplete bundles must stop with an explicit error. Representative real NDC samples and comparison with the Neware BTSDA export remain necessary before claiming vendor/sample validation.
 
 
-## Molecular structure rendering
+## Figure production (standard 5-step workflow)
 
-For generic atom/molecule diagrams, use `data_analysis.molecular_render`: `infer_bonds`, `render_atomic_structure` and `compute_projection_width_ratios`. Keep the standard CPK colors and shared covalent radii, use MIC for periodic cells, enforce bond < atom < label z-order, and preserve the returned `atom_color_key` and actual element list. Matplotlib and NumPy must remain lazily imported so numeric-only workflows do not require plotting dependencies.
+Use the shared figure engine for every scientific figure. Select templates and layouts
+automatically; do not create independent Matplotlib rcParams, export logic or manual
+template-selection prompts.
 
+1. **Select a gallery reference.** Call
+   `select_gallery_reference(chart_types=..., panel_count=...)` in headless mode.
+   Accept the best available gallery or built-in recipe without asking the user to
+   choose a template. Load `configs/figure_styles/default_v1.json` and a registered
+   domain preset when available.
 
-## Figure/table contract export (mandatory writing handoff)
+2. **Create a publication-ready panel grid.** Call
+   `create_panel_grid(n, profile)`; it chooses a compact, hole-free layout (including
+   1×3, 2×2 and the five-panel 2×6 tiling), applies outward ticks and default despine,
+   and adds consistent bold `a`, `b`, `c` panel labels. Do not create empty axes or
+   manually reposition panels. Resolve canvas width with `resolve_figure_width`;
+   record the selected width class and reason, and use a fixed physical canvas with
+   constrained layout.
 
-After the finished figure/table set has passed its preflight review, build one
-v1.0.0 figure_table_contract.json using
-data_analysis.figure_table_contract.build_figure_contract_entry for every
-figure and export_figure_table_contract for the complete set. Validate the
-output against schemas/figure_table_contract.schema.json. The writing side
-consumes this contract read-only; it must not reconstruct displayed values from
-images or change paths, units, panel identities or entity colours. Preserve
-preflight state and SHA-256, normalize paths to project-relative POSIX form,
-and use format_shared_metric for matching figure annotations and table
-values. Include SI counts when applicable.
+3. **Draw and label the science.** Plot source-derived data and uncertainty only;
+   never invent replicates, units or error bars. Set every axis title with
+   `format_axis_label(..., format_unit=True)` or semantic axis metadata: do not omit
+   axis titles or display dimensionless suffixes. Use mathtext for powers, scientific
+   notation, chemical formulae and symbols (for example `$\\beta_3$`); never print
+   code notation such as `4.4e-16` or bare identifiers such as `beta3`. Use
+   Sentence case while preserving conventional tokens (`pH`, `pKa`, `m/z`,
+   `d-spacing`, `eV`). For molecular diagrams use `molecular_render`, standard
+   CPK colours, MIC for periodic cells and bond < atom < label z-order. For mechanism
+   schematics, define the conclusion, foreground, background and a role-locked layout
+   with no more than five labels (each at most six words).
 
+4. **Place semantic legends.** Call
+   `place_panel_legends(fig, axes, profile)`. Share a compact outside-top legend only
+   when populated panels have identical labels and colour semantics; otherwise force
+   separate `ax.legend(frameon=False, loc="best")` legends on the corresponding axes.
+   Never combine unrelated series or reserve a large blank band above the panels.
 
-## Mechanism schematic and atomic illustration visual script (mandatory)
-
-Before any mechanism or atomic-structure figure is rendered, prepare a four-item
-visual script: (1) one-sentence core conclusion; (2) foreground focus (`primary` /
-`focus`); (3) background-noise objects (`background` / `context`); and
-(4) chosen layout template with at most five short labels, each no longer than six
-words. Use `data_analysis.mechanism_schematic` role-locked templates and run
-`preflight_figure(..., figure_kind="schematic")` or `figure_kind="toc"`.
-Complex large 3D systems should use an externally rendered 3D backdrop with
-`compose_structure_with_backdrop`; do not fake 3D depth by accumulating 2D scatter
-points.
-
-## Figure text typography and glyph safety
-
-- Axis labels, ordinary titles and legend entries use Sentence case.
-- Preserve conventional scientific symbols/tokens (`pH`, `pKa`, `d-spacing`,
-  `i-V`, `m/z`, `eV`, Greek-letter starts, numeric starts and single-letter
-  physical variables); do not capitalize them as prose.
-- Do not allow `?`, U+FFFD, control characters or missing font glyphs in visible
-  text. Missing glyph reports include the character and Unicode code point.
-- Write chemical formulae, ionic charges and unit exponents with standard
-  Matplotlib mathtext and braced scripts, for example
-  `$\mathrm{H_3PO_4}$`, `$\mathrm{Zn^{2+}}$` and
-  `$\mathrm{mA\ cm^{-2}}$`. Avoid bare Unicode subscripts/superscripts.
-- Do not use unsupported mathtext macros such as `\text{}`, `\AA` or
-  `\degree`. Always run the text-integrity publication gate via preflight.
-
-
-## Data-figure legends and footer text (mandatory)
-For plotting, prefer `select_gallery_reference` first, then `create_panel_grid` and `place_panel_legends` for automatic template selection, hole-free panels and semantic legend placement.
-
-
-- Every data figure must use a real Matplotlib legend (`ax.legend()` or
-  `fig.legend()`) for plotted series, entities and conditions. A shared legend
-  may sit above the axes in a horizontal, multi-column layout.
-- Never pile up multiline explanatory text at the bottom of a figure as a
-  substitute for a legend, and never repeat the figure caption inside the image.
-  Color narration such as `Blue: ...; red: ...` is not a legend.
-- The publication gate hard-fails figure-level footer text over 15 words,
-  color-narrated pseudo-legends and long axes text below every main axes
-  (`figure_footer_text_dump`).
-- Do not expose dataframe or pipeline placeholders (`<NA>`, `NaN`, `None`),
-  internal version labels (`v1`/`v2`), QA states (`PASS`, `w5 prior`) or
-  workflow terms such as `drop study` in a figure. Do not print code scientific
-  notation such as `4.4e-16`; render powers with Matplotlib mathtext.
-- Keep `allow_identifiers` exceptions local to a scientifically justified
-  figure; never weaken the global gate.
+5. **Preflight and visually inspect before handoff.** Run
+   `preflight_figure(...)` and the existing publication preflight checks; do not add,
+   bypass or weaken gate functions. Save a temporary PNG review render and directly
+   inspect the rendered image with multimodal vision. Confirm that no panel is blank,
+   no text or labels overflow the canvas, and no empty grid quadrant remains; correct
+   the figure and repeat the visual review before delivery. Final publication assets
+   remain TIFF + SVG (Draft TIFF 300 DPI; Publication TIFF 600 DPI, RGB, sRGB ICC,
+   LZW). Persist the Manifest and Preflight JSON; build and schema-validate
+   `figure_table_contract.json` for the writing handoff. Never use
+   `bbox_inches="tight"` to conceal layout defects.
