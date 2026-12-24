@@ -11,7 +11,12 @@ matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 
 from data_analysis.figure_gallery_selector import select_gallery_reference
-from data_analysis.figure_plotting import create_panel_grid, place_panel_legends, style_axes
+from data_analysis.figure_plotting import (
+    create_panel_grid,
+    place_panel_legends,
+    plot_dual_axis,
+    style_axes,
+)
 
 
 _PROFILE = {
@@ -237,6 +242,27 @@ def test_style_axes_preserves_right_spine_for_twinx() -> None:
         assert not base.spines["right"].get_visible()
         assert twin.spines["right"].get_visible()
         assert twin.yaxis.get_ticks_position() == "right"
+    finally:
+        plt.close(fig)
+
+
+
+def test_plot_dual_axis_keeps_only_the_right_twin_spine() -> None:
+    fig, axes = create_panel_grid(1, _PROFILE, add_panel_labels=False)
+    try:
+        twin, _ = plot_dual_axis(
+            axes[0],
+            [0, 1],
+            [0, 1],
+            [1, 0],
+            left_label="Current (A)",
+            right_label="Capacity (mAh)",
+            left_color="#0072B2",
+            right_color="#D55E00",
+        )
+        assert not twin.spines["top"].get_visible()
+        assert not twin.spines["left"].get_visible()
+        assert twin.spines["right"].get_visible()
     finally:
         plt.close(fig)
 
