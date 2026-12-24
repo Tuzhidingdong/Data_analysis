@@ -39,6 +39,7 @@ bbox_inches="tight" is prohibited for standard exports. Every saved file is chec
 - Explicitly authorized metric-compatible alternative: Liberation Sans. The actual resolved font path and family must be recorded.
 - Axis labels, tick labels, legends, and ordinary annotations: 7 pt, black.
 - Panel labels: Arial Bold, 10–12 pt (11 pt project default).
+- Data plots do not use per-panel `ax.set_title()` titles by default: use only a bold `a`, `b`, `c` panel label at the upper left, and put panel descriptions in the Figure Caption. A minimal group name may remain only for small multiples comparing groups on the same coordinate system (for example, region-based panels).
 - Math text uses the same custom sans-serif family as ordinary text, with `mathtext.fallback="stixsans"` as the sans-serif fallback for missing mathematical glyphs; do not permit an unnoticed DejaVu/Computer Modern substitution.
 - Prefer standard Matplotlib mathtext for subscripts, superscripts, and units (for example, `$\mathrm{mA\ cm^{-2}}$` and `$\mathrm{H_3PO_4}$`). Avoid bare Unicode subscript/superscript characters, which may be absent from an otherwise authorized sans-serif font.
 - SVG retains editable text nodes (svg.fonttype=none); TIFF is exported as RGB with an embedded sRGB ICC profile.
