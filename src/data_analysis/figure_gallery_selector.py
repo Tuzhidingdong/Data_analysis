@@ -155,7 +155,21 @@ def _gallery_roots(gallery_root: str | Path | None) -> list[Path]:
 
 
 def _builtin_reference(chart_types: Sequence[str], panel_count: int, journal_style: str) -> dict[str, Any]:
-    recipe = _GRID_RECIPES.get(panel_count, _GRID_RECIPES[6])
+    if panel_count in _GRID_RECIPES:
+        recipe = _GRID_RECIPES[panel_count]
+    else:
+        ncols = 3
+        nrows = (panel_count + ncols - 1) // ncols
+        recipe = {
+            "nrows": nrows,
+            "ncols": ncols,
+            "spans": [
+                [row, col, col + 1]
+                for row in range(nrows)
+                for col in range(min(ncols, panel_count - row * ncols))
+            ],
+            "aspect_ratio": max(1.0, 1.35 * ncols / nrows),
+        }
     normalised_types = sorted({_normalise(item) for item in chart_types if _normalise(item)})
     style = _normalise(journal_style) or "nature"
     palette_family = "nature_soft" if "nature" in style else "wong"
