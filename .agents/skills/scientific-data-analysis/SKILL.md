@@ -298,7 +298,8 @@ template-selection prompts.
    notation, chemical formulae and symbols (for example `$\beta_3$`); never print
    code notation such as `4.4e-16` or bare identifiers such as `beta3`. Use
    Sentence case while preserving conventional tokens (`pH`, `pKa`, `m/z`,
-   `d-spacing`, `eV`). Keep visible glyphs valid; use braced mathtext for chemical
+   `d-spacing`, `eV`).
+   Do not add per-panel `ax.set_title()` titles to data plots by default: use only a bold `a`, `b`, `c` panel label at the upper left, and put panel descriptions in the Figure Caption. A minimal group name may remain only for small multiples comparing groups on the same coordinate system (for example, region-based panels). Keep visible glyphs valid; use braced mathtext for chemical
    scripts/charges, not unsupported macros or bare Unicode scripts. Use the Analysis
    Run palette registry keyed by stable `sample_id`, never curve position. For molecular
    diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
