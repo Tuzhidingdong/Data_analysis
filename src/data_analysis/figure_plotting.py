@@ -578,8 +578,7 @@ def place_panel_legends(
         )
 
     if shared:
-        first_ax, handles, labels, _ = populated[0]
-        del first_ax
+        _, handles, labels, _ = populated[0]
         location = "upper center" if shared_location == "top" else "lower center"
         anchor = (0.5, 1.0) if shared_location == "top" else (0.5, 0.0)
         fig.legend(
