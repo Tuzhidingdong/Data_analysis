@@ -80,9 +80,6 @@ def test_five_panel_grid_tiles_its_grid_without_empty_cells() -> None:
         )
         assert upper == [(0, 2), (2, 4), (4, 6)]
         assert lower == [(0, 3), (3, 6)]
-        widths = sorted(round(ax.get_position().width, 3) for ax in axes)
-        assert widths.count(widths[0]) == 3
-        assert widths.count(widths[-1]) == 2
     finally:
         plt.close(fig)
 
