@@ -6,7 +6,7 @@ import io
 import json
 import math
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 
 def resolve_figure_width(
@@ -429,6 +429,137 @@ def export_figure(
     return outputs
 
 
+
+def recommend_panel_layout(
+    panel_specs: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Recommend a compact physical layout from panel information density.
+
+    panel_specs contains lightweight plotting metadata, not data arrays.
+    Each mapping may provide chart_type, category_count and/or series_count.
+    A horizontal forest plot with at least eight categories is treated as a
+    dense bottom panel in a three-panel composition.
+    """
+    if isinstance(panel_specs, (str, bytes)) or not isinstance(panel_specs, Sequence):
+        raise TypeError("panel_specs must be a sequence of panel mappings")
+    specs = list(panel_specs)
+    if not specs:
+        raise ValueError("panel_specs must contain at least one panel")
+    if any(not isinstance(spec, Mapping) for spec in specs):
+        raise TypeError("every panel spec must be a mapping")
+
+    def read_count(spec: Mapping[str, Any], key: str, fallback: int = 0) -> int:
+        value = spec.get(key, fallback)
+        if value is None:
+            return 0
+        if isinstance(value, bool):
+            raise ValueError(f"{key} must be a non-negative integer")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{key} must be a non-negative integer") from exc
+        if not math.isfinite(numeric) or numeric < 0 or not numeric.is_integer():
+            raise ValueError(f"{key} must be a non-negative integer")
+        return int(numeric)
+
+    normalized: list[dict[str, Any]] = []
+    for spec in specs:
+        series_count = read_count(spec, "series_count")
+        category_count = read_count(spec, "category_count", series_count)
+        chart_type = str(spec.get("chart_type", "")).strip().lower()
+        chart_type = chart_type.replace("-", "_").replace(" ", "_")
+        orientation = str(spec.get("orientation", "horizontal")).strip().lower()
+        is_dense_forest = (
+            "forest" in chart_type
+            and category_count >= 8
+            and orientation in {"horizontal", "h", "y"}
+        )
+        normalized.append({
+            "category_count": category_count,
+            "series_count": series_count,
+            "chart_type": chart_type,
+            "is_dense_forest": is_dense_forest,
+        })
+
+    raw_weights = [
+        0.8
+        + 0.045 * min(item["category_count"], 12)
+        + 0.12 * min(max(item["series_count"] - 1, 0), 4)
+        for item in normalized
+    ]
+    mean_weight = sum(raw_weights) / len(raw_weights)
+    weights = [
+        round(max(0.7, min(1.6, weight / mean_weight)), 3)
+        for weight in raw_weights
+    ]
+
+    dense_forest_indices = [
+        index for index, item in enumerate(normalized) if item["is_dense_forest"]
+    ]
+    panel_order = list(range(len(specs)))
+    if len(specs) == 3 and len(dense_forest_indices) == 1:
+        dense_index = dense_forest_indices[0]
+        panel_order = [
+            index for index in panel_order if index != dense_index
+        ] + [dense_index]
+        return {
+            "layout": "top2_bottom1",
+            "panel_weights": [weights[index] for index in panel_order],
+            "panel_order": panel_order,
+            "bottom_panel_dense": True,
+            "width_cm": 17.6,
+            "width_class": "full",
+            "selection_reason": (
+                "three-panel composition with one horizontal forest plot "
+                "containing at least eight categories"
+            ),
+        }
+
+    if len(specs) == 3:
+        return {
+            "layout": "1x3",
+            "panel_weights": weights,
+            "panel_order": panel_order,
+            "bottom_panel_dense": False,
+            "width_cm": 17.6,
+            "width_class": "full",
+            "selection_reason": "three compact panels share one row with density-weighted columns",
+        }
+
+    is_single_low_category_bar = False
+    if len(specs) == 1:
+        item = normalized[0]
+        is_bar = "bar" in item["chart_type"] or "column" in item["chart_type"]
+        is_single_low_category_bar = is_bar and 2 <= item["category_count"] <= 4
+
+    complex_panels = any(
+        item["category_count"] >= 8
+        or item["series_count"] >= 5
+        or "heatmap" in item["chart_type"]
+        for item in normalized
+    )
+    width_cm = 17.6 if complex_panels or len(specs) >= 4 else 8.5
+    width_class = "full" if width_cm > 10 else "half"
+    if is_single_low_category_bar:
+        width_cm = 8.5
+        width_class = "half"
+        reason = "a two-to-four-category bar chart does not need a double-column canvas"
+    elif width_class == "half":
+        reason = "compact panel content fits a single-column canvas"
+    else:
+        reason = "high category, series or heatmap density benefits from a double-column canvas"
+
+    return {
+        "layout": "auto",
+        "panel_weights": weights,
+        "panel_order": panel_order,
+        "bottom_panel_dense": False,
+        "width_cm": width_cm,
+        "width_class": width_class,
+        "selection_reason": reason,
+    }
+
+
 def create_panel_grid(
     panel_count: int,
     profile: dict[str, Any],
@@ -436,20 +567,51 @@ def create_panel_grid(
     width_cm: float | None = None,
     height_cm: float | None = None,
     layout: str = "auto",
+    panel_weights: Sequence[float] | None = None,
+    bottom_panel_dense: bool = False,
     add_panel_labels: bool = True,
 ) -> tuple[Any, list[Any]]:
     """Create a compact GridSpec with exactly panel_count occupied axes.
 
-    The five-panel arrangement deliberately uses a 2x6 grid: three two-column
-    panels above and two three-column panels below. The optional three-panel
-    top2_bottom1 layout spans the lower axis across both columns.
+    Three panels default to a single row. The optional top2_bottom1 layout
+    is reserved for a caller-declared dense lower panel, such as a long
+    horizontal forest plot or heatmap. panel_weights controls relative
+    column widths where panel columns share a row.
     """
     if isinstance(panel_count, bool) or not isinstance(panel_count, int) or panel_count < 1:
         raise ValueError("panel_count must be a positive integer")
-    if layout not in {"auto", "top2_bottom1"}:
-        raise ValueError("layout must be 'auto' or 'top2_bottom1'")
-    if layout == "top2_bottom1" and panel_count != 3:
-        raise ValueError("layout='top2_bottom1' is available only for three panels")
+    if layout not in {"auto", "1x3", "top2_bottom1"}:
+        raise ValueError("layout must be 'auto', '1x3' or 'top2_bottom1'")
+    if layout in {"1x3", "top2_bottom1"} and panel_count != 3:
+        raise ValueError(f"layout={layout!r} is available only for three panels")
+    if not isinstance(bottom_panel_dense, bool):
+        raise TypeError("bottom_panel_dense must be a bool")
+
+    weights: list[float] | None = None
+    if panel_weights is not None:
+        if isinstance(panel_weights, (str, bytes)):
+            raise TypeError("panel_weights must be a sequence of positive numbers")
+        try:
+            raw_weights = list(panel_weights)
+        except TypeError as exc:
+            raise TypeError("panel_weights must be a sequence of positive numbers") from exc
+        if len(raw_weights) != panel_count:
+            raise ValueError("panel_weights must contain one weight per panel")
+        weights = []
+        for value in raw_weights:
+            if isinstance(value, bool):
+                raise ValueError("panel_weights must contain finite positive numbers")
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("panel_weights must contain finite positive numbers") from exc
+            if not math.isfinite(numeric) or numeric <= 0:
+                raise ValueError("panel_weights must contain finite positive numbers")
+            weights.append(numeric)
+
+    # A two-row, full-width lower panel must be an explicit semantic choice.
+    if layout == "top2_bottom1" and not bottom_panel_dense:
+        layout = "1x3"
 
     layouts: dict[int, tuple[int, int, list[tuple[int, int, int]], float]] = {
         1: (1, 1, [(0, 0, 1)], 1.25),
@@ -493,15 +655,31 @@ def create_panel_grid(
         figsize=(float(width_cm) / 2.54, float(height_cm) / 2.54),
         facecolor=background,
     )
-    grid = fig.add_gridspec(nrows=nrows, ncols=ncols)
+    grid_kwargs: dict[str, Any] = {}
+    if weights is not None:
+        if nrows == 1 and ncols == panel_count:
+            grid_kwargs["width_ratios"] = weights
+        elif layout == "top2_bottom1":
+            grid_kwargs["width_ratios"] = weights[:2]
+        elif panel_count == 4 and ncols == 2:
+            grid_kwargs["width_ratios"] = [
+                weights[0] + weights[2], weights[1] + weights[3]
+            ]
+        elif panel_count == 6 and ncols == 3:
+            grid_kwargs["width_ratios"] = [
+                weights[0] + weights[3], weights[1] + weights[4],
+                weights[2] + weights[5],
+            ]
+    grid = fig.add_gridspec(nrows=nrows, ncols=ncols, **grid_kwargs)
     axes = [fig.add_subplot(grid[row, start:stop]) for row, start, stop in spans]
     layout_engine = rendering.get("layout_engine")
     if layout_engine == "constrained":
+        dense_bottom_layout = layout == "top2_bottom1" and bottom_panel_dense
         fig.set_layout_engine(
             "constrained",
-            h_pad=0.025,
+            h_pad=0.08 if dense_bottom_layout else 0.025,
             w_pad=0.025,
-            hspace=0.025,
+            hspace=0.08 if dense_bottom_layout else 0.025,
             wspace=0.025,
         )
     elif layout_engine:
@@ -522,7 +700,6 @@ def create_panel_grid(
                 clip_on=False,
             )
     return fig, axes
-
 
 def _visible_handle_color(handle: Any) -> str:
     """Return a stable colour signature for a Matplotlib legend handle."""
