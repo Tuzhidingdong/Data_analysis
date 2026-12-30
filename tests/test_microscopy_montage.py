@@ -297,6 +297,7 @@ def test_microscopy_subgrid_respects_gap_and_does_not_move_neighbor_axis():
 
 def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
     np = _deps()
+    import matplotlib.pyplot as plt
     from data_analysis.figure_style import (
         FigureStyleError, load_style_profile, publication_style, resolve_font_family,
     )
@@ -330,5 +331,4 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
             axis_metadata=metadata, font_info=font_info, export_mode="draft",
         )
         assert report["status"] == "PASS", report["issues"]
-    import matplotlib.pyplot as plt
     plt.close(fig)
