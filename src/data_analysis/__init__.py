@@ -57,6 +57,16 @@ from .figure_plotting import (
     recommend_panel_layout,
 )
 
+
+from .microscopy_montage import (
+    add_microscopy_subgrid,
+    add_roi_zoom,
+    add_scale_bar,
+    attach_flush_colorbar,
+    create_microscopy_montage,
+    crop_microscopy_image,
+)
+
 __version__ = "0.1.0"
 
 __all__ = [
@@ -106,4 +116,10 @@ __all__ = [
     "build_cycle_diagram",
     "export_schematic",
     "schematic_clarity_gate",
+    "crop_microscopy_image",
+    "create_microscopy_montage",
+    "add_scale_bar",
+    "attach_flush_colorbar",
+    "add_roi_zoom",
+    "add_microscopy_subgrid",
 ]

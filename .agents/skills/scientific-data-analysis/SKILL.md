@@ -276,6 +276,8 @@ Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC
 
 ## Figure production (standard 5-step workflow)
 
+For TEM, SEM, AFM, EDS and optical micrographs, use `create_microscopy_montage`; for photo/data composites use `add_microscopy_subgrid`. Keep photo gaps at 1.5–2 mm, crop instrument/footer borders with `crop_microscopy_image`, use vector scale bars, internal upper-left panel letters and flush AFM/EDS colorbars. Never place raw microscopy photos directly into Cartesian data-plot grids.
+
 Use the shared figure engine for every scientific figure. Select templates and layouts
 automatically; do not create independent Matplotlib rcParams, export logic or manual
 template-selection prompts.

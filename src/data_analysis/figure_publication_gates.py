@@ -1130,7 +1130,7 @@ def panel_label_consistency_gate(
     pattern: str = r"^[a-z]$",
     homogeneous_grid: bool = False,
 ) -> dict[str, Any]:
-    """Validate panel letters and reject a single isolated letter in a homogeneous grid."""
+    """Validate panel letters outside data axes or inside microscopy image axes."""
     from matplotlib.text import Text
 
     fig.canvas.draw()
@@ -1139,6 +1139,13 @@ def panel_label_consistency_gate(
     regex = re.compile(pattern)
     records: list[dict[str, Any]] = []
 
+    def microscopy_axis(host: Any) -> bool:
+        images = getattr(host, "images", ())
+        spines = getattr(host, "spines", {})
+        return bool(images) and bool(spines) and all(
+            not spine.get_visible() for spine in spines.values()
+        )
+
     def collect(artist: Any, host: Any, level: str) -> None:
         label = str(artist.get_text()).strip()
         if label and artist.get_visible() and regex.fullmatch(label):
@@ -1146,6 +1153,8 @@ def panel_label_consistency_gate(
                 "artist": artist, "label": label, "host": host,
                 "axes_index": axes_list.index(host) if host in axes_list else None,
                 "level": level,
+                "microscopy": bool(getattr(artist, "_microscopy_corner_label", False))
+                or microscopy_axis(host),
             })
 
     for ax in axes_list:
@@ -1155,20 +1164,19 @@ def panel_label_consistency_gate(
     for artist in fig.texts:
         if isinstance(artist, Text) and axes_list:
             point = artist.get_transform().transform(artist.get_position())
-            collect(artist, _nearest_axes(axes_list, (float(point[0]), float(point[1]))), "figure")
+            collect(
+                artist,
+                _nearest_axes(axes_list, (float(point[0]), float(point[1]))),
+                "figure",
+            )
 
     failures: list[dict[str, Any]] = []
-    if len(axes_list) <= 1:
-        if records:
-            failures.append({
-                "kind": "single_panel_has_letter",
-                "labels": [record["label"] for record in records],
-            })
-        return {
-            "gate": "panel_label_consistency_gate", "ok": not failures,
-            "panel_count": len(axes_list), "tol_px": float(tol_px),
-            "inside_tol_px": float(inside_tol_px), "labels": [], "failures": failures,
-        }
+    ordinary_records = [record for record in records if not record["microscopy"]]
+    if len(axes_list) <= 1 and ordinary_records:
+        failures.append({
+            "kind": "single_panel_has_letter",
+            "labels": [record["label"] for record in ordinary_records],
+        })
     if homogeneous_grid and len(records) == 1:
         failures.append({
             "kind": "isolated_panel_label", "label": records[0]["label"],
@@ -1179,35 +1187,61 @@ def panel_label_consistency_gate(
     for record in records:
         host = record["host"]
         axes_bbox = host.bbox
-        bbox = record["artist"].get_window_extent(renderer=renderer)
-        anchor = record["artist"].get_transform().transform(record["artist"].get_position())
-        dx = float(anchor[0]) - float(axes_bbox.x0)
-        dy = float(anchor[1]) - float(axes_bbox.y1)
+        artist_bbox = record["artist"].get_window_extent(renderer=renderer)
+        anchor = record["artist"].get_transform().transform(
+            record["artist"].get_position()
+        )
+        microscopy = bool(record["microscopy"])
+        if microscopy:
+            dx = float(artist_bbox.x0) - float(axes_bbox.x0)
+            dy = float(axes_bbox.y1) - float(artist_bbox.y1)
+        else:
+            dx = float(anchor[0]) - float(axes_bbox.x0)
+            dy = float(anchor[1]) - float(axes_bbox.y1)
         item = {
             "label": record["label"], "axes_index": record["axes_index"],
-            "level": record["level"], "dx_px": round(dx, 3), "dy_px": round(dy, 3),
-            "bbox_px": _bbox_record(bbox), "axes_bbox_px": _bbox_record(axes_bbox),
+            "level": record["level"], "dx_px": round(dx, 3),
+            "dy_px": round(dy, 3), "microscopy_corner": microscopy,
+            "bbox_px": _bbox_record(artist_bbox),
+            "axes_bbox_px": _bbox_record(axes_bbox),
         }
         measured.append(item)
-        if not (
-            float(bbox.x1) <= float(axes_bbox.x0) + float(inside_tol_px)
-            and float(bbox.y0) >= float(axes_bbox.y1) - float(inside_tol_px)
+        if microscopy:
+            inside_top_left = (
+                float(artist_bbox.x0) >= float(axes_bbox.x0) - float(inside_tol_px)
+                and float(artist_bbox.y0) >= float(axes_bbox.y0) - float(inside_tol_px)
+                and float(artist_bbox.x1) <= float(axes_bbox.x1) + float(inside_tol_px)
+                and float(artist_bbox.y1) <= float(axes_bbox.y1) + float(inside_tol_px)
+                and float(artist_bbox.x0) <= float(axes_bbox.x0) + 0.5 * float(axes_bbox.width)
+                and float(artist_bbox.y1) >= float(axes_bbox.y1) - 0.5 * float(axes_bbox.height)
+            )
+            if not inside_top_left:
+                failures.append({"kind": "microscopy_label_not_inside_top_left", **item})
+        elif not (
+            float(artist_bbox.x1) <= float(axes_bbox.x0) + float(inside_tol_px)
+            and float(artist_bbox.y0) >= float(axes_bbox.y1) - float(inside_tol_px)
         ):
             failures.append({"kind": "not_top_left_outside", **item})
-    if measured:
-        dxs = [item["dx_px"] for item in measured]
-        dys = [item["dy_px"] for item in measured]
-        if max(dxs) - min(dxs) > float(tol_px) or max(dys) - min(dys) > float(tol_px):
-            failures.append({
-                "kind": "offset_spread", "dx_range_px": round(max(dxs) - min(dxs), 3),
-                "dy_range_px": round(max(dys) - min(dys), 3), "tol_px": float(tol_px),
-            })
+
+    for microscopy in (False, True):
+        group = [item for item in measured if item["microscopy_corner"] is microscopy]
+        if group:
+            dxs = [item["dx_px"] for item in group]
+            dys = [item["dy_px"] for item in group]
+            if max(dxs) - min(dxs) > float(tol_px) or max(dys) - min(dys) > float(tol_px):
+                failures.append({
+                    "kind": "microscopy_offset_spread" if microscopy else "offset_spread",
+                    "microscopy_corner": microscopy,
+                    "dx_range_px": round(max(dxs) - min(dxs), 3),
+                    "dy_range_px": round(max(dys) - min(dys), 3),
+                    "tol_px": float(tol_px),
+                })
     return {
         "gate": "panel_label_consistency_gate", "ok": not failures,
         "panel_count": len(axes_list), "tol_px": float(tol_px),
-        "inside_tol_px": float(inside_tol_px), "labels": measured, "failures": failures,
+        "inside_tol_px": float(inside_tol_px), "labels": measured,
+        "failures": failures,
     }
-
 
 def palette_semantic_lock_gate(
     panel_entity_colors: dict[str, dict[str, Any]],
