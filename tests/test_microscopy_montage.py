@@ -31,6 +31,21 @@ def test_crop_footer_roi_and_centered_target_aspect():
     assert np.all(cropped == 0)
 
 
+
+def test_crop_reads_an_image_path_without_changing_the_source(tmp_path):
+    np = _deps()
+    image_module = pytest.importorskip("PIL.Image")
+    from data_analysis.microscopy_montage import crop_microscopy_image
+
+    source = np.full((24, 36), 127, dtype=np.uint8)
+    path = tmp_path / "synthetic.png"
+    image_module.fromarray(source).save(path)
+    cropped = crop_microscopy_image(path, target_aspect=1.0)
+    assert cropped.shape == (24, 24)
+    assert np.all(cropped == 127)
+    with image_module.open(path) as saved:
+        assert saved.size == (36, 24)
+
 def test_crop_accepts_pixel_roi_and_rejects_invalid_ranges():
     np = _deps()
     from data_analysis.microscopy_montage import crop_microscopy_image
@@ -100,6 +115,9 @@ def test_1_by_3_montage_handles_very_different_aspect_ratios():
     assert max(heights) - min(heights) <= 0.5
     assert _gap_pixels(fig, axes[0], axes[1]) == pytest.approx(1.5 / 25.4 * fig.dpi, abs=0.5)
     assert _gap_pixels(fig, axes[1], axes[2]) == pytest.approx(1.5 / 25.4 * fig.dpi, abs=0.5)
+    from data_analysis.figure_publication_gates import panel_label_consistency_gate
+    report = panel_label_consistency_gate(fig, axes=axes)
+    assert report["ok"], report["failures"]
     plt.close(fig)
 
 
@@ -193,6 +211,21 @@ def test_roi_zoom_is_a_dashed_unfilled_vector_rectangle():
     assert patch.get_linestyle() in {"--", (0, (3.7, 1.6))}
     assert patch.get_edgecolor()[:3] == pytest.approx((1, 1, 1))
     assert getattr(patch, "_microscopy_roi_box", False)
+    plt.close(fig)
+
+
+
+def test_roi_zoom_accepts_pixel_coordinates():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.microscopy_montage import add_roi_zoom, create_microscopy_montage
+
+    fig, axes = create_microscopy_montage([np.zeros((100, 200), dtype=np.uint8)])
+    patch = add_roi_zoom(axes[0], (20, 10, 80, 40))
+    assert patch.get_xy() == pytest.approx((0.1, 0.6))
+    assert patch.get_width() == pytest.approx(0.3)
+    assert patch.get_height() == pytest.approx(0.3)
     plt.close(fig)
 
 

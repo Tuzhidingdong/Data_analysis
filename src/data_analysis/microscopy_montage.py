@@ -161,7 +161,8 @@ def _panel_labels(value: Any, count: int) -> list[str | None]:
 def _luminance_stats(pixels: Any) -> tuple[float, float]:
     import numpy as np
 
-    values = np.asarray(pixels, dtype=float)
+    source = np.asarray(pixels)
+    values = source.astype(float)
     if values.size == 0:
         return 1.0, 0.0
     if values.ndim == 3:
@@ -171,7 +172,8 @@ def _luminance_stats(pixels: Any) -> tuple[float, float]:
     finite_values = values[np.isfinite(values)]
     if finite_values.size == 0:
         return 1.0, 0.0
-    if float(np.max(finite_values)) > 1.0:
+    byte_pixels = np.issubdtype(source.dtype, np.integer) and source.dtype.itemsize == 1
+    if byte_pixels or float(np.max(finite_values)) > 1.0:
         values = values / 255.0
     values = np.clip(values, 0.0, 1.0)
     if values.ndim == 2:
@@ -218,10 +220,12 @@ def _draw_corner_label(ax: Any, array: Any, label: str | None, style: str) -> An
     if label is None or not label.strip():
         return None
     color, bbox = _corner_style(array, style)
-    artist = ax.text(
-        0.018, 0.982, label, transform=ax.transAxes,
+    artist = ax.annotate(
+        label, xy=(0.0, 1.0), xycoords=ax.transAxes,
+        xytext=(4.0, -3.0), textcoords="offset points",
         ha="left", va="top", fontsize=9.5, fontweight="bold",
-        color=color, zorder=20, clip_on=True, bbox=bbox,
+        color=color, zorder=20, annotation_clip=False,
+        clip_on=True, bbox=bbox,
     )
     artist._microscopy_corner_label = True
     return artist
@@ -443,11 +447,31 @@ def add_roi_zoom(
 
     if len(roi_box) != 4:
         raise ValueError("roi_box must be (x0, y0, x1, y1)")
-    x0, y0, x1, y1 = (_number(value, "roi_box coordinate") for value in roi_box)
-    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
-        raise ValueError("roi_box must be an increasing rectangle within [0, 1]")
+    values = tuple(_number(value, "roi_box coordinate") for value in roi_box)
+    x0, y0, x1, y1 = values
+    normalized = (
+        all(0.0 <= value <= 1.0 for value in values)
+        and any(isinstance(value, float) for value in roi_box)
+    )
+    if normalized:
+        if not (x0 < x1 and y0 < y1):
+            raise ValueError("normalized roi_box must be an increasing rectangle")
+        bounds = (x0, y0, x1 - x0, y1 - y0)
+    else:
+        array = getattr(ax_overview, "_microscopy_image_array", None)
+        if array is None and getattr(ax_overview, "images", None):
+            array = ax_overview.images[-1].get_array()
+        if array is None:
+            raise ValueError("pixel roi_box requires an image on the overview axes")
+        image_height, image_width = array.shape[:2]
+        if not (0 <= x0 < x1 <= image_width and 0 <= y0 < y1 <= image_height):
+            raise ValueError("pixel roi_box must be inside the overview image")
+        bounds = (
+            x0 / image_width, 1.0 - y1 / image_height,
+            (x1 - x0) / image_width, (y1 - y0) / image_height,
+        )
     patch = Rectangle(
-        (x0, y0), x1 - x0, y1 - y0, transform=ax_overview.transAxes,
+        bounds[:2], bounds[2], bounds[3], transform=ax_overview.transAxes,
         facecolor="none", edgecolor=color, linewidth=_number(linewidth, "linewidth"),
         linestyle=linestyle, zorder=15, clip_on=True,
     )
@@ -459,6 +483,7 @@ def add_roi_zoom(
             color=color, fontsize=8.0, fontweight="bold",
             ha="left", va="bottom", zorder=16, clip_on=True,
         )
+        artist._microscopy_roi_label = True
         patch._microscopy_roi_label = artist
     return patch
 

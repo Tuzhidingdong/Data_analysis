@@ -1148,6 +1148,8 @@ def panel_label_consistency_gate(
 
     def collect(artist: Any, host: Any, level: str) -> None:
         label = str(artist.get_text()).strip()
+        if getattr(artist, "_microscopy_roi_label", False):
+            return
         if label and artist.get_visible() and regex.fullmatch(label):
             records.append({
                 "artist": artist, "label": label, "host": host,
