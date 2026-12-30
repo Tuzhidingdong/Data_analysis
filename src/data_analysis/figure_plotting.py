@@ -1096,11 +1096,11 @@ def place_panel_legends(
         _style_legend(legend, fontsize, allow_frame)
 
     if mode == "dock_top" and populated:
-        # Check every panel letter against its legend, then move all letters by
-        # the same display-space delta so the panel-label consistency contract remains intact.
-        panel_labels: list[tuple[Any, Any | None]] = []
+        # Compare every panel letter against every docked legend, including
+        # legends belonging to adjacent panels. Move all letters by one common
+        # display-space delta so the panel-label alignment contract is preserved.
+        panel_labels: list[Any] = []
         for ax in axis_list:
-            legend = panel_legends_by_axes.get(id(ax))
             for label in ax.texts:
                 text_value = str(label.get_text()).strip()
                 x_pos, y_pos = label.get_position()
@@ -1108,27 +1108,37 @@ def place_panel_legends(
                     len(text_value) == 1 and text_value.isalpha()
                     and x_pos < 0 and y_pos > 1
                 ):
-                    panel_labels.append((label, legend))
-        for _ in range(3):
+                    panel_labels.append(label)
+        dock_legends = list(panel_legends_by_axes.values())
+        for _ in range(5):
             fig.canvas.draw()
             renderer = fig.canvas.get_renderer()
             has_collision = False
-            for label, legend in panel_labels:
-                if legend is None:
-                    continue
+            for label in panel_labels:
                 label_box = label.get_window_extent(renderer=renderer)
-                legend_box = legend.get_window_extent(renderer=renderer)
-                gap_x = max(legend_box.x0 - label_box.x1, label_box.x0 - legend_box.x1, 0.0)
-                gap_y = max(legend_box.y0 - label_box.y1, label_box.y0 - legend_box.y1, 0.0)
-                if label_box.overlaps(legend_box) or (gap_x < 5.0 and gap_y < 5.0):
-                    has_collision = True
+                for legend in dock_legends:
+                    legend_box = legend.get_window_extent(renderer=renderer)
+                    gap_x = max(
+                        legend_box.x0 - label_box.x1,
+                        label_box.x0 - legend_box.x1,
+                        0.0,
+                    )
+                    gap_y = max(
+                        legend_box.y0 - label_box.y1,
+                        label_box.y0 - legend_box.y1,
+                        0.0,
+                    )
+                    if label_box.overlaps(legend_box) or (gap_x < 5.0 and gap_y < 5.0):
+                        has_collision = True
+                        break
+                if has_collision:
                     break
             if not has_collision:
                 break
-            for label, _legend in panel_labels:
+            for label in panel_labels:
                 transform = label.get_transform()
                 anchor = transform.transform(label.get_position())
-                shifted = transform.inverted().transform((anchor[0] - 4.0, anchor[1] + 4.0))
+                shifted = transform.inverted().transform((anchor[0], anchor[1] + 4.0))
                 label.set_position((float(shifted[0]), float(shifted[1])))
 
     normalize_figure_legends(fig, profile)
