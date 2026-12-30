@@ -482,22 +482,36 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
             fig.canvas.draw()
             renderer = fig.canvas.get_renderer()
             geometry = {
+                "figure_facecolor": tuple(round(float(value), 4) for value in fig.get_facecolor()),
+                "axes": [
+                    {
+                        "bbox": tuple(round(float(value), 2) for value in ax.get_window_extent(renderer).bounds),
+                        "facecolor": tuple(round(float(value), 4) for value in ax.patch.get_facecolor()),
+                    }
+                    for ax in axes
+                ],
                 "panel_labels": [
                     {
                         "text": label.get_text(),
+                        "position": tuple(round(float(value), 5) for value in label.get_position()),
+                        "color": label.get_color(),
                         "bbox": tuple(round(float(value), 2) for value in label.get_window_extent(renderer).bounds),
                     }
                     for ax in axes for label in ax.texts
                 ],
                 "figure_legends": [
-                    tuple(round(float(value), 2) for value in legend.get_window_extent(renderer).bounds)
+                    {
+                        "bbox": tuple(round(float(value), 2) for value in legend.get_window_extent(renderer).bounds),
+                        "texts": [item.get_text() for item in legend.get_texts()],
+                        "frame": tuple(round(float(value), 4) for value in legend.get_frame().get_facecolor()),
+                    }
                     for legend in fig.legends
                 ],
             }
-            assert not contrast_failures, {
+            assert not contrast_failures, repr({
                 "contrast_failures": contrast_failures,
                 "pixel_geometry": geometry,
-            }
+            })
         failures = [item for item in report["checks"] if item["status"] == "FAIL"]
         assert report["status"] == "PASS", failures
         assert report["summary"]["failure_count"] == 0
