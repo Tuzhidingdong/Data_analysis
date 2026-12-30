@@ -53,6 +53,8 @@ def test_crop_accepts_pixel_roi_and_rejects_invalid_ranges():
     image = np.arange(120 * 160, dtype=np.uint32).reshape(120, 160)
     cropped = crop_microscopy_image(image, roi=(10, 20, 90, 100))
     assert cropped.shape == (80, 80)
+    unit_box = crop_microscopy_image(image, roi=(0, 0, 1, 1))
+    assert unit_box.shape == image.shape
     with pytest.raises(ValueError):
         crop_microscopy_image(image, roi=(90, 10, 10, 100))
     with pytest.raises(ValueError):
@@ -140,6 +142,21 @@ def test_badge_labels_are_white_backed_and_can_be_disabled():
         [np.zeros((40, 50))], panel_labels=None,
     )
     assert axes[0].texts == []
+    plt.close(fig)
+
+
+
+def test_uint16_images_use_their_native_intensity_range_for_label_contrast():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.microscopy_montage import create_microscopy_montage
+
+    dark = np.zeros((32, 48), dtype=np.uint16)
+    bright = np.full((32, 48), 65535, dtype=np.uint16)
+    fig, axes = create_microscopy_montage([dark, bright], rows=1, cols=2)
+    assert axes[0].texts[0].get_color().upper() == "#FFFFFF"
+    assert axes[1].texts[0].get_color().upper() == "#000000"
     plt.close(fig)
 
 
@@ -240,6 +257,7 @@ def test_microscopy_subgrid_respects_gap_and_does_not_move_neighbor_axis():
     neighbor = fig.add_subplot(spec[0, 0])
     neighbor.plot([0, 1], [0, 1])
     before = neighbor.get_position().frozen()
+    region = spec[0, 1].get_position(fig)
     axes = add_microscopy_subgrid(
         fig, spec[0, 1],
         [np.zeros((80, 120)), np.ones((120, 80))],
@@ -249,6 +267,13 @@ def test_microscopy_subgrid_respects_gap_and_does_not_move_neighbor_axis():
     after = neighbor.get_position()
     assert len(axes) == 2
     assert after.bounds == pytest.approx(before.bounds)
+    for image_ax in axes:
+        box = image_ax.get_window_extent()
+        region_box = region.transformed(fig.transFigure)
+        assert box.x0 >= region_box.x0 - 0.5
+        assert box.x1 <= region_box.x1 + 0.5
+        assert box.y0 >= region_box.y0 - 0.5
+        assert box.y1 <= region_box.y1 + 0.5
     assert _gap_pixels(fig, axes[0], axes[1]) == pytest.approx(1.5 / 25.4 * fig.dpi, abs=0.8)
     assert all(ax.get_aspect() == "equal" for ax in axes)
     plt.close(fig)

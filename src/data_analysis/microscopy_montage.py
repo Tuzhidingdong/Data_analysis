@@ -87,10 +87,7 @@ def crop_microscopy_image(
             raise ValueError("roi must be (x0, y0, x1, y1)")
         coords = tuple(_number(value, "roi coordinate") for value in roi)
         x0, y0, x1, y1 = coords
-        normalized = (
-            all(0.0 <= value <= 1.0 for value in coords)
-            and any(isinstance(value, float) for value in roi)
-        )
+        normalized = all(0.0 <= value <= 1.0 for value in coords)
         height, width = array.shape[:2]
         if normalized:
             left, top, right, bottom = (
@@ -172,8 +169,9 @@ def _luminance_stats(pixels: Any) -> tuple[float, float]:
     finite_values = values[np.isfinite(values)]
     if finite_values.size == 0:
         return 1.0, 0.0
-    byte_pixels = np.issubdtype(source.dtype, np.integer) and source.dtype.itemsize == 1
-    if byte_pixels or float(np.max(finite_values)) > 1.0:
+    if source.dtype.kind in "ui":
+        values = values / float(np.iinfo(source.dtype).max)
+    elif float(np.max(finite_values)) > 1.0:
         values = values / 255.0
     values = np.clip(values, 0.0, 1.0)
     if values.ndim == 2:
@@ -442,17 +440,14 @@ def add_roi_zoom(
     linestyle: str = "--",
     label: str | None = None,
 ) -> Any:
-    """Draw an unfilled dashed ROI in normalized axes coordinates."""
+    """Draw a dashed ROI using normalized fractions or image pixel coordinates."""
     from matplotlib.patches import Rectangle
 
     if len(roi_box) != 4:
         raise ValueError("roi_box must be (x0, y0, x1, y1)")
     values = tuple(_number(value, "roi_box coordinate") for value in roi_box)
     x0, y0, x1, y1 = values
-    normalized = (
-        all(0.0 <= value <= 1.0 for value in values)
-        and any(isinstance(value, float) for value in roi_box)
-    )
+    normalized = all(0.0 <= value <= 1.0 for value in values)
     if normalized:
         if not (x0 < x1 and y0 < y1):
             raise ValueError("normalized roi_box must be an increasing rectangle")
@@ -519,7 +514,10 @@ def add_microscopy_subgrid(
     available_height = parent_height - gap * max(0, len(groups) - 1)
     if available_height <= 0:
         raise ValueError("gap_mm is too large for the supplied subspec")
-    raw_heights = [parent_width / sum(row_aspects) for row_aspects in aspects]
+    raw_heights = [
+        (parent_width - gap * max(0, len(group) - 1)) / sum(row_aspects)
+        for group, row_aspects in zip(groups, aspects)
+    ]
     scale = min(1.0, available_height / sum(raw_heights))
     row_heights = [height * scale for height in raw_heights]
     used_height = sum(row_heights) + gap * max(0, len(groups) - 1)
@@ -529,7 +527,7 @@ def add_microscopy_subgrid(
     image_index = 0
     top = float(position.y1) - top_margin / fig_height_cm
     for group, row_aspects, row_height in zip(groups, aspects, row_heights):
-        row_width = row_height * sum(row_aspects)
+        row_width = row_height * sum(row_aspects) + gap * max(0, len(group) - 1)
         left = float(position.x0) + (
             parent_width - row_width
         ) / (2 * fig_width_cm)
