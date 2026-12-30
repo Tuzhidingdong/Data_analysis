@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "profile_id": "data_analysis_default",
-  "profile_version": "1.0.2",
+  "profile_version": "1.0.3",
   "description": "Project-wide scientific plotting baseline for Data_analysis. Journal-specific overrides are intentionally out of scope.",
   "canvas": {
     "width_cm": {
@@ -46,8 +46,8 @@
       "Liberation Sans"
     ],
     "body_pt": 7,
-    "tick_pt": 7,
-    "legend_pt": 7,
+    "tick_pt": 8,
+    "legend_pt": 8,
     "panel_label_family": "Arial",
     "panel_label_weight": "bold",
     "panel_label_pt": 11,
