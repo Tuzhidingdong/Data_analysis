@@ -150,6 +150,56 @@ def create_fixed_figure(
     return fig, axes
 
 
+def _profile_tick_fontsize(profile: dict[str, Any]) -> float:
+    """Return the single locked tick/legend font size from a style profile."""
+    typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
+    value = typography.get(
+        "tick_pt",
+        profile.get("tick_fontsize", typography.get("legend_pt", 8.0)),
+    )
+    fontsize = float(value)
+    if not math.isfinite(fontsize) or fontsize <= 0:
+        raise ValueError("profile tick font size must be a finite positive number")
+    return fontsize
+
+
+def _apply_legend_rcparams(profile: dict[str, Any]) -> float:
+    """Apply deterministic, transparent legend defaults without eager Matplotlib imports."""
+    import matplotlib as mpl
+
+    fontsize = _profile_tick_fontsize(profile)
+    mpl.rcParams.update({
+        "legend.frameon": False,
+        "legend.facecolor": "none",
+        "legend.edgecolor": "none",
+        "legend.framealpha": 0.0,
+        "legend.borderpad": 0.0,
+        "legend.borderaxespad": 0.2,
+        "legend.handlelength": 1.6,
+        "legend.handletextpad": 0.4,
+        "legend.columnspacing": 1.0,
+        "legend.fontsize": fontsize,
+        "xtick.labelsize": fontsize,
+        "ytick.labelsize": fontsize,
+    })
+    return fontsize
+
+
+def _style_legend(legend: Any, fontsize: float, allow_frame: bool) -> None:
+    """Apply the no-white-frame and fixed-font contract to one legend artist."""
+    legend.set_frame_on(bool(allow_frame))
+    frame = legend.get_frame()
+    frame.set_facecolor("none")
+    frame.set_edgecolor("none")
+    frame.set_alpha(1.0 if allow_frame else 0.0)
+    for label in legend.get_texts():
+        label.set_fontsize(fontsize)
+    title = legend.get_title()
+    if title.get_text():
+        title.set_fontsize(fontsize)
+    legend._allow_legend_frame = bool(allow_frame)
+
+
 def style_axes(
     axes: Iterable[Any],
     profile: dict[str, Any],
@@ -163,6 +213,7 @@ def style_axes(
     """
     rendering = profile["rendering"]
     typography = profile["typography"]
+    tick_fontsize = _apply_legend_rcparams(profile)
     axis_list = list(axes)
     for ax in axis_list:
         ax.set_facecolor(rendering["background"])
@@ -172,7 +223,7 @@ def style_axes(
             direction="out",
             width=float(rendering.get("tick_width_pt", 0.8)),
             colors=typography.get("text_color", "#222222"),
-            labelsize=float(typography.get("tick_pt", 8)),
+            labelsize=tick_fontsize,
         )
         for spine in ax.spines.values():
             spine.set_linewidth(float(rendering.get("axes_linewidth_pt", 0.8)))
@@ -377,6 +428,149 @@ def resolve_replicate_policy(plot_plan: dict[str, Any]) -> dict[str, Any]:
     return {"aggregation_enabled": True, "aggregation": aggregation,
             "warnings": [], "status": "PASS"}
 
+def _finite_numeric_values(values: Any):
+    """Yield finite numeric values from scalars, arrays and nested sequences."""
+    compressed = getattr(values, "compressed", None)
+    if callable(compressed):
+        try:
+            values = compressed()
+        except (TypeError, ValueError):
+            return
+    try:
+        iterator = iter(values)
+    except TypeError:
+        iterator = iter((values,))
+    for value in iterator:
+        if isinstance(value, (str, bytes)):
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            yield from _finite_numeric_values(value)
+            continue
+        if math.isfinite(number):
+            yield number
+
+
+def ensure_headroom(
+    ax: Any,
+    *,
+    top_frac: float = 0.28,
+    bottom_frac: float = 0.0,
+) -> tuple[float, float]:
+    """Expand y limits from plotted data bounds, leaving a deterministic clear band.
+
+    Bounds are collected from Line2D y data, patch and collection data bounding
+    boxes, and the artists held by error-bar containers. Existing y limits are
+    used only when an axis has no inspectable plotted data.
+    """
+    for name, value in (("top_frac", top_frac), ("bottom_frac", bottom_frac)):
+        if isinstance(value, bool) or not math.isfinite(float(value)) or float(value) < 0:
+            raise ValueError(f"{name} must be a finite non-negative number")
+    old_limits = tuple(float(value) for value in ax.get_ylim())
+    values: list[float] = []
+
+    def collect_artist(artist: Any) -> None:
+        if artist is None:
+            return
+        getter = getattr(artist, "get_ydata", None)
+        if callable(getter):
+            try:
+                values.extend(_finite_numeric_values(getter(orig=False)))
+            except (TypeError, ValueError, AttributeError):
+                try:
+                    values.extend(_finite_numeric_values(getter()))
+                except (TypeError, ValueError, AttributeError):
+                    pass
+        bbox_getter = getattr(artist, "get_datalim", None)
+        if callable(bbox_getter):
+            try:
+                bbox = bbox_getter(ax.transData)
+                y0, y1 = float(bbox.y0), float(bbox.y1)
+                if math.isfinite(y0) and math.isfinite(y1):
+                    values.extend((y0, y1))
+            except (TypeError, ValueError, AttributeError, RuntimeError):
+                pass
+        children = getattr(artist, "lines", None)
+        if isinstance(children, (tuple, list)):
+            for child in children:
+                if isinstance(child, (tuple, list)):
+                    for nested in child:
+                        collect_artist(nested)
+                else:
+                    collect_artist(child)
+
+    for artist in list(getattr(ax, "lines", [])):
+        collect_artist(artist)
+    for artist in list(getattr(ax, "patches", [])):
+        collect_artist(artist)
+    for artist in list(getattr(ax, "collections", [])):
+        collect_artist(artist)
+    for container in list(getattr(ax, "containers", [])):
+        collect_artist(container)
+
+    is_log = getattr(ax, "get_yscale", lambda: "linear")() == "log"
+    if is_log:
+        values = [value for value in values if value > 0]
+    if not values:
+        lower, upper = old_limits
+        if is_log and lower <= 0:
+            return old_limits
+    else:
+        lower, upper = min(values), max(values)
+
+    if is_log:
+        if lower <= 0 or upper <= 0:
+            return old_limits
+        ratio = upper / lower
+        if ratio <= 1.0 + 1e-12:
+            ratio = 1.0 + max(float(top_frac), float(bottom_frac), 0.01)
+        padded_lower = lower / (ratio ** float(bottom_frac))
+        padded_upper = upper * (ratio ** float(top_frac))
+    else:
+        span = upper - lower
+        if span <= max(abs(lower), abs(upper), 1.0) * 1e-12:
+            span = max(abs(lower), abs(upper), 1.0) * 0.05
+        padded_lower = lower - span * float(bottom_frac)
+        padded_upper = upper + span * float(top_frac)
+
+    if old_limits[0] > old_limits[1]:
+        ax.set_ylim(padded_upper, padded_lower)
+    else:
+        ax.set_ylim(padded_lower, padded_upper)
+    return tuple(float(value) for value in ax.get_ylim())
+
+
+def normalize_figure_legends(fig: Any, profile: dict[str, Any]) -> None:
+    """Normalize all figure/axes legends before export to prevent white frames or tiny text."""
+    fontsize = _apply_legend_rcparams(profile)
+    legends: list[Any] = []
+    seen: set[int] = set()
+    for legend in list(getattr(fig, "legends", [])):
+        if legend is not None and id(legend) not in seen:
+            legends.append(legend)
+            seen.add(id(legend))
+    for ax in list(getattr(fig, "axes", [])):
+        legend = ax.get_legend()
+        if legend is not None and id(legend) not in seen:
+            legends.append(legend)
+            seen.add(id(legend))
+
+    for legend in legends:
+        allow_frame = getattr(legend, "_allow_legend_frame", False) is True
+        frame = legend.get_frame()
+        if not allow_frame:
+            legend.set_frame_on(False)
+            frame.set_alpha(0.0)
+        frame.set_facecolor("none")
+        frame.set_edgecolor("none")
+        for label in legend.get_texts():
+            label.set_fontsize(fontsize)
+        title = legend.get_title()
+        if title.get_text():
+            title.set_fontsize(fontsize)
+
+
 def export_figure(
     fig: Any,
     output_stem: str | Path,
@@ -397,6 +591,7 @@ def export_figure(
     if len(formats) != 2 or set(formats) not in allowed_pairs:
         raise ValueError("figure exports must contain either TIFF+SVG (default) or explicit PNG+SVG")
     outputs: dict[str, dict[str, Any]] = {}
+    normalize_figure_legends(fig, profile)
     fig.canvas.draw()
 
     for extension in formats:
@@ -762,19 +957,20 @@ def place_panel_legends(
     axes: Sequence[Any],
     profile: dict[str, Any],
     *,
+    mode: str = "dock_top",
     shared_location: str = "top",
+    allow_frame: bool = False,
 ) -> dict[str, Any]:
-    """Share a compact legend only when populated panels have identical semantics.
-
-    Constrained-layout figures use Matplotlib's native outside-legend placement.
-    Older Matplotlib versions anchor the legend immediately against the axes;
-    no large reserved top band is introduced.
-    """
+    """Place semantically shared legends together or dock distinct legends deterministically."""
+    if mode not in {"dock_top", "headroom_inside"}:
+        raise ValueError("mode must be 'dock_top' or 'headroom_inside'")
     if shared_location not in {"top", "bottom"}:
         raise ValueError("shared_location must be 'top' or 'bottom'")
     axis_list = list(axes)
+    fontsize = _apply_legend_rcparams(profile)
     payloads = [(ax, *_axis_legend_payload(ax)) for ax in axis_list]
     populated = [item for item in payloads if item[2]]
+
     for legend in list(getattr(fig, "legends", [])):
         legend.remove()
     for ax in axis_list:
@@ -782,8 +978,6 @@ def place_panel_legends(
         if current is not None:
             current.remove()
 
-    typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
-    fontsize = float(typography.get("legend_pt", 8))
     shared = bool(populated)
     if populated:
         reference_semantics = populated[0][3]
@@ -797,11 +991,16 @@ def place_panel_legends(
         _, handles, labels, _ = populated[0]
         legend_kwargs = {
             "ncol": max(1, len(labels)),
-            "frameon": False,
+            "frameon": bool(allow_frame),
             "fontsize": fontsize,
+            "handlelength": 1.6,
+            "handletextpad": 0.4,
+            "columnspacing": 1.0,
+            "borderpad": 0.0,
+            "borderaxespad": 0.2,
         }
         layout_engine = getattr(fig, "get_layout_engine", lambda: None)()
-        is_constrained = (
+        constrained = (
             layout_engine is not None
             and type(layout_engine).__name__ == "ConstrainedLayoutEngine"
         )
@@ -810,13 +1009,12 @@ def place_panel_legends(
             else "outside lower center"
         )
         placed = False
-        if is_constrained:
+        if constrained:
             try:
-                fig.legend(handles, labels, loc=native_location, **legend_kwargs)
+                legend = fig.legend(handles, labels, loc=native_location, **legend_kwargs)
+                _style_legend(legend, fontsize, allow_frame)
                 placed = True
             except (TypeError, ValueError):
-                # Matplotlib before native outside-legend support uses the
-                # compact axes-edge anchor below.
                 placed = False
         if not placed:
             fig.canvas.draw()
@@ -830,7 +1028,7 @@ def place_panel_legends(
             else:
                 anchor_y = 0.995 if shared_location == "top" else 0.005
                 anchor_location = "lower center" if shared_location == "top" else "upper center"
-            fig.legend(
+            legend = fig.legend(
                 handles,
                 labels,
                 loc=anchor_location,
@@ -838,6 +1036,8 @@ def place_panel_legends(
                 bbox_transform=fig.transFigure,
                 **legend_kwargs,
             )
+            _style_legend(legend, fontsize, allow_frame)
+        normalize_figure_legends(fig, profile)
         return {
             "mode": "shared",
             "legend_count": 1,
@@ -847,18 +1047,63 @@ def place_panel_legends(
         }
 
     for ax, handles, labels, _ in populated:
-        ax.legend(
-            handles,
-            labels,
-            frameon=False,
-            loc="best",
-            fontsize=fontsize,
-            ncol=1,
-        )
+        legend_kwargs = {
+            "frameon": bool(allow_frame),
+            "fontsize": fontsize,
+            "handlelength": 1.6,
+            "handletextpad": 0.4,
+            "columnspacing": 1.0,
+            "borderpad": 0.0,
+            "borderaxespad": 0.2,
+            "ncol": max(1, min(len(handles), 3)),
+        }
+        if mode == "dock_top":
+            legend = ax.legend(
+                handles,
+                labels,
+                loc="lower left",
+                bbox_to_anchor=(0.0, 1.02),
+                **legend_kwargs,
+            )
+        else:
+            ensure_headroom(ax, top_frac=0.28)
+            legend = ax.legend(
+                handles,
+                labels,
+                loc="upper left",
+                **legend_kwargs,
+            )
+        _style_legend(legend, fontsize, allow_frame)
+
+    if mode == "dock_top" and populated:
+        # Compare actual pixel boxes; only move panel letters when their clearance is small.
+        for ax, *_ in populated:
+            legend = ax.get_legend()
+            if legend is None:
+                continue
+            for label in ax.texts:
+                text_value = str(label.get_text()).strip()
+                x_pos, y_pos = label.get_position()
+                if len(text_value) != 1 or not text_value.isalpha() or x_pos >= 0 or y_pos <= 1:
+                    continue
+                for _ in range(2):
+                    fig.canvas.draw()
+                    label_box = label.get_window_extent(renderer=fig.canvas.get_renderer())
+                    legend_box = legend.get_window_extent(renderer=fig.canvas.get_renderer())
+                    gap_x = max(legend_box.x0 - label_box.x1, label_box.x0 - legend_box.x1, 0.0)
+                    gap_y = max(legend_box.y0 - label_box.y1, label_box.y0 - legend_box.y1, 0.0)
+                    if label_box.overlaps(legend_box) or (gap_x < 5.0 and gap_y < 5.0):
+                        x_pos, y_pos = label.get_position()
+                        label.set_position((x_pos - 0.02, y_pos + 0.02))
+                    else:
+                        break
+
+    normalize_figure_legends(fig, profile)
     return {
-        "mode": "local",
+        "mode": "local" if populated else "none",
         "legend_count": len(populated),
         "axes_with_legends": len(populated),
         "labels_by_axes": [list(item[2]) for item in populated],
-        "location": "axes",
+        "location": "axes-above" if mode == "dock_top" else "axes-inside",
     }
+

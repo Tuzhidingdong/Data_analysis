@@ -13,6 +13,9 @@ import matplotlib.pyplot as plt
 from data_analysis.figure_gallery_selector import select_gallery_reference
 from data_analysis.figure_plotting import (
     create_panel_grid,
+    ensure_headroom,
+    export_figure,
+    normalize_figure_legends,
     place_panel_legends,
     recommend_panel_layout,
     plot_dual_axis,
@@ -213,8 +216,8 @@ def test_different_panel_series_semantics_keep_local_legends() -> None:
         assert [text.get_text() for text in axes[1].get_legend().get_texts()] == [
             "temperature", "pressure"
         ]
-        assert axes[0].get_legend()._loc == 0
-        assert axes[1].get_legend()._loc == 0
+        assert axes[0].get_legend()._loc == 3
+        assert axes[1].get_legend()._loc == 3
     finally:
         plt.close(fig)
 
@@ -370,5 +373,126 @@ def test_shared_top_legend_stays_tight_to_panels_without_large_white_band() -> N
         assert -0.02 <= legend_bottom - axes_top <= 0.12
         assert legend_top >= 0.90
         assert axes_top >= 0.72
+    finally:
+        plt.close(fig)
+
+
+
+def test_normalize_and_export_force_transparent_frames_and_profile_font(tmp_path: Path) -> None:
+    from data_analysis.figure_plotting import normalize_figure_legends
+
+    profile = {
+        **_PROFILE,
+        "export": {
+            "draft": {"dpi": 120, "formats": ["tiff", "svg"]},
+            "publication": {
+                "dpi": 600, "formats": ["tiff", "svg"], "tiff_compression": "tiff_lzw",
+            },
+        },
+    }
+    fig, axes = create_panel_grid(1, profile, add_panel_labels=False)
+    try:
+        axes[0].plot([0, 1, 2], [1, 2, 1], label="Measurement")
+        manual = axes[0].legend(frameon=True, facecolor="white", fontsize=5)
+        normalize_figure_legends(fig, profile)
+        assert manual.get_frame_on() is False
+        assert manual.get_frame().get_facecolor()[-1] == pytest.approx(0.0)
+        assert all(text.get_fontsize() == pytest.approx(8.0) for text in manual.get_texts())
+
+        export_figure(
+            fig, tmp_path / "normalized-legend", profile,
+            mode="draft", formats_override=("png", "svg"),
+        )
+        assert manual.get_frame_on() is False
+        assert all(text.get_fontsize() == pytest.approx(8.0) for text in manual.get_texts())
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("mode", ["dock_top", "headroom_inside"])
+@pytest.mark.parametrize("yscale", ["linear", "log"])
+def test_dense_errorbar_panels_preflight_without_legend_collisions(
+    tmp_path: Path, mode: str, yscale: str,
+) -> None:
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import load_style_profile
+
+    profile = load_style_profile()
+    fig, axes = create_panel_grid(
+        3, profile, width_cm=float(profile["canvas"]["width_cm"]["full"]),
+        height_cm=7.2, add_panel_labels=True,
+    )
+    try:
+        x_values = list(range(1, 11))
+        for index, ax in enumerate(axes):
+            scale_factor = float(index + 1)
+            y_values = [scale_factor * (1.0 + 0.18 * value) for value in x_values]
+            errors = [0.06 * value for value in y_values]
+            ax.set_yscale(yscale)
+            ax.errorbar(
+                x_values, y_values, yerr=errors, fmt="o-", capsize=3,
+                label=f"Measurement {chr(ord('A') + index)}",
+            )
+            ax.plot(
+                x_values, [value * 0.92 for value in y_values], linestyle="--",
+                label=f"Baseline {chr(ord('A') + index)}",
+            )
+            ax.set_xlabel("Time (s)")
+            ax.set_ylabel("Signal (V)")
+        style_axes(axes, profile)
+        placement = place_panel_legends(fig, axes, profile, mode=mode)
+        assert placement["legend_count"] == 3
+        if mode == "headroom_inside":
+            for ax in axes:
+                _, upper = ax.get_ylim()
+                assert upper > max(max(line.get_ydata()) for line in ax.lines if line.get_ydata() is not None)
+
+        outputs = export_figure(
+            fig, tmp_path / f"{mode}-{yscale}", profile,
+            mode="draft", formats_override=("png", "svg"),
+        )
+        metadata = [
+            {
+                "x": {"label": "Time", "unit": "s"},
+                "y": {"label": "Signal", "unit": "V"},
+            }
+            for _ in axes
+        ]
+        report = preflight_figure(
+            fig, axes, outputs, profile,
+            axis_metadata=metadata,
+            font_info={"font_status": "OK", "resolved_font": "DejaVu Sans"},
+            export_mode="draft",
+            required_formats=("png", "svg"),
+        )
+        by_id = {item["id"]: item for item in report["checks"]}
+        assert report["status"] == "PASS", report["checks"]
+        assert report["summary"]["failure_count"] == 0
+        for check_id in (
+            "publication_zero_overlap",
+            "publication_canvas_clip",
+            "publication_panel_label_consistency",
+            "layout_within_canvas",
+        ):
+            assert by_id[check_id]["status"] == "PASS", by_id[check_id]
+    finally:
+        plt.close(fig)
+
+
+def test_ensure_headroom_uses_errorbar_vertices_for_linear_and_log_axes() -> None:
+    fig, axes = create_panel_grid(2, _PROFILE, add_panel_labels=False)
+    try:
+        linear, logarithmic = axes
+        x_values = [1, 2, 3, 4]
+        y_values = [2.0, 3.0, 5.0, 8.0]
+        linear.errorbar(x_values, y_values, yerr=[0.2, 0.3, 0.4, 1.0], capsize=4)
+        log_values = [2.0, 3.0, 5.0, 8.0]
+        logarithmic.set_yscale("log")
+        logarithmic.errorbar(x_values, log_values, yerr=[0.2, 0.3, 0.4, 1.0], capsize=4)
+
+        linear_limits = ensure_headroom(linear, top_frac=0.28)
+        log_limits = ensure_headroom(logarithmic, top_frac=0.28)
+        assert linear_limits[1] > 9.0
+        assert log_limits[1] > 9.0
     finally:
         plt.close(fig)

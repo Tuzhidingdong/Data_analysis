@@ -51,6 +51,8 @@ from .figure_labels import format_unit_mathtext, normalize_sentence_case
 from .figure_gallery_selector import select_gallery_reference
 from .figure_plotting import (
     create_panel_grid,
+    ensure_headroom,
+    normalize_figure_legends,
     place_panel_legends,
     recommend_panel_layout,
 )
@@ -61,6 +63,8 @@ __all__ = [
     "figure_publication_gates",
     "select_gallery_reference",
     "create_panel_grid",
+    "ensure_headroom",
+    "normalize_figure_legends",
     "recommend_panel_layout",
     "place_panel_legends",
     "axes_bounds_gate",

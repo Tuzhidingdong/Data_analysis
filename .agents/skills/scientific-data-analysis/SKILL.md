@@ -311,13 +311,9 @@ template-selection prompts.
    → Spec → render workflow, zero AI-generated rasters) and convert the final vector
    output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
 
-4. **Place semantic legends.** Call
-   `place_panel_legends(fig, axes, profile)`. Share a compact outside-top legend only
-   when populated panels have identical labels and colour semantics; otherwise force
-   separate `ax.legend(frameon=False, loc="best")` legends on the corresponding axes.
-   Never combine unrelated series or reserve a large blank band above the panels.
-   Do not substitute footer text, colour narration or repeated captions for legends;
-   keep pipeline placeholders and QA/workflow tokens out of visible labels.
+4. **Place semantic legends.** Use
+   `place_panel_legends(fig, axes, profile, mode="dock_top")` for different panel semantics; identical semantics share a compact top legend.
+   Never call bare `ax.legend(loc="best")`; forbid white legend frames and shrinking legend fonts to avoid overlap. Use `mode="headroom_inside"` only with `ensure_headroom(ax)`.
 
 5. **Preflight and visually inspect before handoff.** Run
    `preflight_figure(...)` and the existing publication preflight checks; do not add,
