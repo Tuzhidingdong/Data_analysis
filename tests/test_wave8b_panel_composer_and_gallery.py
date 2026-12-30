@@ -471,7 +471,33 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
         )
         by_id = {item["id"]: item for item in report["checks"]}
         contrast_check = by_id["publication_text_contrast"]
-        assert contrast_check["status"] == "PASS", contrast_check["failures"]
+        contrast_failures = [
+            {
+                key: failure.get(key)
+                for key in ("kind", "label", "axes_index", "contrast", "text_color", "background_rgb", "backing_bbox")
+            }
+            for failure in contrast_check["failures"]
+        ]
+        if contrast_failures:
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            geometry = {
+                "panel_labels": [
+                    {
+                        "text": label.get_text(),
+                        "bbox": tuple(round(float(value), 2) for value in label.get_window_extent(renderer).bounds),
+                    }
+                    for ax in axes for label in ax.texts
+                ],
+                "figure_legends": [
+                    tuple(round(float(value), 2) for value in legend.get_window_extent(renderer).bounds)
+                    for legend in fig.legends
+                ],
+            }
+            assert not contrast_failures, {
+                "contrast_failures": contrast_failures,
+                "pixel_geometry": geometry,
+            }
         failures = [item for item in report["checks"] if item["status"] == "FAIL"]
         assert report["status"] == "PASS", failures
         assert report["summary"]["failure_count"] == 0
