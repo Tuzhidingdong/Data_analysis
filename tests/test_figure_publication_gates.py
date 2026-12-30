@@ -335,7 +335,8 @@ def test_zero_overlap_gate_detects_inset_frame_over_legend():
     _plt, fig, ax = _figure()
     from data_analysis.figure_publication_gates import zero_overlap_gate
 
-    ax.legend(loc="upper right")
+    ax.plot([0, 1], [1, 0], label="Reference series")
+    ax.legend(loc="upper right", frameon=True)
     inset = ax.inset_axes([0.70, 0.72, 0.27, 0.22])
     inset.plot([0, 1], [1, 0])
     report = zero_overlap_gate(fig)

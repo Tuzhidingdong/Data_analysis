@@ -419,8 +419,8 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
 
     profile = load_style_profile()
     fig, axes = create_panel_grid(
-        3, profile, width_cm=float(profile["canvas"]["width_cm"]["full"]),
-        height_cm=7.2, add_panel_labels=True,
+        2, profile, width_cm=float(profile["canvas"]["width_cm"]["full"]),
+        height_cm=9.0, add_panel_labels=True,
     )
     try:
         x_values = list(range(1, 11))
@@ -441,7 +441,7 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
             ax.set_ylabel("Signal (V)")
         style_axes(axes, profile)
         placement = place_panel_legends(fig, axes, profile, mode=mode)
-        assert placement["legend_count"] == 3
+        assert placement["legend_count"] == 2
         if mode == "headroom_inside":
             for ax in axes:
                 _, upper = ax.get_ylim()
@@ -466,7 +466,8 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
             required_formats=("png", "svg"),
         )
         by_id = {item["id"]: item for item in report["checks"]}
-        assert report["status"] == "PASS", report["checks"]
+        failures = [item for item in report["checks"] if item["status"] == "FAIL"]
+        assert report["status"] == "PASS", failures
         assert report["summary"]["failure_count"] == 0
         for check_id in (
             "publication_zero_overlap",

@@ -461,7 +461,7 @@ def test_figure_level_legend_satisfies_multi_series_axes(tmp_path: Path):
     second, = ax.plot([0, 1, 2], [1, 0, 1], label="series B")
     ax.set_xlabel("x (a.u.)")
     ax.set_ylabel("y (a.u.)")
-    fig.legend([first, second], ["series A", "series B"], loc="upper center")
+    fig.legend([first, second], ["series A", "series B"], loc="outside upper center")
     png = _save_png(fig, tmp_path / "figure-level-legend.png")
     report = run_visual_qa_gate(fig, png, strict=True)
     check = next(
