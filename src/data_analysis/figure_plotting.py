@@ -917,6 +917,7 @@ def create_panel_grid(
                 ha="right", va="bottom",
                 fontsize=fontsize, fontweight="bold",
                 color=str(typography.get("text_color", "black")),
+                bbox={"facecolor": background, "edgecolor": "none", "pad": 0.15},
                 clip_on=False,
             )
     return fig, axes
