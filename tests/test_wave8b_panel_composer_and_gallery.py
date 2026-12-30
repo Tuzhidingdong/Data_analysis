@@ -470,6 +470,8 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
             required_formats=("png", "svg"),
         )
         by_id = {item["id"]: item for item in report["checks"]}
+        contrast_check = by_id["publication_text_contrast"]
+        assert contrast_check["status"] == "PASS", contrast_check["failures"]
         failures = [item for item in report["checks"] if item["status"] == "FAIL"]
         assert report["status"] == "PASS", failures
         assert report["summary"]["failure_count"] == 0
