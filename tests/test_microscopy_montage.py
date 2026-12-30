@@ -200,6 +200,25 @@ def test_scale_bar_selects_black_white_and_keeps_eight_point_bold_text():
     plt.close(fig)
 
 
+def test_auto_text_and_scale_bar_remain_contrasting_on_mid_gray():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_publication_gates import text_contrast_gate
+    from data_analysis.microscopy_montage import add_scale_bar, create_microscopy_montage
+
+    image = np.full((80, 120), 0.48, dtype=float)
+    fig, axes = create_microscopy_montage([image])
+    assert axes[0].texts[0].get_color().upper() == "#000000"
+    artists = add_scale_bar(axes[0], length_label="1 um")
+    assert artists["bar"].get_color().upper() == "#000000"
+    assert artists["label"].get_color().upper() == "#000000"
+    assert artists["backing"] is None
+    report = text_contrast_gate(fig)
+    assert report["ok"], report["failures"]
+    plt.close(fig)
+
+
 def test_scale_bar_adds_backing_for_complex_local_texture():
     np = _deps()
     import matplotlib.pyplot as plt

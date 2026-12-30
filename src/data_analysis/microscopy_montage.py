@@ -262,7 +262,7 @@ def _corner_style(array: Any, style: str) -> tuple[str, dict[str, Any] | None]:
     height, width = array.shape[:2]
     patch = array[:max(1, int(height * 0.14)), :max(1, int(width * 0.18)), ...]
     mean, _ = _luminance_stats(patch)
-    return ("#FFFFFF" if mean < 0.5 else "#000000"), None
+    return ("#FFFFFF" if mean < 0.46 else "#000000"), None
 
 
 def _hide_image_axis(ax: Any, array: Any) -> None:
@@ -431,7 +431,7 @@ def add_scale_bar(
     foreground = str(color)
     backing = None
     if foreground.casefold() == "auto":
-        foreground = "#000000" if mean >= 0.5 else "#FFFFFF"
+        foreground = "#000000" if mean >= 0.46 else "#FFFFFF"
         if deviation >= 0.18:
             backing_color = "#FFFFFF" if foreground == "#000000" else "#000000"
             backing = Rectangle(
