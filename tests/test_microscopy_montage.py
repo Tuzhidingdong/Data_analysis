@@ -46,6 +46,19 @@ def test_crop_reads_an_image_path_without_changing_the_source(tmp_path):
     with image_module.open(path) as saved:
         assert saved.size == (36, 24)
 
+def test_crop_automatically_trims_near_black_frame_but_preserves_all_black_images():
+    np = _deps()
+    from data_analysis.microscopy_montage import crop_microscopy_image
+
+    framed = np.zeros((100, 150), dtype=np.uint8)
+    framed[5:-5, 5:-5] = 180
+    cropped = crop_microscopy_image(framed)
+    assert cropped.shape == (90, 140)
+    black = np.zeros((40, 60), dtype=np.uint8)
+    preserved = crop_microscopy_image(black)
+    assert preserved.shape == black.shape
+
+
 def test_crop_accepts_pixel_roi_and_rejects_invalid_ranges():
     np = _deps()
     from data_analysis.microscopy_montage import crop_microscopy_image

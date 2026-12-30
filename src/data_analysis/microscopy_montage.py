@@ -62,6 +62,55 @@ def _number(value: Any, name: str) -> float:
     return result
 
 
+def _trim_dark_frame(array: Any) -> Any:
+    """Remove only continuous, nearly-black outer frame bands, never an all-dark image."""
+    import numpy as np
+
+    source = np.asarray(array)
+    values = source.astype(float)
+    if values.ndim == 3:
+        values = values[..., :3]
+    values = np.clip(values / _intensity_scale(source), 0.0, 1.0)
+    if values.ndim == 2:
+        luminance = values
+    else:
+        luminance = (
+            0.2126 * values[..., 0]
+            + 0.7152 * values[..., 1]
+            + 0.0722 * values[..., 2]
+        )
+    dark = np.isfinite(luminance) & (luminance <= 0.02)
+    if not np.any(~dark):
+        return array
+
+    height, width = luminance.shape
+    max_rows = max(2, int(height * 0.12))
+    max_cols = max(2, int(width * 0.12))
+
+    def trim_count(fractions: Any, limit: int) -> int:
+        count = 0
+        for fraction in fractions[:limit]:
+            if float(fraction) < 0.995:
+                break
+            count += 1
+        return count if count >= 2 else 0
+
+    top = trim_count(np.mean(dark, axis=1), max_rows)
+    bottom = trim_count(np.mean(dark[::-1, :], axis=1), max_rows)
+    row_end = height - bottom if bottom else height
+    row_start = top
+    if row_end - row_start < 1:
+        top = bottom = 0
+        row_start, row_end = 0, height
+    side_mask = dark[row_start:row_end, :]
+    left = trim_count(np.mean(side_mask, axis=0), max_cols)
+    right = trim_count(np.mean(side_mask[:, ::-1], axis=0), max_cols)
+    if height - top - bottom < 1 or width - left - right < 1:
+        return array
+    return array[top:height - bottom if bottom else height,
+                 left:width - right if right else width, ...]
+
+
 def crop_microscopy_image(
     image: Any,
     *,
@@ -69,10 +118,11 @@ def crop_microscopy_image(
     trim_footer_frac: float = 0.0,
     target_aspect: float | None = None,
 ) -> Any:
-    """Crop footer, optional ROI, then center-crop to a requested width/height ratio.
+    """Trim dark frames/footer, apply an optional ROI, then center-crop to an aspect ratio.
 
-    ROI coordinates are pixels when integers, and normalized fractions when
-    supplied as floating-point values in [0, 1].
+    Continuous near-black outer frames are removed conservatively before explicit
+    cropping. ROI coordinates in [0, 1] are normalized fractions; other values
+    are pixel coordinates.
     """
     array = _image_array(image)
     footer = _number(trim_footer_frac, "trim_footer_frac")
@@ -81,6 +131,7 @@ def crop_microscopy_image(
     if footer:
         keep = max(1, int(round(array.shape[0] * (1.0 - footer))))
         array = array[:keep, ...]
+    array = _trim_dark_frame(array)
 
     if roi is not None:
         if len(roi) != 4:
