@@ -1179,6 +1179,11 @@ def panel_label_consistency_gate(
             "kind": "single_panel_has_letter",
             "labels": [record["label"] for record in ordinary_records],
         })
+        return {
+            "gate": "panel_label_consistency_gate", "ok": False,
+            "panel_count": len(axes_list), "tol_px": float(tol_px),
+            "inside_tol_px": float(inside_tol_px), "labels": [], "failures": failures,
+        }
     if homogeneous_grid and len(records) == 1:
         failures.append({
             "kind": "isolated_panel_label", "label": records[0]["label"],
