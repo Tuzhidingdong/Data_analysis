@@ -208,16 +208,16 @@ def test_different_panel_series_semantics_keep_local_legends() -> None:
         axes[1].plot([0, 1], [1, 0], color="#CC79A7", label="pressure")
         report = place_panel_legends(fig, axes, _PROFILE)
         assert report["mode"] == "local"
-        assert fig.legends == []
-        assert all(ax.get_legend() is not None for ax in axes)
-        assert [text.get_text() for text in axes[0].get_legend().get_texts()] == [
+        assert len(fig.legends) == 2
+        assert [text.get_text() for text in fig.legends[0].get_texts()] == [
             "capacity", "efficiency"
         ]
-        assert [text.get_text() for text in axes[1].get_legend().get_texts()] == [
+        assert [text.get_text() for text in fig.legends[1].get_texts()] == [
             "temperature", "pressure"
         ]
-        assert axes[0].get_legend()._loc == 3
-        assert axes[1].get_legend()._loc == 3
+        assert fig.legends[0]._loc == 3
+        assert fig.legends[1]._loc == 3
+        assert all(ax.get_legend() is None for ax in axes)
     finally:
         plt.close(fig)
 

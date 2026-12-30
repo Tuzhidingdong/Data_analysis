@@ -621,8 +621,12 @@ def export_figure(
                                compression=profile["export"]["publication"]["tiff_compression"],
                                dpi=(dpi, dpi), icc_profile=srgb_profile)
         else:
-            fig.savefig(target, format=extension, dpi=dpi, bbox_inches=None, pad_inches=0.0,
-                        facecolor=profile["rendering"]["background"])
+            import matplotlib as mpl
+
+            svg_fonttype = str(profile["rendering"].get("svg_fonttype", "none"))
+            with mpl.rc_context({"svg.fonttype": svg_fonttype}):
+                fig.savefig(target, format=extension, dpi=dpi, bbox_inches=None, pad_inches=0.0,
+                            facecolor=profile["rendering"]["background"])
         outputs[extension] = {
             "path": str(target),
             "dpi": dpi if extension in {"png", "tiff"} else None,
@@ -1052,6 +1056,7 @@ def place_panel_legends(
             "location": shared_location,
         }
 
+    panel_legends_by_axes: dict[int, Any] = {}
     for ax, handles, labels, _ in populated:
         legend_kwargs = {
             "frameon": bool(allow_frame),
@@ -1064,13 +1069,17 @@ def place_panel_legends(
             "ncol": max(1, min(len(handles), 3)),
         }
         if mode == "dock_top":
-            legend = ax.legend(
+            # Figure-level legend anchored to this axes: visually outside the panel,
+            # but not counted as an in-axes annotation by axes-bounds preflight.
+            legend = fig.legend(
                 handles,
                 labels,
                 loc="lower left",
                 bbox_to_anchor=(0.0, 1.02),
+                bbox_transform=ax.transAxes,
                 **legend_kwargs,
             )
+            panel_legends_by_axes[id(ax)] = legend
         else:
             ensure_headroom(ax, top_frac=0.28)
             legend = ax.legend(
@@ -1086,7 +1095,7 @@ def place_panel_legends(
         # the same display-space delta so the panel-label consistency contract remains intact.
         panel_labels: list[tuple[Any, Any | None]] = []
         for ax in axis_list:
-            legend = ax.get_legend()
+            legend = panel_legends_by_axes.get(id(ax))
             for label in ax.texts:
                 text_value = str(label.get_text()).strip()
                 x_pos, y_pos = label.get_position()
