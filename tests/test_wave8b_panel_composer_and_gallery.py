@@ -442,6 +442,10 @@ def test_dense_errorbar_panels_preflight_without_legend_collisions(
         style_axes(axes, profile)
         placement = place_panel_legends(fig, axes, profile, mode=mode)
         assert placement["legend_count"] == 2
+        assert all(
+            label.get_color() == profile["typography"]["text_color"]
+            for ax in axes for label in ax.texts
+        )
         if mode == "headroom_inside":
             for ax in axes:
                 _, upper = ax.get_ylim()

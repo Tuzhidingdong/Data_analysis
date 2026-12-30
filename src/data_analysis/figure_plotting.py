@@ -168,7 +168,11 @@ def _apply_legend_rcparams(profile: dict[str, Any]) -> float:
     import matplotlib as mpl
 
     fontsize = _profile_tick_fontsize(profile)
+    typography = profile.get("typography", {}) if isinstance(profile, dict) else {}
+    text_color = str(typography.get("text_color", "black"))
     mpl.rcParams.update({
+        "text.color": text_color,
+        "legend.labelcolor": text_color,
         "legend.frameon": False,
         "legend.facecolor": "none",
         "legend.edgecolor": "none",
@@ -912,6 +916,7 @@ def create_panel_grid(
                 transform=ax.transAxes,
                 ha="right", va="bottom",
                 fontsize=fontsize, fontweight="bold",
+                color=str(typography.get("text_color", "black")),
                 clip_on=False,
             )
     return fig, axes
