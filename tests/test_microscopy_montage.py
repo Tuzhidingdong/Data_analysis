@@ -300,7 +300,7 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
         fig = plt.figure(
             figsize=(8.5 / 2.54, 7.0 / 2.54), constrained_layout=True,
         )
-        subspec = fig.add_gridspec(1, 1, figure=fig)[0, 0]
+        subspec = fig.add_gridspec(1, 1)[0, 0]
         axes = add_microscopy_subgrid(
             fig, subspec,
             [np.full((80, 100), 0.15), np.full((100, 80), 0.85)],
