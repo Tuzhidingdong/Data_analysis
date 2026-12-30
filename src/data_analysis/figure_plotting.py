@@ -430,6 +430,8 @@ def resolve_replicate_policy(plot_plan: dict[str, Any]) -> dict[str, Any]:
 
 def _finite_numeric_values(values: Any):
     """Yield finite numeric values from scalars, arrays and nested sequences."""
+    if values is None:
+        return
     compressed = getattr(values, "compressed", None)
     if callable(compressed):
         try:
@@ -446,6 +448,10 @@ def _finite_numeric_values(values: Any):
         try:
             number = float(value)
         except (TypeError, ValueError, OverflowError):
+            try:
+                iter(value)
+            except TypeError:
+                continue
             yield from _finite_numeric_values(value)
             continue
         if math.isfinite(number):
