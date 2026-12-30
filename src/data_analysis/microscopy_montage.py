@@ -467,7 +467,8 @@ def add_roi_zoom(
         )
     patch = Rectangle(
         bounds[:2], bounds[2], bounds[3], transform=ax_overview.transAxes,
-        facecolor="none", edgecolor=color, linewidth=_number(linewidth, "linewidth"),
+        fill=False, facecolor="none", edgecolor=color,
+        linewidth=_number(linewidth, "linewidth"),
         linestyle=linestyle, zorder=15, clip_on=True,
     )
     patch._microscopy_roi_box = True

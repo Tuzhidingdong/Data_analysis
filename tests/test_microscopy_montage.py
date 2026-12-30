@@ -89,7 +89,7 @@ def test_2_by_2_montage_is_row_equal_height_and_has_physical_gaps():
         box = ax.get_window_extent()
         assert box.width / box.height == pytest.approx(image.shape[1] / image.shape[0], rel=1e-3)
         assert all(not spine.get_visible() for spine in ax.spines.values())
-        assert ax.get_aspect() == "equal"
+        assert ax.get_aspect() in ("equal", 1.0)
         label = next(text for text in ax.texts if getattr(text, "_microscopy_corner_label", False))
         assert label.get_fontsize() == pytest.approx(9.5)
         assert label.get_fontweight() == "bold"
@@ -141,7 +141,7 @@ def test_badge_labels_are_white_backed_and_can_be_disabled():
     fig, axes = create_microscopy_montage(
         [np.zeros((40, 50))], panel_labels=None,
     )
-    assert axes[0].texts == []
+    assert len(axes[0].texts) == 0
     plt.close(fig)
 
 
@@ -275,7 +275,7 @@ def test_microscopy_subgrid_respects_gap_and_does_not_move_neighbor_axis():
         assert box.y0 >= region_box.y0 - 0.5
         assert box.y1 <= region_box.y1 + 0.5
     assert _gap_pixels(fig, axes[0], axes[1]) == pytest.approx(1.5 / 25.4 * fig.dpi, abs=0.8)
-    assert all(ax.get_aspect() == "equal" for ax in axes)
+    assert all(ax.get_aspect() in ("equal", 1.0) for ax in axes)
     plt.close(fig)
 
 
@@ -284,7 +284,7 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
     from data_analysis.figure_style import (
         FigureStyleError, load_style_profile, publication_style, resolve_font_family,
     )
-    from data_analysis.figure_plotting import create_fixed_figure, export_figure
+    from data_analysis.figure_plotting import export_figure
     from data_analysis.figure_preflight import preflight_figure
     from data_analysis.microscopy_montage import add_microscopy_subgrid
 
@@ -294,13 +294,14 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
     except FigureStyleError:
         pytest.skip("Arial or authorized Liberation Sans is not installed")
     with publication_style(profile) as font_info:
-        fig, placeholder = create_fixed_figure(8.5, 7.0, profile)
-        subspec = placeholder.get_subplotspec()
-        placeholder.remove()
+        fig = plt.figure(
+            figsize=(8.5 / 2.54, 7.0 / 2.54), constrained_layout=True,
+        )
+        subspec = fig.add_gridspec(1, 1, figure=fig)[0, 0]
         axes = add_microscopy_subgrid(
             fig, subspec,
             [np.full((80, 100), 0.15), np.full((100, 80), 0.85)],
-            gap_mm=1.5, panel_labels="auto",
+            gap_mm=1.5, panel_labels="auto", label_style="badge",
         )
         outputs = export_figure(fig, tmp_path / "microscopy-preflight", profile, mode="draft")
         metadata = [
