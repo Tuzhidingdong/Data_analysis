@@ -155,6 +155,22 @@ def _panel_labels(value: Any, count: int) -> list[str | None]:
     return [None if item is None else str(item) for item in values]
 
 
+def _intensity_scale(values: Any) -> float:
+    """Choose a fixed pixel-to-display scale for consistent grayscale rendering."""
+    import numpy as np
+
+    source = np.asarray(values)
+    if source.dtype.kind == "b":
+        return 1.0
+    if source.dtype.kind == "u":
+        return float(np.iinfo(source.dtype).max)
+    finite = source[np.isfinite(source)]
+    maximum = float(np.max(finite)) if finite.size else 1.0
+    if maximum > 255.0:
+        return maximum
+    return 255.0 if maximum > 1.0 else 1.0
+
+
 def _luminance_stats(pixels: Any) -> tuple[float, float]:
     import numpy as np
 
@@ -169,10 +185,7 @@ def _luminance_stats(pixels: Any) -> tuple[float, float]:
     finite_values = values[np.isfinite(values)]
     if finite_values.size == 0:
         return 1.0, 0.0
-    if source.dtype.kind in "ui":
-        values = values / float(np.iinfo(source.dtype).max)
-    elif float(np.max(finite_values)) > 1.0:
-        values = values / 255.0
+    values = values / _intensity_scale(source)
     values = np.clip(values, 0.0, 1.0)
     if values.ndim == 2:
         luminance = values
@@ -186,7 +199,6 @@ def _luminance_stats(pixels: Any) -> tuple[float, float]:
     if finite.size == 0:
         return 1.0, 0.0
     return float(np.mean(finite)), float(np.std(finite))
-
 
 def _corner_style(array: Any, style: str) -> tuple[str, dict[str, Any] | None]:
     if style == "badge":
@@ -233,8 +245,22 @@ def _add_image_axes(
     fig: Any, array: Any, bounds: tuple[float, float, float, float],
     label: str | None, label_style: str,
 ) -> Any:
+    import numpy as np
+
     ax = fig.add_axes(bounds)
-    ax.imshow(array, origin="upper", interpolation="nearest", aspect="equal")
+    display_array = array
+    image_options: dict[str, Any] = {}
+    if array.ndim == 2:
+        image_options.update(cmap="gray", vmin=0.0, vmax=_intensity_scale(array))
+    elif array.dtype.kind in "ui" and np.iinfo(array.dtype).max > 255:
+        display_array = array.astype(float) / _intensity_scale(array)
+    elif array.dtype.kind == "f" and _intensity_scale(array) > 1.0:
+        display_array = array.astype(float) / _intensity_scale(array)
+    image_artist = ax.imshow(
+        display_array, origin="upper", interpolation="nearest",
+        aspect="equal", **image_options,
+    )
+    ax._microscopy_image_artist = image_artist
     _hide_image_axis(ax, array)
     _draw_corner_label(ax, array, label, label_style)
     return ax

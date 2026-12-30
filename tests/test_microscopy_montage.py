@@ -157,6 +157,9 @@ def test_uint16_images_use_their_native_intensity_range_for_label_contrast():
     fig, axes = create_microscopy_montage([dark, bright], rows=1, cols=2)
     assert axes[0].texts[0].get_color().upper() == "#FFFFFF"
     assert axes[1].texts[0].get_color().upper() == "#000000"
+    assert axes[1].images[0].get_cmap().name == "gray"
+    assert axes[1].images[0].norm.vmin == pytest.approx(0.0)
+    assert axes[1].images[0].norm.vmax == pytest.approx(65535.0)
     plt.close(fig)
 
 
@@ -301,7 +304,7 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
         axes = add_microscopy_subgrid(
             fig, subspec,
             [np.full((80, 100), 0.15), np.full((100, 80), 0.85)],
-            gap_mm=1.5, panel_labels="auto", label_style="badge",
+            gap_mm=1.5, panel_labels="auto", label_style="auto",
         )
         outputs = export_figure(fig, tmp_path / "microscopy-preflight", profile, mode="draft")
         metadata = [
