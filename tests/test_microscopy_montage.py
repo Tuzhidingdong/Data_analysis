@@ -373,6 +373,11 @@ def test_instrument_footer_detection_is_opt_in_and_rejects_texture_and_white_roi
     assert detect_instrument_footer(white_roi) == 0
     assert crop_microscopy_image(white_roi, auto_trim_footer=True).shape == white_roi.shape
 
+    normalized = np.full((100, 120), 0.6, dtype=float)
+    normalized[-12:, :] = 0.04
+    assert detect_instrument_footer(normalized) == 12
+    assert crop_microscopy_image(normalized, auto_trim_footer=True).shape == (88, 120)
+
 
 def test_badge_letters_use_fixed_physical_square_and_location_options():
     np = _deps()
