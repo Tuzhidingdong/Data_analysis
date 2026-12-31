@@ -464,6 +464,8 @@ def test_shared_colorbar_is_single_right_side_bar_with_equal_row_height():
     assert max(box.height for box in image_boxes) - min(box.height for box in image_boxes) <= 0.5
     assert cbar_box.height == pytest.approx(image_boxes[0].height, abs=0.5)
     assert cbar_box.x0 > image_boxes[-1].x1
+    label_box = colorbar.ax.yaxis.label.get_window_extent()
+    assert label_box.x1 <= fig.bbox.x1 + 0.5
     assert len(fig.axes) == 4
     plt.close(fig)
 
@@ -491,6 +493,9 @@ def test_subgrid_shared_colorbar_preserves_images_and_adds_one_bar():
     assert colorbar.ax.get_window_extent().height == pytest.approx(
         axes[0].get_window_extent().height, abs=0.5,
     )
+    parent_box = spec.get_position(fig)
+    label_box = colorbar.ax.yaxis.label.get_window_extent()
+    assert label_box.x1 <= parent_box.x1 * fig.bbox.width + 0.5
     plt.close(fig)
 
 
