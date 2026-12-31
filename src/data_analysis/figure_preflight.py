@@ -233,22 +233,27 @@ def preflight_figure(
         else:
             matching_row.append(position)
     panel_grid_rows = max(1, len(row_groups))
-    panel_grid_columns = max(
+    maximum_panel_columns = max(
         (len(group) for group in row_groups), default=1,
     )
-    minimum_panel_width = (
-        float(canvas.get("minimum_axes_width_fraction", 0.0))
-        / panel_grid_columns
-    )
-    minimum_panel_height = (
-        float(canvas.get("minimum_axes_height_fraction", 0.0))
-        / panel_grid_rows
-    )
+    minimum_axes_width = float(canvas.get("minimum_axes_width_fraction", 0.0))
+    minimum_axes_height = float(canvas.get("minimum_axes_height_fraction", 0.0))
+    minimum_panel_height = minimum_axes_height / panel_grid_rows
 
     for index, ax in enumerate(axes):
         bbox = ax.get_position()
         width_fraction = bbox.width
         height_fraction = bbox.height
+        matching_row = next(
+            (
+                group for group in row_groups
+                if abs(float(bbox.y0) - group[0][1]) <= position_tolerance
+                and abs(float(bbox.y1) - group[0][3]) <= position_tolerance
+            ),
+            [],
+        )
+        panel_columns = max(1, len(matching_row))
+        minimum_panel_width = minimum_axes_width / panel_columns
         too_small = (
             width_fraction < minimum_panel_width
             or height_fraction < minimum_panel_height
@@ -257,7 +262,8 @@ def preflight_figure(
             "Plotting area is usable." if not too_small
             else "Plotting area is unusually small relative to its panel grid.",
             width_fraction=float(width_fraction), height_fraction=float(height_fraction),
-            panel_grid_rows=panel_grid_rows, panel_grid_columns=panel_grid_columns,
+            panel_grid_rows=panel_grid_rows, panel_grid_columns=panel_columns,
+            panel_grid_max_columns=maximum_panel_columns,
             minimum_panel_width_fraction=minimum_panel_width,
             minimum_panel_height_fraction=minimum_panel_height)
 
