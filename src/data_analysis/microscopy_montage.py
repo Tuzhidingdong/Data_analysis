@@ -1071,6 +1071,12 @@ def add_scale_bar(
     label_artist.set_path_effects([
         patheffects.withStroke(linewidth=1.2, foreground=opposite),
     ])
+    if backing_alpha > 0:
+        label_artist.set_bbox({
+            "boxstyle": "square,pad=0.0",
+            "facecolor": opposite, "edgecolor": "none",
+            "alpha": backing_alpha,
+        })
     return {"bar": bar, "label": label_artist, "backing": backing}
 
 def attach_flush_colorbar(
