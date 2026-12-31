@@ -1024,7 +1024,7 @@ def add_scale_bar(
     opposite = "#FFFFFF" if foreground.casefold() in {"#000000", "black"} else "#000000"
 
     backing = None
-    label_y = y + 0.035 if vertical == "lower" else y - 0.035
+    label_y = y + 0.035
     if backing_alpha > 0:
         if vertical == "lower":
             backing_y, backing_height = y - 0.025, 0.105
@@ -1064,7 +1064,7 @@ def add_scale_bar(
     label_artist = ax.text(
         (x0 + x1) / 2, label_y, str(length_label),
         transform=ax.transAxes, ha="center",
-        va="bottom" if vertical == "lower" else "top",
+        va="bottom",
         color=foreground, fontsize=max(8.0, _number(fontsize, "fontsize")),
         fontweight="bold", zorder=9, clip_on=True,
     )
