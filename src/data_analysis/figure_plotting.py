@@ -968,6 +968,40 @@ def _axis_legend_payload(ax: Any) -> tuple[list[Any], list[str], dict[str, str]]
     return visible_handles, visible_labels, semantics
 
 
+def _reserve_docked_legend_headroom(
+    fig: Any, axes: Sequence[Any], legends: Sequence[Any],
+) -> None:
+    """Uniformly compress supplied axes until top-docked legends clear the canvas."""
+    if not legends or not axes:
+        return
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    figure_height = float(fig.bbox.height)
+    if figure_height <= 0:
+        return
+    positions = [(ax, ax.get_position().frozen()) for ax in axes]
+    top = max((position.y1 for _, position in positions), default=0.0)
+    offsets = []
+    for legend in legends:
+        box = legend.get_window_extent(renderer=renderer)
+        anchor_ax = getattr(legend, "_microscopy_anchor_axes", None)
+        if anchor_ax is None:
+            continue
+        offsets.append(box.y1 / figure_height - anchor_ax.get_position().y1)
+    if not offsets or top <= 0:
+        return
+    required_scale = (0.99 - max(offsets)) / top
+    if required_scale >= 0.999:
+        return
+    scale = max(0.65, min(0.995, required_scale))
+    for ax, position in positions:
+        ax.set_position([
+            position.x0, position.y0 * scale,
+            position.width, position.height * scale,
+        ])
+    fig.canvas.draw()
+
+
 def place_panel_legends(
     fig: Any,
     axes: Sequence[Any],
@@ -977,7 +1011,7 @@ def place_panel_legends(
     shared_location: str = "top",
     allow_frame: bool = False,
 ) -> dict[str, Any]:
-    """Place semantically shared legends together or dock distinct legends deterministically."""
+    """Place semantic legends and reserve figure headroom for docked top legends."""
     if mode not in {"dock_top", "headroom_inside"}:
         raise ValueError("mode must be 'dock_top' or 'headroom_inside'")
     if shared_location not in {"top", "bottom"}:
@@ -1045,14 +1079,20 @@ def place_panel_legends(
                 anchor_y = 0.995 if shared_location == "top" else 0.005
                 anchor_location = "lower center" if shared_location == "top" else "upper center"
             legend = fig.legend(
-                handles,
-                labels,
-                loc=anchor_location,
+                handles, labels, loc=anchor_location,
                 bbox_to_anchor=(0.5, anchor_y),
-                bbox_transform=fig.transFigure,
-                **legend_kwargs,
+                bbox_transform=fig.transFigure, **legend_kwargs,
             )
             _style_legend(legend, fontsize, allow_frame)
+            if shared_location == "top":
+                fig.canvas.draw()
+                box = legend.get_window_extent(renderer=fig.canvas.get_renderer())
+                overflow = max(0.0, box.y1 - fig.bbox.y1 + 2.0)
+                if overflow:
+                    legend.set_bbox_to_anchor(
+                        (0.5, max(0.02, anchor_y - overflow / fig.bbox.height - 0.012)),
+                        transform=fig.transFigure,
+                    )
         normalize_figure_legends(fig, profile)
         return {
             "mode": "shared",
@@ -1075,40 +1115,25 @@ def place_panel_legends(
             "ncol": max(1, min(len(handles), 3)),
         }
         if mode == "dock_top":
-            # Figure-level legend anchored to this axes: visually outside the panel,
-            # but not counted as an in-axes annotation by axes-bounds preflight.
             legend = fig.legend(
-                handles,
-                labels,
-                loc="lower left",
-                bbox_to_anchor=(0.0, 1.02),
-                bbox_transform=ax.transAxes,
+                handles, labels, loc="lower left",
+                bbox_to_anchor=(0.0, 1.02), bbox_transform=ax.transAxes,
                 **legend_kwargs,
             )
+            legend._microscopy_anchor_axes = ax
             panel_legends_by_axes[id(ax)] = legend
         else:
             ensure_headroom(ax, top_frac=0.28)
-            legend = ax.legend(
-                handles,
-                labels,
-                loc="upper left",
-                **legend_kwargs,
-            )
+            legend = ax.legend(handles, labels, loc="upper left", **legend_kwargs)
         _style_legend(legend, fontsize, allow_frame)
 
     if mode == "dock_top" and populated:
-        # Compare every panel letter against every docked legend, including
-        # legends belonging to adjacent panels. Move all letters by one common
-        # display-space delta so the panel-label alignment contract is preserved.
         panel_labels: list[Any] = []
         for ax in axis_list:
             for label in ax.texts:
                 text_value = str(label.get_text()).strip()
                 x_pos, y_pos = label.get_position()
-                if (
-                    len(text_value) == 1 and text_value.isalpha()
-                    and x_pos < 0 and y_pos > 1
-                ):
+                if len(text_value) == 1 and text_value.isalpha() and x_pos < 0 and y_pos > 1:
                     panel_labels.append(label)
         dock_legends = list(panel_legends_by_axes.values())
         for _ in range(5):
@@ -1121,13 +1146,11 @@ def place_panel_legends(
                     legend_box = legend.get_window_extent(renderer=renderer)
                     gap_x = max(
                         legend_box.x0 - label_box.x1,
-                        label_box.x0 - legend_box.x1,
-                        0.0,
+                        label_box.x0 - legend_box.x1, 0.0,
                     )
                     gap_y = max(
                         legend_box.y0 - label_box.y1,
-                        label_box.y0 - legend_box.y1,
-                        0.0,
+                        label_box.y0 - legend_box.y1, 0.0,
                     )
                     if label_box.overlaps(legend_box) or (gap_x < 5.0 and gap_y < 5.0):
                         has_collision = True
@@ -1141,6 +1164,9 @@ def place_panel_legends(
                 anchor = transform.transform(label.get_position())
                 shifted = transform.inverted().transform((anchor[0], anchor[1] + 4.0))
                 label.set_position((float(shifted[0]), float(shifted[1])))
+        _reserve_docked_legend_headroom(
+            fig, axis_list, list(panel_legends_by_axes.values()),
+        )
 
     normalize_figure_legends(fig, profile)
     return {
