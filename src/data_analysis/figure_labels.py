@@ -101,13 +101,13 @@ def format_axis_label(
     if not base:
         raise ValueError("axis quantity label must not be empty")
     two_theta = re.fullmatch(
-        r"2\\s*theta\\s*(?:\\(\\s*(?:degrees?|deg|°)\\s*\\))?",
+        r"2\s*theta\s*(?:\(\s*(?:degrees?|deg|°)\s*\))?",
         base, flags=re.IGNORECASE,
     )
     explicit_two_theta_unit = unit_text.casefold() in {"degree", "degrees", "deg", "°"}
-    has_two_theta_suffix = bool(two_theta and re.search(r"\\(", base))
+    has_two_theta_suffix = bool(two_theta and re.search(r"\(", base))
     if two_theta and (explicit_two_theta_unit or has_two_theta_suffix):
-        return r"$2\\theta$ (°)"
+        return r"$2\theta$ (°)"
     if capitalize_first:
         base = normalize_sentence_case(base)
     if is_dimensionless_unit(unit_text):

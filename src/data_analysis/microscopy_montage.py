@@ -793,7 +793,9 @@ def create_mixed_row_figure(
             else:
                 vmin = vmax = None
                 colorbar_reserve = 0.0
-            photo_width = width_mm - margin_left - margin_right - colorbar_reserve
+            photo_label_left_reserve = 3.5 if label_loc == "outside upper left" else 0.0
+            photo_left_mm = margin_left + photo_label_left_reserve
+            photo_width = width_mm - photo_left_mm - margin_right - colorbar_reserve
             gap_total = gap * max(0, len(arrays) - 1)
             usable_image_width = photo_width - gap_total
             if photo_width <= 0 or usable_image_width <= 0:
@@ -808,6 +810,7 @@ def create_mixed_row_figure(
                 "colorbar_label": colorbar_label, "colorbar_width_mm": colorbar_width,
                 "colorbar_pad_mm": colorbar_pad, "colorbar_right_mm": colorbar_right,
                 "colorbar_vmin": vmin, "colorbar_vmax": vmax,
+                "photo_left_mm": photo_left_mm,
                 "photo_width_mm": photo_width, "image_height_mm": image_height,
                 "panel_top_pad_mm": panel_top_pad, "label_loc": label_loc,
                 "label_style": label_style,
@@ -877,7 +880,7 @@ def create_mixed_row_figure(
         else:
             image_top = row_top - row["panel_top_pad_mm"]
             image_bottom = image_top - row["image_height_mm"]
-            x_left = margin_left
+            x_left = row["photo_left_mm"]
             photo_axes: list[Any] = []
             label_hosts: list[Any] = []
             for array, aspect in zip(row["arrays"], row["aspects"]):
@@ -911,7 +914,7 @@ def create_mixed_row_figure(
                 label_index += 1
             if row["shared_colorbar"]:
                 cbar_x = (
-                    margin_left + row["photo_width_mm"] + row["colorbar_pad_mm"]
+                    row["photo_left_mm"] + row["photo_width_mm"] + row["colorbar_pad_mm"]
                 )
                 cbar_bounds = (
                     cbar_x / width_mm,

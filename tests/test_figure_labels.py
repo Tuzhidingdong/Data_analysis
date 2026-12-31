@@ -16,7 +16,7 @@ def test_two_theta_degree_labels_use_the_standard_symbol(label):
 @pytest.mark.parametrize("label,unit", [("2Theta", "degree"), ("2theta", "deg")])
 def test_two_theta_degree_labels_accept_separate_unit_metadata(label, unit):
     formatted = format_axis_label(label, unit)
-    assert formatted == r"$2\\theta$ (°)"
+    assert formatted == "$2\\theta$ (°)"
 
 
 def test_custom_axis_labels_are_not_rewritten_as_two_theta():
