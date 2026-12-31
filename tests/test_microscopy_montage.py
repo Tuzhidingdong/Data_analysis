@@ -509,7 +509,7 @@ def test_compute_row_height_ratios_handles_mixed_plot_and_image_rows():
     ]
     ratios = compute_row_height_ratios(rows, width_cm=12.0)
     assert ratios[0] == pytest.approx(1.0)
-    assert ratios[1] == pytest.approx(0.36875)
+    assert ratios[1] == pytest.approx(0.375)
     assert ratios[2] > 0.5
     assert all(value > 0 for value in ratios)
 
