@@ -632,7 +632,7 @@ def test_mixed_row_figure_fills_photo_rows_and_keeps_labels_and_legends_inside_c
     for index, ax in enumerate(data_axes):
         x = np.linspace(0, 1, 20)
         for series in range(4):
-            ax.plot(x, np.sin(x * (series + 1)), label=f"axis-{index}-series-{series}")
+            ax.plot(x, np.sin(x * (series + 1)), label=f"{index}{series}")
         ax.set_xlabel("Time (s)")
         ax.set_ylabel("Response (a.u.)")
     profile = load_style_profile()
