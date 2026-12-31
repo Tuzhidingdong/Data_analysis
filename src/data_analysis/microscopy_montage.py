@@ -665,6 +665,297 @@ def create_microscopy_montage(
     fig._microscopy_shared_colorbars = colorbars
     return fig, axes
 
+
+
+def _add_external_mixed_panel_label(ax: Any, label: str, color: str = "#222222") -> Any:
+    """Place a panel letter a fixed physical distance above and left of an axes."""
+    artist = ax.annotate(
+        label, xy=(0.0, 1.0), xycoords="axes fraction",
+        xytext=(-4.0, 3.0), textcoords="offset points",
+        ha="right", va="bottom", fontsize=9.5, fontweight="bold",
+        color=color, zorder=30, annotation_clip=False, clip_on=False,
+    )
+    artist._mixed_row_panel_label = True
+    return artist
+
+
+def create_mixed_row_figure(
+    row_specs: Sequence[dict[str, Any]],
+    *,
+    width_cm: float = 17.6,
+    outer_margin_mm: Sequence[float] = (2.0, 2.0, 4.0, 2.0),
+    row_gap_mm: float = 4.0,
+    panel_labels: Any = "auto",
+) -> tuple[Any, list[list[Any]], dict[str, Any]]:
+    """Create mixed data/photo rows with independently measured physical dimensions.
+
+    outer_margin_mm is (left, bottom, right, top). Data-row height_cm measures
+    the plotting axes; bottom and top-legend pads are added to the physical row.
+    Photo-row height follows each source image's native aspect ratio. Every axes
+    is positioned by Figure.add_axes; the enabled layout engine does not own
+    these manually positioned axes and is retained for standard preflight.
+    """
+    import matplotlib.pyplot as plt
+
+    from .figure_style import load_style_profile
+    from .figure_plotting import style_axes
+
+    try:
+        specs = list(row_specs)
+    except TypeError as exc:
+        raise TypeError("row_specs must be a non-empty sequence") from exc
+    if not specs:
+        raise ValueError("row_specs must contain at least one row")
+
+    width = _number(width_cm, "width_cm")
+    row_gap = _number(row_gap_mm, "row_gap_mm")
+    if width <= 0:
+        raise ValueError("width_cm must be positive")
+    if row_gap < 0:
+        raise ValueError("row_gap_mm must be non-negative")
+    if len(outer_margin_mm) != 4:
+        raise ValueError("outer_margin_mm must be (left, bottom, right, top)")
+    margin_left, margin_bottom, margin_right, margin_top = (
+        _number(value, "outer margin") for value in outer_margin_mm
+    )
+    if min(margin_left, margin_bottom, margin_right, margin_top) < 0:
+        raise ValueError("outer margins must be non-negative")
+
+    width_mm = width * 10.0
+    total_panels = 0
+    prepared: list[dict[str, Any]] = []
+    for row_index, raw_spec in enumerate(specs):
+        if not isinstance(raw_spec, dict):
+            raise TypeError(f"row_specs[{row_index}] must be a mapping")
+        kind = str(raw_spec.get("kind", "")).strip().casefold()
+        if kind == "data":
+            cols_value = raw_spec.get("cols")
+            if (
+                isinstance(cols_value, bool)
+                or cols_value is None
+                or int(cols_value) != cols_value
+                or int(cols_value) < 1
+            ):
+                raise ValueError(f"data row {row_index} cols must be a positive integer")
+            cols = int(cols_value)
+            axis_height_mm = _number(raw_spec.get("height_cm", 4.1), "height_cm") * 10.0
+            col_gap = _number(raw_spec.get("col_gap_mm", 12.0), "col_gap_mm")
+            left_pad = _number(raw_spec.get("left_pad_mm", 11.0), "left_pad_mm")
+            bottom_pad = _number(raw_spec.get("bottom_pad_mm", 9.0), "bottom_pad_mm")
+            top_legend = _number(raw_spec.get("top_legend_mm", 7.5), "top_legend_mm")
+            if axis_height_mm <= 0 or min(col_gap, left_pad, bottom_pad, top_legend) < 0:
+                raise ValueError("data-row height must be positive and pads/gaps non-negative")
+            available_width = (
+                width_mm - margin_left - margin_right - left_pad
+                - col_gap * max(0, cols - 1)
+            )
+            if available_width <= 0:
+                raise ValueError(f"data row {row_index} pads and gaps exceed figure width")
+            axis_width = available_width / cols
+            row_height = bottom_pad + axis_height_mm + top_legend
+            prepared.append({
+                "kind": "data", "cols": cols, "axis_height_mm": axis_height_mm,
+                "col_gap_mm": col_gap, "left_pad_mm": left_pad,
+                "bottom_pad_mm": bottom_pad, "top_legend_mm": top_legend,
+                "axis_width_mm": axis_width, "row_height_mm": row_height,
+            })
+            total_panels += cols
+        elif kind == "photo":
+            arrays = _image_list(raw_spec.get("images"))
+            gap = _number(raw_spec.get("gap_mm", 1.5), "gap_mm")
+            shared = bool(raw_spec.get("shared_colorbar", False))
+            colorbar_label = str(raw_spec.get("colorbar_label", ""))
+            colorbar_width = _number(raw_spec.get("colorbar_width_mm", 3.2), "colorbar_width_mm")
+            colorbar_pad = _number(raw_spec.get("colorbar_pad_mm", 1.5), "colorbar_pad_mm")
+            colorbar_right = _number(raw_spec.get("colorbar_right_mm", 9.5), "colorbar_right_mm")
+            label_loc = " ".join(
+                str(raw_spec.get("label_loc", "outside upper left"))
+                .casefold().replace("-", " ").split()
+            )
+            label_style = str(raw_spec.get("label_style", "plain")).casefold()
+            if label_loc not in {"outside upper left", "upper left", "upper right"}:
+                raise ValueError(
+                    "photo label_loc must be 'outside upper left', 'upper left', or 'upper right'"
+                )
+            if label_style not in {"plain", "auto", "badge"}:
+                raise ValueError("photo label_style must be 'plain', 'auto', or 'badge'")
+            default_top_pad = 4.5 if label_loc == "outside upper left" else 0.0
+            panel_top_pad = _number(
+                raw_spec.get("panel_top_pad_mm", default_top_pad), "panel_top_pad_mm"
+            )
+            if min(gap, colorbar_width, colorbar_pad, colorbar_right, panel_top_pad) < 0:
+                raise ValueError("photo-row gaps, pads and colorbar dimensions must be non-negative")
+            if shared:
+                vmin, vmax = _shared_colorbar_limits(
+                    arrays, raw_spec.get("colorbar_vmin"), raw_spec.get("colorbar_vmax")
+                )
+                colorbar_reserve = colorbar_width + colorbar_pad + colorbar_right
+            else:
+                vmin = vmax = None
+                colorbar_reserve = 0.0
+            photo_width = width_mm - margin_left - margin_right - colorbar_reserve
+            gap_total = gap * max(0, len(arrays) - 1)
+            usable_image_width = photo_width - gap_total
+            if photo_width <= 0 or usable_image_width <= 0:
+                raise ValueError(f"photo row {row_index} gaps/colorbar exceed figure width")
+            aspects = [float(array.shape[1]) / float(array.shape[0]) for array in arrays]
+            image_height = usable_image_width / sum(aspects)
+            if not math.isfinite(image_height) or image_height <= 0:
+                raise ValueError(f"photo row {row_index} has invalid physical height")
+            prepared.append({
+                "kind": "photo", "arrays": arrays, "aspects": aspects,
+                "gap_mm": gap, "shared_colorbar": shared,
+                "colorbar_label": colorbar_label, "colorbar_width_mm": colorbar_width,
+                "colorbar_pad_mm": colorbar_pad, "colorbar_right_mm": colorbar_right,
+                "colorbar_vmin": vmin, "colorbar_vmax": vmax,
+                "photo_width_mm": photo_width, "image_height_mm": image_height,
+                "panel_top_pad_mm": panel_top_pad, "label_loc": label_loc,
+                "label_style": label_style,
+                "row_height_mm": panel_top_pad + image_height,
+            })
+            total_panels += len(arrays)
+        else:
+            raise ValueError(f"row_specs[{row_index}].kind must be 'data' or 'photo'")
+
+    labels = _panel_labels(panel_labels, total_panels)
+    total_height_mm = (
+        margin_top + margin_bottom
+        + sum(row["row_height_mm"] for row in prepared)
+        + row_gap * max(0, len(prepared) - 1)
+    )
+    height_cm = total_height_mm / 10.0
+    profile = load_style_profile()
+    fig = plt.figure(
+        figsize=(width / 2.54, height_cm / 2.54),
+        facecolor="#FFFFFF",
+        constrained_layout=True,
+    )
+    fig._microscopy_width_cm = width
+    fig._microscopy_height_cm = height_cm
+    fig._mixed_row_row_gap_mm = row_gap
+    fig._mixed_row_label_hosts = []
+    fig._microscopy_shared_colorbars = []
+
+    axes_by_row: list[list[Any]] = []
+    preflight_axes: list[Any] = []
+    row_records: list[dict[str, Any]] = []
+    shared_colorbars: list[Any] = []
+    label_index = 0
+    cursor_top = total_height_mm - margin_top
+
+    for row_index, row in enumerate(prepared):
+        row_top = cursor_top
+        row_axes: list[Any] = []
+        if row["kind"] == "data":
+            axis_top = row_top - row["top_legend_mm"]
+            axis_bottom = axis_top - row["axis_height_mm"]
+            x_left = margin_left + row["left_pad_mm"]
+            for col in range(row["cols"]):
+                x_mm = x_left + col * (row["axis_width_mm"] + row["col_gap_mm"])
+                bounds = (
+                    x_mm / width_mm,
+                    axis_bottom / total_height_mm,
+                    row["axis_width_mm"] / width_mm,
+                    row["axis_height_mm"] / total_height_mm,
+                )
+                ax = fig.add_axes(bounds)
+                label = labels[label_index]
+                if label is not None:
+                    _add_external_mixed_panel_label(
+                        ax, label, profile["typography"].get("text_color", "#222222")
+                    )
+                row_axes.append(ax)
+                preflight_axes.append(ax)
+                label_index += 1
+            style_axes(row_axes, profile, despine=True)
+            row_bottom = axis_bottom - row["bottom_pad_mm"]
+            row_records.append({
+                "index": row_index, "kind": "data", "top_mm": row_top,
+                "bottom_mm": row_bottom, "axes_top_mm": axis_top,
+                "axes_bottom_mm": axis_bottom,
+            })
+        else:
+            image_top = row_top - row["panel_top_pad_mm"]
+            image_bottom = image_top - row["image_height_mm"]
+            x_left = margin_left
+            photo_axes: list[Any] = []
+            label_hosts: list[Any] = []
+            for array, aspect in zip(row["arrays"], row["aspects"]):
+                image_width = row["image_height_mm"] * aspect
+                bounds = (
+                    x_left / width_mm,
+                    image_bottom / total_height_mm,
+                    image_width / width_mm,
+                    row["image_height_mm"] / total_height_mm,
+                )
+                label = labels[label_index]
+                ax = _add_image_axes(fig, array, bounds, None, row["label_style"])
+                if label is not None:
+                    if row["label_loc"] == "outside upper left":
+                        host = fig.add_axes(bounds, frameon=False)
+                        host.set_axis_off()
+                        host.patch.set_visible(False)
+                        host.set_facecolor("none")
+                        _add_external_mixed_panel_label(
+                            host, label, profile["typography"].get("text_color", "#222222")
+                        )
+                        host._mixed_row_label_host = True
+                        label_hosts.append(host)
+                        fig._mixed_row_label_hosts.append(host)
+                        preflight_axes.append(host)
+                    else:
+                        _draw_corner_label(ax, array, label, "badge", row["label_loc"])
+                photo_axes.append(ax)
+                preflight_axes.append(ax)
+                x_left += image_width + row["gap_mm"]
+                label_index += 1
+            if row["shared_colorbar"]:
+                cbar_x = (
+                    margin_left + row["photo_width_mm"] + row["colorbar_pad_mm"]
+                )
+                cbar_bounds = (
+                    cbar_x / width_mm,
+                    image_bottom / total_height_mm,
+                    row["colorbar_width_mm"] / width_mm,
+                    row["image_height_mm"] / total_height_mm,
+                )
+                cbar = _add_row_shared_colorbar(
+                    fig, photo_axes, cbar_bounds,
+                    label=row["colorbar_label"],
+                    vmin=row["colorbar_vmin"], vmax=row["colorbar_vmax"],
+                )
+                shared_colorbars.append(cbar)
+            row_axes.extend(photo_axes)
+            row_bottom = image_bottom
+            row_records.append({
+                "index": row_index, "kind": "photo", "top_mm": row_top,
+                "bottom_mm": row_bottom, "image_top_mm": image_top,
+                "image_bottom_mm": image_bottom,
+                "photo_width_mm": row["photo_width_mm"],
+                "image_height_mm": row["image_height_mm"],
+                "label_hosts": label_hosts,
+            })
+
+        axes_by_row.append(row_axes)
+        cursor_top = row_bottom - row_gap
+
+    fig._microscopy_shared_colorbars = shared_colorbars
+    meta = {
+        "width_cm": width,
+        "height_cm": height_cm,
+        "outer_margin_mm": (margin_left, margin_bottom, margin_right, margin_top),
+        "row_gap_mm": row_gap,
+        "row_heights_mm": [row["row_height_mm"] for row in prepared],
+        "row_records": row_records,
+        "panel_labels": labels,
+        "shared_colorbars": shared_colorbars,
+        "label_hosts": list(fig._mixed_row_label_hosts),
+        "preflight_axes": preflight_axes,
+    }
+    fig._mixed_row_meta = meta
+    return fig, axes_by_row, meta
+
+
 def _axes_image_stats(
     ax: Any, x0: float, y0: float, x1: float, y1: float,
 ) -> tuple[float, float, int]:
@@ -692,15 +983,19 @@ def add_scale_bar(
     color: str = "auto",
     fontsize: float = 8.0,
     bar_height_px: float | None = None,
+    box_alpha: float = 0.0,
 ) -> dict[str, Any]:
-    """Add a thin vector scale bar and outlined label without an opaque backing."""
+    """Add a thin high-contrast scale bar; a backing is opt-in via box_alpha."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Rectangle
     import matplotlib.patheffects as patheffects
 
     fraction = _number(bar_fraction, "bar_fraction")
+    backing_alpha = _number(box_alpha, "box_alpha")
     if not 0.0 < fraction <= 0.85:
         raise ValueError("bar_fraction must be in (0, 0.85]")
+    if not 0.0 <= backing_alpha <= 1.0:
+        raise ValueError("box_alpha must be between 0 and 1")
     if not str(length_label).strip():
         raise ValueError("length_label must be non-empty")
     key = " ".join(str(location).casefold().replace("-", " ").split())
@@ -714,7 +1009,7 @@ def add_scale_bar(
     x1 = 0.94 if horizontal == "right" else 0.06 + fraction
     x0 = x1 - fraction if horizontal == "right" else 0.06
     y = 0.10 if vertical == "lower" else 0.90
-    mean, deviation, image_height = _axes_image_stats(
+    mean, _deviation, image_height = _axes_image_stats(
         ax, max(0.0, x0), max(0.0, y - 0.045), min(1.0, x1), min(1.0, y + 0.045),
     )
     foreground = str(color)
@@ -722,17 +1017,26 @@ def add_scale_bar(
         foreground = "#000000" if mean >= 0.46 else "#FFFFFF"
     opposite = "#FFFFFF" if foreground.casefold() in {"#000000", "black"} else "#000000"
 
-    # Transparent compatibility marker only; it never occludes image pixels.
     backing = None
-    if deviation >= 0.18 and str(color).casefold() == "auto":
+    label_y = y + 0.035 if vertical == "lower" else y - 0.035
+    if backing_alpha > 0:
+        if vertical == "lower":
+            backing_y, backing_height = y - 0.025, 0.105
+        else:
+            backing_y, backing_height = y - 0.080, 0.105
         backing = Rectangle(
-            (x0, y - 0.001), fraction, 0.002,
-            transform=ax.transAxes, facecolor="none", edgecolor="none",
-            alpha=0.0, zorder=7, clip_on=True,
+            (max(0.0, x0 - 0.01), backing_y),
+            min(1.0 - max(0.0, x0 - 0.01), fraction + 0.02),
+            backing_height,
+            transform=ax.transAxes,
+            facecolor=opposite,
+            edgecolor="none",
+            alpha=backing_alpha,
+            zorder=7,
+            clip_on=True,
         )
-        backing._microscopy_transparent_placeholder = True
-        backing.set_visible(False)
         ax.add_patch(backing)
+
     if bar_height_px is None:
         bar = Line2D(
             [x0, x1], [y, y], transform=ax.transAxes,
@@ -751,22 +1055,16 @@ def add_scale_bar(
             zorder=8, clip_on=True,
         )
         ax.add_patch(bar)
-    text_y = y + 0.035 if vertical == "lower" else y - 0.035
     label_artist = ax.text(
-        (x0 + x1) / 2, text_y, str(length_label),
+        (x0 + x1) / 2, label_y, str(length_label),
         transform=ax.transAxes, ha="center",
         va="bottom" if vertical == "lower" else "top",
         color=foreground, fontsize=max(8.0, _number(fontsize, "fontsize")),
         fontweight="bold", zorder=9, clip_on=True,
     )
     label_artist.set_path_effects([
-        patheffects.withStroke(linewidth=1.0, foreground=opposite),
+        patheffects.withStroke(linewidth=1.2, foreground=opposite),
     ])
-    if deviation >= 0.18 and str(color).casefold() == "auto":
-        label_artist.set_bbox({
-            "boxstyle": "square,pad=0.0",
-            "facecolor": "none", "edgecolor": "none", "alpha": 0.0,
-        })
     return {"bar": bar, "label": label_artist, "backing": backing}
 
 def attach_flush_colorbar(

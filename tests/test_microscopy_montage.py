@@ -227,7 +227,7 @@ def test_scale_bar_adds_backing_for_complex_local_texture():
 
     image = np.indices((100, 140)).sum(axis=0) % 2
     fig, axes = create_microscopy_montage([image], rows=1, cols=1)
-    artists = add_scale_bar(axes[0], length_label="1 um")
+    artists = add_scale_bar(axes[0], length_label="1 um", box_alpha=0.18)
     assert artists["backing"] is not None
     assert artists["label"].get_bbox_patch() is not None
     plt.close(fig)
@@ -562,4 +562,157 @@ def test_shared_dock_top_legend_reserves_canvas_headroom():
     axes_box = ax.get_window_extent(renderer=renderer)
     assert legend_box.y1 <= fig.bbox.y1 + 0.5
     assert axes_box.y1 < legend_box.y0
+    plt.close(fig)
+
+
+def test_scale_bar_default_does_not_add_a_filled_black_rectangle():
+    np = _deps()
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    from data_analysis.microscopy_montage import add_scale_bar, create_microscopy_montage
+
+    image = np.indices((100, 140)).sum(axis=0) % 2
+    fig, axes = create_microscopy_montage([image])
+    result = add_scale_bar(axes[0], length_label="1 um")
+    assert result["backing"] is None
+    assert not any(
+        isinstance(patch, Rectangle)
+        and patch.get_visible()
+        and patch.get_facecolor()[3] > 0
+        and patch.get_facecolor()[:3] == pytest.approx((0.0, 0.0, 0.0))
+        for patch in axes[0].patches
+    )
+    assert result["label"].get_fontsize() == pytest.approx(8.0)
+    assert result["label"].get_fontweight() == "bold"
+    assert result["label"].get_path_effects()
+    plt.close(fig)
+
+
+def test_mixed_row_figure_fills_photo_rows_and_keeps_labels_and_legends_inside_canvas(tmp_path):
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_plotting import export_figure, place_panel_legends
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import (
+        FigureStyleError, load_style_profile, resolve_font_family,
+    )
+    from data_analysis.microscopy_montage import create_mixed_row_figure
+
+    rng = np.random.default_rng(23)
+    tem_images = [
+        rng.integers(20, 220, size=(70, 150), dtype=np.uint8),
+        rng.integers(20, 220, size=(80, 110), dtype=np.uint8),
+        rng.integers(20, 220, size=(90, 100), dtype=np.uint8),
+        rng.integers(20, 220, size=(65, 170), dtype=np.uint8),
+    ]
+    afm_images = [
+        np.linspace(0, 1, 80 * 140).reshape(80, 140),
+        np.linspace(0, 1, 90 * 110).reshape(90, 110),
+        np.linspace(0, 1, 70 * 160).reshape(70, 160),
+        np.linspace(0, 1, 85 * 120).reshape(85, 120),
+    ]
+    rows = [
+        {"kind": "data", "cols": 4, "height_cm": 4.2},
+        {"kind": "photo", "images": tem_images, "gap_mm": 1.5},
+        {
+            "kind": "photo", "images": afm_images, "gap_mm": 1.5,
+            "shared_colorbar": True, "colorbar_label": "Height (nm)",
+            "colorbar_vmin": 0.0, "colorbar_vmax": 1.0,
+        },
+    ]
+    fig, axes_by_row, meta = create_mixed_row_figure(rows, panel_labels="auto")
+    data_axes, tem_axes, afm_axes = axes_by_row
+    assert [len(items) for items in axes_by_row] == [4, 4, 4]
+    assert fig.get_size_inches()[0] * 2.54 == pytest.approx(17.6)
+    assert fig.get_size_inches()[1] * 2.54 == pytest.approx(meta["height_cm"])
+    assert type(fig.get_layout_engine()).__name__ == "ConstrainedLayoutEngine"
+
+    for index, ax in enumerate(data_axes):
+        x = np.linspace(0, 1, 20)
+        for series in range(4):
+            ax.plot(x, np.sin(x * (series + 1)), label=f"axis-{index}-series-{series}")
+        ax.set_xlabel("Time (s)")
+        ax.set_ylabel("Response (a.u.)")
+    profile = load_style_profile()
+    try:
+        font_info = resolve_font_family(profile)
+    except FigureStyleError:
+        plt.close(fig)
+        pytest.skip("Arial or authorized Liberation Sans is not installed")
+    place_panel_legends(fig, data_axes, profile, mode="dock_top")
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for row_axes, record, sources in (
+        (tem_axes, meta["row_records"][1], tem_images),
+        (afm_axes, meta["row_records"][2], afm_images),
+    ):
+        boxes = [ax.get_window_extent(renderer) for ax in row_axes]
+        heights = [box.height for box in boxes]
+        assert max(heights) - min(heights) <= 0.5
+        expected_width_px = record["photo_width_mm"] / 25.4 * fig.dpi
+        gaps_px = 1.5 / 25.4 * fig.dpi * (len(boxes) - 1)
+        occupied_px = sum(box.width for box in boxes) + gaps_px
+        assert occupied_px / expected_width_px >= 0.90
+        for ax, source in zip(row_axes, sources):
+            box = ax.get_window_extent(renderer)
+            assert box.width / box.height == pytest.approx(
+                source.shape[1] / source.shape[0], rel=1e-3,
+            )
+
+    assert len(meta["shared_colorbars"]) == 1
+    assert len(fig._microscopy_shared_colorbars) == 1
+    colorbar = meta["shared_colorbars"][0]
+    assert colorbar.ax.get_window_extent(renderer).height == pytest.approx(
+        afm_axes[0].get_window_extent(renderer).height, abs=0.5,
+    )
+    assert colorbar.ax.get_window_extent(renderer).x0 > afm_axes[-1].get_window_extent(renderer).x1
+
+    for host, photo_ax in zip(meta["label_hosts"], tem_axes + afm_axes):
+        label = next(t for t in host.texts if getattr(t, "_mixed_row_panel_label", False))
+        label_box = label.get_window_extent(renderer)
+        photo_box = photo_ax.get_window_extent(renderer)
+        assert label_box.x1 <= photo_box.x0 + 0.5
+        assert label_box.y0 >= photo_box.y1 - 0.5
+
+    for legend in fig.legends:
+        legend_box = legend.get_window_extent(renderer)
+        assert legend_box.y0 >= -0.5
+        assert legend_box.y1 <= fig.bbox.y1 - 0.5
+
+    all_axes = [ax for row in axes_by_row for ax in row]
+    outputs = export_figure(fig, tmp_path / "mixed-row-layout", profile, mode="draft")
+    axis_metadata = [
+        {"x": {"label": "Position", "unit": "mm"},
+         "y": {"label": "Response", "unit": "a.u."}}
+        for _ in all_axes
+    ]
+    report = preflight_figure(
+        fig, all_axes, outputs, profile,
+        axis_metadata=axis_metadata, font_info=font_info, export_mode="draft",
+    )
+    assert report["status"] == "PASS", report["issues"]
+    plt.close(fig)
+
+
+def test_mixed_row_inside_photo_labels_remain_square_badges():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.microscopy_montage import create_mixed_row_figure
+
+    fig, axes_by_row, meta = create_mixed_row_figure(
+        [{"kind": "photo", "images": [np.zeros((40, 50)), np.zeros((40, 50))],
+          "label_loc": "upper left"}],
+    )
+    for ax in axes_by_row[0]:
+        label = next(t for t in ax.texts if getattr(t, "_microscopy_corner_label", False))
+        assert getattr(label, "_microscopy_badge_size_mm") == pytest.approx(4.2)
+        patch = label._microscopy_badge_patch
+        assert patch.get_width() * ax.get_window_extent().width == pytest.approx(
+            4.2 / 25.4 * fig.dpi, abs=0.1,
+        )
+    assert not meta["label_hosts"]
     plt.close(fig)

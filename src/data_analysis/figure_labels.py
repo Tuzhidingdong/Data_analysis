@@ -90,7 +90,7 @@ def format_unit_mathtext(unit: str) -> str:
 
 def format_axis_label(
     label: str,
-    unit: str | None,
+    unit: str | None = None,
     *,
     capitalize_first: bool = True,
     format_unit: bool = False,
@@ -100,6 +100,14 @@ def format_axis_label(
     unit_text = (unit or "").strip()
     if not base:
         raise ValueError("axis quantity label must not be empty")
+    two_theta = re.fullmatch(
+        r"2\\s*theta\\s*(?:\\(\\s*(?:degrees?|deg|°)\\s*\\))?",
+        base, flags=re.IGNORECASE,
+    )
+    explicit_two_theta_unit = unit_text.casefold() in {"degree", "degrees", "deg", "°"}
+    has_two_theta_suffix = bool(two_theta and re.search(r"\\(", base))
+    if two_theta and (explicit_two_theta_unit or has_two_theta_suffix):
+        return r"$2\\theta$ (°)"
     if capitalize_first:
         base = normalize_sentence_case(base)
     if is_dimensionless_unit(unit_text):
