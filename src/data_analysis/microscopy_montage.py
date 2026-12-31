@@ -668,16 +668,19 @@ def create_microscopy_montage(
 
 
 def _add_external_mixed_panel_label(ax: Any, label: str, color: str = "#222222") -> Any:
-    """Place a panel letter a fixed physical distance above and left of an axes."""
-    artist = ax.annotate(
-        label, xy=(0.0, 1.0), xycoords="axes fraction",
-        xytext=(-4.0, 3.0), textcoords="offset points",
-        ha="right", va="bottom", fontsize=9.5, fontweight="bold",
-        color=color, zorder=30, annotation_clip=False, clip_on=False,
+    """Place a panel letter outside an axes with a fixed physical point offset."""
+    axes_box = ax.get_window_extent()
+    dpi = float(ax.figure.dpi)
+    x_offset = (4.0 / 72.0 * dpi) / max(float(axes_box.width), 1.0)
+    y_offset = (3.0 / 72.0 * dpi) / max(float(axes_box.height), 1.0)
+    artist = ax.text(
+        -x_offset, 1.0 + y_offset, label,
+        transform=ax.transAxes, ha="right", va="bottom",
+        fontsize=9.5, fontweight="bold", color=color,
+        zorder=30, clip_on=False,
     )
     artist._mixed_row_panel_label = True
     return artist
-
 
 def create_mixed_row_figure(
     row_specs: Sequence[dict[str, Any]],

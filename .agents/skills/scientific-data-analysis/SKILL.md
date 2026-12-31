@@ -276,7 +276,7 @@ Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC
 
 ## Figure production (standard 5-step workflow)
 
-For TEM / SEM / AFM / EDS / optical micrographs, use crop_microscopy_image then create_microscopy_montage for photo-only layouts; defaults preserve the full view, and auto_trim_footer=True is only for a detected instrument black bar.
+For TEM / SEM / AFM / EDS / optical micrographs, use crop_microscopy_image then create_microscopy_montage for photo-only layouts; defaults preserve the full view, and auto_trim_footer=True is only for a detected instrument black bar. Keep 1.5–2 mm photo gaps; same-scale AFM/EDS rows use shared_colorbar=True.
 For mixed data-plot + microscopy-photo (TEM/SEM/AFM/EDS) multi-row figures, use create_mixed_row_figure() for physical-mm row layout; never put photo and data rows in the same GridSpec or constrained_layout.
 If a source micrograph already has a clear scale bar, never call add_scale_bar() again; if burned-in text is at the upper left, use label_loc="outside upper left" and never cover it with a panel letter.
 Every Cartesian panel must include explicit x/y axis titles; never place microscopy photos directly into Cartesian data-grid cells.
