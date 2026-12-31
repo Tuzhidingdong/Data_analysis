@@ -744,12 +744,13 @@ def create_mixed_row_figure(
             axis_height_mm = _number(raw_spec.get("height_cm", 4.1), "height_cm") * 10.0
             col_gap = _number(raw_spec.get("col_gap_mm", 12.0), "col_gap_mm")
             left_pad = _number(raw_spec.get("left_pad_mm", 11.0), "left_pad_mm")
+            effective_left_pad = left_pad + 0.25
             bottom_pad = _number(raw_spec.get("bottom_pad_mm", 9.0), "bottom_pad_mm")
             top_legend = _number(raw_spec.get("top_legend_mm", 7.5), "top_legend_mm")
             if axis_height_mm <= 0 or min(col_gap, left_pad, bottom_pad, top_legend) < 0:
                 raise ValueError("data-row height must be positive and pads/gaps non-negative")
             available_width = (
-                width_mm - margin_left - margin_right - left_pad
+                width_mm - margin_left - margin_right - effective_left_pad
                 - col_gap * max(0, cols - 1)
             )
             if available_width <= 0:
@@ -759,6 +760,7 @@ def create_mixed_row_figure(
             prepared.append({
                 "kind": "data", "cols": cols, "axis_height_mm": axis_height_mm,
                 "col_gap_mm": col_gap, "left_pad_mm": left_pad,
+                "effective_left_pad_mm": effective_left_pad,
                 "bottom_pad_mm": bottom_pad, "top_legend_mm": top_legend,
                 "axis_width_mm": axis_width, "row_height_mm": row_height,
             })
@@ -824,8 +826,14 @@ def create_mixed_row_figure(
             raise ValueError(f"row_specs[{row_index}].kind must be 'data' or 'photo'")
 
     labels = _panel_labels(panel_labels, total_panels)
+    has_shared_colorbar = any(
+        row["kind"] == "photo" and row["shared_colorbar"] for row in prepared
+    )
+    # Keep the outermost shared-colorbar tick labels clear of the canvas edge.
+    colorbar_bottom_clearance_mm = 0.25 if has_shared_colorbar else 0.0
+    effective_margin_bottom = margin_bottom + colorbar_bottom_clearance_mm
     total_height_mm = (
-        margin_top + margin_bottom
+        margin_top + effective_margin_bottom
         + sum(row["row_height_mm"] for row in prepared)
         + row_gap * max(0, len(prepared) - 1)
     )
@@ -855,7 +863,7 @@ def create_mixed_row_figure(
         if row["kind"] == "data":
             axis_top = row_top - row["top_legend_mm"]
             axis_bottom = axis_top - row["axis_height_mm"]
-            x_left = margin_left + row["left_pad_mm"]
+            x_left = margin_left + row["effective_left_pad_mm"]
             for col in range(row["cols"]):
                 x_mm = x_left + col * (row["axis_width_mm"] + row["col_gap_mm"])
                 bounds = (
@@ -874,6 +882,10 @@ def create_mixed_row_figure(
                 preflight_axes.append(ax)
                 label_index += 1
             style_axes(row_axes, profile, despine=True)
+            for ax in row_axes:
+                # Keep y-axis titles clear of the preceding panel's data while
+                # retaining a dedicated physical left margin for the first panel.
+                ax.yaxis.labelpad = min(float(ax.yaxis.labelpad), 2.0)
             row_bottom = axis_bottom - row["bottom_pad_mm"]
             row_records.append({
                 "index": row_index, "kind": "data", "top_mm": row_top,
@@ -949,7 +961,9 @@ def create_mixed_row_figure(
     meta = {
         "width_cm": width,
         "height_cm": height_cm,
-        "outer_margin_mm": (margin_left, margin_bottom, margin_right, margin_top),
+        "outer_margin_mm": (margin_left, effective_margin_bottom, margin_right, margin_top),
+        "requested_outer_margin_mm": (margin_left, margin_bottom, margin_right, margin_top),
+        "colorbar_bottom_clearance_mm": colorbar_bottom_clearance_mm,
         "row_gap_mm": row_gap,
         "row_heights_mm": [row["row_height_mm"] for row in prepared],
         "row_records": row_records,
