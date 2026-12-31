@@ -77,6 +77,31 @@ def test_fixed_canvas_draft_export_and_physical_preflight(tmp_path: Path):
         plt.close(fig)
 
 
+def test_single_panel_minimum_axes_area_threshold_is_unchanged():
+    _matplotlib()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_preflight import preflight_figure
+
+    profile, font_info = _profile_and_font()
+    fig = plt.figure(figsize=(8.5 / 2.54, 7.0 / 2.54), constrained_layout=True)
+    ax = fig.add_axes([0.1, 0.1, 0.2, 0.2])
+    ax.plot([0, 1], [0, 1])
+    report = preflight_figure(
+        fig, [ax], {}, profile,
+        axis_metadata=[{
+            "x": {"label": "Position", "unit": "mm"},
+            "y": {"label": "Response", "unit": "a.u."},
+        }],
+        font_info=font_info,
+    )
+    area = next(item for item in report["checks"] if item["id"] == "axes_area_0")
+    assert area["status"] == "WARN"
+    assert area["panel_grid_rows"] == 1
+    assert area["panel_grid_columns"] == 1
+    plt.close(fig)
+
+
 def test_palette_registry_is_stable_across_figures_and_run_scoped(tmp_path: Path):
     from data_analysis.figure_plotting import PaletteRegistry
     palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7"]
