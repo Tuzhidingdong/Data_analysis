@@ -607,10 +607,11 @@ def create_microscopy_montage(
     if shared_colorbar:
         cbar_vmin, cbar_vmax = _shared_colorbar_limits(arrays, colorbar_vmin, colorbar_vmax)
         cbar_width_cm, cbar_pad_cm = 0.20, 0.10
-        colorbar_reserve = cbar_width_cm + cbar_pad_cm
+        cbar_label_reserve_cm = 0.45 if str(colorbar_label).strip() else 0.25
+        colorbar_reserve = cbar_width_cm + cbar_pad_cm + cbar_label_reserve_cm
     else:
         cbar_vmin = cbar_vmax = None
-        cbar_width_cm = cbar_pad_cm = colorbar_reserve = 0.0
+        cbar_width_cm = cbar_pad_cm = cbar_label_reserve_cm = colorbar_reserve = 0.0
     groups = [arrays[index:index + ncols] for index in range(0, len(arrays), ncols)]
     row_widths = [
         width - 2 * margin - gap * max(0, len(group) - 1) - colorbar_reserve
@@ -881,10 +882,13 @@ def add_microscopy_subgrid(
     if shared_colorbar:
         cbar_vmin, cbar_vmax = _shared_colorbar_limits(arrays, colorbar_vmin, colorbar_vmax)
         cbar_width_cm, cbar_pad_cm = 0.20, 0.10
-        image_width = parent_width - cbar_width_cm - cbar_pad_cm
+        cbar_label_reserve_cm = 0.45 if str(colorbar_label).strip() else 0.25
+        image_width = (
+            parent_width - cbar_width_cm - cbar_pad_cm - cbar_label_reserve_cm
+        )
     else:
         cbar_vmin = cbar_vmax = None
-        cbar_width_cm = cbar_pad_cm = 0.0
+        cbar_width_cm = cbar_pad_cm = cbar_label_reserve_cm = 0.0
         image_width = parent_width
     if image_width <= 0:
         raise ValueError("subspec is too narrow for the shared colorbar")
