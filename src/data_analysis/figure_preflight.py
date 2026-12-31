@@ -201,18 +201,65 @@ def preflight_figure(
         add("layout_within_canvas", "WARN", f"Could not inspect layout bounds: {exc}")
 
     canvas = profile["canvas"]
+    # The configured minima describe a single-panel figure. Scale them by the
+    # occupied panel grid so valid multi-column/multi-row figures are assessed
+    # against their physical panel cells rather than the whole canvas.
+    unique_positions: list[tuple[float, float, float, float]] = []
+    position_tolerance = 1e-6
+    for ax in axes:
+        bbox = ax.get_position()
+        position = (
+            float(bbox.x0), float(bbox.y0), float(bbox.x1), float(bbox.y1),
+        )
+        if not any(
+            all(abs(position[index] - existing[index]) <= position_tolerance
+                for index in range(4))
+            for existing in unique_positions
+        ):
+            unique_positions.append(position)
+
+    row_groups: list[list[tuple[float, float, float, float]]] = []
+    for position in sorted(unique_positions, key=lambda item: (-item[1], item[0])):
+        matching_row = next(
+            (
+                group for group in row_groups
+                if abs(position[1] - group[0][1]) <= position_tolerance
+                and abs(position[3] - group[0][3]) <= position_tolerance
+            ),
+            None,
+        )
+        if matching_row is None:
+            row_groups.append([position])
+        else:
+            matching_row.append(position)
+    panel_grid_rows = max(1, len(row_groups))
+    panel_grid_columns = max(
+        (len(group) for group in row_groups), default=1,
+    )
+    minimum_panel_width = (
+        float(canvas.get("minimum_axes_width_fraction", 0.0))
+        / panel_grid_columns
+    )
+    minimum_panel_height = (
+        float(canvas.get("minimum_axes_height_fraction", 0.0))
+        / panel_grid_rows
+    )
+
     for index, ax in enumerate(axes):
         bbox = ax.get_position()
         width_fraction = bbox.width
         height_fraction = bbox.height
         too_small = (
-            width_fraction < float(canvas.get("minimum_axes_width_fraction", 0.0)) or
-            height_fraction < float(canvas.get("minimum_axes_height_fraction", 0.0))
+            width_fraction < minimum_panel_width
+            or height_fraction < minimum_panel_height
         )
         add(f"axes_area_{index}", "WARN" if too_small else "PASS",
             "Plotting area is usable." if not too_small
-            else "Plotting area is unusually small after constrained layout.",
-            width_fraction=float(width_fraction), height_fraction=float(height_fraction))
+            else "Plotting area is unusually small relative to its panel grid.",
+            width_fraction=float(width_fraction), height_fraction=float(height_fraction),
+            panel_grid_rows=panel_grid_rows, panel_grid_columns=panel_grid_columns,
+            minimum_panel_width_fraction=minimum_panel_width,
+            minimum_panel_height_fraction=minimum_panel_height)
 
     if axis_metadata is None or len(axis_metadata) != len(axes):
         add("axis_units", "FAIL", "Axis metadata is missing or does not cover every plotting axis.")

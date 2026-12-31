@@ -693,14 +693,13 @@ def test_mixed_row_figure_fills_photo_rows_and_keeps_labels_and_legends_inside_c
         fig, all_axes, outputs, profile,
         axis_metadata=axis_metadata, font_info=font_info, export_mode="draft",
     )
-    # The shared profile's 25% minimum-width threshold is advisory for
-    # four-across physical rows; every hard publication/preflight check must pass.
-    assert report["status"] in {"PASS", "WARN"}, report["issues"]
+    assert report["status"] == "PASS", report["issues"]
+    assert report["summary"]["warning_count"] == 0, report["issues"]
     assert report["summary"]["failure_count"] == 0, report["issues"]
     assert all(
-        issue["id"].startswith("axes_area_")
-        for issue in report["issues"]
-    ), report["issues"]
+        check["panel_grid_rows"] == 3 and check["panel_grid_columns"] == 4
+        for check in report["checks"] if check["id"].startswith("axes_area_")
+    )
     plt.close(fig)
 
 
