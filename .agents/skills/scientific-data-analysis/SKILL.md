@@ -276,10 +276,10 @@ Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC
 
 ## Figure production (standard 5-step workflow)
 
-For TEM / SEM / AFM / EDS / optical micrographs, always crop and normalize with `crop_microscopy_image`, then use `create_microscopy_montage`; for photo + data composites use `add_microscopy_subgrid`.
-The crop helper conservatively removes continuous black frame margins, trims known instrument footers, and supports ROI and aspect-ratio crops.
-Keep photo gaps at 1.5–2 mm, use vector scale bars, bold internal upper-left panel letters, and flush AFM / EDS colorbars.
-Never place microscopy photos directly into Cartesian data-grid cells.
+For TEM / SEM / AFM / EDS / optical micrographs, use crop_microscopy_image then create_microscopy_montage; defaults preserve the full view, and auto_trim_footer=True is only for a detected instrument black bar.
+For mixed rows, use independent SubGridSpec regions with compute_row_height_ratios; never crop microscopy panels to force column alignment.
+Keep 1.5–2 mm photo gaps, vector scale bars and labels clear of burned-in image text; same-scale AFM / EDS rows must use shared_colorbar=True.
+Every Cartesian panel must include explicit x/y axis titles; never place microscopy photos directly into Cartesian data-grid cells.
 
 Use the shared figure engine for every scientific figure. Select templates and layouts
 automatically; do not create independent Matplotlib rcParams, export logic or manual
