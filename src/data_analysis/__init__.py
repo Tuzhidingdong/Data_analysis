@@ -65,6 +65,8 @@ from .microscopy_montage import (
     attach_flush_colorbar,
     create_microscopy_montage,
     crop_microscopy_image,
+    detect_instrument_footer,
+    compute_row_height_ratios,
 )
 
 __version__ = "0.1.0"
@@ -117,6 +119,8 @@ __all__ = [
     "export_schematic",
     "schematic_clarity_gate",
     "crop_microscopy_image",
+    "detect_instrument_footer",
+    "compute_row_height_ratios",
     "create_microscopy_montage",
     "add_scale_bar",
     "attach_flush_colorbar",
