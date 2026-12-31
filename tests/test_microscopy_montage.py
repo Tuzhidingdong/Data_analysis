@@ -547,7 +547,6 @@ def test_dock_top_legends_are_kept_inside_canvas_for_one_or_two_rows():
 
 
 def test_shared_dock_top_legend_reserves_canvas_headroom():
-    np = _deps()
     import matplotlib.pyplot as plt
 
     from data_analysis.figure_plotting import place_panel_legends
