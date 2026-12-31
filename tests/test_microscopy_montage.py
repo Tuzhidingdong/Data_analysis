@@ -349,7 +349,12 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
             fig, axes, outputs, profile,
             axis_metadata=metadata, font_info=font_info, export_mode="draft",
         )
-        assert report["status"] == "PASS", report["issues"]
+        if report["status"] != "PASS":
+        from pprint import pformat
+
+        pytest.fail(
+            f"preflight status={report['status']}\\n" + pformat(report["issues"], width=120)
+        )
     plt.close(fig)
 
 
