@@ -607,7 +607,7 @@ def create_microscopy_montage(
     if shared_colorbar:
         cbar_vmin, cbar_vmax = _shared_colorbar_limits(arrays, colorbar_vmin, colorbar_vmax)
         cbar_width_cm, cbar_pad_cm = 0.20, 0.10
-        cbar_label_reserve_cm = 0.45 if str(colorbar_label).strip() else 0.25
+        cbar_label_reserve_cm = 1.25 if str(colorbar_label).strip() else 0.95
         colorbar_reserve = cbar_width_cm + cbar_pad_cm + cbar_label_reserve_cm
     else:
         cbar_vmin = cbar_vmax = None
@@ -882,7 +882,7 @@ def add_microscopy_subgrid(
     if shared_colorbar:
         cbar_vmin, cbar_vmax = _shared_colorbar_limits(arrays, colorbar_vmin, colorbar_vmax)
         cbar_width_cm, cbar_pad_cm = 0.20, 0.10
-        cbar_label_reserve_cm = 0.45 if str(colorbar_label).strip() else 0.25
+        cbar_label_reserve_cm = 1.25 if str(colorbar_label).strip() else 0.95
         image_width = (
             parent_width - cbar_width_cm - cbar_pad_cm - cbar_label_reserve_cm
         )
