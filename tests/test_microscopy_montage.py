@@ -533,3 +533,23 @@ def test_dock_top_legends_are_kept_inside_canvas_for_one_or_two_rows():
             assert box.y0 >= -0.5
             assert box.y1 <= fig.bbox.y1 + 0.5
         plt.close(fig)
+
+
+def test_shared_dock_top_legend_reserves_canvas_headroom():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_plotting import place_panel_legends
+
+    fig = plt.figure(figsize=(5, 2.8))
+    ax = fig.add_axes([0.10, 0.10, 0.80, 0.89])
+    ax.plot([0, 1], [0, 1], label="shared series")
+    place_panel_legends(fig, [ax], {"tick_fontsize": 8}, mode="dock_top")
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    legend = fig.legends[0]
+    legend_box = legend.get_window_extent(renderer=renderer)
+    axes_box = ax.get_window_extent(renderer=renderer)
+    assert legend_box.y1 <= fig.bbox.y1 + 0.5
+    assert axes_box.y1 < legend_box.y0
+    plt.close(fig)
