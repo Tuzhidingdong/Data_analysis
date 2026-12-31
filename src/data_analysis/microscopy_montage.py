@@ -142,7 +142,11 @@ def detect_instrument_footer(
     values = source.astype(float)
     if values.ndim == 3:
         values = values[..., :3]
-    luminance = values / _intensity_scale(source) * 255.0
+    intensity_scale = _intensity_scale(source)
+    luminance = (
+        values * 255.0 if intensity_scale <= 1.0
+        else values / intensity_scale * 255.0
+    )
     if luminance.ndim == 3:
         luminance = (
             0.2126 * luminance[..., 0]
