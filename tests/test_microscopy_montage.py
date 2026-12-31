@@ -351,3 +351,180 @@ def test_preflight_figure_accepts_inside_microscopy_corner_labels(tmp_path):
         )
         assert report["status"] == "PASS", report["issues"]
     plt.close(fig)
+
+
+def test_instrument_footer_detection_is_opt_in_and_rejects_texture_and_white_roi():
+    np = _deps()
+    from data_analysis.microscopy_montage import (
+        crop_microscopy_image, detect_instrument_footer,
+    )
+
+    rng = np.random.default_rng(17)
+    image = rng.integers(50, 210, size=(120, 180), dtype=np.uint8)
+    image[-16:, :] = 12
+    assert detect_instrument_footer(image) == 16
+    assert crop_microscopy_image(image).shape == image.shape
+    assert crop_microscopy_image(image, auto_trim_footer=True).shape == (104, 180)
+
+    textured = rng.integers(0, 230, size=(120, 180), dtype=np.uint8)
+    assert detect_instrument_footer(textured) == 0
+    white_roi = image.copy()
+    white_roi[-1, 4:-4] = 255
+    assert detect_instrument_footer(white_roi) == 0
+    assert crop_microscopy_image(white_roi, auto_trim_footer=True).shape == white_roi.shape
+
+
+def test_badge_letters_use_fixed_physical_square_and_location_options():
+    np = _deps()
+    import matplotlib.pyplot as plt
+    from data_analysis.microscopy_montage import create_microscopy_montage
+
+    fig, axes = create_microscopy_montage(
+        [np.zeros((80, 120)), np.zeros((80, 120))],
+        rows=1, cols=2, panel_labels=["i", "k"], label_style="badge",
+    )
+    fig.canvas.draw()
+    artists = [next(t for t in ax.texts if getattr(t, "_microscopy_corner_label", False)) for ax in axes]
+    sizes = []
+    for ax, artist in zip(axes, artists):
+        patch = artist._microscopy_badge_patch
+        box = ax.get_window_extent()
+        sizes.append((patch.get_width() * box.width, patch.get_height() * box.height))
+        assert artist.get_ha() == "center"
+        assert artist.get_va() == "center"
+    assert sizes[0] == pytest.approx(sizes[1], abs=0.1)
+    assert sizes[0][0] == pytest.approx(4.2 / 25.4 * fig.dpi, abs=0.1)
+    assert sizes[0][1] == pytest.approx(4.2 / 25.4 * fig.dpi, abs=0.1)
+    plt.close(fig)
+
+    for location in ("upper left", "upper right", "outside upper left"):
+        fig, axes = create_microscopy_montage(
+            [np.zeros((30, 40))], panel_labels=["a"],
+            label_style="badge", label_loc=location,
+        )
+        label = next(t for t in axes[0].texts if getattr(t, "_microscopy_corner_label", False))
+        assert label is not None
+        plt.close(fig)
+
+
+def test_scale_bar_is_a_thin_vector_with_text_outline_and_no_filled_backing():
+    np = _deps()
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    from data_analysis.microscopy_montage import add_scale_bar, create_microscopy_montage
+
+    image = np.indices((100, 140)).sum(axis=0) % 2
+    fig, axes = create_microscopy_montage([image])
+    result = add_scale_bar(axes[0], length_label="1 um", location="upper left")
+    assert isinstance(result["bar"], Line2D)
+    assert result["bar"].get_linewidth() < 2.0
+    assert result["label"].get_path_effects()
+    assert result["backing"] is None or not result["backing"].get_visible()
+    if result["label"].get_bbox_patch() is not None:
+        assert result["label"].get_bbox_patch().get_facecolor()[3] == pytest.approx(0.0)
+    plt.close(fig)
+
+
+def test_shared_colorbar_is_single_right_side_bar_with_equal_row_height():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.microscopy_montage import create_microscopy_montage
+
+    images = [
+        np.arange(1200, dtype=float).reshape(30, 40),
+        np.arange(600, dtype=float).reshape(30, 20),
+        np.arange(900, dtype=float).reshape(30, 30),
+    ]
+    fig, axes = create_microscopy_montage(
+        images, rows=1, cols=3, shared_colorbar=True,
+        colorbar_label="AFM height (nm)", colorbar_vmin=0, colorbar_vmax=1200,
+    )
+    fig.canvas.draw()
+    assert len(axes) == 3
+    assert len(fig._microscopy_shared_colorbars) == 1
+    colorbar = fig._microscopy_shared_colorbars[0]
+    assert colorbar.ax.yaxis.label.get_text() == "AFM height (nm)"
+    assert colorbar.mappable.norm.vmin == pytest.approx(0)
+    assert colorbar.mappable.norm.vmax == pytest.approx(1200)
+    image_boxes = [ax.get_window_extent() for ax in axes]
+    cbar_box = colorbar.ax.get_window_extent()
+    assert max(box.height for box in image_boxes) - min(box.height for box in image_boxes) <= 0.5
+    assert cbar_box.height == pytest.approx(image_boxes[0].height, abs=0.5)
+    assert cbar_box.x0 > image_boxes[-1].x1
+    assert len(fig.axes) == 4
+    plt.close(fig)
+
+
+def test_subgrid_shared_colorbar_preserves_images_and_adds_one_bar():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.microscopy_montage import add_microscopy_subgrid
+
+    fig = plt.figure(figsize=(8, 4))
+    spec = fig.add_gridspec(1, 1)[0, 0]
+    images = [
+        np.arange(600, dtype=float).reshape(20, 30),
+        np.arange(400, dtype=float).reshape(20, 20),
+    ]
+    axes = add_microscopy_subgrid(
+        fig, spec, images, shared_colorbar=True, colorbar_label="Height (nm)",
+    )
+    fig.canvas.draw()
+    assert len(axes) == 2
+    assert len(fig._microscopy_shared_colorbars) == 1
+    colorbar = fig._microscopy_shared_colorbars[0]
+    assert colorbar.ax.yaxis.label.get_text() == "Height (nm)"
+    assert colorbar.ax.get_window_extent().height == pytest.approx(
+        axes[0].get_window_extent().height, abs=0.5,
+    )
+    plt.close(fig)
+
+
+def test_compute_row_height_ratios_handles_mixed_plot_and_image_rows():
+    from data_analysis.microscopy_montage import compute_row_height_ratios
+
+    rows = [
+        {"items": [{"aspect_ratio": 1.5}]},
+        {"items": [{"aspect_ratio": 2.0}, {"aspect_ratio": 1.0}, {"aspect_ratio": 1.0}]},
+        {"aspect_ratios": [1.25, 0.75], "gap_mm": 1.0},
+    ]
+    ratios = compute_row_height_ratios(rows, width_cm=12.0)
+    assert ratios[0] == pytest.approx(1.0)
+    assert ratios[1] == pytest.approx(0.375)
+    assert ratios[2] > 0.5
+    assert all(value > 0 for value in ratios)
+
+
+def test_dock_top_legends_are_kept_inside_canvas_for_one_or_two_rows():
+    np = _deps()
+    import matplotlib.pyplot as plt
+
+    from data_analysis.figure_plotting import place_panel_legends
+
+    for nrows in (1, 2):
+        fig = plt.figure(figsize=(5, 2.8))
+        axes = []
+        for row in range(nrows):
+            for col in range(2):
+                ax = fig.add_axes([
+                    0.08 + col * 0.46,
+                    0.12 + (nrows - row - 1) * (0.80 / nrows),
+                    0.36,
+                    0.80 / nrows,
+                ])
+                ax.plot([0, 1], [row, row + 1], label=f"series-{row}-{col}")
+                axes.append(ax)
+        for ax in axes[:2]:
+            pos = ax.get_position()
+            ax.set_position([pos.x0, 1.0 - pos.height, pos.width, pos.height])
+        place_panel_legends(fig, axes, {"tick_fontsize": 8}, mode="dock_top")
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for legend in fig.legends:
+            box = legend.get_window_extent(renderer=renderer)
+            assert box.y0 >= -0.5
+            assert box.y1 <= fig.bbox.y1 + 0.5
+        plt.close(fig)
