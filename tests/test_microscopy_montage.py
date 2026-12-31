@@ -378,6 +378,12 @@ def test_instrument_footer_detection_is_opt_in_and_rejects_texture_and_white_roi
     assert detect_instrument_footer(normalized) == 12
     assert crop_microscopy_image(normalized, auto_trim_footer=True).shape == (88, 120)
 
+    hard_black_footer = np.full((100, 120), 0.62, dtype=float)
+    hard_black_footer[-12:, :] = 0.0
+    assert detect_instrument_footer(hard_black_footer) == 12
+    assert crop_microscopy_image(hard_black_footer).shape == hard_black_footer.shape
+    assert crop_microscopy_image(hard_black_footer, auto_trim_footer=True).shape == (88, 120)
+
 
 def test_badge_letters_use_fixed_physical_square_and_location_options():
     np = _deps()
