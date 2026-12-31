@@ -718,6 +718,7 @@ def add_scale_bar(
             alpha=0.0, zorder=7, clip_on=True,
         )
         backing._microscopy_transparent_placeholder = True
+        backing.set_visible(False)
         ax.add_patch(backing)
     if bar_height_px is None:
         bar = Line2D(
