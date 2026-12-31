@@ -62,8 +62,8 @@ def _number(value: Any, name: str) -> float:
     return result
 
 
-def _trim_dark_frame(array: Any) -> Any:
-    """Remove only continuous, nearly-black outer frame bands, never an all-dark image."""
+def _trim_dark_frame(array: Any, *, trim_bottom: bool = False) -> Any:
+    """Remove continuous dark outer frames without implicitly trimming a footer."""
     import numpy as np
 
     source = np.asarray(array)
@@ -105,11 +105,19 @@ def _trim_dark_frame(array: Any) -> Any:
     side_mask = dark[row_start:row_end, :]
     left = trim_count(np.mean(side_mask, axis=0), max_cols)
     right = trim_count(np.mean(side_mask[:, ::-1], axis=0), max_cols)
+
+    # A bottom-only dark band may be valid instrument metadata. Preserve it
+    # unless the caller explicitly enabled footer trimming; keep legacy
+    # four-sided black-frame cleanup deterministic.
+    if bottom and not trim_bottom and not (top and left and right):
+        bottom = 0
     if height - top - bottom < 1 or width - left - right < 1:
         return array
-    return array[top:height - bottom if bottom else height,
-                 left:width - right if right else width, ...]
-
+    return array[
+        top:height - bottom if bottom else height,
+        left:width - right if right else width,
+        ...,
+    ]
 
 def detect_instrument_footer(
     image: Any,
@@ -211,7 +219,7 @@ def crop_microscopy_image(
 
     # Retain the established conservative removal of a genuinely black outer
     # frame; footer/aspect trimming is otherwise opt-in.
-    array = _trim_dark_frame(array)
+    array = _trim_dark_frame(array, trim_bottom=auto_trim_footer)
     if roi is not None:
         if len(roi) != 4:
             raise ValueError("roi must be (x0, y0, x1, y1)")
