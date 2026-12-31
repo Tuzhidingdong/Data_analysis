@@ -1002,6 +1002,53 @@ def _reserve_docked_legend_headroom(
     fig.canvas.draw()
 
 
+def _reserve_shared_legend_headroom(
+    fig: Any, axes: Sequence[Any], legend: Any,
+) -> None:
+    """Move a shared top legend above uniformly compressed axes, inside the canvas."""
+    if not axes:
+        return
+    fig.canvas.draw()
+    figure_height = float(fig.bbox.height)
+    if figure_height <= 0:
+        return
+    positions = [(ax, ax.get_position().frozen()) for ax in axes]
+    top = max((position.y1 for _, position in positions), default=0.0)
+    if top <= 0:
+        return
+    renderer = fig.canvas.get_renderer()
+    legend_height = legend.get_window_extent(renderer=renderer).height / figure_height
+    pad = 0.012
+    allowed_top = 0.99 - legend_height - pad
+    if top > allowed_top and allowed_top > 0:
+        scale = max(0.5, min(0.995, allowed_top / top))
+        for ax, position in positions:
+            ax.set_position([
+                position.x0, position.y0 * scale,
+                position.width, position.height * scale,
+            ])
+        top = max(ax.get_position().y1 for ax in axes)
+    legend.set_bbox_to_anchor((0.5, top + pad), transform=fig.transFigure)
+    fig.canvas.draw()
+
+    # Recheck after the renderer applies font metrics; correct any residual
+    # rounding overflow without clipping the shared legend at export time.
+    box = legend.get_window_extent(renderer=fig.canvas.get_renderer())
+    overflow = max(0.0, box.y1 / figure_height - 0.99)
+    if overflow > 0.001:
+        positions = [(ax, ax.get_position().frozen()) for ax in axes]
+        top = max(position.y1 for _, position in positions)
+        scale = max(0.5, min(0.995, (top - overflow - 0.003) / top))
+        for ax, position in positions:
+            ax.set_position([
+                position.x0, position.y0 * scale,
+                position.width, position.height * scale,
+            ])
+        top = max(ax.get_position().y1 for ax in axes)
+        legend.set_bbox_to_anchor((0.5, top + pad), transform=fig.transFigure)
+        fig.canvas.draw()
+
+
 def place_panel_legends(
     fig: Any,
     axes: Sequence[Any],
@@ -1085,14 +1132,7 @@ def place_panel_legends(
             )
             _style_legend(legend, fontsize, allow_frame)
             if shared_location == "top":
-                fig.canvas.draw()
-                box = legend.get_window_extent(renderer=fig.canvas.get_renderer())
-                overflow = max(0.0, box.y1 - fig.bbox.y1 + 2.0)
-                if overflow:
-                    legend.set_bbox_to_anchor(
-                        (0.5, max(0.02, anchor_y - overflow / fig.bbox.height - 0.012)),
-                        transform=fig.transFigure,
-                    )
+                _reserve_shared_legend_headroom(fig, axis_list, legend)
         normalize_figure_legends(fig, profile)
         return {
             "mode": "shared",
