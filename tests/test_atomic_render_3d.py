@@ -257,7 +257,7 @@ def test_tachyon_real_render_when_ovito_is_installed(tmp_path):
         transparent_bg=True, ambient_occlusion=True,
     )
     assert output.is_file()
-    assert output.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert output.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
     assert metadata["backend"] == "ovito_tachyon"
 
 
