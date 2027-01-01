@@ -603,7 +603,7 @@ def normalize_figure_typography(fig: Any, profile: dict[str, Any]) -> None:
         )
         allow_small = getattr(artist, "_allow_small_font", False) is True
         allow_bold = getattr(artist, "_allow_bold", False) is True
-        if not allow_small:
+        if not (allow_small or is_panel_label):
             try:
                 if float(artist.get_fontsize()) < minimum:
                     artist.set_fontsize(fontsize)
