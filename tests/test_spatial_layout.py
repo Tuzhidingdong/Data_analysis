@@ -39,7 +39,7 @@ def test_find_empty_regions_reports_clear_quadrants():
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.plot([0.05, 0.35], [0.72, 0.96], linewidth=2)
-    ax.plot([0.05, 0.35], [0.08, 0.30], linewidth=2)
+    ax.plot([0.4, 0.95], [0.5, 0.5], linewidth=2)
     regions = find_empty_regions(ax, grid_size=60, pad_mm=1.0, top_k=8)
     quadrants = {item["quadrant"] for item in regions}
     assert "upper right" in quadrants
@@ -61,6 +61,7 @@ def test_inset_and_annotation_use_void_without_changing_font_size():
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.plot([0.05, 0.4], [0.84, 0.95], linewidth=2)
+    ax.plot([0.4, 0.95], [0.5, 0.5], linewidth=2)
     regions = find_empty_regions(ax, pad_mm=1.0, top_k=20)
     assert regions
     inset = place_inset_in_void(
@@ -166,6 +167,7 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
         ax.set_xlabel("Position (mm)")
         ax.set_ylabel("Response (a.u.)")
         ax.plot([0.05, 0.5], [0.22, 0.38], label="series-a", color="#0072B2")
+    grid[1][0].plot([0.55, 0.95], [0.5, 0.5], color="#333333", linewidth=1)
     left_group = [grid[row][0] for row in range(3)]
     place_group_legend(fig, left_group, profile)
 
@@ -188,7 +190,7 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     bottom_legend = place_legend_in_void(
         grid[2][1], profile=profile, preferred_quadrant="upper right",
     )
-    assert inset in fig.axes
+    assert inset in grid[1][0].child_axes
     assert note.get_fontsize() == 8.0
     assert bottom_legend is not None
 
