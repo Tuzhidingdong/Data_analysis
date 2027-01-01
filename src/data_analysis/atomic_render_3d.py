@@ -314,7 +314,6 @@ def _make_data_collection(ovito: Mapping[str, Any], expanded: Mapping[str, Any],
     }
     type_property[:] = np.asarray([type_ids[symbol] for symbol in symbols], dtype=int)
     source_indices = np.asarray(expanded["source_indices"], dtype=int)
-    original_mask = np.asarray(expanded["original_mask"], dtype=bool)
     colors, radii = [], []
     for index, symbol in enumerate(symbols):
         color = palette_colors[symbol]
