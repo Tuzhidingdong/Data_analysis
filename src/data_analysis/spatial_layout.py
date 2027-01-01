@@ -220,7 +220,7 @@ def _largest_empty_rectangle(
     best: tuple[int, int, int, int, int] | None = None
     for row in range(rows):
         for col in range(cols):
-            heights[col] = heights[col] + 1 if not free[row][col] else 0
+            heights[col] = heights[col] + 1 if free[row][col] else 0
         stack: list[int] = []
         for col in range(cols + 1):
             current = heights[col] if col < cols else 0
