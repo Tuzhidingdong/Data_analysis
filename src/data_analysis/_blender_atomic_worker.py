@@ -133,6 +133,23 @@ def render(payload_path, output_path):
         )
     for mesh_index, mesh in enumerate(payload.get("polyhedra", [])):
         _add_polyhedron(mesh, mesh_index)
+    if payload.get("show_cell") and payload.get("cell") is not None:
+        from itertools import product
+        cell = [Vector(row) for row in payload["cell"]]
+        origin = Vector(payload.get("origin", [0.0, 0.0, 0.0]))
+        corners = {
+            bits: origin + sum((cell[axis] * bits[axis] for axis in range(3)), Vector((0, 0, 0)))
+            for bits in product((0, 1), repeat=3)
+        }
+        cell_material = _material("SimulationCellMaterial", [0.24, 0.27, 0.30], 0.05, 0.5)
+        edge_index = 0
+        for bits, start in corners.items():
+            for axis in range(3):
+                if bits[axis] == 0:
+                    other = list(bits)
+                    other[axis] = 1
+                    _add_cylinder(start, corners[tuple(other)], 0.025, cell_material, f"CellEdge_{edge_index}")
+                    edge_index += 1
 
     target = Vector(payload["camera"]["target"])
     camera_dir = Vector(payload["camera"]["camera_dir"]).normalized()
