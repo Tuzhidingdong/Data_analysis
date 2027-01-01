@@ -583,15 +583,38 @@ def normalize_figure_legends(fig: Any, profile: dict[str, Any]) -> None:
 
 
 def normalize_figure_typography(fig: Any, profile: dict[str, Any]) -> None:
-    """Lock the complete figure to the profile font size and normal text weight."""
+    """Lock legend/annotation sizes and keep non-panel text at normal weight."""
     normalize_figure_legends(fig, profile)
     fontsize = _profile_tick_fontsize(profile)
     minimum = max(7.5, fontsize - 0.5)
-    for artist in fig.findobj():
+    size_targets: list[Any] = []
+    seen_sizes: set[int] = set()
+
+    def add_size_target(artist: Any) -> None:
+        if artist is not None and id(artist) not in seen_sizes:
+            seen_sizes.add(id(artist))
+            size_targets.append(artist)
+
+    def add_legend_text(legend: Any) -> None:
+        if legend is None:
+            return
+        for label in legend.get_texts():
+            add_size_target(label)
+        add_size_target(legend.get_title())
+
+    for legend in list(getattr(fig, "legends", ())):
+        add_legend_text(legend)
+    for ax in list(getattr(fig, "axes", ())):
+        add_legend_text(ax.get_legend())
+        for artist in list(getattr(ax, "texts", ())):
+            add_size_target(artist)
+    for artist in list(getattr(fig, "texts", ())):
+        add_size_target(artist)
+
+    for artist in size_targets:
         if not (
             callable(getattr(artist, "get_fontsize", None))
             and callable(getattr(artist, "set_fontsize", None))
-            and callable(getattr(artist, "set_fontweight", None))
         ):
             continue
         is_panel_label = any(
@@ -602,16 +625,26 @@ def normalize_figure_typography(fig: Any, profile: dict[str, Any]) -> None:
             )
         )
         allow_small = getattr(artist, "_allow_small_font", False) is True
-        allow_bold = getattr(artist, "_allow_bold", False) is True
         if not (allow_small or is_panel_label):
             try:
                 if float(artist.get_fontsize()) < minimum:
                     artist.set_fontsize(fontsize)
             except (TypeError, ValueError):
                 pass
-        if is_panel_label or allow_bold:
+
+    for artist in fig.findobj():
+        if not callable(getattr(artist, "set_fontweight", None)):
             continue
-        artist.set_fontweight("normal")
+        is_panel_label = any(
+            getattr(artist, marker, False) is True
+            for marker in (
+                "_panel_label", "_mixed_row_panel_label",
+                "_microscopy_corner_label",
+            )
+        )
+        allow_bold = getattr(artist, "_allow_bold", False) is True
+        if not (is_panel_label or allow_bold):
+            artist.set_fontweight("normal")
 
 
 def export_figure(
