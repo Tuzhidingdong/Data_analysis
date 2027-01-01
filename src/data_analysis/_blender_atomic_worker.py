@@ -20,7 +20,11 @@ def _material(name, color, transparency=0.0, roughness=0.35):
     shader.inputs["Roughness"].default_value = roughness
     shader.inputs["Alpha"].default_value = 1.0 - transparency
     if hasattr(material, "surface_render_method"):
-        material.surface_render_method = "DITHERED" if transparency > 0 else "OPAQUE"
+        try:
+            material.surface_render_method = "DITHERED" if transparency > 0 else "OPAQUE"
+        except TypeError:
+            # Blender 5.x removed the OPAQUE enum; DITHERED renders opaque when Alpha = 1.
+            material.surface_render_method = "DITHERED"
     elif hasattr(material, "blend_method"):
         material.blend_method = "BLEND" if transparency > 0 else "OPAQUE"
     return material
