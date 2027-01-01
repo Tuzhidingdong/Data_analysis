@@ -835,6 +835,25 @@ def merge_dual_axis_legend(
 ) -> Any:
     """Merge left/right axis handles into one compact legend above the anchor axes."""
     anchor = anchor_ax if anchor_ax is not None else ax_left
+    # A twinx axes shares the host x-axis and has the same physical box. Matplotlib
+    # may attach the host's axes locator to it; publication checks otherwise mistake
+    # that overlay for an inset. The grid uses fixed add_axes positions, so clearing
+    # this redundant locator preserves the twin's rendered box.
+    same_box = all(
+        abs(float(left) - float(right)) <= 1e-9
+        for left, right in zip(
+            ax_left.get_position().bounds, ax_right.get_position().bounds,
+        )
+    )
+    try:
+        shares_x = ax_left.get_shared_x_axes().joined(ax_left, ax_right)
+    except (AttributeError, TypeError):
+        shares_x = False
+    get_locator = getattr(ax_right, "get_axes_locator", None)
+    if same_box and shares_x and callable(get_locator) and get_locator() is not None:
+        setter = getattr(ax_right, "set_axes_locator", None)
+        if callable(setter):
+            setter(None)
     left_handles, left_labels = _legend_payload(ax_left, None, None)
     right_handles, right_labels = _legend_payload(ax_right, None, None)
     handles = left_handles + right_handles
