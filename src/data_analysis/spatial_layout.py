@@ -921,7 +921,7 @@ def create_aligned_column_grid(
         cursor_top = bottom_mm - float(row_gap_mm)
 
     labels: list[str] = []
-    if panel_labels is True or panel_labels == "auto":
+    if panel_labels is True or (panel_labels == "auto" and rows * cols > 1):
         labels = [
             chr(ord("a") + index) if index < 26 else f"p{index + 1}"
             for index in range(rows * cols)
