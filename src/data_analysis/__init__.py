@@ -32,7 +32,11 @@ from .molecular_render import (
     render_atomic_structure,
 )
 
-from .atomic_render_3d import is_ovito_available, render_atomic_structure_3d
+from .atomic_render_3d import (
+    is_ovito_available,
+    render_atomic_series_3d,
+    render_atomic_structure_3d,
+)
 
 from .figure_manifest import (
     build_figure_contract_entry,
@@ -132,6 +136,7 @@ __all__ = [
     "render_atomic_structure",
     "is_ovito_available",
     "render_atomic_structure_3d",
+    "render_atomic_series_3d",
     "build_figure_contract_entry",
     "export_figure_table_contract",
     "format_shared_metric",
