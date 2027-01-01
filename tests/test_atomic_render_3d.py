@@ -78,7 +78,7 @@ def test_periodic_padding_adds_boundary_mirror_atoms_without_marking_them_origin
 
 
 def test_periodic_image_atoms_keep_visible_radii_and_element_colors():
-    from data_analysis.atomic_render_3d import _make_data_collection, _rgb
+    from data_analysis.atomic_render_3d import _make_data_collection, _muted, _rgb
     from data_analysis.molecular_render import ACADEMIC_CPK_COLORS
 
     class FakeProperty:
@@ -165,6 +165,7 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     from data_analysis.molecular_render import ACADEMIC_CPK_COLORS
 
     events = []
+    viewports = []
 
     class FakeData:
         def __init__(self):
@@ -214,6 +215,7 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
             self.camera_dir = kwargs["camera_dir"]
             self.type = kwargs["type"]
             self.fov = 0.5
+            viewports.append(self)
         def zoom_all(self, size):
             events.append(("zoom", size))
         def render_image(self, **kwargs):
@@ -278,6 +280,7 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     assert metadata["ortho_fov"] == pytest.approx(2.0)
     assert metadata["angstrom_per_pixel"] == pytest.approx(4.0 / 480.0)
     assert metadata["cropped_size"] == (640, 480)
+    assert viewports[-1].type == "ortho"
     assert metadata["elements"] == ["Li", "O"]
     assert metadata["entity_colors"] == {
         "Li": ACADEMIC_CPK_COLORS["Li"], "O": ACADEMIC_CPK_COLORS["O"],
@@ -403,9 +406,7 @@ def test_make_data_collection_applies_context_transparency_and_radius():
     assert radii[1] < radii[0]
     assert transparencies == pytest.approx([0.0, 0.55])
     assert colors[1] == pytest.approx(
-        _rgb(__import__("data_analysis.atomic_render_3d", fromlist=["_muted"])._muted(
-            ACADEMIC_CPK_COLORS["O"]
-        ))
+        _rgb(_muted(ACADEMIC_CPK_COLORS["O"]))
     )
 
 
@@ -422,7 +423,7 @@ def test_auto_crop_png_removes_transparent_margins(tmp_path):
         for x in range(width):
             alpha = 255 if 10 <= x <= 19 and 8 <= y <= 17 else 0
             row.extend((180, 90, 40, alpha))
-        rows.append(b"\\x00" + bytes(row))
+        rows.append(b"\x00" + bytes(row))
 
     def chunk(kind, payload):
         return (
@@ -431,7 +432,7 @@ def test_auto_crop_png_removes_transparent_margins(tmp_path):
         )
 
     raw = (
-        b"\\x89PNG\\r\\n\\x1a\\n"
+        b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(b"".join(rows)))
         + chunk(b"IEND", b"")
