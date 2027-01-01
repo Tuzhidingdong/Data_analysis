@@ -977,7 +977,7 @@ def create_panel_grid(
         fontsize = float(typography.get("panel_label_pt", typography.get("body_pt", 10)))
         for index, ax in enumerate(axes):
             label = chr(ord("a") + index)
-            ax.text(
+            artist = ax.text(
                 -0.10, 1.035, label,
                 transform=ax.transAxes,
                 ha="right", va="bottom",
@@ -986,6 +986,7 @@ def create_panel_grid(
                 bbox={"facecolor": background, "edgecolor": "none", "pad": 0.15},
                 clip_on=False,
             )
+            artist._panel_label = True
     return fig, axes
 
 def _visible_handle_color(handle: Any) -> str:
