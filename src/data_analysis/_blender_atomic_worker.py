@@ -167,6 +167,9 @@ def render(payload_path, output_path):
     scene.camera = camera
     if payload["camera"]["projection"] == "ortho":
         camera_data.type = "ORTHO"
+        # OVITO's ortho_fov is a vertical half-height; force Blender's
+        # orthographic frame to use the vertical dimension as its scale axis.
+        camera_data.sensor_fit = "VERTICAL"
         camera_data.ortho_scale = float(payload["camera"]["ortho_scale"])
         distance = max(20.0, camera_data.ortho_scale * 2.5)
     else:
