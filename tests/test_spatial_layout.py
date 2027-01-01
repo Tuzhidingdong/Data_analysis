@@ -184,7 +184,8 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     font_info = resolve_font_family(profile)
     fig, grid, layout = create_aligned_column_grid(
         3, 2, width_cm=17.6, col_width_ratios=(1.0, 1.65),
-        row_heights_cm=(4.1, 4.1, 4.1), panel_labels="auto",
+        row_heights_cm=(4.1, 4.1, 4.1), row_gap_mm=16.0,
+        right_pad_mm=13.0, panel_labels="auto",
     )
     flat = [axis for row in grid for axis in row]
     panel_letters = [
@@ -197,7 +198,8 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
         ax.set_ylim(0, 1)
         ax.set_xlabel("Position (mm)")
         ax.set_ylabel("Response (a.u.)")
-        ax.plot([0.05, 0.5], [0.22, 0.38], label="series-a", color="#0072B2")
+        ax.tick_params(axis="y", pad=8.0)
+        ax.plot([0.05, 0.5], [0.22, 0.38], label="Series A", color="#0072B2")
     grid[1][0].plot([0.55, 0.95], [0.5, 0.5], color="#333333", linewidth=1)
     left_group = [grid[row][0] for row in range(3)]
     place_group_legend(fig, left_group, profile)
@@ -205,11 +207,10 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     for row in (0, 1):
         twin = grid[row][1].twinx()
         twin.set_ylabel("Secondary response (a.u.)")
-        twin.plot([0.1, 0.9], [0.72, 0.62], label="series-b", color="#D55E00")
-        merge_dual_axis_legend(
-            grid[row][1], twin, left_prefix="Left: ", right_prefix="Right: ",
-            profile=profile,
-        )
+        twin.tick_params(axis="y", pad=8.0)
+        twin.plot([0.1, 0.9], [0.72, 0.62], label="Series B", color="#D55E00")
+        merge_dual_axis_legend(grid[row][1], twin, profile=profile)
+        assert twin.get_axes_locator() is None
     inset = place_inset_in_void(
         grid[1][0], width_frac=0.2, height_frac=0.2,
         preferred_quadrant="lower right",
