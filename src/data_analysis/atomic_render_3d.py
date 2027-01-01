@@ -1335,7 +1335,7 @@ def compose_atomic_series_figure(
         })
         all_elements.update(str(el) for el in result.get("elements", ()))
         entity_colors.update({str(k): str(v) for k, v in dict(result.get("entity_colors", {})).items()})
-    margin = 1.5
+    margin = 4.0
     physical_total = sum(panel["physical_width_angstrom"] for panel in panels)
     available = (float(width_cm) if width_cm is not None else float(max_width_cm)) * 10 - 2 * margin - gap_mm * (n - 1)
     if available <= 0:
@@ -1379,8 +1379,12 @@ def compose_atomic_series_figure(
     if panel_labels is not None:
         for i, label in enumerate(panel_labels):
             p = positions[i]
-            fig.text((p["x_mm"] + 0.8) / canvas_width, title_y / canvas_height,
-                     str(label), ha="left", va="center", fontsize=8.5, fontweight="bold")
+            fig.text(
+                p["x_mm"] / canvas_width,
+                (p["image_top_mm"] + 1.2) / canvas_height,
+                str(label), ha="right", va="bottom",
+                fontsize=8.5, fontweight="bold",
+            )
     scale_lengths, scale_labels = [], []
     for p in positions:
         width = p["physical_width_angstrom"]
