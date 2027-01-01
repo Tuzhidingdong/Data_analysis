@@ -89,7 +89,12 @@ def _mark_segment(
     radius_x: int,
     radius_y: int,
 ) -> None:
-    """Clip a display-space segment to the axes before rasterizing it."""
+    """Rasterize every grid cell touched by a padded, axes-clipped segment.
+
+    Testing the segment against expanded cell rectangles is a supercover
+    rasterizer: unlike a centerline-only Bresenham walk, it also marks both
+    sides when a trace lies exactly on a grid boundary.
+    """
     x0, y0 = float(start[0]), float(start[1])
     dx, dy = float(end[0]) - x0, float(end[1]) - y0
     lower, upper = 0.0, 1.0
@@ -105,43 +110,59 @@ def _mark_segment(
             continue
         ratio = q / p
         if p < 0.0:
-            if ratio > upper:
-                return
             lower = max(lower, ratio)
         else:
-            if ratio < lower:
-                return
             upper = min(upper, ratio)
-    if lower > upper:
-        return
+        if lower > upper:
+            return
+
     clipped_start = (x0 + lower * dx, y0 + lower * dy)
     clipped_end = (x0 + upper * dx, y0 + upper * dy)
     cols, rows = len(grid[0]), len(grid)
-    first = _display_to_cell(
-        clipped_start[0], clipped_start[1], bounds, cols, rows,
+    cell_start = (
+        (clipped_start[0] - float(bounds.x0)) / max(float(bounds.width), 1e-12) * cols,
+        (float(bounds.y1) - clipped_start[1]) / max(float(bounds.height), 1e-12) * rows,
     )
-    last = _display_to_cell(
-        clipped_end[0], clipped_end[1], bounds, cols, rows,
+    cell_end = (
+        (clipped_end[0] - float(bounds.x0)) / max(float(bounds.width), 1e-12) * cols,
+        (float(bounds.y1) - clipped_end[1]) / max(float(bounds.height), 1e-12) * rows,
     )
-    if first is None or last is None:
-        return
-    x0_cell, y0_cell = first
-    x1_cell, y1_cell = last
-    delta_x, delta_y = abs(x1_cell - x0_cell), abs(y1_cell - y0_cell)
-    step_x = 1 if x0_cell < x1_cell else -1
-    step_y = 1 if y0_cell < y1_cell else -1
-    error = delta_x - delta_y
-    while True:
-        _mark_cell(grid, x0_cell, y0_cell, radius_x, radius_y)
-        if x0_cell == x1_cell and y0_cell == y1_cell:
-            break
-        doubled_error = 2 * error
-        if doubled_error > -delta_y:
-            error -= delta_y
-            x0_cell += step_x
-        if doubled_error < delta_x:
-            error += delta_x
-            y0_cell += step_y
+    cell_dx = cell_end[0] - cell_start[0]
+    cell_dy = cell_end[1] - cell_start[1]
+
+    first_col = max(0, int(math.floor(min(cell_start[0], cell_end[0]))) - radius_x - 1)
+    last_col = min(cols - 1, int(math.floor(max(cell_start[0], cell_end[0]))) + radius_x)
+    first_row = max(0, int(math.floor(min(cell_start[1], cell_end[1]))) - radius_y - 1)
+    last_row = min(rows - 1, int(math.floor(max(cell_start[1], cell_end[1]))) + radius_y)
+
+    for row in range(first_row, last_row + 1):
+        top = float(row - radius_y)
+        bottom = float(row + 1 + radius_y)
+        for col in range(first_col, last_col + 1):
+            left = float(col - radius_x)
+            right = float(col + 1 + radius_x)
+            cell_lower, cell_upper = 0.0, 1.0
+            for p, q in (
+                (-cell_dx, cell_start[0] - left),
+                (cell_dx, right - cell_start[0]),
+                (-cell_dy, cell_start[1] - top),
+                (cell_dy, bottom - cell_start[1]),
+            ):
+                if abs(p) <= 1e-15:
+                    if q < 0.0:
+                        cell_lower = 1.0
+                        cell_upper = 0.0
+                        break
+                    continue
+                ratio = q / p
+                if p < 0.0:
+                    cell_lower = max(cell_lower, ratio)
+                else:
+                    cell_upper = min(cell_upper, ratio)
+                if cell_lower > cell_upper:
+                    break
+            if cell_lower <= cell_upper:
+                grid[row][col] = True
 
 def _line_points(line: Any, renderer: Any) -> list[tuple[float, float]]:
     try:
@@ -995,6 +1016,8 @@ def create_aligned_column_grid(
             artist = axes[row][column].text(
                 0.0, 1.0, label, transform=axes[row][column].transAxes,
                 ha="right", va="bottom", fontsize=11, fontweight="bold",
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 1.0,
+                      "boxstyle": "square,pad=0.2"},
                 clip_on=False,
             )
             artist._panel_label = True
