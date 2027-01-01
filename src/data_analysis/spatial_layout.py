@@ -693,6 +693,52 @@ def place_legend_in_void(
     return _style_transparent_legend(outside, fontsize)
 
 
+def _legend_style_value(value: Any) -> Any:
+    """Convert common Matplotlib style values into deterministic hashable values."""
+    if callable(getattr(value, "tolist", None)):
+        value = value.tolist()
+    if isinstance(value, (tuple, list)):
+        return tuple(_legend_style_value(item) for item in value)
+    if isinstance(value, float):
+        return round(value, 6)
+    if isinstance(value, (str, int, bool, type(None))):
+        return value
+    return repr(value)
+
+
+def _legend_handle_signature(handle: Any) -> tuple[Any, ...]:
+    fields: list[tuple[str, Any]] = []
+    for name in (
+        "get_color", "get_facecolor", "get_facecolors",
+        "get_edgecolor", "get_edgecolors", "get_linestyle",
+        "get_linestyles", "get_marker", "get_sizes", "get_hatch",
+    ):
+        getter = getattr(handle, name, None)
+        if callable(getter):
+            try:
+                fields.append((name, _legend_style_value(getter())))
+            except (TypeError, ValueError, AttributeError, RuntimeError):
+                continue
+    paths_getter = getattr(handle, "get_paths", None)
+    if callable(paths_getter):
+        try:
+            paths = []
+            for path in paths_getter():
+                vertices = tuple(
+                    tuple(round(float(value), 6) for value in point)
+                    for point in path.vertices
+                )
+                codes = (
+                    tuple(int(value) for value in path.codes)
+                    if path.codes is not None else None
+                )
+                paths.append((vertices, codes))
+            fields.append(("paths", tuple(paths)))
+        except (TypeError, ValueError, AttributeError, RuntimeError):
+            pass
+    return (type(handle).__name__, *fields)
+
+
 def _unique_legend_payload(
     axes: Iterable[Any],
     handles: Sequence[Any] | None,
@@ -700,15 +746,19 @@ def _unique_legend_payload(
 ) -> tuple[list[Any], list[str]]:
     if handles is not None and labels is not None:
         return list(handles), [str(label) for label in labels]
-    unique: dict[str, Any] = {}
+    unique: dict[tuple[str, tuple[Any, ...]], Any] = {}
     for ax in axes:
         axis_handles, axis_labels = ax.get_legend_handles_labels()
         for handle, label in zip(axis_handles, axis_labels):
-            label = str(label).strip()
-            if label and not label.startswith("_") and label not in unique:
-                unique[label] = handle
-    return list(unique.values()), list(unique)
-
+            normalized_label = str(label).strip()
+            if not normalized_label or normalized_label.startswith("_"):
+                continue
+            key = (normalized_label, _legend_handle_signature(handle))
+            unique.setdefault(key, handle)
+    return (
+        list(unique.values()),
+        [label for label, _signature in unique],
+    )
 
 def _remove_axis_legends(axes: Iterable[Any]) -> None:
     for ax in axes:
