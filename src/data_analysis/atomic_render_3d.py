@@ -1414,7 +1414,7 @@ def compose_atomic_series_figure(
                 handles.append(Line2D([], [], marker="o", linestyle="None", markersize=5.2,
                                       markerfacecolor=entity_colors.get(element, "#777777"),
                                       markeredgecolor="none", label=element))
-        legend_y = 8.8 if legend_location == "bottom" else image_top + top_legend_band / 2.0
+        legend_y = 9.7 if legend_location == "bottom" else image_top + top_legend_band / 2.0
         fig.legend(handles=handles, labels=elements, loc="center",
                    bbox_to_anchor=(0.5, legend_y / canvas_height),
                    bbox_transform=fig.transFigure, ncol=max(1, len(elements)),
