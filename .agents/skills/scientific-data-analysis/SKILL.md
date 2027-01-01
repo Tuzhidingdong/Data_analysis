@@ -311,7 +311,10 @@ template-selection prompts.
    scripts/charges, not unsupported macros or bare Unicode scripts. Use the Analysis
    Run palette registry keyed by stable `sample_id`, never curve position. For molecular
    diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
-   bond < atom < label z-order. For mechanism schematics, conceptual frameworks,
+   bond < atom < label z-order. For 3D crystals, interfaces, adsorption configurations and MD frames,
+   never use Matplotlib mplot3d or 2D scatter; use render_atomic_structure_3d() (OVITO Tachyon)
+   for high-resolution transparent PNGs, then add vector legends, scale bars and bond labels
+   with compose_structure_with_backdrop() or create_mixed_row_figure(). For mechanism schematics, conceptual frameworks,
    and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
    → Spec → render workflow, zero AI-generated rasters) and convert the final vector
    output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
