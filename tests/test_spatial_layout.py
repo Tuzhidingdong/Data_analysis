@@ -310,6 +310,7 @@ def test_images_and_existing_insets_are_marked_as_occupied():
     image_ax.set_xlim(0, 1)
     image_ax.set_ylim(0, 1)
     image_ax.imshow([[0, 1], [1, 0]], extent=(0, 1, 0, 1), origin="lower")
+    image_ax.set_aspect("auto")
     assert find_empty_regions(image_ax, grid_size=24, pad_mm=0.5, top_k=3) == []
     plt.close(fig)
 
