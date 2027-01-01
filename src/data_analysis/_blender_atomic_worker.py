@@ -273,11 +273,22 @@ def _configure_renderer(scene, payload):
         gpu_backend = _enable_cycles_gpu(scene)
     else:
         available = set(getattr(bpy.app, "render_engines", ()))
-        engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available else "BLENDER_EEVEE"
-        try:
-            scene.render.engine = engine
-        except Exception:
-            scene.render.engine = "BLENDER_EEVEE_NEXT"
+        candidates = [
+            engine for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE")
+            if engine in available
+        ]
+        if not candidates:
+            candidates = ["BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"]
+        selected = False
+        for engine in candidates:
+            try:
+                scene.render.engine = engine
+                selected = True
+                break
+            except Exception:
+                continue
+        if not selected:
+            raise RuntimeError("No compatible EEVEE render engine is available")
         eevee = getattr(scene, "eevee", None)
         if eevee is not None and hasattr(eevee, "taa_render_samples"):
             eevee.taa_render_samples = int(payload["samples"])
@@ -296,9 +307,12 @@ def render(payload_path, output_path):
     scene.render.resolution_x = int(payload["resolution"][0])
     scene.render.resolution_y = int(payload["resolution"][1])
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.render.image_settings.color_depth = "8"
+    image_settings = scene.render.image_settings
+    if hasattr(image_settings, "media_type"):
+        image_settings.media_type = "IMAGE"
+    image_settings.file_format = "PNG"
+    image_settings.color_mode = "RGBA"
+    image_settings.color_depth = "8"
     scene.render.film_transparent = bool(payload["transparent_bg"])
     scene.render.filepath = output_path
     scene.render.use_file_extension = False
