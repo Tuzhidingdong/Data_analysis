@@ -499,3 +499,214 @@ def test_package_exports_shared_scale_atomic_renderer():
     import data_analysis
 
     assert callable(data_analysis.render_atomic_series_3d)
+
+
+def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatch, tmp_path):
+    import json
+    import data_analysis.atomic_render_3d as renderer
+
+    monkeypatch.setattr(renderer, "find_blender_executable", lambda executable=None: "/fake/blender")
+    monkeypatch.setattr(renderer, "is_ovito_available", lambda: False)
+    crop_calls = []
+    monkeypatch.setattr(
+        renderer, "_auto_crop_png",
+        lambda path, pad: (crop_calls.append((str(path), pad)) or (350, 250)),
+    )
+    captured = {}
+
+    def fake_run(command, check):
+        captured["command"] = list(command)
+        captured["check"] = check
+        captured["payload"] = json.loads(open(command[6], encoding="utf-8").read())
+        captured["output"] = command[7]
+        Path(command[7]).write_bytes(b"mock-render")
+        return types.SimpleNamespace(returncode=0)
+
+    from pathlib import Path
+    monkeypatch.setattr(renderer.subprocess, "run", fake_run)
+    symbols = ["Zn", "O", "O", "O", "O"]
+    positions = [
+        [0.0, 0.0, 0.0],
+        [1.2, 1.2, 1.2],
+        [1.2, -1.2, -1.2],
+        [-1.2, 1.2, -1.2],
+        [-1.2, -1.2, 1.2],
+    ]
+    output = tmp_path / "blender.png"
+    result = renderer.render_atomic_structure_3d(
+        (symbols, positions, None),
+        output,
+        backend="blender",
+        blender_engine="cycles",
+        blender_samples=12,
+        context_indices=[1],
+        polyhedra_centers=[0],
+        ortho_fov=4.0,
+        resolution=(400, 300),
+        crop_pad_px=9,
+    )
+
+    payload = captured["payload"]
+    assert captured["check"] is True
+    assert captured["command"][:4] == [
+        "/fake/blender", "--background", "--factory-startup", "--python",
+    ]
+    assert captured["command"][5] == "--"
+    assert payload["camera"]["ortho_scale"] == pytest.approx(8.0)
+    assert payload["resolution"] == [400, 300]
+    assert payload["engine"] == "cycles"
+    assert payload["samples"] == 12
+    assert len(payload["atoms"]) == 5
+    assert any(atom["transparency"] == pytest.approx(0.55) for atom in payload["atoms"])
+    assert payload["bonds"]
+    assert any(bond["transparency"] == pytest.approx(0.55) for bond in payload["bonds"])
+    assert len(payload["polyhedra"]) == 1
+    assert len(payload["polyhedra"][0]["faces"]) == 4
+    assert crop_calls == [(str(output), 9)]
+    assert result["backend"] == "blender_cycles"
+    assert result["cropped_size"] == (350, 250)
+    assert result["angstrom_per_pixel"] == pytest.approx(8.0 / 300)
+    assert result["elements"] == ["O", "Zn"]
+    assert result["bond_count"] == len(payload["bonds"])
+
+
+def test_blender_source_reader_works_without_ovito_or_ase(monkeypatch, tmp_path):
+    import data_analysis.atomic_render_3d as renderer
+
+    original_import = renderer.importlib.import_module
+
+    def without_optional_readers(name, *args, **kwargs):
+        if name == "ase.io":
+            raise ModuleNotFoundError("ASE not installed")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(renderer.importlib, "import_module", without_optional_readers)
+    xyz = tmp_path / "minimal.xyz"
+    xyz.write_text("2\nminimal cluster\nLi 0 0 0\nO 1.8 0 0\n", encoding="utf-8")
+    payload = renderer._extract_source_blender(xyz, None)
+    assert payload["symbols"] == ["Li", "O"]
+    assert payload["positions"].shape == (2, 3)
+    assert payload["cell"] is None
+    assert payload["pbc"] == (False, False, False)
+
+
+def test_compose_atomic_series_uses_exact_physical_scale_and_preflights(
+    tmp_path,
+):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+    from PIL import ImageCms
+
+    from data_analysis.atomic_render_3d import compose_atomic_series_figure
+    from data_analysis.figure_preflight import preflight_figure
+
+    definitions = [
+        ("tall.png", 220, 660, 0.20, ["Zn", "O"]),
+        ("wide.png", 600, 240, 0.0666666667, ["H", "O"]),
+        ("middle.png", 500, 300, 0.12, ["C", "O"]),
+    ]
+    renders = []
+    for name, width, height, angstrom_per_pixel, elements in definitions:
+        image = np.zeros((height, width, 4), dtype=np.uint8)
+        image[:, :, :3] = (125, 155, 190)
+        image[:, :, 3] = 255
+        path = tmp_path / name
+        plt.imsave(path, image)
+        renders.append({
+            "image_path": str(path),
+            "cropped_size": (width, height),
+            "angstrom_per_pixel": angstrom_per_pixel,
+            "elements": elements,
+            "entity_colors": {
+                "Zn": "#8C6BB1", "O": "#D55E00", "H": "#FFFFFF", "C": "#555555",
+            },
+        })
+
+    fig, axes, meta = compose_atomic_series_figure(
+        renders,
+        titles=("Tall state", "Wide state", "Middle state"),
+        panel_labels=("a", "b", "c"),
+        gap_mm=4.0,
+        show_legend=True,
+        scale_bar_angstrom="auto",
+    )
+    ratios = [
+        panel["width_mm"] / panel["physical_width_angstrom"]
+        for panel in meta["panel_positions_mm"]
+    ]
+    assert ratios == pytest.approx([meta["mm_per_angstrom"]] * 3)
+    assert meta["gap_mm"] == pytest.approx(4.0)
+    assert meta["panel_positions_mm"][1]["x_mm"] - (
+        meta["panel_positions_mm"][0]["x_mm"]
+        + meta["panel_positions_mm"][0]["width_mm"]
+    ) == pytest.approx(4.0)
+    assert meta["highest_image_top_mm"] < meta["title_y_mm"]
+    assert meta["scale_bar_labels"] == ["2 nm", "1 nm", "1 nm"]
+    for index, panel in enumerate(meta["panel_positions_mm"]):
+        assert meta["scale_bar_angstrom"][index] * meta["mm_per_angstrom"] == pytest.approx(
+            meta["scale_bar_angstrom"][index] * ratios[index]
+        )
+        assert meta["scale_bar_angstrom"][index] <= panel["physical_width_angstrom"]
+    assert meta["legend_elements"] == ["C", "H", "O", "Zn"]
+    assert len(axes) == 3
+    width_mm, height_mm = meta["canvas_size_mm"]
+    assert width_mm <= 176.0
+    occupied = sum(
+        panel["width_mm"] * panel["height_mm"]
+        for panel in meta["panel_positions_mm"]
+    )
+    assert occupied / (width_mm * height_mm) > 0.30
+    assert meta["transparent_background"] is True
+
+    png_path = tmp_path / "series.png"
+    svg_path = tmp_path / "series.svg"
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    with mpl.rc_context({"svg.fonttype": "none"}):
+        fig.savefig(
+            png_path, dpi=300, transparent=True,
+            pil_kwargs={"icc_profile": icc},
+        )
+        fig.savefig(svg_path, format="svg")
+    report = preflight_figure(
+        fig,
+        axes,
+        {
+            "png": {"path": str(png_path), "dpi": 300},
+            "svg": {"path": str(svg_path)},
+        },
+        meta["profile"],
+        axis_metadata=meta["axis_metadata"],
+        font_info=meta["font_info"],
+        required_formats=("png", "svg"),
+    )
+    assert report["status"] == "PASS", report["issues"]
+    plt.close(fig)
+
+
+def test_blender_real_headless_smoke_when_installed(tmp_path):
+    from data_analysis.atomic_render_3d import (
+        is_blender_available, render_atomic_structure_3d,
+    )
+
+    if not is_blender_available():
+        pytest.skip("Blender executable is not installed")
+    output = tmp_path / "blender-smoke.png"
+    result = render_atomic_structure_3d(
+        (["Li"], [[0.0, 0.0, 0.0]], None),
+        output,
+        backend="blender",
+        blender_samples=2,
+        resolution=(240, 180),
+        ortho_fov=3.0,
+    )
+    assert output.is_file()
+    assert result["backend"] in {"blender_cycles", "blender_eevee"}
+    assert result["cropped_size"][0] > 0
+
+
+def test_package_exports_blender_and_atomic_series_composer():
+    import data_analysis
+
+    assert callable(data_analysis.find_blender_executable)
+    assert callable(data_analysis.is_blender_available)
+    assert callable(data_analysis.compose_atomic_series_figure)
