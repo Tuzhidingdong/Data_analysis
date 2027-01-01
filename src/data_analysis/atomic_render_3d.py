@@ -1315,7 +1315,7 @@ def _render_atomic_structure_blender(
             "element": symbol, "source_index": source_index, "is_context": ctx,
         })
     bonds = []
-    for i in (range(len(symbols) - 1) if options["representation"] != "space_filling" else ()):
+    for i in range(len(symbols) - 1):
         distances = np.linalg.norm(positions[i + 1:] - positions[i], axis=1)
         for offset in np.flatnonzero((distances > 1e-10)):
             j = i + 1 + int(offset)
@@ -1447,7 +1447,7 @@ def _render_atomic_structure_blender(
     cropped = (width_px, height_px)
     if options["transparent_bg"] and options["auto_crop"]:
         cropped = _auto_crop_png(image_path, int(options["crop_pad_px"]))
-    elements = sorted(set(payload["symbols"]))
+    elements = sorted(set(symbols))
     entity_colors = {element: colors[element] for element in elements}
     palette_tag = " (academic)" if palette == "academic" else ""
     atom_color_key = "Atom colors" + palette_tag + ": " + ", ".join(f"{el} ({_COLOR_NAMES[el]})" for el in elements)
