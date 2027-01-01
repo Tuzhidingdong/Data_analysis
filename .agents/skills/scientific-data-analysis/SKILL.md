@@ -314,7 +314,10 @@ template-selection prompts.
    bond < atom < label z-order. For 3D crystals, interfaces, adsorption configurations and MD frames,
    never use Matplotlib mplot3d or 2D scatter; use render_atomic_structure_3d() (OVITO Tachyon)
    for high-resolution transparent PNGs, then add vector legends, scale bars and bond labels
-   with compose_structure_with_backdrop() or create_mixed_row_figure(). For mechanism schematics, conceptual frameworks,
+   with compose_structure_with_backdrop() or create_mixed_row_figure().
+   For multi-state 3D comparisons, prefer render_atomic_series_3d(..., shared_scale=True) for orthographic micro-tilt, transparent-margin cropping and a common Å/px scale.
+   For solid/liquid interfaces, use context_indices + context_transparency to soften solvent layers; enable polyhedra_centers for crystal substrates when useful.
+   For mechanism schematics, conceptual frameworks,
    and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
    → Spec → render workflow, zero AI-generated rasters) and convert the final vector
    output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
