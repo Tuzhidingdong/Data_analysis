@@ -170,6 +170,7 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     plt = _plotting()
     from data_analysis.figure_plotting import export_figure
     from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.figure_style import resolve_font_family
     from data_analysis.spatial_layout import (
         create_aligned_column_grid,
         merge_dual_axis_legend,
@@ -180,6 +181,7 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     )
 
     profile = _profile()
+    font_info = resolve_font_family(profile)
     fig, grid, layout = create_aligned_column_grid(
         3, 2, width_cm=17.6, col_width_ratios=(1.0, 1.65),
         row_heights_cm=(4.1, 4.1, 4.1), panel_labels="auto",
@@ -235,7 +237,8 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     )
     report = preflight_figure(
         fig, flat, outputs, profile, axis_metadata=_axis_metadata(flat),
-        export_mode="draft",
+        font_info=font_info, export_mode="draft",
+        required_formats=("png", "svg"),
     )
     failed_checks = [item for item in report["issues"] if item["status"] == "FAIL"]
     warning_checks = [item for item in report["issues"] if item["status"] == "WARN"]
