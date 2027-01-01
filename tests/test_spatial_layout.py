@@ -219,3 +219,18 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     assert report["summary"]["failure_count"] == 0
     assert report["summary"]["warning_count"] == 0
     plt.close(fig)
+
+
+def test_inspection_distinguishes_scatter_marker_semantics():
+    plt = _plotting()
+    from data_analysis.spatial_layout import inspect_figure_voids
+
+    fig, axes = plt.subplots(1, 3, figsize=(8.0, 3.0))
+    for ax, marker in zip(axes, ("o", "o", "s")):
+        ax.scatter([0, 1], [0, 1], marker=marker, color="#0072B2", label="shared")
+    report = inspect_figure_voids(fig, axes, top_k=1)
+    assert len(report["duplicate_legend_groups"]) == 1
+    group = report["duplicate_legend_groups"][0]
+    assert group["axes_indices"] == [0, 1]
+    assert group["series"][0]["marker"] != "collection"
+    plt.close(fig)
