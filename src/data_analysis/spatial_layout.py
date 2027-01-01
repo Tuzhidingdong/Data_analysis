@@ -436,13 +436,10 @@ def _ranked_regions(
         "upper left", "upper right", "lower left", "lower right", "center",
     }:
         raise ValueError("preferred_quadrant is not a supported quadrant")
-    preferred = [
-        item for item in regions if item["quadrant"] == preferred_quadrant
-    ] if preferred_quadrant else []
-    candidates = preferred or list(regions)
     return sorted(
-        candidates,
+        regions,
         key=lambda item: (
+            item["quadrant"] == preferred_quadrant if preferred_quadrant else False,
             float(item["area_mm2"]), float(item["width_mm"]),
             float(item["height_mm"]), item["bbox_axes"][1],
             item["bbox_axes"][0],
