@@ -850,7 +850,11 @@ def merge_dual_axis_legend(
     except (AttributeError, TypeError):
         shares_x = False
     get_locator = getattr(ax_right, "get_axes_locator", None)
-    if same_box and shares_x and callable(get_locator) and get_locator() is not None:
+    if (
+        getattr(ax_left, "_spatial_fixed_axes_position", False)
+        and same_box and shares_x and callable(get_locator)
+        and get_locator() is not None
+    ):
         setter = getattr(ax_right, "set_axes_locator", None)
         if callable(setter):
             setter(None)
@@ -962,6 +966,7 @@ def create_aligned_column_grid(
                 column_width / total_width_mm,
                 row_height_mm / total_height_mm,
             ])
+            ax._spatial_fixed_axes_position = True
             row_axes.append(ax)
         axes.append(row_axes)
         cursor_top = bottom_mm - float(row_gap_mm)
