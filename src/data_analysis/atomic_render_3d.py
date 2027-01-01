@@ -605,7 +605,22 @@ def render_atomic_structure_3d(
     backend: str = "ovito",
     blender_executable: str | None = None,
     blender_engine: str = "cycles",
-    blender_samples: int = 64,
+    blender_samples: int = 32,
+    representation: str = "ball_and_stick",
+    bicolor_bonds: bool = True,
+    depth_slice_fraction: float | None = None,
+    depth_slice_preserve_components: bool = False,
+    element_radius_scales: Mapping[str, float] | None = None,
+    species_transparency: Mapping[int, float] | None = None,
+    color_management: str = "AgX",
+    look: str | None = None,
+    exposure: float = 0.0,
+    world_strength: float = 0.5,
+    max_bounces: int = 6,
+    transparent_max_bounces: int = 16,
+    sphere_segments: Sequence[int] = (32, 20),
+    cylinder_vertices: int = 12,
+    sun_light_strengths: Sequence[float] = (2.0, 0.7, 1.1),
     view: str | Sequence[float] = "xz",
     projection: str = "ortho",
     tilt_deg: Sequence[float] = (3.0, 4.0),
@@ -643,6 +658,59 @@ def render_atomic_structure_3d(
 
     if palette not in {"academic", "cpk"}:
         raise ValueError("palette must be either academic or cpk")
+    if representation not in {"ball_and_stick", "space_filling", "polyhedra"}:
+        raise ValueError("representation must be 'ball_and_stick', 'space_filling', or 'polyhedra'")
+    if not isinstance(bicolor_bonds, bool):
+        raise ValueError("bicolor_bonds must be a boolean")
+    if depth_slice_fraction is not None and (
+        not math.isfinite(float(depth_slice_fraction))
+        or not 0.0 < float(depth_slice_fraction) <= 1.0
+    ):
+        raise ValueError("depth_slice_fraction must be in (0, 1]")
+    if not isinstance(depth_slice_preserve_components, bool):
+        raise ValueError("depth_slice_preserve_components must be a boolean")
+    if element_radius_scales is not None:
+        if not isinstance(element_radius_scales, Mapping):
+            raise ValueError("element_radius_scales must be a mapping")
+        for element, factor in element_radius_scales.items():
+            if not isinstance(element, str) or not element.strip():
+                raise ValueError("element_radius_scales keys must be non-empty element names")
+            if not math.isfinite(float(factor)) or float(factor) <= 0:
+                raise ValueError("element radius scales must be finite and positive")
+    if species_transparency is not None:
+        if not isinstance(species_transparency, Mapping):
+            raise ValueError("species_transparency must be a mapping")
+        for index, transparency in species_transparency.items():
+            if isinstance(index, bool) or int(index) != index or int(index) < 0:
+                raise ValueError("species_transparency keys must be non-negative integer indices")
+            if not math.isfinite(float(transparency)) or not 0.0 <= float(transparency) <= 1.0:
+                raise ValueError("species transparency values must be between 0 and 1")
+    if not isinstance(color_management, str) or not color_management.strip():
+        raise ValueError("color_management must be a non-empty view-transform name")
+    if look is not None and (not isinstance(look, str) or not look.strip()):
+        raise ValueError("look must be a non-empty string or None")
+    if not math.isfinite(float(exposure)):
+        raise ValueError("exposure must be finite")
+    if not math.isfinite(float(world_strength)) or float(world_strength) < 0:
+        raise ValueError("world_strength must be finite and non-negative")
+    if isinstance(max_bounces, bool) or int(max_bounces) != max_bounces or int(max_bounces) < 0:
+        raise ValueError("max_bounces must be a non-negative integer")
+    if isinstance(transparent_max_bounces, bool) or int(transparent_max_bounces) != transparent_max_bounces or int(transparent_max_bounces) < 1:
+        raise ValueError("transparent_max_bounces must be a positive integer")
+    if isinstance(blender_samples, bool) or int(blender_samples) != blender_samples or int(blender_samples) < 1:
+        raise ValueError("blender_samples must be a positive integer")
+    if isinstance(sphere_segments, (str, bytes)) or len(sphere_segments) != 2:
+        raise ValueError("sphere_segments must be a (segments, rings) pair")
+    if any(isinstance(value, bool) or int(value) != value for value in sphere_segments):
+        raise ValueError("sphere_segments values must be integers")
+    if int(sphere_segments[0]) < 3 or int(sphere_segments[1]) < 2:
+        raise ValueError("sphere_segments must be at least (3, 2)")
+    if isinstance(cylinder_vertices, bool) or int(cylinder_vertices) != cylinder_vertices or int(cylinder_vertices) < 3:
+        raise ValueError("cylinder_vertices must be an integer of at least 3")
+    if isinstance(sun_light_strengths, (str, bytes)) or len(sun_light_strengths) != 3:
+        raise ValueError("sun_light_strengths must contain three non-negative values")
+    if any(not math.isfinite(float(value)) or float(value) < 0 for value in sun_light_strengths):
+        raise ValueError("sun_light_strengths must contain three non-negative values")
     if projection not in {"ortho", "perspective"}:
         raise ValueError("projection must be either 'ortho' or 'perspective'")
     if ortho_fov is not None:
@@ -718,6 +786,18 @@ def render_atomic_structure_3d(
                 "transparent_bg": transparent_bg, "auto_crop": auto_crop,
                 "crop_pad_px": crop_pad_px, "show_cell": show_cell,
                 "camera_padding": camera_padding,
+                "representation": representation, "bicolor_bonds": bicolor_bonds,
+                "depth_slice_fraction": depth_slice_fraction,
+                "depth_slice_preserve_components": depth_slice_preserve_components,
+                "element_radius_scales": dict(element_radius_scales or {}),
+                "species_transparency": dict(species_transparency or {}),
+                "color_management": color_management, "look": look,
+                "exposure": float(exposure), "world_strength": float(world_strength),
+                "max_bounces": int(max_bounces),
+                "transparent_max_bounces": int(transparent_max_bounces),
+                "sphere_segments": tuple(int(value) for value in sphere_segments),
+                "cylinder_vertices": int(cylinder_vertices),
+                "sun_light_strengths": tuple(float(value) for value in sun_light_strengths),
             },
         )
 
@@ -888,7 +968,22 @@ def render_atomic_series_3d(
     backend: str = "ovito",
     blender_executable: str | None = None,
     blender_engine: str = "cycles",
-    blender_samples: int = 64,
+    blender_samples: int = 32,
+    representation: str = "ball_and_stick",
+    bicolor_bonds: bool = True,
+    depth_slice_fraction: float | None = None,
+    depth_slice_preserve_components: bool = False,
+    element_radius_scales: Mapping[str, float] | None = None,
+    species_transparency: Mapping[int, float] | None = None,
+    color_management: str = "AgX",
+    look: str | None = None,
+    exposure: float = 0.0,
+    world_strength: float = 0.5,
+    max_bounces: int = 6,
+    transparent_max_bounces: int = 16,
+    sphere_segments: Sequence[int] = (32, 20),
+    cylinder_vertices: int = 12,
+    sun_light_strengths: Sequence[float] = (2.0, 0.7, 1.1),
     **kwargs: Any,
 ) -> list[dict[str, Any]]:
     """Render structures with an optional common physical orthographic scale."""
@@ -910,6 +1005,17 @@ def render_atomic_series_3d(
     render_kwargs.update({
         "backend": backend, "blender_executable": blender_executable,
         "blender_engine": blender_engine, "blender_samples": blender_samples,
+        "representation": representation, "bicolor_bonds": bicolor_bonds,
+        "depth_slice_fraction": depth_slice_fraction,
+        "depth_slice_preserve_components": depth_slice_preserve_components,
+        "element_radius_scales": element_radius_scales,
+        "species_transparency": species_transparency,
+        "color_management": color_management, "look": look,
+        "exposure": exposure, "world_strength": world_strength,
+        "max_bounces": max_bounces,
+        "transparent_max_bounces": transparent_max_bounces,
+        "sphere_segments": sphere_segments, "cylinder_vertices": cylinder_vertices,
+        "sun_light_strengths": sun_light_strengths,
     })
     if shared_scale and render_kwargs.get("projection", "ortho") == "ortho":
         explicit_fov = render_kwargs.get("ortho_fov")
@@ -928,7 +1034,16 @@ def render_atomic_series_3d(
                 bond_scale=float(render_kwargs.get("bond_scale", 1.18)),
                 resolution=render_kwargs.get("resolution", (1800, 1400)),
                 camera_padding=float(render_kwargs.get("camera_padding", 1.08)),
-                atom_radius_scale=float(render_kwargs.get("atom_radius_scale", 0.48)),
+                atom_radius_scale=(
+                    (1.0 if representation == "space_filling"
+                     else float(render_kwargs.get("atom_radius_scale", 0.48)))
+                    * max(
+                        [1.0] + [
+                            float(value)
+                            for value in (element_radius_scales or {}).values()
+                        ]
+                    )
+                ),
                 show_cell=bool(render_kwargs.get("show_cell", False)),
             )
         elif not math.isfinite(float(explicit_fov)) or float(explicit_fov) <= 0:
@@ -1158,6 +1273,15 @@ def _render_atomic_structure_blender(
         raise ValueError(f"no {palette} color is defined for: {', '.join(unknown)}")
     cutoffs = _pairwise_cutoffs(payload["symbols"], bond_scale=options["bond_scale"], bond_cutoffs=options.get("bond_cutoffs"))
     expanded = _expand_periodic_payload(payload, options["supercell"], pad_pbc_bonds=bool(options["pad_pbc_bonds"]), max_cutoff=max(cutoffs.values(), default=0.0))
+    invalid_species = sorted(
+        int(index) for index in options.get("species_transparency", {})
+        if int(index) >= len(payload["symbols"])
+    )
+    if invalid_species:
+        raise ValueError(f"species_transparency index is out of range: {invalid_species[0]}")
+    unknown_radius_keys = sorted(set(options.get("element_radius_scales", {})) - set(payload["symbols"]))
+    if unknown_radius_keys:
+        raise ValueError(f"element_radius_scales contains absent elements: {', '.join(unknown_radius_keys)}")
     focus = _validate_source_indices(options.get("focus_indices"), len(payload["symbols"]), "focus_indices")
     context = _validate_source_indices(options.get("context_indices"), len(payload["symbols"]), "context_indices")
     positions = np.asarray(expanded["positions"], dtype=float)
@@ -1171,16 +1295,27 @@ def _render_atomic_structure_blender(
         color = colors[symbol]
         if ctx or (focus and source_index not in focus):
             color = _muted(color)
-        radius_scale = float(options["atom_radius_scale"]) * (float(options["context_radius_scale"]) if ctx else 1.0)
+        base_radius_scale = (
+            1.0 if options["representation"] == "space_filling"
+            else float(options["atom_radius_scale"])
+        )
+        radius_scale = (
+            base_radius_scale
+            * float(options.get("element_radius_scales", {}).get(symbol, 1.0))
+            * (float(options["context_radius_scale"]) if ctx else 1.0)
+        )
+        transparency = options.get("species_transparency", {}).get(
+            source_index, float(options["context_transparency"]) if ctx else 0.0
+        )
         atoms.append({
             "position": positions[i].tolist(),
             "radius": max(0.12, radius_scale * float(COVALENT_RADII[symbol])),
             "color": list(_rgb(color)),
-            "transparency": float(options["context_transparency"]) if ctx else 0.0,
+            "transparency": float(transparency),
             "element": symbol, "source_index": source_index, "is_context": ctx,
         })
     bonds = []
-    for i in range(len(symbols) - 1):
+    for i in (range(len(symbols) - 1) if options["representation"] != "space_filling" else ()):
         distances = np.linalg.norm(positions[i + 1:] - positions[i], axis=1)
         for offset in np.flatnonzero((distances > 1e-10)):
             j = i + 1 + int(offset)
@@ -1193,13 +1328,61 @@ def _render_atomic_structure_blender(
             bonds.append({
                 "atoms": [i, j], "radius": float(width) * 0.5,
                 "transparency": float(options["context_transparency"]) if ctx else 0.0,
+                "colors": [list(atoms[i]["color"]), list(atoms[j]["color"])]
+                if options.get("bicolor_bonds", True) else None,
             })
-    polyhedra, poly_warnings = _blender_polyhedra(
-        expanded, bonds, options.get("polyhedra_centers"), colors,
-        float(options["polyhedra_transparency"]),
-    )
     camera_dir = _camera_direction(options["view"], options["tilt_deg"], expanded["cell"])
+    if options.get("depth_slice_fraction") is not None:
+        depth = positions @ np.asarray(camera_dir, dtype=float)
+        cutoff_depth = float(np.quantile(depth, 1.0 - float(options["depth_slice_fraction"])))
+        keep_mask = depth >= cutoff_depth - 1e-12
+        if options.get("depth_slice_preserve_components"):
+            adjacency = {index: set() for index in range(len(atoms))}
+            for bond in bonds:
+                first, second = bond["atoms"]
+                adjacency[first].add(second)
+                adjacency[second].add(first)
+            visited = set()
+            for start in range(len(atoms)):
+                if start in visited:
+                    continue
+                component, pending = [], [start]
+                visited.add(start)
+                while pending:
+                    current = pending.pop()
+                    component.append(current)
+                    for neighbour in adjacency[current] - visited:
+                        visited.add(neighbour)
+                        pending.append(neighbour)
+                if any(keep_mask[index] for index in component):
+                    keep_mask[component] = True
+        kept = [int(index) for index in np.flatnonzero(keep_mask)]
+        remap = {old: new for new, old in enumerate(kept)}
+        atoms = [atoms[index] for index in kept]
+        positions = positions[kept]
+        symbols = [symbols[index] for index in kept]
+        source_indices = source_indices[kept]
+        is_context = [is_context[index] for index in kept]
+        bonds = [
+            {**bond, "atoms": [remap[bond["atoms"][0]], remap[bond["atoms"][1]]]}
+            for bond in bonds
+            if bond["atoms"][0] in remap and bond["atoms"][1] in remap
+        ]
+        expanded["symbols"] = symbols
+        expanded["positions"] = positions
+        expanded["source_indices"] = source_indices
+        expanded["original_mask"] = np.asarray(expanded["original_mask"], dtype=bool)[kept]
     right, camera_up = _camera_frame(camera_dir)
+    centers = options.get("polyhedra_centers")
+    if options["representation"] == "polyhedra" and centers is None:
+        centers = list(range(len(payload["symbols"])))
+    if options["representation"] != "space_filling":
+        polyhedra, poly_warnings = _blender_polyhedra(
+            expanded, bonds, centers, colors,
+            float(options["polyhedra_transparency"]),
+        )
+    else:
+        polyhedra, poly_warnings = [], []
     points = positions
     if options.get("show_cell") and expanded["cell"] is not None:
         import itertools
@@ -1215,7 +1398,7 @@ def _render_atomic_structure_blender(
     if options["projection"] == "ortho":
         if ortho_fov is None:
             aspect = width_px / height_px
-            max_radius = max(float(COVALENT_RADII[symbol]) * float(options["atom_radius_scale"]) for symbol in symbols)
+            max_radius = max((float(atom["radius"]) for atom in atoms), default=0.12)
             ortho_fov = max(float(np.ptp(vertical)) / 2 + max_radius, (float(np.ptp(horizontal)) / 2 + max_radius) / aspect) * float(options["camera_padding"])
         if not math.isfinite(float(ortho_fov)) or float(ortho_fov) <= 0:
             raise ValueError("ortho_fov must be finite and positive")
@@ -1237,6 +1420,17 @@ def _render_atomic_structure_blender(
         "resolution": [width_px, height_px],
         "transparent_bg": bool(options["transparent_bg"]),
         "engine": blender_engine, "samples": int(blender_samples),
+        "representation": options["representation"],
+        "bicolor_bonds": bool(options["bicolor_bonds"]),
+        "sphere_segments": list(options["sphere_segments"]),
+        "cylinder_vertices": int(options["cylinder_vertices"]),
+        "view_transform": options["color_management"],
+        "look": options.get("look"), "exposure": float(options["exposure"]),
+        "world_strength": float(options["world_strength"]),
+        "sun_light_strengths": list(options["sun_light_strengths"]),
+        "max_bounces": int(options["max_bounces"]),
+        "transparent_max_bounces": int(options["transparent_max_bounces"]),
+        "denoising": True,
         "show_cell": bool(options.get("show_cell")),
         "cell": None if expanded["cell"] is None else np.asarray(expanded["cell"]).tolist(),
         "origin": np.asarray(expanded["origin"]).tolist(),
@@ -1269,6 +1463,9 @@ def _render_atomic_structure_blender(
         "pbc_mirror_atom_count": int(len(expanded["symbols"]) - np.count_nonzero(expanded["original_mask"])),
         "polyhedra": bool(options.get("polyhedra_centers")), "polyhedra_warning": poly_warnings,
         "atom_count": len(atoms), "bond_count": len(bonds),
+        "representation": options["representation"],
+        "depth_slice_fraction": options.get("depth_slice_fraction"),
+        "color_management": options["color_management"],
     }
 
 
@@ -1292,6 +1489,7 @@ def compose_atomic_series_figure(
     legend_location: str = "bottom",
     panel_labels: Sequence[str] | None = None,
     profile: Mapping[str, Any] | None = None,
+    transparent_background: bool = False,
 ) -> tuple[Any, list[Any], dict[str, Any]]:
     """Compose cropped atomic images with a shared exact mm-per-angstrom scale."""
     if not render_results:
@@ -1350,7 +1548,8 @@ def compose_atomic_series_figure(
     top_legend_band = 6.0 if show_legend and legend_location == "top" else 0.0
     canvas_height = bottom_band + max_height + title_band + top_legend_band + 1.5
     fig = plt.figure(figsize=(canvas_width / 25.4, canvas_height / 25.4), dpi=180, layout="constrained")
-    fig.patch.set_alpha(0)
+    fig.patch.set_facecolor("white")
+    fig.patch.set_alpha(0.0 if transparent_background else 1.0)
     axes, positions = [], []
     x = margin
     for i, panel in enumerate(panels):
@@ -1442,6 +1641,11 @@ def compose_atomic_series_figure(
         "legend_y_mm": legend_y, "entity_colors": entity_colors,
         "axis_metadata": axis_metadata, "profile": selected_profile,
         "font_info": {"font_status": "NOT_CHECKED", "resolved_font": "Matplotlib default"},
-        "transparent_background": True,
+        "transparent_background": bool(transparent_background),
+        "facecolor": "white",
+        "savefig_kwargs": {
+            "facecolor": "white",
+            "transparent": bool(transparent_background),
+        },
     }
     return fig, axes, meta
