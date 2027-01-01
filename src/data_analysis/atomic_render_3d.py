@@ -1367,7 +1367,7 @@ def compose_atomic_series_figure(
         })
         x += widths[i] + gap_mm
     image_top = bottom_band + max_height
-    title_y = image_top + title_band / 2
+    title_y = image_top + top_legend_band + title_band / 2
     if titles is not None:
         for i, title in enumerate(titles):
             p = positions[i]
@@ -1376,8 +1376,8 @@ def compose_atomic_series_figure(
     if panel_labels is not None:
         for i, label in enumerate(panel_labels):
             p = positions[i]
-            fig.text((p["x_mm"] + 0.8) / canvas_width, (p["image_top_mm"] - 1.5) / canvas_height,
-                     str(label), ha="left", va="top", fontsize=8.5, fontweight="bold")
+            fig.text((p["x_mm"] + 0.8) / canvas_width, title_y / canvas_height,
+                     str(label), ha="left", va="center", fontsize=8.5, fontweight="bold")
     scale_lengths, scale_labels = [], []
     for p in positions:
         width = p["physical_width_angstrom"]
@@ -1407,7 +1407,7 @@ def compose_atomic_series_figure(
                 handles.append(Line2D([], [], marker="o", linestyle="None", markersize=5.2,
                                       markerfacecolor=entity_colors.get(element, "#777777"),
                                       markeredgecolor="none", label=element))
-        legend_y = 8.8 if legend_location == "bottom" else image_top + 3.0
+        legend_y = 8.8 if legend_location == "bottom" else image_top + top_legend_band / 2.0
         fig.legend(handles=handles, labels=elements, loc="center",
                    bbox_to_anchor=(0.5, legend_y / canvas_height),
                    bbox_transform=fig.transFigure, ncol=max(1, len(elements)),
