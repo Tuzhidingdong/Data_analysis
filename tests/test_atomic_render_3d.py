@@ -209,8 +209,10 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     class FakeViewport:
         class Type:
             Perspective = "perspective"
+            Ortho = "ortho"
         def __init__(self, **kwargs):
             self.camera_dir = kwargs["camera_dir"]
+            self.type = kwargs["type"]
             self.fov = 0.5
         def zoom_all(self, size):
             events.append(("zoom", size))
@@ -266,10 +268,16 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     metadata = renderer.render_atomic_structure_3d(
         (["Li", "O"], payload["positions"], payload["cell"]), target,
         view="xz", tilt_deg=(8.0, 10.0), palette="academic",
+        projection="ortho", ortho_fov=2.0, auto_crop=False,
+        direct_light_intensity=0.85,
         bond_cutoffs={("Li", "O"): 2.3}, polyhedra_centers=["O"],
         polyhedra_transparency=0.35, resolution=(640, 480), ambient_occlusion=True,
     )
     assert metadata["backend"] == "ovito_tachyon"
+    assert metadata["projection"] == "ortho"
+    assert metadata["ortho_fov"] == pytest.approx(2.0)
+    assert metadata["angstrom_per_pixel"] == pytest.approx(4.0 / 480.0)
+    assert metadata["cropped_size"] == (640, 480)
     assert metadata["elements"] == ["Li", "O"]
     assert metadata["entity_colors"] == {
         "Li": ACADEMIC_CPK_COLORS["Li"], "O": ACADEMIC_CPK_COLORS["O"],
@@ -326,3 +334,167 @@ def test_package_exports_renderer_without_top_level_ovito_import():
 
     assert callable(data_analysis.render_atomic_structure_3d)
     assert callable(data_analysis.is_ovito_available)
+
+
+
+def test_render_defaults_to_orthographic_micro_tilt():
+    import inspect
+    from data_analysis.atomic_render_3d import render_atomic_structure_3d
+
+    parameters = inspect.signature(render_atomic_structure_3d).parameters
+    assert parameters["projection"].default == "ortho"
+    assert parameters["tilt_deg"].default == (3.0, 4.0)
+    assert parameters["atom_radius_scale"].default == pytest.approx(0.48)
+    assert parameters["bond_width"].default == pytest.approx(0.14)
+
+
+def test_make_data_collection_applies_context_transparency_and_radius():
+    import types
+    from data_analysis.atomic_render_3d import _make_data_collection, _rgb
+    from data_analysis.molecular_render import ACADEMIC_CPK_COLORS, COVALENT_RADII
+
+    class FakeProperty:
+        def __init__(self):
+            self.values = None
+            self.types = []
+        def add_type_name(self, name, container):
+            item = types.SimpleNamespace(id=len(self.types) + 1)
+            self.types.append(item)
+            return item
+        def __setitem__(self, key, values):
+            self.values = np.asarray(values)
+
+    class FakeParticles:
+        def __init__(self, count):
+            self.count = count
+            self.properties = {}
+        def create_property(self, name, data=None):
+            prop = FakeProperty()
+            prop.values = None if data is None else np.asarray(data)
+            self.properties[name] = prop
+            return prop
+
+    class FakeCollection:
+        def create_cell(self, matrix, pbc):
+            self.cell = types.SimpleNamespace(vis=types.SimpleNamespace(enabled=False))
+        def create_particles(self, count):
+            self.particles = FakeParticles(count)
+            return self.particles
+
+    expanded = {
+        "symbols": ["Li", "O"],
+        "positions": np.asarray([[0.0, 0.0, 0.0], [1.9, 0.0, 0.0]]),
+        "cell": None,
+        "origin": np.zeros(3),
+        "pbc": (False, False, False),
+        "source_indices": np.asarray([0, 1]),
+    }
+    data = _make_data_collection(
+        {"data": types.SimpleNamespace(DataCollection=FakeCollection)},
+        expanded, ACADEMIC_CPK_COLORS, set(),
+        atom_radius_scale=0.48, context_indices={1},
+        context_transparency=0.55, context_radius_scale=0.65,
+    )
+    radii = data.particles.properties["Radius"].values
+    transparencies = data.particles.properties["Transparency"].values
+    colors = data.particles.properties["Color"].values
+    assert radii[0] == pytest.approx(0.48 * COVALENT_RADII["Li"])
+    assert radii[1] == pytest.approx(0.48 * 0.65 * COVALENT_RADII["O"])
+    assert radii[1] < radii[0]
+    assert transparencies == pytest.approx([0.0, 0.55])
+    assert colors[1] == pytest.approx(
+        _rgb(__import__("data_analysis.atomic_render_3d", fromlist=["_muted"])._muted(
+            ACADEMIC_CPK_COLORS["O"]
+        ))
+    )
+
+
+def test_auto_crop_png_removes_transparent_margins(tmp_path):
+    import struct
+    import zlib
+    from data_analysis.atomic_render_3d import _auto_crop_png
+
+    path = tmp_path / "transparent.png"
+    width, height = 40, 30
+    rows = []
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            alpha = 255 if 10 <= x <= 19 and 8 <= y <= 17 else 0
+            row.extend((180, 90, 40, alpha))
+        rows.append(b"\\x00" + bytes(row))
+
+    def chunk(kind, payload):
+        return (
+            struct.pack(">I", len(payload)) + kind + payload
+            + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+        )
+
+    raw = (
+        b"\\x89PNG\\r\\n\\x1a\\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"".join(rows)))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(raw)
+    cropped = _auto_crop_png(path, pad_px=3)
+    assert cropped == (16, 16)
+    from matplotlib.image import imread
+    image = imread(path)
+    assert image.shape[:2] == (16, 16)
+
+
+def test_render_atomic_series_uses_one_computed_orthographic_scale(monkeypatch):
+    import data_analysis.atomic_render_3d as renderer
+
+    calls = []
+    monkeypatch.setattr(renderer, "_load_ovito_modules", lambda: {"fake": True})
+    monkeypatch.setattr(
+        renderer, "_estimate_series_ortho_fov",
+        lambda sources, ovito, **kwargs: 4.25,
+    )
+    monkeypatch.setattr(
+        renderer, "render_atomic_structure_3d",
+        lambda source, output, **kwargs: (
+            calls.append((source, output, kwargs["ortho_fov"])) or
+            {"source": source, "ortho_fov": kwargs["ortho_fov"]}
+        ),
+    )
+    result = renderer.render_atomic_series_3d(
+        ["state-a", "state-b", "state-c"],
+        ["a.png", "b.png", "c.png"],
+        shared_scale=True, projection="ortho",
+    )
+    assert [item[2] for item in calls] == [4.25, 4.25, 4.25]
+    assert [item["ortho_fov"] for item in result] == [4.25, 4.25, 4.25]
+
+
+def test_tachyon_renderer_uses_soft_raytracing_defaults():
+    import data_analysis.atomic_render_3d as renderer
+
+    captured = {}
+    class FakeTachyon:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    obj = renderer._make_tachyon_renderer(
+        {"vis": types.SimpleNamespace(TachyonRenderer=FakeTachyon)},
+        ambient_occlusion=True,
+        ambient_occlusion_brightness=0.88,
+        ambient_occlusion_samples=16,
+        direct_light_intensity=0.95,
+        shadows=True,
+        antialiasing_samples=6,
+    )
+    assert obj.ambient_occlusion is True
+    assert captured["ambient_occlusion_brightness"] == pytest.approx(0.88)
+    assert captured["ambient_occlusion_samples"] == 16
+    assert captured["direct_light_intensity"] == pytest.approx(0.95)
+    assert captured["shadows"] is True
+    assert captured["antialiasing_samples"] == 6
+
+
+def test_package_exports_shared_scale_atomic_renderer():
+    import data_analysis
+
+    assert callable(data_analysis.render_atomic_series_3d)
