@@ -209,12 +209,18 @@ def _mark_collection(
         transform = collection.get_offset_transform()
         points = transform.transform(offsets)
         sizes = collection.get_sizes()
-        marker_radius = 0
+        marker_radius_x = 0
+        marker_radius_y = 0
         if len(sizes):
-            marker_radius = int(math.ceil(
+            marker_radius_px = (
                 math.sqrt(max(float(value) for value in sizes) / math.pi)
                 * float(collection.figure.dpi) / 72.0
-                / max(bounds.width, bounds.height) * max(len(grid), len(grid[0]))
+            )
+            marker_radius_x = int(math.ceil(
+                marker_radius_px / max(bounds.width, 1e-12) * len(grid[0])
+            ))
+            marker_radius_y = int(math.ceil(
+                marker_radius_px / max(bounds.height, 1e-12) * len(grid)
             ))
         for point in points:
             cell = _display_to_cell(
@@ -222,8 +228,8 @@ def _mark_collection(
             )
             if cell is not None:
                 _mark_cell(
-                    grid, cell[0], cell[1], radius_x + marker_radius,
-                    radius_y + marker_radius,
+                    grid, cell[0], cell[1], radius_x + marker_radius_x,
+                    radius_y + marker_radius_y,
                 )
         if len(points):
             return
