@@ -353,7 +353,7 @@ def test_render_defaults_to_orthographic_micro_tilt():
 
 def test_make_data_collection_applies_context_transparency_and_radius():
     import types
-    from data_analysis.atomic_render_3d import _make_data_collection, _rgb
+    from data_analysis.atomic_render_3d import _make_data_collection, _muted, _rgb
     from data_analysis.molecular_render import ACADEMIC_CPK_COLORS, COVALENT_RADII
 
     class FakeProperty:
