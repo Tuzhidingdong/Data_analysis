@@ -316,6 +316,8 @@ template-selection prompts.
    for high-resolution transparent PNGs, then add vector legends, scale bars and bond labels
    with compose_structure_with_backdrop() or create_mixed_row_figure().
    For multi-state 3D comparisons, use compose_atomic_series_figure() after render_atomic_series_3d(..., shared_scale=True) for compact 3–5 mm gaps, a shared external top-title band, adaptive physical Å/nm scale bars and a horizontal element legend; never spread structures across wide grid columns or overlay titles on atoms.
+      For high-contrast or layered 3D structures, optionally use depth slicing, space-filling/polyhedra representation and bicolor bonds; use compose_atomic_series_figure(..., transparent_background=False) for a white opaque composite.
+   Keep each element's color and radius semantics consistent across states and panels.
    For solid/liquid interfaces, use context_indices + context_transparency to soften solvent layers; enable polyhedra_centers for crystal substrates when useful.
    For mechanism schematics, conceptual frameworks,
    and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
