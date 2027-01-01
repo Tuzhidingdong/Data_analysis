@@ -312,8 +312,10 @@ template-selection prompts.
    Run palette registry keyed by stable `sample_id`, never curve position. For molecular
    diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
    bond < atom < label z-order. For 3D crystals, interfaces, adsorption configurations and MD frames,
-   never use Matplotlib mplot3d or 2D scatter; use render_atomic_structure_3d() with backend="blender" (soft-studio Cycles/EEVEE) or backend="ovito" for high-resolution transparent PNGs.
-   For multi-state 3D comparisons, render with render_atomic_series_3d(..., shared_scale=True) then compose_atomic_series_figure() using compact 3–5 mm gaps, a shared external top-title band, adaptive physical Å/nm scale bars and one horizontal element legend; never spread structures across wide grid columns or overlay titles on atoms.
+   never use Matplotlib mplot3d or 2D scatter; use render_atomic_structure_3d() with backend="blender" (soft-studio Cycles/EEVEE) or backend="ovito"
+   for high-resolution transparent PNGs, then add vector legends, scale bars and bond labels
+   with compose_structure_with_backdrop() or create_mixed_row_figure().
+   For multi-state 3D comparisons, use compose_atomic_series_figure() after render_atomic_series_3d(..., shared_scale=True) for compact 3–5 mm gaps, a shared external top-title band, adaptive physical Å/nm scale bars and a horizontal element legend; never spread structures across wide grid columns or overlay titles on atoms.
    For solid/liquid interfaces, use context_indices + context_transparency to soften solvent layers; enable polyhedra_centers for crystal substrates when useful.
    For mechanism schematics, conceptual frameworks,
    and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
