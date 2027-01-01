@@ -152,13 +152,40 @@ def _mark_line(
     points = _line_points(line, renderer)
     if not points:
         return
-    if len(points) == 1:
-        cell = _display_to_cell(points[0][0], points[0][1], bounds, len(grid[0]), len(grid))
-        if cell is not None:
-            _mark_cell(grid, cell[0], cell[1], radius_x, radius_y)
-    for start, end in zip(points, points[1:]):
-        _mark_segment(grid, start, end, bounds, radius_x, radius_y)
-
+    dpi = float(line.figure.dpi)
+    line_halfwidth_px = float(line.get_linewidth()) * dpi / 144.0
+    line_radius_x = int(math.ceil(
+        line_halfwidth_px / max(bounds.width, 1e-12) * len(grid[0])
+    ))
+    line_radius_y = int(math.ceil(
+        line_halfwidth_px / max(bounds.height, 1e-12) * len(grid)
+    ))
+    has_line = str(line.get_linestyle()).lower() not in {"none", "", " "}
+    marker = line.get_marker()
+    has_marker = marker is not None and str(marker).lower() not in {"none", "", " "}
+    if has_line:
+        for start, end in zip(points, points[1:]):
+            _mark_segment(
+                grid, start, end, bounds,
+                radius_x + line_radius_x, radius_y + line_radius_y,
+            )
+    if has_marker:
+        marker_radius_px = float(line.get_markersize()) * dpi / 144.0
+        marker_radius_x = int(math.ceil(
+            marker_radius_px / max(bounds.width, 1e-12) * len(grid[0])
+        ))
+        marker_radius_y = int(math.ceil(
+            marker_radius_px / max(bounds.height, 1e-12) * len(grid)
+        ))
+        for point in points:
+            cell = _display_to_cell(
+                point[0], point[1], bounds, len(grid[0]), len(grid),
+            )
+            if cell is not None:
+                _mark_cell(
+                    grid, cell[0], cell[1],
+                    radius_x + marker_radius_x, radius_y + marker_radius_y,
+                )
 
 def _mark_collection(
     grid: list[list[bool]],
