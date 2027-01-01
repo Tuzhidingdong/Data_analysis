@@ -581,6 +581,39 @@ def normalize_figure_legends(fig: Any, profile: dict[str, Any]) -> None:
             title.set_fontsize(fontsize)
 
 
+
+def normalize_figure_typography(fig: Any, profile: dict[str, Any]) -> None:
+    """Lock the complete figure to the profile font size and normal text weight."""
+    normalize_figure_legends(fig, profile)
+    fontsize = _profile_tick_fontsize(profile)
+    minimum = max(7.5, fontsize - 0.5)
+    for artist in fig.findobj():
+        if not (
+            callable(getattr(artist, "get_fontsize", None))
+            and callable(getattr(artist, "set_fontsize", None))
+            and callable(getattr(artist, "set_fontweight", None))
+        ):
+            continue
+        is_panel_label = any(
+            getattr(artist, marker, False) is True
+            for marker in (
+                "_panel_label", "_mixed_row_panel_label",
+                "_microscopy_corner_label",
+            )
+        )
+        allow_small = getattr(artist, "_allow_small_font", False) is True
+        allow_bold = getattr(artist, "_allow_bold", False) is True
+        if not allow_small:
+            try:
+                if float(artist.get_fontsize()) < minimum:
+                    artist.set_fontsize(fontsize)
+            except (TypeError, ValueError):
+                pass
+        if is_panel_label or allow_bold:
+            continue
+        artist.set_fontweight("normal")
+
+
 def export_figure(
     fig: Any,
     output_stem: str | Path,
@@ -601,7 +634,7 @@ def export_figure(
     if len(formats) != 2 or set(formats) not in allowed_pairs:
         raise ValueError("figure exports must contain either TIFF+SVG (default) or explicit PNG+SVG")
     outputs: dict[str, dict[str, Any]] = {}
-    normalize_figure_legends(fig, profile)
+    normalize_figure_typography(fig, profile)
     fig.canvas.draw()
 
     for extension in formats:

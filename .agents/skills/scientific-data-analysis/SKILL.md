@@ -330,3 +330,8 @@ template-selection prompts.
    LZW). Persist the Manifest and Preflight JSON; build and schema-validate
    `figure_table_contract.json` for the writing handoff. Never use
    `bbox_inches="tight"` to conceal layout defects.
+
+## Figure layout and typography
+- For dense multi-panel figures, use two passes: draw data first, then call `inspect_figure_voids()` to inspect pockets and duplicate-legend groups before filling them.
+- Use `create_aligned_column_grid()` for asymmetric columns or twin y-axes; combine repeated panel legends with `place_group_legend()` or `merge_dual_axis_legend()`.
+- Prefer `place_inset_in_void()`, `place_annotation_in_void()` and `place_legend_in_void()` for in-axis placement; never shrink annotation fonts or bold non-panel text.

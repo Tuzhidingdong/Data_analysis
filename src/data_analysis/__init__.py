@@ -53,6 +53,7 @@ from .figure_plotting import (
     create_panel_grid,
     ensure_headroom,
     normalize_figure_legends,
+    normalize_figure_typography,
     place_panel_legends,
     recommend_panel_layout,
 )
@@ -70,6 +71,17 @@ from .microscopy_montage import (
     compute_row_height_ratios,
 )
 
+from .spatial_layout import (
+    find_empty_regions,
+    inspect_figure_voids,
+    place_annotation_in_void,
+    place_inset_in_void,
+    place_legend_in_void,
+    create_aligned_column_grid,
+    place_group_legend,
+    merge_dual_axis_legend,
+)
+
 __version__ = "0.1.0"
 
 __all__ = [
@@ -80,6 +92,15 @@ __all__ = [
     "normalize_figure_legends",
     "recommend_panel_layout",
     "place_panel_legends",
+    "find_empty_regions",
+    "inspect_figure_voids",
+    "place_annotation_in_void",
+    "place_inset_in_void",
+    "place_legend_in_void",
+    "create_aligned_column_grid",
+    "place_group_legend",
+    "merge_dual_axis_legend",
+    "normalize_figure_typography",
     "axes_bounds_gate",
     "canvas_clip_gate",
     "capacity_gate",

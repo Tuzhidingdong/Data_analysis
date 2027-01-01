@@ -1,0 +1,213 @@
+"""Offline contracts for spatial layout and typography locking."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+
+def _plotting():
+    pytest.importorskip("matplotlib")
+    import matplotlib
+    matplotlib.use("Agg", force=True)
+    import matplotlib.pyplot as plt
+    return plt
+
+
+def _profile():
+    return json.loads(
+        Path("configs/figure_styles/default_v1.json").read_text(encoding="utf-8")
+    )
+
+
+def _axis_metadata(axes):
+    return [
+        {
+            "x": {"label": "Position", "unit": "mm"},
+            "y": {"label": "Response", "unit": "a.u."},
+        }
+        for _ in axes
+    ]
+
+
+def test_find_empty_regions_reports_clear_quadrants():
+    plt = _plotting()
+    from data_analysis.spatial_layout import find_empty_regions
+
+    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.plot([0.05, 0.35], [0.72, 0.96], linewidth=2)
+    ax.plot([0.05, 0.35], [0.08, 0.30], linewidth=2)
+    regions = find_empty_regions(ax, grid_size=60, pad_mm=1.0, top_k=8)
+    quadrants = {item["quadrant"] for item in regions}
+    assert "upper right" in quadrants
+    assert "lower right" in quadrants
+    assert all(item["width_mm"] > 0 and item["height_mm"] > 0 for item in regions)
+    assert all(0 <= item["bbox_axes"][0] <= 1 for item in regions)
+    plt.close(fig)
+
+
+def test_inset_and_annotation_use_void_without_changing_font_size():
+    plt = _plotting()
+    from data_analysis.spatial_layout import (
+        find_empty_regions,
+        place_annotation_in_void,
+        place_inset_in_void,
+    )
+
+    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.plot([0.05, 0.4], [0.84, 0.95], linewidth=2)
+    regions = find_empty_regions(ax, pad_mm=1.0, top_k=20)
+    assert regions
+    inset = place_inset_in_void(
+        ax, width_frac=0.22, height_frac=0.22,
+        preferred_quadrant="lower right", pad_mm=1.0,
+    )
+    note = place_annotation_in_void(
+        ax, "fixed-size note", preferred_quadrant="upper right", fontsize=8.0,
+    )
+    assert inset.get_position().width == pytest.approx(0.22, abs=0.02)
+    assert note.get_fontsize() == 8.0
+    assert note.get_fontweight() == "normal"
+    plt.close(fig)
+
+
+def test_empty_space_fallback_keeps_annotation_and_legend_font_size():
+    plt = _plotting()
+    from data_analysis.spatial_layout import place_annotation_in_void, place_legend_in_void
+
+    fig, ax = plt.subplots(figsize=(3.0, 2.0))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.plot([0, 1], [0, 1], label="diagonal")
+    ax.plot([0, 1], [1, 0], label="counter")
+    note = place_annotation_in_void(
+        ax, "unavoidable note", fontsize=8.0, pad_mm=8.0,
+    )
+    legend = place_legend_in_void(ax, profile=_profile(), pad_mm=8.0)
+    assert note.get_fontsize() == 8.0
+    assert note.get_fontweight() == "normal"
+    assert legend is not None
+    assert all(label.get_fontsize() >= 7.5 for label in legend.get_texts())
+    assert legend.get_frame().get_alpha() == 0.0
+    plt.close(fig)
+
+
+def test_inspection_suggests_duplicate_legend_groups():
+    plt = _plotting()
+    from data_analysis.spatial_layout import inspect_figure_voids
+
+    fig, axes = plt.subplots(1, 2, figsize=(6.0, 3.0))
+    for ax in axes:
+        ax.plot([0, 1], [0.2, 0.8], color="#0072B2", label="shared series")
+    report = inspect_figure_voids(fig, axes, top_k=2)
+    assert len(report["panels"]) == 2
+    assert report["duplicate_legend_groups"][0]["axes_indices"] == [0, 1]
+    assert report["panels"][0]["size_mm"]["width"] > 0
+    plt.close(fig)
+
+
+def test_typography_normalization_and_export_keep_panel_label_bold(tmp_path: Path):
+    plt = _plotting()
+    from data_analysis.figure_plotting import (
+        export_figure,
+        normalize_figure_typography,
+    )
+
+    profile = _profile()
+    fig, ax = plt.subplots(figsize=(4.0, 3.0))
+    annotation = ax.text(
+        0.5, 0.5, "annotation", transform=ax.transAxes,
+        fontsize=5, fontweight="bold",
+    )
+    panel = ax.text(-0.1, 1.05, "A", transform=ax.transAxes,
+                    fontsize=5, fontweight="bold")
+    panel._panel_label = True
+    normalize_figure_typography(fig, profile)
+    assert annotation.get_fontsize() == 8.0
+    assert annotation.get_fontweight() == "normal"
+    assert panel.get_fontweight() == "bold"
+    export_figure(
+        fig, tmp_path / "typography", profile,
+        mode="draft", formats_override=("png", "svg"),
+    )
+    assert annotation.get_fontsize() == 8.0
+    assert annotation.get_fontweight() == "normal"
+    assert panel.get_fontweight() == "bold"
+    plt.close(fig)
+
+
+def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path):
+    plt = _plotting()
+    from data_analysis.figure_plotting import export_figure
+    from data_analysis.figure_preflight import preflight_figure
+    from data_analysis.spatial_layout import (
+        create_aligned_column_grid,
+        merge_dual_axis_legend,
+        place_annotation_in_void,
+        place_group_legend,
+        place_inset_in_void,
+        place_legend_in_void,
+    )
+
+    profile = _profile()
+    fig, grid, layout = create_aligned_column_grid(
+        3, 2, width_cm=17.6, col_width_ratios=(1.0, 1.65),
+        row_heights_cm=(4.1, 4.1, 4.1), panel_labels="auto",
+    )
+    flat = [axis for row in grid for axis in row]
+    for index, ax in enumerate(flat):
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_xlabel("Position (mm)")
+        ax.set_ylabel("Response (a.u.)")
+        ax.plot([0.05, 0.5], [0.22, 0.38], label="series-a", color="#0072B2")
+    left_group = [grid[row][0] for row in range(3)]
+    place_group_legend(fig, left_group, profile)
+
+    for row in (0, 1):
+        twin = grid[row][1].twinx()
+        twin.set_ylabel("Secondary response (a.u.)")
+        twin.plot([0.1, 0.9], [0.72, 0.62], label="series-b", color="#D55E00")
+        merge_dual_axis_legend(
+            grid[row][1], twin, left_prefix="Left: ", right_prefix="Right: ",
+            profile=profile,
+        )
+    inset = place_inset_in_void(
+        grid[1][0], width_frac=0.2, height_frac=0.2,
+        preferred_quadrant="lower right",
+    )
+    inset.plot([0, 1], [0.1, 0.9])
+    note = place_annotation_in_void(
+        grid[2][0], "panel note", preferred_quadrant="upper right",
+    )
+    bottom_legend = place_legend_in_void(
+        grid[2][1], profile=profile, preferred_quadrant="upper right",
+    )
+    assert inset in fig.axes
+    assert note.get_fontsize() == 8.0
+    assert bottom_legend is not None
+
+    for column in range(2):
+        positions = [grid[row][column].get_position() for row in range(3)]
+        assert max(item.x0 for item in positions) - min(item.x0 for item in positions) < 1e-9
+        assert max(item.x1 for item in positions) - min(item.x1 for item in positions) < 1e-9
+    assert all(axis.get_legend() is None for axis in left_group)
+    assert all(grid[row][1].get_legend() is None for row in (0, 1))
+    assert layout["column_bounds_mm"][1][0] > layout["column_bounds_mm"][0][1]
+
+    outputs = export_figure(
+        fig, tmp_path / "aligned", profile,
+        mode="draft", formats_override=("png", "svg"),
+    )
+    report = preflight_figure(
+        fig, flat, outputs, profile, axis_metadata=_axis_metadata(flat),
+        export_mode="draft",
+    )
+    assert report["summary"]["failure_count"] == 0
+    assert report["summary"]["warning_count"] == 0
+    plt.close(fig)
