@@ -300,3 +300,39 @@ def test_group_legend_deduplicates_only_visually_identical_series():
     ]
     assert all(axis.get_legend() is None for axis in axes)
     plt.close(fig)
+
+
+def test_images_and_existing_insets_are_marked_as_occupied():
+    plt = _plotting()
+    from data_analysis.spatial_layout import find_empty_regions
+
+    fig, image_ax = plt.subplots(figsize=(4.0, 3.0))
+    image_ax.set_xlim(0, 1)
+    image_ax.set_ylim(0, 1)
+    image_ax.imshow([[0, 1], [1, 0]], extent=(0, 1, 0, 1), origin="lower")
+    assert find_empty_regions(image_ax, grid_size=24, pad_mm=0.5, top_k=3) == []
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(5.0, 3.0))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.plot([0.0, 0.2], [0.2, 0.8])
+    inset = ax.inset_axes([0.55, 0.55, 0.35, 0.35])
+    inset.plot([0, 1], [0, 1])
+    regions = find_empty_regions(ax, grid_size=40, pad_mm=0.5, top_k=30)
+    inset_box = inset.get_window_extent()
+    parent_box = ax.get_window_extent()
+    for item in regions:
+        x0, y0, width, height = item["bbox_axes"]
+        region_box = (
+            parent_box.x0 + x0 * parent_box.width,
+            parent_box.y0 + y0 * parent_box.height,
+            parent_box.x0 + (x0 + width) * parent_box.width,
+            parent_box.y0 + (y0 + height) * parent_box.height,
+        )
+        assert not (
+            region_box[0] < inset_box.x1 and region_box[2] > inset_box.x0
+            and region_box[1] < inset_box.y1 and region_box[3] > inset_box.y0
+        )
+    plt.close(fig)
+
