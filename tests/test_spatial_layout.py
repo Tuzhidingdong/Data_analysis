@@ -187,6 +187,11 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
         row_heights_cm=(4.1, 4.1, 4.1), panel_labels="auto",
     )
     flat = [axis for row in grid for axis in row]
+    panel_letters = [
+        next(text for text in ax.texts if getattr(text, "_panel_label", False)).get_text()
+        for ax in flat
+    ]
+    assert panel_letters == list("abcdef")
     for index, ax in enumerate(flat):
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1)
