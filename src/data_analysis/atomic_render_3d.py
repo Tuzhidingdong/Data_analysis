@@ -1461,7 +1461,7 @@ def _render_atomic_structure_blender(
         "bond_pair_cutoffs": cutoffs, "supercell": _normalize_supercell(options["supercell"]),
         "pbc_padding": bool(options["pad_pbc_bonds"]),
         "pbc_mirror_atom_count": int(len(expanded["symbols"]) - np.count_nonzero(expanded["original_mask"])),
-        "polyhedra": bool(options.get("polyhedra_centers")), "polyhedra_warning": poly_warnings,
+        "polyhedra": options["representation"] == "polyhedra" or bool(options.get("polyhedra_centers")), "polyhedra_warning": poly_warnings,
         "atom_count": len(atoms), "bond_count": len(bonds),
         "representation": options["representation"],
         "depth_slice_fraction": options.get("depth_slice_fraction"),
