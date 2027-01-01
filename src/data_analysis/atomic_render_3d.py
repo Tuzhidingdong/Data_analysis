@@ -359,8 +359,8 @@ def _append_polyhedra(pipeline: Any, ovito: Mapping[str, Any], expanded: Mapping
                 index for index, (source_index, keep) in enumerate(zip(source_indices, original))
                 if int(source_index) == atom_index and keep
             )
-    if not selected_indices:
-        return
+    if requested and not selected_indices:
+        raise ValueError("polyhedra_centers did not match any source atoms")
 
     def set_selection(frame: int, data: Any) -> None:
         selection = np.zeros(data.particles.count, dtype=np.int32)

@@ -117,10 +117,12 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
             self.particles = types.SimpleNamespace(count=2)
             self.particles_ = types.SimpleNamespace(create_property=lambda *a, **k: None)
 
+    pipelines = []
     class FakePipeline:
         def __init__(self, source):
             self.source = source
             self.modifiers = []
+            pipelines.append(self)
         def add_to_scene(self):
             events.append("add_scene")
         def remove_from_scene(self):
@@ -139,12 +141,14 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     class FakePolyhedra:
         class ColorMappingMode:
             Region = "region"
+        instances = []
         def __init__(self):
             self.vis = types.SimpleNamespace(
                 ColorMappingMode=FakePolyhedra.ColorMappingMode,
                 surface_transparency=None, highlight_edges=None, color_mapping_mode=None,
                 color_mapping_property=None,
             )
+            self.__class__.instances.append(self)
 
     class FakeViewport:
         class Type:
@@ -227,6 +231,34 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     assert any(isinstance(item, tuple) and item[0] == "render"
                and item[1]["alpha"] is True for item in events)
     assert "remove_scene" in events
+    pipeline = pipelines[-1]
+    assert len(pipeline.modifiers) == 3
+    bond_modifier = pipeline.modifiers[0]
+    assert bond_modifier.mode == "pairwise"
+    assert bond_modifier.cutoffs == [("Li", "O", 2.3)]
+    polyhedra = FakePolyhedra.instances[-1]
+    assert polyhedra.vis.surface_transparency == pytest.approx(0.35)
+    assert polyhedra.vis.highlight_edges is True
+    assert polyhedra.vis.color_mapping_mode == "region"
+    assert polyhedra.vis.color_mapping_property == "Color"
+
+
+def test_tachyon_real_render_when_ovito_is_installed(tmp_path):
+    from data_analysis.atomic_render_3d import (
+        is_ovito_available, render_atomic_structure_3d,
+    )
+
+    if not is_ovito_available():
+        pytest.skip("OVITO is an optional dependency and is not installed")
+    output = tmp_path / "tachyon-smoke.png"
+    metadata = render_atomic_structure_3d(
+        (["Li", "O"], [[0.0, 0.0, 0.0], [1.9, 0.0, 0.0]], np.diag([6.0, 6.0, 6.0])),
+        output, view="xz", resolution=(320, 240), pad_pbc_bonds=False,
+        transparent_bg=True, ambient_occlusion=True,
+    )
+    assert output.is_file()
+    assert output.read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert metadata["backend"] == "ovito_tachyon"
 
 
 def test_package_exports_renderer_without_top_level_ovito_import():
