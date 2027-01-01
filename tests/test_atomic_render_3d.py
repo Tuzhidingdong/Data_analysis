@@ -601,7 +601,7 @@ def test_compose_atomic_series_uses_exact_physical_scale_and_preflights(
     from data_analysis.figure_preflight import preflight_figure
 
     definitions = [
-        ("tall.png", 220, 660, 0.20, ["Zn", "O"]),
+        ("tall.png", 220, 660, 100.0 / 220.0, ["Zn", "O"]),
         ("wide.png", 600, 240, 0.0666666667, ["H", "O"]),
         ("middle.png", 500, 300, 0.12, ["C", "O"]),
     ]
