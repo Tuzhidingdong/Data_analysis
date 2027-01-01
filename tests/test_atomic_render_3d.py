@@ -137,9 +137,13 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
             self.cutoffs.append((first, second, cutoff))
 
     class FakePolyhedra:
+        class ColorMappingMode:
+            Region = "region"
         def __init__(self):
             self.vis = types.SimpleNamespace(
-                surface_transparency=None, highlight_edges=None, surface_color=None,
+                ColorMappingMode=FakePolyhedra.ColorMappingMode,
+                surface_transparency=None, highlight_edges=None, color_mapping_mode=None,
+                color_mapping_property=None,
             )
 
     class FakeViewport:

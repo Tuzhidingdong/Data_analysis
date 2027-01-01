@@ -97,8 +97,16 @@ def _extract_source(source: Any, ovito: Mapping[str, Any]) -> dict[str, Any]:
         symbols = [_element(item) for item in source.get_chemical_symbols()]
         positions = np.asarray(source.get_positions(), dtype=float)
         raw_cell = source.get_cell()
-        cell = np.asarray(getattr(raw_cell, "array", raw_cell), dtype=float)
+        candidate_cell = np.asarray(getattr(raw_cell, "array", raw_cell), dtype=float)
         pbc = tuple(bool(item) for item in np.asarray(getattr(source, "pbc", True)).reshape(-1))
+        # ASE uses a zero-sized default cell for isolated molecules. Treat that
+        # as a non-periodic cluster rather than rejecting an otherwise valid Atoms.
+        if candidate_cell.shape == (3, 3) and abs(float(np.linalg.det(candidate_cell))) < 1e-12:
+            if any(pbc):
+                raise ValueError("periodic ASE Atoms require a non-singular cell")
+            cell = None
+        else:
+            cell = candidate_cell
     else:
         raise TypeError(
             "source must be a structure path, ASE Atoms, or a (symbols, positions, cell) tuple"
@@ -322,46 +330,52 @@ def _make_data_collection(ovito: Mapping[str, Any], expanded: Mapping[str, Any],
 def _append_polyhedra(pipeline: Any, ovito: Mapping[str, Any], expanded: Mapping[str, Any],
                       centres: Sequence[Any], palette_colors: Mapping[str, str],
                       transparency: float) -> None:
+    """Select requested center atoms and color each mesh region by its center atom."""
     import numpy as np
 
     requested = [centres] if isinstance(centres, (str, bytes, int)) else list(centres)
     symbols = list(expanded["symbols"])
     source_indices = np.asarray(expanded["source_indices"], dtype=int)
     original = np.asarray(expanded["original_mask"], dtype=bool)
-    groups: dict[str, set[int]] = {}
+    selected_indices: set[int] = set()
     for value in requested:
         if isinstance(value, str):
             element = _element(value)
             if element not in palette_colors:
                 raise ValueError(f"unknown polyhedra center element: {value!r}")
-            indices = {i for i, (symbol, keep) in enumerate(zip(symbols, original))
-                       if symbol == element and keep}
+            selected_indices.update(
+                index for index, (symbol, keep) in enumerate(zip(symbols, original))
+                if symbol == element and keep
+            )
         else:
             if isinstance(value, bool) or int(value) != value:
-                raise ValueError("polyhedra_centers must contain element symbols or integer indices")
+                raise ValueError(
+                    "polyhedra_centers must contain element symbols or integer indices"
+                )
             atom_index = int(value)
             if atom_index < 0 or atom_index >= int(expanded["atom_count"]):
                 raise ValueError(f"polyhedra center index {atom_index} is out of range")
-            indices = {i for i, (source_index, keep) in enumerate(zip(source_indices, original))
-                       if int(source_index) == atom_index and keep}
-            if not indices:
-                raise ValueError(f"polyhedra center index {atom_index} was not found")
-            element = symbols[next(iter(indices))]
-        if indices:
-            groups.setdefault(element, set()).update(indices)
+            selected_indices.update(
+                index for index, (source_index, keep) in enumerate(zip(source_indices, original))
+                if int(source_index) == atom_index and keep
+            )
+    if not selected_indices:
+        return
 
-    for element, indices in groups.items():
-        def set_selection(frame: int, data: Any, selected: set[int] = indices) -> None:
-            selection = np.zeros(data.particles.count, dtype=np.int32)
-            selection[list(selected)] = 1
-            data.particles_.create_property("Selection", data=selection)
+    def set_selection(frame: int, data: Any) -> None:
+        selection = np.zeros(data.particles.count, dtype=np.int32)
+        selection[list(selected_indices)] = 1
+        data.particles_.create_property("Selection", data=selection)
 
-        pipeline.modifiers.append(ovito["modifiers"].PythonScriptModifier(function=set_selection))
-        modifier = ovito["modifiers"].CoordinationPolyhedraModifier()
-        modifier.vis.surface_transparency = float(transparency)
-        modifier.vis.highlight_edges = True
-        modifier.vis.surface_color = _rgb(palette_colors[element])
-        pipeline.modifiers.append(modifier)
+    pipeline.modifiers.append(
+        ovito["modifiers"].PythonScriptModifier(function=set_selection)
+    )
+    modifier = ovito["modifiers"].CoordinationPolyhedraModifier()
+    modifier.vis.surface_transparency = float(transparency)
+    modifier.vis.highlight_edges = True
+    modifier.vis.color_mapping_mode = modifier.vis.ColorMappingMode.Region
+    modifier.vis.color_mapping_property = "Color"
+    pipeline.modifiers.append(modifier)
 
 
 def render_atomic_structure_3d(
