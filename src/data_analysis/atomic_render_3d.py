@@ -1391,7 +1391,7 @@ def compose_atomic_series_figure(
         length = _auto_scale_bar_length(width) if scale_bar_angstrom == "auto" else float(scale_bar_angstrom)
         if length > width:
             raise ValueError("scale bar length exceeds a panel's physical width")
-        x0, x1, y0 = p["x_mm"] + 1.2, p["x_mm"] + 1.2 + length * mm_per_angstrom, 3.8
+        x0, x1, y0 = p["x_mm"] + 1.2, p["x_mm"] + 1.2 + length * mm_per_angstrom, 1.6
         fig.lines.append(Line2D([x0 / canvas_width, x1 / canvas_width],
                                 [y0 / canvas_height, y0 / canvas_height],
                                 transform=fig.transFigure, color="black", linewidth=1.25,
@@ -1419,7 +1419,7 @@ def compose_atomic_series_figure(
         # Their empty coordinate arrays draw no points and add no data geometry.
         for handle in handles:
             axes[0].add_line(handle)
-        legend_y = 9.7 if legend_location == "bottom" else image_top + top_legend_band / 2.0
+        legend_y = 9.5 if legend_location == "bottom" else image_top + top_legend_band / 2.0
         fig.legend(handles=handles, labels=elements, loc="center",
                    bbox_to_anchor=(0.5, legend_y / canvas_height),
                    bbox_transform=fig.transFigure, ncol=max(1, len(elements)),
