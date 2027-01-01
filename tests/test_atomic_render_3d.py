@@ -72,6 +72,57 @@ def test_periodic_padding_adds_boundary_mirror_atoms_without_marking_them_origin
     assert len(expanded["source_indices"]) == len(expanded["symbols"])
 
 
+def test_periodic_image_atoms_keep_visible_radii_and_element_colors():
+    from data_analysis.atomic_render_3d import _make_data_collection, _rgb
+    from data_analysis.molecular_render import ACADEMIC_CPK_COLORS
+
+    class FakeProperty:
+        def __init__(self, name, container):
+            self.name = name
+            self.container = container
+            self.values = None
+            self.types = []
+        def add_type_name(self, name, container):
+            item = types.SimpleNamespace(id=len(self.types) + 1)
+            self.types.append((name, item.id))
+            return item
+        def __setitem__(self, key, values):
+            self.values = np.asarray(values)
+
+    class FakeParticles:
+        def __init__(self, count):
+            self.count = count
+            self.properties = {}
+        def create_property(self, name, data=None):
+            item = FakeProperty(name, self)
+            item.values = None if data is None else np.asarray(data)
+            self.properties[name] = item
+            return item
+
+    class FakeCollection:
+        def create_cell(self, matrix, pbc):
+            self.cell = types.SimpleNamespace(vis=types.SimpleNamespace(enabled=False))
+        def create_particles(self, count):
+            self.particles = FakeParticles(count)
+            return self.particles
+
+    ovito = {"data": types.SimpleNamespace(DataCollection=FakeCollection)}
+    expanded = {
+        "symbols": ["Li", "O"],
+        "positions": np.asarray([[0.1, 1.0, 1.0], [-0.1, 1.0, 1.0]]),
+        "cell": np.diag([5.0, 5.0, 5.0]),
+        "origin": np.zeros(3),
+        "pbc": (False, False, False),
+        "source_indices": np.asarray([0, 1]),
+        "original_mask": np.asarray([True, False]),
+    }
+    data = _make_data_collection(ovito, expanded, ACADEMIC_CPK_COLORS, set())
+    radii = data.particles.properties["Radius"].values
+    colors = data.particles.properties["Color"].values
+    assert np.all(radii > 0)
+    assert colors[1] == pytest.approx(_rgb(ACADEMIC_CPK_COLORS["O"]))
+
+
 def test_missing_ovito_has_actionable_install_message(monkeypatch):
     import data_analysis.atomic_render_3d as renderer
 

@@ -321,7 +321,9 @@ def _make_data_collection(ovito: Mapping[str, Any], expanded: Mapping[str, Any],
         if focus and int(source_indices[index]) not in focus:
             color = _muted(color)
         colors.append(_rgb(color))
-        radii.append(0.0 if not original_mask[index] else max(0.22, 0.38 * COVALENT_RADII[symbol]))
+        # Periodic image atoms must remain visible: hiding them would make
+        # cross-boundary bonds terminate at invisible endpoints.
+        radii.append(max(0.22, 0.38 * COVALENT_RADII[symbol]))
     particles.create_property("Color", data=np.asarray(colors, dtype=float))
     particles.create_property("Radius", data=np.asarray(radii, dtype=float))
     return data
@@ -517,5 +519,6 @@ def render_atomic_structure_3d(
         "bond_pair_cutoffs": cutoffs,
         "supercell": _normalize_supercell(supercell),
         "pbc_padding": bool(pad_pbc_bonds),
+        "pbc_mirror_atom_count": int(len(expanded["symbols"]) - np.count_nonzero(expanded["original_mask"])),
         "polyhedra": bool(polyhedra_centers),
     }
