@@ -105,6 +105,7 @@ def test_empty_space_fallback_keeps_annotation_and_legend_font_size():
     legend = place_legend_in_void(ax, profile=_profile(), pad_mm=8.0)
     assert note.get_fontsize() == 8.0
     assert note.get_fontweight() == "normal"
+    assert ax.get_ylim()[1] > 1.0
     assert legend is not None
     assert all(label.get_fontsize() >= 7.5 for label in legend.get_texts())
     assert legend.get_frame().get_alpha() == 0.0
@@ -151,6 +152,8 @@ def test_typography_normalization_and_export_keep_panel_label_bold(tmp_path: Pat
     assert panel.get_fontweight() == "bold"
     assert allowed_bold.get_fontsize() == 8.0
     assert allowed_bold.get_fontweight() == "bold"
+    annotation.set_fontsize(5)
+    annotation.set_fontweight("bold")
     export_figure(
         fig, tmp_path / "typography", profile,
         mode="draft", formats_override=("png", "svg"),
