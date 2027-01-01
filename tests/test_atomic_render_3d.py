@@ -560,6 +560,8 @@ def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatc
         cylinder_vertices=10,
     )
 
+    from data_analysis.molecular_render import COVALENT_RADII
+
     payload = captured["payload"]
     assert captured["check"] is True
     assert captured["command"][:4] == [
@@ -584,7 +586,7 @@ def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatc
     assert len(payload["atoms"]) == 5
     assert payload["atoms"][2]["transparency"] == pytest.approx(0.25)
     assert payload["atoms"][2]["radius"] == pytest.approx(
-        0.48 * 1.1 * renderer.COVALENT_RADII["O"]
+        0.48 * 1.1 * COVALENT_RADII["O"]
     )
     assert any(atom["transparency"] == pytest.approx(0.55) for atom in payload["atoms"])
     assert payload["bonds"]
