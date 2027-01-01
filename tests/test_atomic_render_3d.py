@@ -51,6 +51,11 @@ def test_pairwise_cutoffs_skip_implicit_metal_metal_and_allow_explicit_override(
         ["Li", "Fe"], bond_scale=1.18, bond_cutoffs={("Li", "Fe"): 2.7},
     )
     assert explicit == {("Fe", "Li"): 2.7}
+    wildcard = _pairwise_cutoffs(
+        ["Li", "O", "Fe"], bond_scale=1.18, bond_cutoffs={("M", "O"): 2.3},
+    )
+    assert wildcard[("Fe", "O")] == pytest.approx(2.3)
+    assert wildcard[("Li", "O")] == pytest.approx(2.3)
 
 
 def test_periodic_padding_adds_boundary_mirror_atoms_without_marking_them_original():

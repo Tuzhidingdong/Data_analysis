@@ -157,12 +157,30 @@ def _pairwise_cutoffs(elements: Sequence[str], *, bond_scale: float,
         if not isinstance(pair, tuple) or len(pair) != 2:
             raise ValueError("bond_cutoffs keys must be (element_a, element_b) tuples")
         first, second = (_element(item) for item in pair)
-        if first not in COVALENT_RADII or second not in COVALENT_RADII:
+        unknown = [
+            element for element in (first, second)
+            if element != "M" and element not in COVALENT_RADII
+        ]
+        if unknown:
             raise ValueError(f"unknown element pair in bond_cutoffs: {pair!r}")
         cutoff = float(raw_cutoff)
         if not math.isfinite(cutoff) or cutoff <= 0:
             raise ValueError(f"bond cutoff for {pair!r} must be finite and positive")
-        explicit[frozenset((first, second))] = cutoff
+        if first == "M" and second == "M":
+            metals = [element for element in present if element in _METALS]
+            targets = [
+                (metal_a, metal_b)
+                for index, metal_a in enumerate(metals)
+                for metal_b in metals[index:]
+            ]
+        elif first == "M":
+            targets = [(metal, second) for metal in present if metal in _METALS]
+        elif second == "M":
+            targets = [(first, metal) for metal in present if metal in _METALS]
+        else:
+            targets = [(first, second)]
+        for target in targets:
+            explicit[frozenset(target)] = cutoff
     result = {}
     for index, first in enumerate(present):
         for second in present[index:]:
