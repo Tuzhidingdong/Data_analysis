@@ -440,9 +440,9 @@ def _camera_frame(camera_dir: Sequence[float]) -> tuple[Any, Any]:
 
 
 def _auto_crop_png(image_path: Path, pad_px: int) -> tuple[int, int]:
-    """Crop transparent PNG margins without importing Pillow directly."""
-    # This function is called only after OVITO has been imported and rendered.
-    # matplotlib.image may use Pillow internally, so keep this import lazy.
+    """Crop transparent PNG margins without a top-level Pillow dependency."""
+    # Keep image decoding lazy so importing this module never imports Pillow before
+    # an optional OVITO runtime has been probed.
     import matplotlib.image as mpimg
     import numpy as np
 
@@ -637,7 +637,7 @@ def render_atomic_structure_3d(
     show_cell: bool = False,
     camera_padding: float = 1.08,
 ) -> dict[str, Any]:
-    """Render a high-resolution atomic structure as a transparent Tachyon PNG."""
+    """Render a high-resolution transparent atomic PNG with OVITO or Blender."""
     import numpy as np
     from .molecular_render import ACADEMIC_CPK_COLORS, CPK_COLORS, _COLOR_NAMES
 
@@ -697,7 +697,7 @@ def render_atomic_structure_3d(
             )
         if blender_engine not in {"cycles", "eevee"}:
             raise ValueError("blender_engine must be either 'cycles' or 'eevee'")
-        if isinstance(blender_samples, bool) or int(blender_samples) < 1:
+        if isinstance(blender_samples, bool) or int(blender_samples) != blender_samples or int(blender_samples) < 1:
             raise ValueError("blender_samples must be a positive integer")
         ovito_for_blender = _load_ovito_modules() if is_ovito_available() else None
         return _render_atomic_structure_blender(
