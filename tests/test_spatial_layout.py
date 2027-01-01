@@ -185,7 +185,7 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     fig, grid, layout = create_aligned_column_grid(
         3, 2, width_cm=17.6, col_width_ratios=(1.0, 1.65),
         row_heights_cm=(4.1, 4.1, 4.1), row_gap_mm=16.0,
-        right_pad_mm=13.0, panel_labels="auto",
+        right_pad_mm=20.0, panel_labels="auto",
     )
     flat = [axis for row in grid for axis in row]
     panel_letters = [
