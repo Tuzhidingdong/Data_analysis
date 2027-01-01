@@ -128,10 +128,16 @@ def test_typography_normalization_and_export_keep_panel_label_bold(tmp_path: Pat
     panel = ax.text(-0.1, 1.05, "A", transform=ax.transAxes,
                     fontsize=5, fontweight="bold")
     panel._panel_label = True
+    panel.set_fontsize(5)
+    allowed_bold = ax.text(0.5, 0.3, "approved", fontsize=5, fontweight="bold")
+    allowed_bold._allow_bold = True
     normalize_figure_typography(fig, profile)
     assert annotation.get_fontsize() == 8.0
     assert annotation.get_fontweight() == "normal"
+    assert panel.get_fontsize() == 5
     assert panel.get_fontweight() == "bold"
+    assert allowed_bold.get_fontsize() == 8.0
+    assert allowed_bold.get_fontweight() == "bold"
     export_figure(
         fig, tmp_path / "typography", profile,
         mode="draft", formats_override=("png", "svg"),
