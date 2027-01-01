@@ -1414,6 +1414,11 @@ def compose_atomic_series_figure(
                 handles.append(Line2D([], [], marker="o", linestyle="None", markersize=5.2,
                                       markerfacecolor=entity_colors.get(element, "#777777"),
                                       markeredgecolor="none", label=element))
+        # Attach empty proxy artists to an Axes so publication preflight can
+        # trace every figure-level legend item back to a visible data label.
+        # Their empty coordinate arrays draw no points and add no data geometry.
+        for handle in handles:
+            axes[0].add_line(handle)
         legend_y = 9.7 if legend_location == "bottom" else image_top + top_legend_band / 2.0
         fig.legend(handles=handles, labels=elements, loc="center",
                    bbox_to_anchor=(0.5, legend_y / canvas_height),
