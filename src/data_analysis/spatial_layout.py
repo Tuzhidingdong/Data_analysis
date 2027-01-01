@@ -880,8 +880,8 @@ def create_aligned_column_grid(
         for index, label in zip(label_indices, labels):
             row, column = divmod(index, cols)
             artist = axes[row][column].text(
-                -0.12, 1.06, label, transform=axes[row][column].transAxes,
-                ha="left", va="bottom", fontsize=11, fontweight="bold",
+                0.0, 1.0, label, transform=axes[row][column].transAxes,
+                ha="right", va="bottom", fontsize=11, fontweight="bold",
                 clip_on=False,
             )
             artist._panel_label = True
