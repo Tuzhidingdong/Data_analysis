@@ -1237,6 +1237,9 @@ def _render_atomic_structure_blender(
         "resolution": [width_px, height_px],
         "transparent_bg": bool(options["transparent_bg"]),
         "engine": blender_engine, "samples": int(blender_samples),
+        "show_cell": bool(options.get("show_cell")),
+        "cell": None if expanded["cell"] is None else np.asarray(expanded["cell"]).tolist(),
+        "origin": np.asarray(expanded["origin"]).tolist(),
     }
     with tempfile.TemporaryDirectory(prefix="data-analysis-blender-") as temp_dir:
         payload_path = Path(temp_dir) / "atomic_scene.json"
