@@ -544,6 +544,20 @@ def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatc
         ortho_fov=4.0,
         resolution=(400, 300),
         crop_pad_px=9,
+        representation="ball_and_stick",
+        bicolor_bonds=False,
+        depth_slice_fraction=1.0,
+        depth_slice_preserve_components=True,
+        element_radius_scales={"O": 1.1},
+        species_transparency={2: 0.25},
+        color_management="Standard",
+        look="Medium High Contrast",
+        exposure=0.35,
+        world_strength=0.65,
+        max_bounces=8,
+        transparent_max_bounces=20,
+        sphere_segments=(24, 16),
+        cylinder_vertices=10,
     )
 
     payload = captured["payload"]
@@ -556,6 +570,16 @@ def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatc
     assert payload["resolution"] == [400, 300]
     assert payload["engine"] == "cycles"
     assert payload["samples"] == 12
+    assert payload["representation"] == "ball_and_stick"
+    assert payload["bicolor_bonds"] is False
+    assert payload["sphere_segments"] == [24, 16]
+    assert payload["cylinder_vertices"] == 10
+    assert payload["view_transform"] == "Standard"
+    assert payload["look"] == "Medium High Contrast"
+    assert payload["exposure"] == pytest.approx(0.35)
+    assert payload["world_strength"] == pytest.approx(0.65)
+    assert payload["max_bounces"] == 8
+    assert payload["transparent_max_bounces"] == 20
     assert len(payload["atoms"]) == 5
     assert any(atom["transparency"] == pytest.approx(0.55) for atom in payload["atoms"])
     assert payload["bonds"]
@@ -629,6 +653,7 @@ def test_compose_atomic_series_uses_exact_physical_scale_and_preflights(
         gap_mm=4.0,
         show_legend=True,
         scale_bar_angstrom="auto",
+        transparent_background=True,
     )
     ratios = [
         panel["width_mm"] / panel["physical_width_angstrom"]
@@ -657,6 +682,7 @@ def test_compose_atomic_series_uses_exact_physical_scale_and_preflights(
     )
     assert occupied / (width_mm * height_mm) > 0.30
     assert meta["transparent_background"] is True
+    assert meta["savefig_kwargs"] == {"facecolor": "white", "transparent": True}
 
     png_path = tmp_path / "series.png"
     svg_path = tmp_path / "series.svg"
@@ -710,3 +736,169 @@ def test_package_exports_blender_and_atomic_series_composer():
     assert callable(data_analysis.find_blender_executable)
     assert callable(data_analysis.is_blender_available)
     assert callable(data_analysis.compose_atomic_series_figure)
+
+
+def _load_blender_worker_with_stubs(monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    class Socket:
+        default_value = None
+
+    class Shader:
+        def __init__(self):
+            self.inputs = {
+                "Base Color": Socket(),
+                "Roughness": Socket(),
+                "Alpha": Socket(),
+            }
+
+    class Nodes:
+        def __init__(self):
+            self.shader = Shader()
+
+        def get(self, name):
+            return self.shader if name == "Principled BSDF" else None
+
+    class Material:
+        def __init__(self, name):
+            self.name = name
+            self.diffuse_color = None
+            self.use_nodes = False
+            self.node_tree = types.SimpleNamespace(nodes=Nodes())
+
+    class Materials(list):
+        def new(self, name):
+            material = Material(name)
+            self.append(material)
+            return material
+
+    class Objects(list):
+        def remove(self, obj, do_unlink=True):
+            super().remove(obj)
+
+    materials = Materials()
+    objects = Objects([object(), object(), object()])
+    fake_bpy = types.SimpleNamespace(
+        data=types.SimpleNamespace(materials=materials, objects=objects),
+    )
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+    monkeypatch.setitem(
+        sys.modules, "mathutils",
+        types.SimpleNamespace(Matrix=object, Vector=object),
+    )
+    path = Path(__file__).parents[1] / "src" / "data_analysis" / "_blender_atomic_worker.py"
+    spec = importlib.util.spec_from_file_location("_test_blender_atomic_worker", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, materials, objects
+
+
+def test_blender_worker_srgb_conversion_and_material_cache(monkeypatch):
+    worker, materials, _ = _load_blender_worker_with_stubs(monkeypatch)
+
+    assert worker._srgb_to_linear(0.0) == pytest.approx(0.0)
+    assert worker._srgb_to_linear(0.04045) == pytest.approx(0.04045 / 12.92)
+    assert worker._srgb_to_linear(1.0) == pytest.approx(1.0)
+
+    first = worker._material("first", (0.5, 0.25, 1.0), 0.2, 0.35, 0.1)
+    second = worker._material("second", (0.5, 0.25, 1.0), 0.2, 0.35, 0.1)
+    assert first is second
+    assert len(materials) == 1
+    assert first.diffuse_color[:3] == pytest.approx((
+        worker._srgb_to_linear(0.5),
+        worker._srgb_to_linear(0.25),
+        1.0,
+    ))
+    shader = first.node_tree.nodes.shader
+    assert shader.inputs["Base Color"].default_value[:3] == pytest.approx(
+        first.diffuse_color[:3]
+    )
+
+
+def test_blender_worker_clears_default_scene_objects(monkeypatch):
+    worker, _, objects = _load_blender_worker_with_stubs(monkeypatch)
+
+    assert len(objects) == 3
+    worker._clear_default_scene()
+    assert objects == []
+    assert worker._MATERIAL_CACHE == {}
+
+
+def test_atomic_render_rejects_invalid_visualization_options():
+    from data_analysis.atomic_render_3d import render_atomic_structure_3d
+
+    source = (["Li"], [[0.0, 0.0, 0.0]], None)
+    with pytest.raises(ValueError, match="representation"):
+        render_atomic_structure_3d(source, "unused.png", representation="unknown")
+    with pytest.raises(ValueError, match="depth_slice_fraction"):
+        render_atomic_structure_3d(source, "unused.png", depth_slice_fraction=0.0)
+    with pytest.raises(ValueError, match="color_management"):
+        render_atomic_structure_3d(source, "unused.png", color_management="")
+    with pytest.raises(ValueError, match="exposure"):
+        render_atomic_structure_3d(source, "unused.png", exposure=float("nan"))
+
+
+def test_render_atomic_series_forwards_blender_style_options(monkeypatch):
+    import data_analysis.atomic_render_3d as renderer
+
+    captured = []
+    monkeypatch.setattr(renderer, "_load_ovito_modules", lambda: {"fake": True})
+    monkeypatch.setattr(renderer, "_estimate_series_ortho_fov", lambda *args, **kwargs: 3.0)
+    monkeypatch.setattr(
+        renderer, "render_atomic_structure_3d",
+        lambda source, output, **kwargs: (
+            captured.append(kwargs) or {"source": source}
+        ),
+    )
+    renderer.render_atomic_series_3d(
+        ["state"], ["state.png"],
+        representation="space_filling",
+        bicolor_bonds=False,
+        depth_slice_fraction=0.6,
+        color_management="Standard",
+        look="Medium High Contrast",
+        exposure=0.2,
+        transparent_max_bounces=24,
+        sphere_segments=(20, 12),
+    )
+    assert captured[0]["representation"] == "space_filling"
+    assert captured[0]["bicolor_bonds"] is False
+    assert captured[0]["depth_slice_fraction"] == pytest.approx(0.6)
+    assert captured[0]["color_management"] == "Standard"
+    assert captured[0]["look"] == "Medium High Contrast"
+    assert captured[0]["exposure"] == pytest.approx(0.2)
+    assert captured[0]["transparent_max_bounces"] == 24
+    assert captured[0]["sphere_segments"] == (20, 12)
+
+
+def test_compose_atomic_series_defaults_to_white_opaque_background(tmp_path):
+    import matplotlib.pyplot as plt
+    from data_analysis.atomic_render_3d import compose_atomic_series_figure
+
+    image_path = tmp_path / "single.png"
+    plt.imsave(image_path, np.ones((20, 30, 4), dtype=np.uint8) * 255)
+    render = {
+        "image_path": str(image_path),
+        "angstrom_per_pixel": 0.1,
+        "elements": [],
+        "entity_colors": {},
+    }
+
+    figure, axes, meta = compose_atomic_series_figure(
+        [render], show_legend=False, scale_bar_angstrom=1.0
+    )
+    assert meta["transparent_background"] is False
+    assert meta["facecolor"] == "white"
+    assert meta["savefig_kwargs"] == {"facecolor": "white", "transparent": False}
+    assert figure.get_facecolor() == pytest.approx((1.0, 1.0, 1.0, 1.0))
+    plt.close(figure)
+
+    figure, axes, meta = compose_atomic_series_figure(
+        [render], show_legend=False, scale_bar_angstrom=1.0,
+        transparent_background=True,
+    )
+    assert meta["transparent_background"] is True
+    assert figure.get_facecolor() == pytest.approx((1.0, 1.0, 1.0, 0.0))
+    plt.close(figure)
