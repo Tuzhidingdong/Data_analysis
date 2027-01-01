@@ -16,7 +16,15 @@ def _visible(artist: Any) -> bool:
     if callable(getter) and not getter():
         return False
     alpha = getattr(artist, "get_alpha", lambda: None)()
-    return alpha is None or float(alpha) > 0.0
+    if alpha is None:
+        return True
+    try:
+        return float(alpha) > 0.0
+    except (TypeError, ValueError):
+        try:
+            return any(float(value) > 0.0 for value in alpha)
+        except (TypeError, ValueError):
+            return True
 
 
 def _clip_bbox(bbox: Any, bounds: Any) -> tuple[float, float, float, float] | None:
@@ -336,6 +344,24 @@ def find_empty_regions(
                 )
             except (AttributeError, TypeError, ValueError, RuntimeError):
                 continue
+    for image in list(getattr(ax, "images", ())):
+        if _visible(image):
+            try:
+                _mark_bbox(
+                    occupancy, image.get_window_extent(renderer=renderer), bounds,
+                    radius_x, radius_y,
+                )
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+    for child_ax in list(getattr(ax, "child_axes", ())):
+        if _visible(child_ax):
+            try:
+                _mark_bbox(
+                    occupancy, child_ax.get_window_extent(renderer=renderer), bounds,
+                    radius_x, radius_y,
+                )
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
     for artist in list(getattr(ax, "texts", ())):
         if _visible(artist):
             try:
@@ -448,6 +474,7 @@ def inspect_figure_voids(
     top_k: int = 3,
 ) -> dict[str, Any]:
     """Report physical panel sizes, empty pockets and duplicate series semantics."""
+    fig.canvas.draw()
     axis_list = list(axes) if axes is not None else list(fig.axes)
     panels: list[dict[str, Any]] = []
     groups: dict[tuple[tuple[str, str, str, str], ...], list[int]] = {}
