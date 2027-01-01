@@ -21,6 +21,17 @@ def _profile():
     )
 
 
+def _assert_artist_clear_of_curves(ax, artist):
+    ax.figure.canvas.draw()
+    renderer = ax.figure.canvas.get_renderer()
+    artist_box = artist.get_window_extent(renderer=renderer)
+    for line in ax.lines:
+        line_box = line.get_window_extent(renderer=renderer)
+        assert not artist_box.overlaps(line_box), (
+            f"placed artist overlaps data line {line.get_label()!r}"
+        )
+
+
 def _axis_metadata(axes):
     return [
         {
@@ -74,6 +85,8 @@ def test_inset_and_annotation_use_void_without_changing_font_size():
     assert inset.get_position().width == pytest.approx(0.22, abs=0.02)
     assert note.get_fontsize() == 8.0
     assert note.get_fontweight() == "normal"
+    _assert_artist_clear_of_curves(ax, inset)
+    _assert_artist_clear_of_curves(ax, note)
     plt.close(fig)
 
 
@@ -199,6 +212,9 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
     assert inset in grid[1][0].child_axes
     assert note.get_fontsize() == 8.0
     assert bottom_legend is not None
+    _assert_artist_clear_of_curves(grid[1][0], inset)
+    _assert_artist_clear_of_curves(grid[2][0], note)
+    _assert_artist_clear_of_curves(grid[2][1], bottom_legend)
 
     for column in range(2):
         positions = [grid[row][column].get_position() for row in range(3)]
