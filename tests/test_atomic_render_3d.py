@@ -580,14 +580,24 @@ def test_blender_backend_serializes_scene_and_invokes_headless_worker(monkeypatc
     assert payload["world_strength"] == pytest.approx(0.65)
     assert payload["max_bounces"] == 8
     assert payload["transparent_max_bounces"] == 20
+    assert payload["denoising"] is True
     assert len(payload["atoms"]) == 5
+    assert payload["atoms"][2]["transparency"] == pytest.approx(0.25)
+    assert payload["atoms"][2]["radius"] == pytest.approx(
+        0.48 * 1.1 * renderer.COVALENT_RADII["O"]
+    )
     assert any(atom["transparency"] == pytest.approx(0.55) for atom in payload["atoms"])
     assert payload["bonds"]
+    assert payload["bonds"][0]["colors"] is None
     assert any(bond["transparency"] == pytest.approx(0.55) for bond in payload["bonds"])
     assert len(payload["polyhedra"]) == 1
     assert len(payload["polyhedra"][0]["faces"]) == 4
     assert crop_calls == [(str(output), 9)]
     assert result["backend"] == "blender_cycles"
+    assert result["representation"] == "ball_and_stick"
+    assert result["depth_slice_fraction"] == pytest.approx(1.0)
+    assert result["color_management"] == "Standard"
+    assert result["polyhedra"] is True
     assert result["cropped_size"] == (350, 250)
     assert result["angstrom_per_pixel"] == pytest.approx(8.0 / 300)
     assert result["elements"] == ["O", "Zn"]
