@@ -81,47 +81,59 @@ def _mark_segment(
     radius_x: int,
     radius_y: int,
 ) -> None:
+    """Clip a display-space segment to the axes before rasterizing it."""
+    x0, y0 = float(start[0]), float(start[1])
+    dx, dy = float(end[0]) - x0, float(end[1]) - y0
+    lower, upper = 0.0, 1.0
+    for p, q in (
+        (-dx, x0 - float(bounds.x0)),
+        (dx, float(bounds.x1) - x0),
+        (-dy, y0 - float(bounds.y0)),
+        (dy, float(bounds.y1) - y0),
+    ):
+        if abs(p) <= 1e-15:
+            if q < 0.0:
+                return
+            continue
+        ratio = q / p
+        if p < 0.0:
+            if ratio > upper:
+                return
+            lower = max(lower, ratio)
+        else:
+            if ratio < lower:
+                return
+            upper = min(upper, ratio)
+    if lower > upper:
+        return
+    clipped_start = (x0 + lower * dx, y0 + lower * dy)
+    clipped_end = (x0 + upper * dx, y0 + upper * dy)
     cols, rows = len(grid[0]), len(grid)
-    first = _display_to_cell(start[0], start[1], bounds, cols, rows)
-    last = _display_to_cell(end[0], end[1], bounds, cols, rows)
-    if first is None and last is None:
-        # A segment can cross the axes even when both endpoints lie outside.
-        xmin, xmax = sorted((start[0], end[0]))
-        ymin, ymax = sorted((start[1], end[1]))
-        if xmax < bounds.x0 or xmin > bounds.x1 or ymax < bounds.y0 or ymin > bounds.y1:
-            return
-        first = _display_to_cell(
-            min(bounds.x1, max(bounds.x0, start[0])),
-            min(bounds.y1, max(bounds.y0, start[1])), bounds, cols, rows,
-        )
-        last = _display_to_cell(
-            min(bounds.x1, max(bounds.x0, end[0])),
-            min(bounds.y1, max(bounds.y0, end[1])), bounds, cols, rows,
-        )
-    elif first is None:
-        first = last
-    elif last is None:
-        last = first
+    first = _display_to_cell(
+        clipped_start[0], clipped_start[1], bounds, cols, rows,
+    )
+    last = _display_to_cell(
+        clipped_end[0], clipped_end[1], bounds, cols, rows,
+    )
     if first is None or last is None:
         return
-    x0, y0 = first
-    x1, y1 = last
-    dx, dy = abs(x1 - x0), abs(y1 - y0)
-    sx = 1 if x0 < x1 else -1
-    sy = 1 if y0 < y1 else -1
-    error = dx - dy
+    x0_cell, y0_cell = first
+    x1_cell, y1_cell = last
+    delta_x, delta_y = abs(x1_cell - x0_cell), abs(y1_cell - y0_cell)
+    step_x = 1 if x0_cell < x1_cell else -1
+    step_y = 1 if y0_cell < y1_cell else -1
+    error = delta_x - delta_y
     while True:
-        _mark_cell(grid, x0, y0, radius_x, radius_y)
-        if x0 == x1 and y0 == y1:
+        _mark_cell(grid, x0_cell, y0_cell, radius_x, radius_y)
+        if x0_cell == x1_cell and y0_cell == y1_cell:
             break
-        twice = 2 * error
-        if twice > -dy:
-            error -= dy
-            x0 += sx
-        if twice < dx:
-            error += dx
-            y0 += sy
-
+        doubled_error = 2 * error
+        if doubled_error > -delta_y:
+            error -= delta_y
+            x0_cell += step_x
+        if doubled_error < delta_x:
+            error += delta_x
+            y0_cell += step_y
 
 def _line_points(line: Any, renderer: Any) -> list[tuple[float, float]]:
     try:
