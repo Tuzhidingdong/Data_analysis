@@ -82,7 +82,9 @@ def test_inset_and_annotation_use_void_without_changing_font_size():
     note = place_annotation_in_void(
         ax, "fixed-size note", preferred_quadrant="upper right", fontsize=8.0,
     )
-    assert inset.get_position().width == pytest.approx(0.22, abs=0.02)
+    assert inset.get_position().width / ax.get_position().width == pytest.approx(
+        0.22, abs=0.02,
+    )
     assert note.get_fontsize() == 8.0
     assert note.get_fontweight() == "normal"
     _assert_artist_clear_of_curves(ax, inset)
@@ -235,8 +237,10 @@ def test_aligned_asymmetric_grid_with_group_and_dual_axis_legends(tmp_path: Path
         fig, flat, outputs, profile, axis_metadata=_axis_metadata(flat),
         export_mode="draft",
     )
-    assert report["summary"]["failure_count"] == 0
-    assert report["summary"]["warning_count"] == 0
+    failed_checks = [item for item in report["issues"] if item["status"] == "FAIL"]
+    warning_checks = [item for item in report["issues"] if item["status"] == "WARN"]
+    assert report["summary"]["failure_count"] == 0, repr(failed_checks)
+    assert report["summary"]["warning_count"] == 0, repr(warning_checks)
     plt.close(fig)
 
 
