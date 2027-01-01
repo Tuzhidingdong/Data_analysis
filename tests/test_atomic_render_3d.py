@@ -292,10 +292,10 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     bond_modifier = pipeline.modifiers[0]
     assert bond_modifier.mode == "pairwise"
     assert ("Li", "O", 2.3) in bond_modifier.cutoffs
-    assert ("O", "O", pytest.approx(1.5576)) in [
-        (first, second, pytest.approx(cutoff))
+    assert any(
+        first == "O" and second == "O" and cutoff == pytest.approx(1.5576)
         for first, second, cutoff in bond_modifier.cutoffs
-    ]
+    )
     polyhedra = FakePolyhedra.instances[-1]
     assert polyhedra.vis.surface_transparency == pytest.approx(0.35)
     assert polyhedra.vis.highlight_edges is True
