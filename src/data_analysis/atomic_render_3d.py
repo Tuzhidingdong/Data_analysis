@@ -5,6 +5,11 @@ import importlib
 import math
 import os
 import re
+import glob
+import json
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -537,7 +542,7 @@ def _append_context_bond_properties(
 
 def _estimate_series_ortho_fov(
     sources: Sequence[Any],
-    ovito: Mapping[str, Any],
+    ovito: Mapping[str, Any] | None,
     *,
     view: str | Sequence[float],
     tilt_deg: Sequence[float],
@@ -561,7 +566,7 @@ def _estimate_series_ortho_fov(
     aspect = float(width) / float(height)
     required = 0.0
     for source in sources:
-        payload = _extract_source(source, ovito)
+        payload = _extract_source(source, ovito) if ovito is not None else _extract_source_blender(source, None)
         cutoffs = _pairwise_cutoffs(
             payload["symbols"], bond_scale=bond_scale,
             bond_cutoffs=bond_cutoffs,
@@ -597,6 +602,10 @@ def render_atomic_structure_3d(
     source: Any,
     output_png: str | os.PathLike[str],
     *,
+    backend: str = "ovito",
+    blender_executable: str | None = None,
+    blender_engine: str = "cycles",
+    blender_samples: int = 64,
     view: str | Sequence[float] = "xz",
     projection: str = "ortho",
     tilt_deg: Sequence[float] = (3.0, 4.0),
@@ -674,6 +683,43 @@ def render_atomic_structure_3d(
     size = tuple(int(value) for value in resolution)
     if any(value <= 0 for value in size):
         raise ValueError("resolution dimensions must be positive")
+    if backend not in {"ovito", "blender", "auto"}:
+        raise ValueError("backend must be 'ovito', 'blender', or 'auto'")
+    selected_backend = backend
+    if selected_backend == "auto":
+        selected_backend = "blender" if is_blender_available(blender_executable) else "ovito"
+    if selected_backend == "blender":
+        executable = find_blender_executable(blender_executable)
+        if executable is None:
+            raise FileNotFoundError(
+                "Blender backend requested but no Blender executable was found. "
+                "Install Blender or set BLENDER_EXECUTABLE / blender_executable."
+            )
+        if blender_engine not in {"cycles", "eevee"}:
+            raise ValueError("blender_engine must be either 'cycles' or 'eevee'")
+        if isinstance(blender_samples, bool) or int(blender_samples) < 1:
+            raise ValueError("blender_samples must be a positive integer")
+        ovito_for_blender = _load_ovito_modules() if is_ovito_available() else None
+        return _render_atomic_structure_blender(
+            source, output_png, ovito=ovito_for_blender,
+            blender_executable=executable, blender_engine=blender_engine,
+            blender_samples=int(blender_samples),
+            options={
+                "view": view, "projection": projection, "tilt_deg": tilt_deg,
+                "ortho_fov": ortho_fov, "palette": palette, "supercell": supercell,
+                "pad_pbc_bonds": pad_pbc_bonds, "bond_cutoffs": bond_cutoffs,
+                "bond_scale": bond_scale, "polyhedra_centers": polyhedra_centers,
+                "polyhedra_transparency": polyhedra_transparency,
+                "focus_indices": focus_indices, "atom_radius_scale": atom_radius_scale,
+                "bond_width": bond_width, "context_indices": context_indices,
+                "context_transparency": context_transparency,
+                "context_radius_scale": context_radius_scale,
+                "context_bond_width": context_bond_width, "resolution": size,
+                "transparent_bg": transparent_bg, "auto_crop": auto_crop,
+                "crop_pad_px": crop_pad_px, "show_cell": show_cell,
+                "camera_padding": camera_padding,
+            },
+        )
 
     ovito = _load_ovito_modules()
     payload = _extract_source(source, ovito)
@@ -839,25 +885,41 @@ def render_atomic_series_3d(
     output_pngs: Sequence[str | os.PathLike[str]],
     *,
     shared_scale: bool = True,
+    backend: str = "ovito",
+    blender_executable: str | None = None,
+    blender_engine: str = "cycles",
+    blender_samples: int = 64,
     **kwargs: Any,
 ) -> list[dict[str, Any]]:
-    """Render multiple structures with an optional common physical orthographic scale."""
+    """Render structures with an optional common physical orthographic scale."""
     if isinstance(sources, (str, bytes)) or isinstance(output_pngs, (str, bytes)):
         raise ValueError("sources and output_pngs must be sequences")
-    source_items = list(sources)
-    output_items = list(output_pngs)
+    if backend not in {"ovito", "blender", "auto"}:
+        raise ValueError("backend must be 'ovito', 'blender', or 'auto'")
+    source_items, output_items = list(sources), list(output_pngs)
     if len(source_items) != len(output_items):
         raise ValueError("sources and output_pngs must have the same length")
     if not source_items:
         return []
+    selected = backend
+    if selected == "auto":
+        selected = "blender" if is_blender_available(blender_executable) else "ovito"
+    if selected == "blender" and not is_blender_available(blender_executable):
+        raise FileNotFoundError("Blender backend requested but no Blender executable was found")
     render_kwargs = dict(kwargs)
+    render_kwargs.update({
+        "backend": backend, "blender_executable": blender_executable,
+        "blender_engine": blender_engine, "blender_samples": blender_samples,
+    })
     if shared_scale and render_kwargs.get("projection", "ortho") == "ortho":
         explicit_fov = render_kwargs.get("ortho_fov")
         if explicit_fov is None:
-            ovito = _load_ovito_modules()
+            ovito = (
+                _load_ovito_modules() if selected == "ovito"
+                else (_load_ovito_modules() if is_ovito_available() else None)
+            )
             render_kwargs["ortho_fov"] = _estimate_series_ortho_fov(
-                source_items,
-                ovito,
+                source_items, ovito,
                 view=render_kwargs.get("view", "xz"),
                 tilt_deg=render_kwargs.get("tilt_deg", (3.0, 4.0)),
                 supercell=render_kwargs.get("supercell", (1, 1, 1)),
@@ -869,10 +931,505 @@ def render_atomic_series_3d(
                 atom_radius_scale=float(render_kwargs.get("atom_radius_scale", 0.48)),
                 show_cell=bool(render_kwargs.get("show_cell", False)),
             )
-        else:
-            if not math.isfinite(float(explicit_fov)) or float(explicit_fov) <= 0:
-                raise ValueError("ortho_fov must be finite and positive")
+        elif not math.isfinite(float(explicit_fov)) or float(explicit_fov) <= 0:
+            raise ValueError("ortho_fov must be finite and positive")
     return [
         render_atomic_structure_3d(source, output, **render_kwargs)
         for source, output in zip(source_items, output_items)
     ]
+
+
+def find_blender_executable(executable: str | None = None) -> str | None:
+    """Resolve Blender from an explicit value, environment, PATH, or common Windows paths."""
+    candidates = [executable] if executable else []
+    candidates.extend([os.environ.get("BLENDER_EXECUTABLE"), "blender"])
+    for candidate in candidates:
+        if not candidate:
+            continue
+        candidate = os.path.expandvars(os.path.expanduser(str(candidate).strip().strip('"')))
+        if os.path.isfile(candidate):
+            return str(Path(candidate).resolve())
+        resolved = shutil.which(candidate)
+        if resolved:
+            return str(Path(resolved).resolve())
+    for pattern in (
+        r"C:\Program Files\Blender Foundation\Blender*\blender.exe",
+        r"D:\Blender*\blender.exe",
+    ):
+        for match in sorted(glob.glob(pattern), reverse=True):
+            if os.path.isfile(match):
+                return str(Path(match).resolve())
+    return None
+
+
+def is_blender_available(executable: str | None = None) -> bool:
+    """Return whether a Blender executable can be resolved."""
+    return find_blender_executable(executable) is not None
+
+
+def _read_simple_xyz(path: Path) -> dict[str, Any]:
+    import numpy as np
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    try:
+        count = int(lines[0].strip())
+    except (ValueError, IndexError) as exc:
+        raise ValueError(f"invalid XYZ atom count in {path}") from exc
+    if count < 1 or len(lines) < count + 2:
+        raise ValueError(f"XYZ atom count does not match file contents: {path}")
+    symbols, positions = [], []
+    for line in lines[2:2 + count]:
+        fields = line.split()
+        if len(fields) < 4:
+            raise ValueError(f"invalid XYZ coordinate row in {path}: {line!r}")
+        symbols.append(_element(fields[0]))
+        positions.append([float(value) for value in fields[1:4]])
+    coordinates = np.asarray(positions, dtype=float)
+    if not np.all(np.isfinite(coordinates)):
+        raise ValueError("XYZ coordinates must be finite")
+    return {
+        "symbols": symbols, "positions": coordinates, "cell": None,
+        "origin": np.zeros(3), "pbc": (False, False, False),
+    }
+
+
+def _read_simple_poscar(path: Path) -> dict[str, Any]:
+    import numpy as np
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if len(lines) < 8:
+        raise ValueError(f"invalid POSCAR/CONTCAR structure: {path}")
+    try:
+        scale = float(lines[1].split()[0])
+        cell = np.asarray([
+            [float(value) for value in lines[index].split()[:3]]
+            for index in (2, 3, 4)
+        ], dtype=float)
+    except (ValueError, IndexError) as exc:
+        raise ValueError(f"invalid POSCAR lattice in {path}") from exc
+    determinant = abs(float(np.linalg.det(cell)))
+    if determinant < 1e-12 or scale == 0:
+        raise ValueError(f"POSCAR cell and scale must be non-singular: {path}")
+    factor = (abs(scale) / determinant) ** (1 / 3) if scale < 0 else scale
+    cell *= factor
+    elements = lines[5].split()
+    if not elements or all(item.lstrip("+-").isdigit() for item in elements):
+        raise ValueError("VASP4 POSCAR needs ASE or OVITO to resolve element names")
+    try:
+        counts = [int(value) for value in lines[6].split()]
+    except ValueError as exc:
+        raise ValueError(f"invalid POSCAR element counts in {path}") from exc
+    if len(elements) != len(counts) or any(value < 0 for value in counts):
+        raise ValueError(f"POSCAR element names/counts do not match in {path}")
+    symbols = [_element(el) for el, number in zip(elements, counts) for _ in range(number)]
+    cursor = 7
+    if lines[cursor].strip().lower().startswith("s"):
+        cursor += 1
+    mode = lines[cursor].strip().lower()
+    cursor += 1
+    rows = []
+    for line in lines[cursor:cursor + len(symbols)]:
+        fields = line.split()
+        if len(fields) < 3:
+            raise ValueError(f"invalid POSCAR coordinate row in {path}")
+        rows.append([float(value) for value in fields[:3]])
+    if len(rows) != len(symbols):
+        raise ValueError(f"POSCAR coordinate count does not match in {path}")
+    coordinates = np.asarray(rows, dtype=float)
+    positions = coordinates @ cell if mode.startswith("d") else coordinates * factor
+    if not mode.startswith(("d", "c", "k")):
+        raise ValueError(f"unsupported POSCAR coordinate mode {mode!r}")
+    return {
+        "symbols": symbols, "positions": positions, "cell": cell,
+        "origin": np.zeros(3), "pbc": (True, True, True),
+    }
+
+
+def _extract_source_blender(source: Any, ovito: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Read path inputs without requiring OVITO; ASE and XYZ/POSCAR fallbacks are optional."""
+    if isinstance(source, (str, os.PathLike)):
+        path = Path(source).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"Atomic structure file does not exist: {path}")
+        if ovito is not None:
+            return _extract_source(path, ovito)
+        try:
+            ase_io = importlib.import_module("ase.io")
+        except Exception:
+            ase_io = None
+        if ase_io is not None:
+            try:
+                return _extract_source(ase_io.read(str(path)), {})
+            except Exception:
+                pass
+        if path.suffix.lower() == ".xyz":
+            return _read_simple_xyz(path)
+        if path.suffix.lower() in {".vasp", ".poscar", ".contcar"} or path.name.lower() in {"poscar", "contcar"}:
+            return _read_simple_poscar(path)
+        raise ImportError(
+            f"Reading {path.suffix or path.name} without OVITO requires ASE; "
+            "the built-in fallback supports XYZ and POSCAR."
+        )
+    return _extract_source(source, {})
+
+
+def _validate_source_indices(values: Sequence[int] | None, atom_count: int, name: str) -> set[int]:
+    if values is None:
+        return set()
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a sequence of integer indices")
+    result: set[int] = set()
+    for raw in values:
+        if isinstance(raw, bool) or int(raw) != raw:
+            raise ValueError(f"{name} must contain integer indices")
+        index = int(raw)
+        if index < 0 or index >= atom_count:
+            raise ValueError(f"{name} atom index {index} is out of range")
+        result.add(index)
+    return result
+
+
+def _blender_polyhedra(expanded, bonds, centers, palette_colors, transparency):
+    import numpy as np
+    if centers is None:
+        return [], []
+    requested = [centers] if isinstance(centers, (str, bytes, int)) else list(centers)
+    symbols = list(expanded["symbols"])
+    source_indices = np.asarray(expanded["source_indices"], dtype=int)
+    original = np.asarray(expanded["original_mask"], dtype=bool)
+    chosen: set[int] = set()
+    for value in requested:
+        if isinstance(value, str):
+            element = _element(value)
+            if element not in palette_colors:
+                raise ValueError(f"unknown polyhedra center element: {value!r}")
+            chosen.update(i for i, (symbol, keep) in enumerate(zip(symbols, original)) if symbol == element and keep)
+        else:
+            if isinstance(value, bool) or int(value) != value:
+                raise ValueError("polyhedra_centers must contain symbols or integer indices")
+            source_index = int(value)
+            if source_index < 0 or source_index >= int(expanded["atom_count"]):
+                raise ValueError(f"polyhedra center index {source_index} is out of range")
+            chosen.update(i for i, (idx, keep) in enumerate(zip(source_indices, original)) if int(idx) == source_index and keep)
+    if requested and not chosen:
+        raise ValueError("polyhedra_centers did not match any source atoms")
+    positions = np.asarray(expanded["positions"], dtype=float)
+    adjacency = {i: set() for i in range(len(symbols))}
+    for bond in bonds:
+        i, j = bond["atoms"]
+        adjacency[i].add(j)
+        adjacency[j].add(i)
+    meshes, warnings = [], []
+    for center in sorted(chosen):
+        neighbours = sorted(adjacency[center])
+        if len(neighbours) < 4:
+            warnings.append(f"polyhedra center {center} has fewer than four bonded neighbours")
+            continue
+        vertices = positions[neighbours]
+        if len(neighbours) == 4:
+            if np.linalg.matrix_rank(vertices[1:] - vertices[0]) < 3:
+                warnings.append(f"polyhedra center {center} is coplanar")
+                continue
+            faces = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
+        else:
+            try:
+                from scipy.spatial import ConvexHull
+                faces = [[int(v) for v in face] for face in ConvexHull(vertices).simplices]
+            except Exception as exc:
+                warnings.append(f"scipy ConvexHull unavailable for center {center}: {type(exc).__name__}")
+                continue
+        meshes.append({
+            "vertices": vertices.tolist(), "faces": faces,
+            "color": list(_rgb(palette_colors[symbols[center]])),
+            "transparency": float(transparency), "edge_color": [0.16, 0.18, 0.20],
+        })
+    return meshes, warnings
+
+
+def _render_atomic_structure_blender(
+    source, output_png, *, ovito, blender_executable, blender_engine,
+    blender_samples, options,
+):
+    import numpy as np
+    from .molecular_render import ACADEMIC_CPK_COLORS, CPK_COLORS, _COLOR_NAMES, COVALENT_RADII
+    palette = options["palette"]
+    colors = CPK_COLORS if palette == "cpk" else ACADEMIC_CPK_COLORS
+    payload = _extract_source_blender(source, ovito)
+    unknown = sorted(set(payload["symbols"]) - set(colors))
+    if unknown:
+        raise ValueError(f"no {palette} color is defined for: {', '.join(unknown)}")
+    cutoffs = _pairwise_cutoffs(payload["symbols"], bond_scale=options["bond_scale"], bond_cutoffs=options.get("bond_cutoffs"))
+    expanded = _expand_periodic_payload(payload, options["supercell"], pad_pbc_bonds=bool(options["pad_pbc_bonds"]), max_cutoff=max(cutoffs.values(), default=0.0))
+    focus = _validate_source_indices(options.get("focus_indices"), len(payload["symbols"]), "focus_indices")
+    context = _validate_source_indices(options.get("context_indices"), len(payload["symbols"]), "context_indices")
+    positions = np.asarray(expanded["positions"], dtype=float)
+    symbols = list(expanded["symbols"])
+    source_indices = np.asarray(expanded["source_indices"], dtype=int)
+    atoms, is_context = [], []
+    for i, symbol in enumerate(symbols):
+        source_index = int(source_indices[i])
+        ctx = source_index in context
+        is_context.append(ctx)
+        color = colors[symbol]
+        if ctx or (focus and source_index not in focus):
+            color = _muted(color)
+        radius_scale = float(options["atom_radius_scale"]) * (float(options["context_radius_scale"]) if ctx else 1.0)
+        atoms.append({
+            "position": positions[i].tolist(),
+            "radius": max(0.12, radius_scale * float(COVALENT_RADII[symbol])),
+            "color": list(_rgb(color)),
+            "transparency": float(options["context_transparency"]) if ctx else 0.0,
+            "element": symbol, "source_index": source_index, "is_context": ctx,
+        })
+    bonds = []
+    for i in range(len(symbols) - 1):
+        distances = np.linalg.norm(positions[i + 1:] - positions[i], axis=1)
+        for offset in np.flatnonzero((distances > 1e-10)):
+            j = i + 1 + int(offset)
+            pair = tuple(sorted((symbols[i], symbols[j])))
+            cutoff = cutoffs.get(pair)
+            if cutoff is None or float(distances[offset]) > float(cutoff):
+                continue
+            ctx = is_context[i] or is_context[j]
+            width = options.get("context_bond_width") if ctx and options.get("context_bond_width") is not None else options["bond_width"]
+            bonds.append({
+                "atoms": [i, j], "radius": float(width) * 0.5,
+                "transparency": float(options["context_transparency"]) if ctx else 0.0,
+            })
+    polyhedra, poly_warnings = _blender_polyhedra(
+        expanded, bonds, options.get("polyhedra_centers"), colors,
+        float(options["polyhedra_transparency"]),
+    )
+    camera_dir = _camera_direction(options["view"], options["tilt_deg"], expanded["cell"])
+    right, camera_up = _camera_frame(camera_dir)
+    points = positions
+    if options.get("show_cell") and expanded["cell"] is not None:
+        import itertools
+        cell, origin = np.asarray(expanded["cell"]), np.asarray(expanded["origin"])
+        corners = np.asarray([origin + np.asarray(bits, dtype=float) @ cell for bits in itertools.product((0, 1), repeat=3)])
+        points = np.concatenate((points, corners), axis=0)
+    horizontal, vertical, depth = points @ right, points @ camera_up, points @ np.asarray(camera_dir)
+    center = right * ((horizontal.min() + horizontal.max()) / 2.0) + camera_up * ((vertical.min() + vertical.max()) / 2.0) + np.asarray(camera_dir) * ((depth.min() + depth.max()) / 2.0)
+    width_px, height_px = (int(v) for v in options["resolution"])
+    if width_px <= 0 or height_px <= 0:
+        raise ValueError("resolution dimensions must be positive")
+    ortho_fov = options.get("ortho_fov")
+    if options["projection"] == "ortho":
+        if ortho_fov is None:
+            aspect = width_px / height_px
+            max_radius = max(float(COVALENT_RADII[symbol]) * float(options["atom_radius_scale"]) for symbol in symbols)
+            ortho_fov = max(float(np.ptp(vertical)) / 2 + max_radius, (float(np.ptp(horizontal)) / 2 + max_radius) / aspect) * float(options["camera_padding"])
+        if not math.isfinite(float(ortho_fov)) or float(ortho_fov) <= 0:
+            raise ValueError("ortho_fov must be finite and positive")
+        angstrom_per_pixel = 2 * float(ortho_fov) / height_px
+    else:
+        ortho_fov, angstrom_per_pixel = None, None
+    image_path = Path(output_png).expanduser()
+    image_path.parent.mkdir(parents=True, exist_ok=True)
+    worker = Path(__file__).with_name("_blender_atomic_worker.py")
+    if not worker.is_file():
+        raise FileNotFoundError(f"Blender worker script is missing: {worker}")
+    scene = {
+        "atoms": atoms, "bonds": bonds, "polyhedra": polyhedra,
+        "camera": {
+            "target": np.asarray(center).tolist(), "camera_dir": list(camera_dir),
+            "camera_up": list(camera_up), "projection": options["projection"],
+            "ortho_scale": 2 * float(ortho_fov) if ortho_fov is not None else None,
+        },
+        "resolution": [width_px, height_px],
+        "transparent_bg": bool(options["transparent_bg"]),
+        "engine": blender_engine, "samples": int(blender_samples),
+    }
+    with tempfile.TemporaryDirectory(prefix="data-analysis-blender-") as temp_dir:
+        payload_path = Path(temp_dir) / "atomic_scene.json"
+        payload_path.write_text(json.dumps(scene, separators=(",", ":")), encoding="utf-8")
+        subprocess.run(
+            [blender_executable, "--background", "--factory-startup", "--python", str(worker), "--", str(payload_path), str(image_path)],
+            check=True,
+        )
+    if not image_path.is_file():
+        raise FileNotFoundError(f"Blender completed without producing PNG: {image_path}")
+    cropped = (width_px, height_px)
+    if options["transparent_bg"] and options["auto_crop"]:
+        cropped = _auto_crop_png(image_path, int(options["crop_pad_px"]))
+    elements = sorted(set(payload["symbols"]))
+    entity_colors = {element: colors[element] for element in elements}
+    palette_tag = " (academic)" if palette == "academic" else ""
+    atom_color_key = "Atom colors" + palette_tag + ": " + ", ".join(f"{el} ({_COLOR_NAMES[el]})" for el in elements)
+    return {
+        "image_path": str(image_path), "elements": elements, "entity_colors": entity_colors,
+        "atom_color_key": atom_color_key, "camera_dir": camera_dir,
+        "backend": f"blender_{blender_engine}", "resolution": (width_px, height_px),
+        "cropped_size": cropped, "projection": options["projection"],
+        "ortho_fov": float(ortho_fov) if ortho_fov is not None else None,
+        "angstrom_per_pixel": angstrom_per_pixel, "palette": palette,
+        "bond_pair_cutoffs": cutoffs, "supercell": _normalize_supercell(options["supercell"]),
+        "pbc_padding": bool(options["pad_pbc_bonds"]),
+        "pbc_mirror_atom_count": int(len(expanded["symbols"]) - np.count_nonzero(expanded["original_mask"])),
+        "polyhedra": bool(options.get("polyhedra_centers")), "polyhedra_warning": poly_warnings,
+        "atom_count": len(atoms), "bond_count": len(bonds),
+    }
+
+
+def _auto_scale_bar_length(physical_width: float) -> float:
+    candidates = (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
+    ratios = [(value / physical_width, value) for value in candidates]
+    acceptable = [item for item in ratios if 0.15 <= item[0] <= 0.28]
+    return min(acceptable or ratios, key=lambda item: abs(item[0] - 0.215))[1]
+
+
+def compose_atomic_series_figure(
+    render_results: Sequence[Mapping[str, Any]],
+    *,
+    titles: Sequence[str] | None = None,
+    width_cm: float | None = None,
+    max_width_cm: float = 17.6,
+    gap_mm: float = 4.0,
+    align: str = "bottom",
+    scale_bar_angstrom: str | float = "auto",
+    show_legend: bool = True,
+    legend_location: str = "bottom",
+    panel_labels: Sequence[str] | None = None,
+    profile: Mapping[str, Any] | None = None,
+) -> tuple[Any, list[Any], dict[str, Any]]:
+    """Compose cropped atomic images with a shared exact mm-per-angstrom scale."""
+    if not render_results:
+        raise ValueError("render_results must contain at least one image")
+    if align not in {"bottom", "center"}:
+        raise ValueError("align must be 'bottom' or 'center'")
+    if legend_location not in {"bottom", "top"}:
+        raise ValueError("legend_location must be 'bottom' or 'top'")
+    if gap_mm < 0 or not math.isfinite(float(gap_mm)):
+        raise ValueError("gap_mm must be finite and non-negative")
+    if max_width_cm <= 0 or not math.isfinite(float(max_width_cm)):
+        raise ValueError("max_width_cm must be finite and positive")
+    if width_cm is not None and (width_cm <= 0 or not math.isfinite(float(width_cm))):
+        raise ValueError("width_cm must be finite and positive")
+    if isinstance(scale_bar_angstrom, str) and scale_bar_angstrom != "auto":
+        raise ValueError("scale_bar_angstrom must be 'auto' or a positive number")
+    if not isinstance(scale_bar_angstrom, str) and (scale_bar_angstrom <= 0 or not math.isfinite(float(scale_bar_angstrom))):
+        raise ValueError("scale_bar_angstrom must be 'auto' or a positive number")
+    n = len(render_results)
+    if titles is not None and len(titles) != n:
+        raise ValueError("titles must match the number of render_results")
+    if panel_labels is not None and len(panel_labels) != n:
+        raise ValueError("panel_labels must match the number of render_results")
+    import matplotlib.pyplot as plt
+    import matplotlib.image as mpimg
+    from matplotlib.lines import Line2D
+    panels, all_elements, entity_colors = [], set(), {}
+    for result in render_results:
+        image_path = Path(str(result.get("image_path", ""))).expanduser()
+        if not image_path.is_file():
+            raise FileNotFoundError(f"rendered PNG does not exist: {image_path}")
+        image = mpimg.imread(str(image_path))
+        height_px, width_px = image.shape[:2]
+        scale = float(result.get("angstrom_per_pixel"))
+        if width_px < 1 or height_px < 1 or not math.isfinite(scale) or scale <= 0:
+            raise ValueError("each render_result requires a non-empty PNG and positive angstrom_per_pixel")
+        panels.append({
+            "image": image, "width_px": width_px, "height_px": height_px,
+            "physical_width_angstrom": width_px * scale,
+            "physical_height_angstrom": height_px * scale,
+        })
+        all_elements.update(str(el) for el in result.get("elements", ()))
+        entity_colors.update({str(k): str(v) for k, v in dict(result.get("entity_colors", {})).items()})
+    margin = 1.5
+    physical_total = sum(panel["physical_width_angstrom"] for panel in panels)
+    available = (float(width_cm) if width_cm is not None else float(max_width_cm)) * 10 - 2 * margin - gap_mm * (n - 1)
+    if available <= 0:
+        raise ValueError("canvas width is too small for requested margins and gaps")
+    mm_per_angstrom = min(2.8, available / physical_total)
+    widths = [panel["physical_width_angstrom"] * mm_per_angstrom for panel in panels]
+    heights = [panel["physical_height_angstrom"] * mm_per_angstrom for panel in panels]
+    content_width = sum(widths) + gap_mm * (n - 1)
+    canvas_width = float(width_cm) * 10 if width_cm is not None else content_width + 2 * margin
+    max_height = max(heights)
+    bottom_band, title_band = 12.0, (5.5 if titles is not None else 1.5)
+    top_legend_band = 6.0 if show_legend and legend_location == "top" else 0.0
+    canvas_height = bottom_band + max_height + title_band + top_legend_band + 1.5
+    fig = plt.figure(figsize=(canvas_width / 25.4, canvas_height / 25.4), dpi=180, layout="constrained")
+    fig.patch.set_alpha(0)
+    axes, positions = [], []
+    x = margin
+    for i, panel in enumerate(panels):
+        y = bottom_band if align == "bottom" else bottom_band + (max_height - heights[i]) / 2
+        ax = fig.add_axes([x / canvas_width, y / canvas_height, widths[i] / canvas_width, heights[i] / canvas_height])
+        ax.imshow(panel["image"], origin="upper", extent=(0, widths[i], 0, heights[i]))
+        ax.set_xlim(0, widths[i])
+        ax.set_ylim(0, heights[i])
+        ax.set_axis_off()
+        ax.patch.set_alpha(0)
+        axes.append(ax)
+        positions.append({
+            "x_mm": x, "y_mm": y, "width_mm": widths[i], "height_mm": heights[i],
+            "physical_width_angstrom": panel["physical_width_angstrom"],
+            "physical_height_angstrom": panel["physical_height_angstrom"],
+            "image_top_mm": y + heights[i],
+        })
+        x += widths[i] + gap_mm
+    image_top = bottom_band + max_height
+    title_y = image_top + title_band / 2
+    if titles is not None:
+        for i, title in enumerate(titles):
+            p = positions[i]
+            fig.text((p["x_mm"] + p["width_mm"] / 2) / canvas_width, title_y / canvas_height,
+                     str(title), ha="center", va="center", fontsize=8.7, fontweight="normal")
+    if panel_labels is not None:
+        for i, label in enumerate(panel_labels):
+            p = positions[i]
+            fig.text((p["x_mm"] + 0.8) / canvas_width, (p["image_top_mm"] - 1.5) / canvas_height,
+                     str(label), ha="left", va="top", fontsize=8.5, fontweight="bold")
+    scale_lengths, scale_labels = [], []
+    for p in positions:
+        width = p["physical_width_angstrom"]
+        length = _auto_scale_bar_length(width) if scale_bar_angstrom == "auto" else float(scale_bar_angstrom)
+        if length > width:
+            raise ValueError("scale bar length exceeds a panel's physical width")
+        x0, x1, y0 = p["x_mm"] + 1.2, p["x_mm"] + 1.2 + length * mm_per_angstrom, 3.8
+        fig.lines.append(Line2D([x0 / canvas_width, x1 / canvas_width],
+                                [y0 / canvas_height, y0 / canvas_height],
+                                transform=fig.transFigure, color="black", linewidth=1.25,
+                                solid_capstyle="butt"))
+        label = f"{length / 10:g} nm" if length >= 10 and abs(length % 10) < 1e-9 else f"{length:g} Å"
+        fig.text(((x0 + x1) / 2) / canvas_width, (y0 + 1.2) / canvas_height,
+                 label, ha="center", va="bottom", fontsize=8.0)
+        scale_lengths.append(length)
+        scale_labels.append(label)
+    elements = sorted(all_elements)
+    legend_y = None
+    if show_legend and elements:
+        handles = []
+        for element in elements:
+            if element == "H":
+                handles.append(Line2D([], [], marker="o", linestyle="None", markersize=5.2,
+                                      markerfacecolor="white", markeredgecolor="#3b3b3b",
+                                      markeredgewidth=0.8, label=element))
+            else:
+                handles.append(Line2D([], [], marker="o", linestyle="None", markersize=5.2,
+                                      markerfacecolor=entity_colors.get(element, "#777777"),
+                                      markeredgecolor="none", label=element))
+        legend_y = 8.8 if legend_location == "bottom" else image_top + 3.0
+        fig.legend(handles=handles, labels=elements, loc="center",
+                   bbox_to_anchor=(0.5, legend_y / canvas_height),
+                   bbox_transform=fig.transFigure, ncol=max(1, len(elements)),
+                   frameon=False, fontsize=8.0, handletextpad=0.35, columnspacing=1.1)
+    defaults = {
+        "canvas": {"physical_size_tolerance_cm": 0.05, "minimum_axes_width_fraction": 0.05, "minimum_axes_height_fraction": 0.05},
+        "legend": {"overlap_warn_fraction": 0.05},
+        "preflight": {"minimum_effective_ppi": 300, "publication_effective_ppi": 600, "warn_on_authorized_font_equivalent": False},
+    }
+    selected_profile = dict(profile) if profile is not None else defaults
+    axis_metadata = [{"x": {"label": "Projected image width", "unit": "mm"},
+                      "y": {"label": "Projected image height", "unit": "mm"}} for _ in axes]
+    meta = {
+        "panel_positions_mm": positions, "mm_per_angstrom": mm_per_angstrom,
+        "gap_mm": float(gap_mm), "canvas_size_mm": (canvas_width, canvas_height),
+        "highest_image_top_mm": image_top, "title_y_mm": title_y if titles is not None else None,
+        "title_band_mm": title_band if titles is not None else 0.0,
+        "scale_bar_angstrom": scale_lengths, "scale_bar_labels": scale_labels,
+        "legend_elements": elements, "legend_location": legend_location,
+        "legend_y_mm": legend_y, "entity_colors": entity_colors,
+        "axis_metadata": axis_metadata, "profile": selected_profile,
+        "font_info": {"font_status": "NOT_CHECKED", "resolved_font": "Matplotlib default"},
+        "transparent_background": True,
+    }
+    return fig, axes, meta
