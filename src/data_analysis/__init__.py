@@ -33,6 +33,9 @@ from .molecular_render import (
 )
 
 from .atomic_render_3d import (
+    compose_atomic_series_figure,
+    find_blender_executable,
+    is_blender_available,
     is_ovito_available,
     render_atomic_series_3d,
     render_atomic_structure_3d,
@@ -134,7 +137,10 @@ __all__ = [
     "compute_projection_width_ratios",
     "infer_bonds",
     "render_atomic_structure",
+    "find_blender_executable",
+    "is_blender_available",
     "is_ovito_available",
+    "compose_atomic_series_figure",
     "render_atomic_structure_3d",
     "render_atomic_series_3d",
     "build_figure_contract_entry",
