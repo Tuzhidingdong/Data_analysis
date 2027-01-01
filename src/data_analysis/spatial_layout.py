@@ -362,7 +362,37 @@ def _series_signature(ax: Any) -> tuple[tuple[str, str, str, str], ...]:
             except (AttributeError, TypeError, ValueError):
                 continue
         color = colors[0] if colors else "unspecified"
-        records.append((label, color, "collection", "collection"))
+        linestyle = "none"
+        try:
+            styles = collection.get_linestyles()
+            normalized_styles = []
+            for offset, dashes in styles:
+                dash_values = (
+                    None if dashes is None
+                    else tuple(round(float(value), 6) for value in dashes)
+                )
+                normalized_styles.append((round(float(offset), 6), dash_values))
+            if normalized_styles:
+                linestyle = repr(tuple(normalized_styles))
+        except (AttributeError, TypeError, ValueError):
+            pass
+        marker = "collection"
+        try:
+            paths = collection.get_paths()
+            if paths:
+                path = paths[0]
+                vertices = tuple(
+                    tuple(round(float(value), 6) for value in point)
+                    for point in path.vertices
+                )
+                codes = (
+                    tuple(int(value) for value in path.codes)
+                    if path.codes is not None else None
+                )
+                marker = repr((vertices, codes))
+        except (AttributeError, TypeError, ValueError):
+            pass
+        records.append((label, color, linestyle, marker))
     return tuple(sorted(records))
 
 
