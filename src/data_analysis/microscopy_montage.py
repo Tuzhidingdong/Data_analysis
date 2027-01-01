@@ -1085,6 +1085,7 @@ def add_scale_bar(
     label_artist.set_path_effects([
         patheffects.withStroke(linewidth=1.2, foreground=opposite),
     ])
+    label_artist._allow_bold = True
     if backing_alpha > 0:
         label_artist.set_bbox({
             "boxstyle": "square,pad=0.0",
