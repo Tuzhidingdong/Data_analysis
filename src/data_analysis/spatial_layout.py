@@ -861,7 +861,7 @@ def create_aligned_column_grid(
     labels: list[str] = []
     if panel_labels is True or panel_labels == "auto":
         labels = [
-            chr(ord("A") + index) if index < 26 else f"P{index + 1}"
+            chr(ord("a") + index) if index < 26 else f"p{index + 1}"
             for index in range(rows * cols)
         ]
     elif panel_labels not in (False, None, "none"):
