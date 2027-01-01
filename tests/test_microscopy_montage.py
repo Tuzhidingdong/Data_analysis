@@ -694,10 +694,12 @@ def test_mixed_row_figure_fills_photo_rows_and_keeps_labels_and_legends_inside_c
         axis_metadata=axis_metadata, font_info=font_info, export_mode="draft",
     )
     clip_check = next(
-        item for item in report["issues"] if item["id"] == "publication_canvas_clip"
+        (item for item in report["issues"] if item["id"] == "publication_canvas_clip"),
+        None,
     )
     assert report["status"] == "PASS", {
-        "issues": report["issues"], "canvas_clip_failures": clip_check.get("failures"),
+        "issues": report["issues"],
+        "canvas_clip_failures": [] if clip_check is None else clip_check.get("failures", []),
     }
     assert report["summary"]["warning_count"] == 0, report["issues"]
     assert report["summary"]["failure_count"] == 0, report["issues"]
