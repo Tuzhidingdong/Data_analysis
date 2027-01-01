@@ -139,7 +139,7 @@ def test_render_pipeline_uses_tachyon_pairwise_bonds_polyhedra_and_metadata(
     class FakePolyhedra:
         def __init__(self):
             self.vis = types.SimpleNamespace(
-                surface_transparency=None, highlight_edges=None, color=None,
+                surface_transparency=None, highlight_edges=None, surface_color=None,
             )
 
     class FakeViewport:

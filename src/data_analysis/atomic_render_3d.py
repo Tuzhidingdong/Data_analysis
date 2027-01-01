@@ -360,7 +360,7 @@ def _append_polyhedra(pipeline: Any, ovito: Mapping[str, Any], expanded: Mapping
         modifier = ovito["modifiers"].CoordinationPolyhedraModifier()
         modifier.vis.surface_transparency = float(transparency)
         modifier.vis.highlight_edges = True
-        modifier.vis.color = _rgb(palette_colors[element])
+        modifier.vis.surface_color = _rgb(palette_colors[element])
         pipeline.modifiers.append(modifier)
 
 
