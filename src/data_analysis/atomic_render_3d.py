@@ -309,8 +309,17 @@ def _muted(hex_color: str) -> str:
     return "#" + "".join(f"{round(max(0.0, min(1.0, v)) * 255):02X}" for v in values)
 
 
-def _make_data_collection(ovito: Mapping[str, Any], expanded: Mapping[str, Any],
-                          palette_colors: Mapping[str, str], focus: set[int]) -> Any:
+def _make_data_collection(
+    ovito: Mapping[str, Any],
+    expanded: Mapping[str, Any],
+    palette_colors: Mapping[str, str],
+    focus: set[int],
+    *,
+    atom_radius_scale: float = 0.48,
+    context_indices: set[int] | None = None,
+    context_transparency: float = 0.55,
+    context_radius_scale: float = 0.65,
+) -> Any:
     import numpy as np
     from .molecular_render import COVALENT_RADII
 
@@ -332,19 +341,29 @@ def _make_data_collection(ovito: Mapping[str, Any], expanded: Mapping[str, Any],
     }
     type_property[:] = np.asarray([type_ids[symbol] for symbol in symbols], dtype=int)
     source_indices = np.asarray(expanded["source_indices"], dtype=int)
-    colors, radii = [], []
+    context = set(context_indices or ())
+    colors, radii, transparencies = [], [], []
     for index, symbol in enumerate(symbols):
+        source_index = int(source_indices[index])
+        is_context = source_index in context
         color = palette_colors[symbol]
-        if focus and int(source_indices[index]) not in focus:
+        if is_context or (focus and source_index not in focus):
             color = _muted(color)
         colors.append(_rgb(color))
-        # Periodic image atoms must remain visible: hiding them would make
-        # cross-boundary bonds terminate at invisible endpoints.
-        radii.append(max(0.22, 0.38 * COVALENT_RADII[symbol]))
+        # Periodic image atoms retain visible radii so cross-boundary bonds
+        # never terminate at invisible endpoints.
+        radius_scale = atom_radius_scale * (
+            context_radius_scale if is_context else 1.0
+        )
+        radii.append(max(0.12, radius_scale * COVALENT_RADII[symbol]))
+        transparencies.append(context_transparency if is_context else 0.0)
     particles.create_property("Color", data=np.asarray(colors, dtype=float))
     particles.create_property("Radius", data=np.asarray(radii, dtype=float))
+    if context_indices is not None:
+        particles.create_property(
+            "Transparency", data=np.asarray(transparencies, dtype=float)
+        )
     return data
-
 
 def _append_polyhedra(pipeline: Any, ovito: Mapping[str, Any], expanded: Mapping[str, Any],
                       centres: Sequence[Any], palette_colors: Mapping[str, str],
@@ -397,12 +416,191 @@ def _append_polyhedra(pipeline: Any, ovito: Mapping[str, Any], expanded: Mapping
     pipeline.modifiers.append(modifier)
 
 
+def _camera_frame(camera_dir: Sequence[float]) -> tuple[Any, Any]:
+    """Return orthonormal screen-right and screen-up vectors."""
+    import numpy as np
+
+    direction = np.asarray(camera_dir, dtype=float)
+    direction /= np.linalg.norm(direction)
+    up = np.asarray((0.0, 0.0, 1.0))
+    if abs(float(np.dot(direction, up))) > 0.92:
+        up = np.asarray((0.0, 1.0, 0.0))
+    up -= np.dot(up, direction) * direction
+    up /= np.linalg.norm(up)
+    right = np.cross(direction, up)
+    right /= np.linalg.norm(right)
+    screen_up = np.cross(right, direction)
+    screen_up /= np.linalg.norm(screen_up)
+    return right, screen_up
+
+
+def _auto_crop_png(image_path: Path, pad_px: int) -> tuple[int, int]:
+    """Crop transparent PNG margins without importing Pillow directly."""
+    # This function is called only after OVITO has been imported and rendered.
+    # matplotlib.image may use Pillow internally, so keep this import lazy.
+    import matplotlib.image as mpimg
+    import numpy as np
+
+    image = mpimg.imread(str(image_path))
+    if image.ndim != 3 or image.shape[2] < 4:
+        return int(image.shape[1]), int(image.shape[0])
+    visible = np.asarray(image[:, :, 3]) > 0.0
+    rows, columns = np.nonzero(visible)
+    if len(rows) == 0:
+        return int(image.shape[1]), int(image.shape[0])
+    height, width = image.shape[:2]
+    left = max(0, int(columns.min()) - pad_px)
+    right = min(width, int(columns.max()) + 1 + pad_px)
+    top = max(0, int(rows.min()) - pad_px)
+    bottom = min(height, int(rows.max()) + 1 + pad_px)
+    cropped = image[top:bottom, left:right]
+    if cropped.shape[:2] != image.shape[:2]:
+        mpimg.imsave(str(image_path), cropped)
+    return int(cropped.shape[1]), int(cropped.shape[0])
+
+
+def _make_tachyon_renderer(
+    ovito: Mapping[str, Any],
+    *,
+    ambient_occlusion: bool,
+    ambient_occlusion_brightness: float,
+    ambient_occlusion_samples: int,
+    direct_light_intensity: float,
+    shadows: bool,
+    antialiasing_samples: int,
+) -> Any:
+    """Create a Tachyon renderer while tolerating version-specific properties."""
+    values = {
+        "ambient_occlusion": bool(ambient_occlusion),
+        "ambient_occlusion_brightness": float(ambient_occlusion_brightness),
+        "ambient_occlusion_samples": int(ambient_occlusion_samples),
+        "direct_light_intensity": float(direct_light_intensity),
+        "shadows": bool(shadows),
+        "antialiasing": True,
+        "antialiasing_samples": int(antialiasing_samples),
+    }
+    renderer_type = ovito["vis"].TachyonRenderer
+    try:
+        renderer = renderer_type(**values)
+    except TypeError:
+        renderer = renderer_type()
+    for name, value in values.items():
+        try:
+            setattr(renderer, name, value)
+        except Exception:
+            # OVITO versions may not expose every renderer option.
+            pass
+    return renderer
+
+
+def _append_context_bond_properties(
+    pipeline: Any,
+    ovito: Mapping[str, Any],
+    source_indices: Any,
+    context_indices: set[int],
+    *,
+    context_transparency: float,
+    bond_width: float,
+    context_bond_width: float | None,
+) -> None:
+    """Assign per-bond transparency and optional width to solvent/context bonds."""
+    if not context_indices:
+        return
+    import numpy as np
+
+    expanded_source_indices = np.asarray(source_indices, dtype=int)
+
+    def set_context_bond_properties(frame: int, data: Any) -> None:
+        bonds = getattr(data.particles, "bonds", None)
+        if bonds is None:
+            return
+        topology = np.asarray(bonds.topology, dtype=int)
+        if topology.size == 0:
+            return
+        is_context = np.isin(
+            expanded_source_indices[topology], list(context_indices)
+        ).any(axis=1)
+        transparency = np.where(is_context, context_transparency, 0.0)
+        mutable_bonds = data.particles_.bonds_
+        mutable_bonds.create_property("Transparency", data=transparency)
+        if context_bond_width is not None:
+            widths = np.full(len(topology), bond_width, dtype=float)
+            widths[is_context] = context_bond_width
+            mutable_bonds.create_property("Width", data=widths)
+
+    pipeline.modifiers.append(
+        ovito["modifiers"].PythonScriptModifier(
+            function=set_context_bond_properties
+        )
+    )
+
+
+def _estimate_series_ortho_fov(
+    sources: Sequence[Any],
+    ovito: Mapping[str, Any],
+    *,
+    view: str | Sequence[float],
+    tilt_deg: Sequence[float],
+    supercell: Sequence[int],
+    pad_pbc_bonds: bool,
+    bond_cutoffs: Mapping[tuple[str, str], float] | None,
+    bond_scale: float,
+    resolution: Sequence[int],
+    camera_padding: float,
+    atom_radius_scale: float,
+    show_cell: bool,
+) -> float:
+    """Conservatively estimate one vertical orthographic half-height for a series."""
+    import itertools
+    import numpy as np
+    from .molecular_render import COVALENT_RADII
+
+    width, height = (int(item) for item in resolution)
+    if width <= 0 or height <= 0:
+        raise ValueError("resolution dimensions must be positive")
+    aspect = float(width) / float(height)
+    required = 0.0
+    for source in sources:
+        payload = _extract_source(source, ovito)
+        cutoffs = _pairwise_cutoffs(
+            payload["symbols"], bond_scale=bond_scale,
+            bond_cutoffs=bond_cutoffs,
+        )
+        expanded = _expand_periodic_payload(
+            payload, supercell, pad_pbc_bonds=pad_pbc_bonds,
+            max_cutoff=max(cutoffs.values(), default=0.0),
+        )
+        direction = _camera_direction(view, tilt_deg, expanded["cell"])
+        right, screen_up = _camera_frame(direction)
+        points = np.asarray(expanded["positions"], dtype=float)
+        if show_cell and expanded["cell"] is not None:
+            cell = np.asarray(expanded["cell"], dtype=float)
+            origin = np.asarray(expanded["origin"], dtype=float)
+            corners = np.asarray([
+                origin + np.asarray(bits, dtype=float) @ cell
+                for bits in itertools.product((0, 1), repeat=3)
+            ])
+            points = np.concatenate((points, corners), axis=0)
+        x = points @ right
+        y = points @ screen_up
+        max_radius = max(
+            COVALENT_RADII[symbol] * float(atom_radius_scale)
+            for symbol in expanded["symbols"]
+        )
+        half_width = float(np.ptp(x)) / 2.0 + max_radius
+        half_height = float(np.ptp(y)) / 2.0 + max_radius
+        required = max(required, half_height, half_width / aspect)
+    return max(required, 1e-6) * float(camera_padding)
+
+
 def render_atomic_structure_3d(
     source: Any,
     output_png: str | os.PathLike[str],
     *,
     view: str | Sequence[float] = "xz",
-    tilt_deg: Sequence[float] = (8.0, 10.0),
+    projection: str = "ortho",
+    tilt_deg: Sequence[float] = (3.0, 4.0),
+    ortho_fov: float | None = None,
     palette: str = "academic",
     supercell: Sequence[int] = (1, 1, 1),
     pad_pbc_bonds: bool = True,
@@ -411,27 +609,72 @@ def render_atomic_structure_3d(
     polyhedra_centers: Sequence[Any] | None = None,
     polyhedra_transparency: float = 0.45,
     focus_indices: Sequence[int] | None = None,
+    atom_radius_scale: float = 0.48,
+    bond_width: float = 0.14,
+    context_indices: Sequence[int] | None = None,
+    context_transparency: float = 0.55,
+    context_radius_scale: float = 0.65,
+    context_bond_width: float | None = None,
     resolution: Sequence[int] = (1800, 1400),
     transparent_bg: bool = True,
+    auto_crop: bool = True,
+    crop_pad_px: int = 16,
     ambient_occlusion: bool = True,
+    ambient_occlusion_brightness: float = 0.88,
+    ambient_occlusion_samples: int = 16,
+    direct_light_intensity: float = 0.95,
+    shadows: bool = True,
+    antialiasing_samples: int = 6,
     show_cell: bool = False,
     camera_padding: float = 1.08,
 ) -> dict[str, Any]:
-    """Render an atomic structure as a high-resolution transparent Tachyon PNG."""
+    """Render a high-resolution atomic structure as a transparent Tachyon PNG."""
     import numpy as np
     from .molecular_render import ACADEMIC_CPK_COLORS, CPK_COLORS, _COLOR_NAMES
 
     if palette not in {"academic", "cpk"}:
         raise ValueError("palette must be either academic or cpk")
+    if projection not in {"ortho", "perspective"}:
+        raise ValueError("projection must be either 'ortho' or 'perspective'")
+    if ortho_fov is not None:
+        if projection != "ortho":
+            raise ValueError("ortho_fov can only be used with orthographic projection")
+        if not math.isfinite(float(ortho_fov)) or float(ortho_fov) <= 0:
+            raise ValueError("ortho_fov must be finite and positive")
     if not math.isfinite(float(polyhedra_transparency)) or not 0 <= float(polyhedra_transparency) <= 1:
         raise ValueError("polyhedra_transparency must be between 0 and 1")
-    if not math.isfinite(float(camera_padding)) or float(camera_padding) <= 0:
-        raise ValueError("camera_padding must be finite and positive")
+    if not math.isfinite(float(context_transparency)) or not 0 <= float(context_transparency) <= 1:
+        raise ValueError("context_transparency must be between 0 and 1")
+    for name, value in (
+        ("camera_padding", camera_padding),
+        ("atom_radius_scale", atom_radius_scale),
+        ("context_radius_scale", context_radius_scale),
+        ("bond_width", bond_width),
+    ):
+        if not math.isfinite(float(value)) or float(value) <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    if context_bond_width is not None and (
+        not math.isfinite(float(context_bond_width)) or float(context_bond_width) <= 0
+    ):
+        raise ValueError("context_bond_width must be finite and positive")
+    if isinstance(crop_pad_px, bool) or int(crop_pad_px) != crop_pad_px or int(crop_pad_px) < 0:
+        raise ValueError("crop_pad_px must be a non-negative integer")
+    if isinstance(ambient_occlusion_samples, bool) or int(ambient_occlusion_samples) < 1:
+        raise ValueError("ambient_occlusion_samples must be a positive integer")
+    if isinstance(antialiasing_samples, bool) or int(antialiasing_samples) < 1:
+        raise ValueError("antialiasing_samples must be a positive integer")
+    for name, value in (
+        ("ambient_occlusion_brightness", ambient_occlusion_brightness),
+        ("direct_light_intensity", direct_light_intensity),
+    ):
+        if not math.isfinite(float(value)) or float(value) < 0:
+            raise ValueError(f"{name} must be finite and non-negative")
     if isinstance(resolution, (str, bytes)) or len(resolution) != 2:
         raise ValueError("resolution must be a (width, height) pair")
     size = tuple(int(value) for value in resolution)
     if any(value <= 0 for value in size):
         raise ValueError("resolution dimensions must be positive")
+
     ovito = _load_ovito_modules()
     payload = _extract_source(source, ovito)
     palette_colors = CPK_COLORS if palette == "cpk" else ACADEMIC_CPK_COLORS
@@ -445,7 +688,7 @@ def render_atomic_structure_3d(
         payload, supercell, pad_pbc_bonds=bool(pad_pbc_bonds),
         max_cutoff=max(cutoffs.values(), default=0.0),
     )
-    focus = set()
+    focus: set[int] = set()
     if focus_indices is not None:
         if isinstance(focus_indices, (str, bytes)):
             raise ValueError("focus_indices must be a sequence of integer indices")
@@ -456,8 +699,25 @@ def render_atomic_structure_3d(
             if index < 0 or index >= len(payload["symbols"]):
                 raise ValueError(f"focus atom index {index} is out of range")
             focus.add(index)
+    context: set[int] = set()
+    if context_indices is not None:
+        if isinstance(context_indices, (str, bytes)):
+            raise ValueError("context_indices must be a sequence of integer indices")
+        for raw_index in context_indices:
+            if isinstance(raw_index, bool) or int(raw_index) != raw_index:
+                raise ValueError("context_indices must contain integer indices")
+            index = int(raw_index)
+            if index < 0 or index >= len(payload["symbols"]):
+                raise ValueError(f"context atom index {index} is out of range")
+            context.add(index)
 
-    data = _make_data_collection(ovito, expanded, palette_colors, focus)
+    data = _make_data_collection(
+        ovito, expanded, palette_colors, focus,
+        atom_radius_scale=float(atom_radius_scale),
+        context_indices=context if context_indices is not None else None,
+        context_transparency=float(context_transparency),
+        context_radius_scale=float(context_radius_scale),
+    )
     if data.cell is not None:
         try:
             data.cell_.vis.enabled = bool(show_cell)
@@ -473,10 +733,18 @@ def render_atomic_structure_3d(
         bonds.set_pairwise_cutoff(first, second, float(cutoff))
     try:
         bonds.discard_existing_bonds = True
-        bonds.vis.width = 0.12
+        bonds.vis.width = float(bond_width)
     except Exception:
         pass
     pipeline.modifiers.append(bonds)
+    _append_context_bond_properties(
+        pipeline, ovito, expanded["source_indices"], context,
+        context_transparency=float(context_transparency),
+        bond_width=float(bond_width),
+        context_bond_width=(
+            None if context_bond_width is None else float(context_bond_width)
+        ),
+    )
     if polyhedra_centers is not None:
         _append_polyhedra(
             pipeline, ovito, expanded, polyhedra_centers, palette_colors,
@@ -485,25 +753,42 @@ def render_atomic_structure_3d(
 
     pipeline.add_to_scene()
     camera_dir = _camera_direction(view, tilt_deg, expanded["cell"])
+    viewport_type = (
+        ovito["vis"].Viewport.Type.Ortho
+        if projection == "ortho"
+        else ovito["vis"].Viewport.Type.Perspective
+    )
     viewport = ovito["vis"].Viewport(
-        type=ovito["vis"].Viewport.Type.Perspective, camera_dir=camera_dir
+        type=viewport_type, camera_dir=camera_dir
     )
     try:
-        direction = np.asarray(camera_dir, dtype=float)
-        up = np.asarray((0.0, 0.0, 1.0))
-        if abs(float(np.dot(direction, up))) > 0.92:
-            up = np.asarray((0.0, 1.0, 0.0))
-        up -= np.dot(up, direction) * direction
-        up /= np.linalg.norm(up)
-        viewport.camera_up = tuple(float(value) for value in up)
+        _, camera_up = _camera_frame(camera_dir)
+        viewport.camera_up = tuple(float(value) for value in camera_up)
     except Exception:
         pass
     viewport.zoom_all(size=size)
-    viewport.fov = float(viewport.fov) * float(camera_padding)
-    renderer = ovito["vis"].TachyonRenderer(
+    if projection == "ortho":
+        if ortho_fov is None:
+            viewport.fov = float(viewport.fov) * float(camera_padding)
+        else:
+            viewport.fov = float(ortho_fov)
+        actual_ortho_fov: float | None = float(viewport.fov)
+        angstrom_per_pixel: float | None = (
+            2.0 * float(viewport.fov) / float(size[1])
+        )
+    else:
+        viewport.fov = float(viewport.fov) * float(camera_padding)
+        actual_ortho_fov = None
+        angstrom_per_pixel = None
+
+    renderer = _make_tachyon_renderer(
+        ovito,
         ambient_occlusion=bool(ambient_occlusion),
-        direct_light_intensity=0.85,
-        shadows=True,
+        ambient_occlusion_brightness=float(ambient_occlusion_brightness),
+        ambient_occlusion_samples=int(ambient_occlusion_samples),
+        direct_light_intensity=float(direct_light_intensity),
+        shadows=bool(shadows),
+        antialiasing_samples=int(antialiasing_samples),
     )
     image_path = Path(output_png).expanduser()
     image_path.parent.mkdir(parents=True, exist_ok=True)
@@ -517,6 +802,10 @@ def render_atomic_structure_3d(
             pipeline.remove_from_scene()
         except Exception:
             pass
+
+    cropped_size = size
+    if transparent_bg and auto_crop:
+        cropped_size = _auto_crop_png(image_path, int(crop_pad_px))
 
     elements = sorted(set(payload["symbols"]))
     entity_colors = {element: palette_colors[element] for element in elements}
@@ -532,6 +821,10 @@ def render_atomic_structure_3d(
         "camera_dir": camera_dir,
         "backend": "ovito_tachyon",
         "resolution": size,
+        "cropped_size": cropped_size,
+        "projection": projection,
+        "ortho_fov": actual_ortho_fov,
+        "angstrom_per_pixel": angstrom_per_pixel,
         "palette": palette,
         "bond_pair_cutoffs": cutoffs,
         "supercell": _normalize_supercell(supercell),
@@ -539,3 +832,47 @@ def render_atomic_structure_3d(
         "pbc_mirror_atom_count": int(len(expanded["symbols"]) - np.count_nonzero(expanded["original_mask"])),
         "polyhedra": bool(polyhedra_centers),
     }
+
+
+def render_atomic_series_3d(
+    sources: Sequence[Any],
+    output_pngs: Sequence[str | os.PathLike[str]],
+    *,
+    shared_scale: bool = True,
+    **kwargs: Any,
+) -> list[dict[str, Any]]:
+    """Render multiple structures with an optional common physical orthographic scale."""
+    if isinstance(sources, (str, bytes)) or isinstance(output_pngs, (str, bytes)):
+        raise ValueError("sources and output_pngs must be sequences")
+    source_items = list(sources)
+    output_items = list(output_pngs)
+    if len(source_items) != len(output_items):
+        raise ValueError("sources and output_pngs must have the same length")
+    if not source_items:
+        return []
+    render_kwargs = dict(kwargs)
+    if shared_scale and render_kwargs.get("projection", "ortho") == "ortho":
+        explicit_fov = render_kwargs.get("ortho_fov")
+        if explicit_fov is None:
+            ovito = _load_ovito_modules()
+            render_kwargs["ortho_fov"] = _estimate_series_ortho_fov(
+                source_items,
+                ovito,
+                view=render_kwargs.get("view", "xz"),
+                tilt_deg=render_kwargs.get("tilt_deg", (3.0, 4.0)),
+                supercell=render_kwargs.get("supercell", (1, 1, 1)),
+                pad_pbc_bonds=bool(render_kwargs.get("pad_pbc_bonds", True)),
+                bond_cutoffs=render_kwargs.get("bond_cutoffs"),
+                bond_scale=float(render_kwargs.get("bond_scale", 1.18)),
+                resolution=render_kwargs.get("resolution", (1800, 1400)),
+                camera_padding=float(render_kwargs.get("camera_padding", 1.08)),
+                atom_radius_scale=float(render_kwargs.get("atom_radius_scale", 0.48)),
+                show_cell=bool(render_kwargs.get("show_cell", False)),
+            )
+        else:
+            if not math.isfinite(float(explicit_fov)) or float(explicit_fov) <= 0:
+                raise ValueError("ortho_fov must be finite and positive")
+    return [
+        render_atomic_structure_3d(source, output, **render_kwargs)
+        for source, output in zip(source_items, output_items)
+    ]
