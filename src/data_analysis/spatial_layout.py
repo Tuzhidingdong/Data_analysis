@@ -168,6 +168,15 @@ def _mark_collection(
     radius_y: int,
     renderer: Any,
 ) -> None:
+    if type(collection).__name__ != "PathCollection":
+        try:
+            _mark_bbox(
+                grid, collection.get_window_extent(renderer=renderer), bounds,
+                radius_x, radius_y,
+            )
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            return
+        return
     try:
         offsets = collection.get_offsets()
         transform = collection.get_offset_transform()
@@ -453,7 +462,6 @@ def place_annotation_in_void(
     ax.figure.canvas.draw()
     probe_box = probe.get_window_extent(renderer=ax.figure.canvas.get_renderer())
     probe.remove()
-    axes_width_mm, axes_height_mm = _physical_axes_size_mm(ax)
     text_width_mm = probe_box.width / ax.figure.dpi * 25.4
     text_height_mm = probe_box.height / ax.figure.dpi * 25.4
     regions = _ranked_regions(
@@ -713,7 +721,11 @@ def create_aligned_column_grid(
     label_order: str = "row",
 ) -> tuple[Any, list[list[Any]], dict[str, Any]]:
     """Build a fixed physical grid whose axes boxes remain column-aligned."""
-    if isinstance(rows, bool) or isinstance(cols, bool) or rows < 1 or cols < 1:
+    if (
+        isinstance(rows, bool) or isinstance(cols, bool)
+        or not isinstance(rows, int) or not isinstance(cols, int)
+        or rows < 1 or cols < 1
+    ):
         raise ValueError("rows and cols must be positive integers")
     if label_order not in {"row", "column"}:
         raise ValueError("label_order must be 'row' or 'column'")
@@ -805,9 +817,6 @@ def create_aligned_column_grid(
             for column in range(cols) for row in range(rows)
         ]
     if labels:
-        from .figure_plotting import _profile_tick_fontsize
-
-        del _profile_tick_fontsize  # Labels use their own profile-independent panel convention.
         for index, label in zip(label_indices, labels):
             row, column = divmod(index, cols)
             artist = axes[row][column].text(
