@@ -265,3 +265,38 @@ def test_inspection_distinguishes_scatter_marker_semantics():
     assert group["axes_indices"] == [0, 1]
     assert group["series"][0]["marker"] != "collection"
     plt.close(fig)
+
+
+def test_segment_crossing_axes_from_outside_occupies_its_visible_path():
+    plt = _plotting()
+    from data_analysis.spatial_layout import find_empty_regions
+
+    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.plot([-1.0, 0.72], [0.5, 0.5], linewidth=2)
+    regions = find_empty_regions(ax, grid_size=60, pad_mm=1.0, top_k=30)
+    for item in regions:
+        x0, y0, width, height = item["bbox_axes"]
+        crosses_visible_segment = (
+            x0 < 0.72 and x0 + width > 0.0
+            and y0 < 0.5 < y0 + height
+        )
+        assert not crosses_visible_segment
+    plt.close(fig)
+
+
+def test_group_legend_deduplicates_only_visually_identical_series():
+    plt = _plotting()
+    from data_analysis.spatial_layout import place_group_legend
+
+    fig, axes = plt.subplots(1, 2, figsize=(6.0, 3.0))
+    axes[0].plot([0, 1], [0.2, 0.8], color="#0072B2", label="shared label")
+    axes[1].plot([0, 1], [0.8, 0.2], color="#D55E00", label="shared label")
+    legend = place_group_legend(fig, axes, _profile())
+    assert legend is not None
+    assert [label.get_text() for label in legend.get_texts()] == [
+        "shared label", "shared label",
+    ]
+    assert all(axis.get_legend() is None for axis in axes)
+    plt.close(fig)
