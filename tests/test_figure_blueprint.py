@@ -123,6 +123,14 @@ def test_nested_rows_and_shared_colorbar_reserve_disjoint_in_bounds_geometry():
     )
     assert blueprint["visual_plan"]["continuous_fields"]["nested-field"]["colorbar_key"]
 
+    column = plan_figure_blueprint(ColSpec(children=[
+        PanelSpec("column-top", aspect=1.2),
+        PanelSpec("column-bottom", aspect=1.4),
+    ]))
+    top_slot = column["panels"]["column-top"]["slot_box_mm"]
+    bottom_slot = column["panels"]["column-bottom"]["slot_box_mm"]
+    assert top_slot["width_mm"] == pytest.approx(bottom_slot["width_mm"])
+
 
 def test_row_panel_letters_share_a_pixel_baseline_above_ticks_and_top_legends():
     plt = _plotting()
