@@ -401,7 +401,17 @@ def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
         - right["y_mm"] - right["height_mm"]
     ) < 1e-6
     assert abs(labels["a"]["y_mm"] - labels["b"]["y_mm"]) < 1e-6
-    assert labels["b"]["y_mm"] > legend["y_mm"] + legend["height_mm"]
+    # The panel letter shares the top chrome rather than occupying a
+    # separate vertical band above the legend reservation.
+    assert labels["b"]["y_mm"] == pytest.approx(
+        legend["y_mm"] + legend["height_mm"], abs=1e-6
+    )
+    assert labels["b"]["x_mm"] == pytest.approx(
+        right_panel["slot_box_mm"]["x_mm"], abs=1e-6
+    )
+    assert right_panel["chrome_mm"]["top"] >= (
+        11.0 * 0.35278 + 1.2
+    )
 
 
 def test_numeric_tick_strings_are_width_hints_not_forced_positions():
@@ -484,3 +494,10 @@ def test_compact_two_by_two_blueprint_shares_panel_letters_with_title_chrome():
         assert slot_top - core_top == pytest.approx(
             panel["chrome_mm"]["top"], abs=1e-6
         )
+
+
+def test_panel_spec_new_categorical_fields_preserve_legacy_positional_order():
+    spec = PanelSpec("legacy", 1.2, 1.0, (22.0, 18.0), 0, 0, "X axis label")
+    assert spec.x_label == "X axis label"
+    assert spec.categorical_x is False
+    assert spec.categorical_y is False
