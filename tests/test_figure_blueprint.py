@@ -79,6 +79,7 @@ def test_nested_rows_and_shared_colorbar_reserve_disjoint_in_bounds_geometry():
                 "ticks": ["0", "1"],
                 "field_id": "nested-field",
             },
+            shared_legend=("nested one", "nested two"),
         ),
     ])
     blueprint = plan_figure_blueprint(
@@ -122,6 +123,22 @@ def test_nested_rows_and_shared_colorbar_reserve_disjoint_in_bounds_geometry():
         for box in boxes
     )
     assert blueprint["visual_plan"]["continuous_fields"]["nested-field"]["colorbar_key"]
+
+    plt = _plotting()
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    from matplotlib.lines import Line2D
+
+    shared_legend = draw_blueprint_legend(
+        built["fig"],
+        blueprint,
+        "b",
+        [Line2D([], [], label="nested one"), Line2D([], [], label="nested two")],
+        ["nested one", "nested two"],
+        profile=_profile(),
+    )
+    assert shared_legend is not None
+    assert len(built["caxes"]) == 1
+    plt.close(built["fig"])
 
     column = plan_figure_blueprint(ColSpec(children=[
         PanelSpec("column-top", aspect=1.2),
