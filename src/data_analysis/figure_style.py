@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import json
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
 from threading import RLock
 
 
@@ -15,12 +15,36 @@ class FigureStyleError(ValueError):
     """Raised when a figure style profile is invalid or cannot be applied."""
 
 
+def style_profile_path(preset: str = "default") -> Path:
+    """Return the repository path for a named built-in figure style preset."""
+    presets = {
+        "default": "default_v1.json",
+        "airy": "default_v1.json",
+        "classic": "classic_v1.json",
+        "okabe_ito": "classic_v1.json",
+    }
+    try:
+        filename = presets[preset.strip().casefold()]
+    except (AttributeError, KeyError) as exc:
+        raise FigureStyleError(f"unknown figure style preset: {preset!r}") from exc
+    return Path(__file__).resolve().parents[2] / "configs" / "figure_styles" / filename
+
+
 def default_style_path() -> Path:
-    return Path(__file__).resolve().parents[2] / "configs" / "figure_styles" / "default_v1.json"
+    """Return the backward-compatible path to the default figure style profile."""
+    return style_profile_path("default")
 
 
-def load_style_profile(path: str | Path | None = None) -> dict[str, Any]:
-    profile_path = Path(path).expanduser().resolve() if path else default_style_path()
+def load_style_profile(
+    path: str | Path | None = None, *, preset: str | None = None
+) -> dict[str, Any]:
+    if path is not None and preset is not None:
+        raise ValueError("provide either path or preset, not both")
+    profile_path = (
+        Path(path).expanduser().resolve()
+        if path is not None
+        else style_profile_path(preset or "default")
+    )
     if not profile_path.is_file():
         raise FileNotFoundError(f"figure style profile not found: {profile_path}")
     try:
@@ -58,6 +82,55 @@ def load_style_profile(path: str | Path | None = None) -> dict[str, Any]:
     if len(standalone_formats) != len(required_formats) or set(standalone_formats) != required_formats:
         raise FigureStyleError("standalone legends must export TIFF and SVG only")
     return profile
+
+
+def get_palette_fill_pair(profile: Mapping[str, Any], index: int) -> tuple[str, str]:
+    """Return a pale fill and its matching categorical edge/line colour."""
+    palette = profile.get("palette", {})
+    categorical = palette.get("categorical", [])
+    if not isinstance(categorical, (list, tuple)) or not categorical:
+        raise FigureStyleError("style palette must define at least one categorical colour")
+    edge_color = categorical[index % len(categorical)]
+    fills = palette.get("categorical_fills")
+    if fills is not None:
+        if not isinstance(fills, (list, tuple)) or len(fills) != len(categorical):
+            raise FigureStyleError(
+                "categorical_fills must contain one fill colour per categorical colour"
+            )
+        return fills[index % len(fills)], edge_color
+
+    if not isinstance(edge_color, str) or len(edge_color) != 7 or not edge_color.startswith("#"):
+        raise FigureStyleError("categorical colours must use #RRGGBB notation")
+    channels = [
+        round(int(edge_color[offset:offset + 2], 16) * 0.28 + 255 * 0.72)
+        for offset in (1, 3, 5)
+    ]
+    fill_color = "#" + "".join(f"{channel:02X}" for channel in channels)
+    return fill_color, edge_color
+
+
+def build_sequential_colormap(
+    profile: Mapping[str, Any], name: str | None = None
+):
+    """Build a Matplotlib colormap from the selected sequential profile colours."""
+    palette = profile.get("palette", {})
+    if name is None:
+        colors = palette.get("sequential")
+        cmap_name = "data_analysis_sequential"
+    else:
+        colors = palette.get("sequential_maps", {}).get(name)
+        cmap_name = name
+    if not isinstance(colors, (list, tuple)) or len(colors) < 2:
+        label = "sequential" if name is None else f"sequential_maps[{name!r}]"
+        raise FigureStyleError(f"style palette must define at least two colours in {label}")
+
+    try:
+        from matplotlib.colors import LinearSegmentedColormap
+    except ImportError as exc:
+        raise FigureStyleError(
+            "sequential colormap construction requires matplotlib; install .[plotting]"
+        ) from exc
+    return LinearSegmentedColormap.from_list(cmap_name, list(colors))
 
 
 def resolve_font_family(profile: dict[str, Any]) -> dict[str, str]:

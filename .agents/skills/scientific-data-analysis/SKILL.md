@@ -343,3 +343,5 @@ template-selection prompts.
 - For dense multi-panel figures, use two passes: draw data first, then call `inspect_figure_voids()` to inspect pockets and duplicate-legend groups before filling them.
 - Use `create_aligned_column_grid()` for asymmetric columns or twin y-axes; combine repeated panel legends with `place_group_legend()` or `merge_dual_axis_legend()`.
 - Prefer `place_inset_in_void()`, `place_annotation_in_void()` and `place_legend_in_void()` for in-axis placement; never shrink annotation fonts or bold non-panel text.
+
+For figure colours, use the default high-lightness palette via `load_style_profile()`: use `get_palette_fill_pair()` for pale fills with crisp edges, `build_sequential_colormap()` for white-start monochrome heatmaps/maps, and fade secondary background traces to low-alpha light grey; choose `load_style_profile(preset="classic")` for traditional saturated colours.

@@ -1,6 +1,6 @@
 # Data_analysis Figure Style
 
-Version: 1.0.2  
+Version: 1.1.0  
 Profile: configs/figure_styles/default_v1.json
 
 This is the executable visual profile for plots produced by Data_analysis. It borrows the physical-layout, typography, raster-resolution, and preflight discipline of Photoshop_agents while keeping Matplotlib output native and deterministic. It is not a journal-specific profile.
@@ -53,6 +53,7 @@ The resolved font must be present in the Manifest. A downstream workstation stil
 - Default line width 0.8 pt, axis/tick line width 0.6 pt, marker size 3 pt.
 - No chart title inside a figure by default; use the manuscript caption for the title.
 - Grid lines off by default. A subtle grid may be enabled by an explicit plot preset.
+- The default is the high-lightness Airy Pastel palette: pair pale fills with categorical edges using `get_palette_fill_pair()`, and use `build_sequential_colormap()` for white-start sequential maps. Select the original Okabe–Ito palette with `load_style_profile(preset="classic")`.
 - Use the categorical, sequential, or diverging palette appropriate to the data type. Avoid rainbow/jet and low-contrast yellow-on-white combinations.
 - Sample colour is keyed to stable sample_id, not series order. One palette_registry.json is maintained per Analysis Run; an existing sample keeps its colour when other series are added or omitted.
 

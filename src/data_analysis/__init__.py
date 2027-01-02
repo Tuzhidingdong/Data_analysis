@@ -41,6 +41,11 @@ from .atomic_render_3d import (
     render_atomic_structure_3d,
 )
 
+from .figure_style import (
+    build_sequential_colormap,
+    get_palette_fill_pair,
+    style_profile_path,
+)
 from .figure_manifest import (
     build_figure_contract_entry,
     export_figure_table_contract,
@@ -95,6 +100,9 @@ __version__ = "0.1.0"
 
 __all__ = [
     "figure_publication_gates",
+    "style_profile_path",
+    "get_palette_fill_pair",
+    "build_sequential_colormap",
     "select_gallery_reference",
     "create_panel_grid",
     "ensure_headroom",

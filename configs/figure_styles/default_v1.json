@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "profile_id": "data_analysis_default",
-  "profile_version": "1.0.3",
+  "profile_version": "1.1.0",
   "description": "Project-wide scientific plotting baseline for Data_analysis. Journal-specific overrides are intentionally out of scope.",
   "canvas": {
     "width_cm": {
@@ -67,27 +67,61 @@
   },
   "palette": {
     "categorical": [
-      "#0072B2",
-      "#D55E00",
-      "#009E73",
-      "#CC79A7",
-      "#E69F00",
-      "#56B4E9",
-      "#000000",
-      "#7A68A6",
-      "#8C564B",
-      "#5B8E7D"
+      "#4C9BE8",
+      "#E06C75",
+      "#4DB6AC",
+      "#9B89D9",
+      "#F0A35E",
+      "#8BC37A",
+      "#D87CAC",
+      "#6C7A89"
+    ],
+    "categorical_fills": [
+      "#CBE4FA",
+      "#F7D1D4",
+      "#C7EBE7",
+      "#DFD8F7",
+      "#FCE2C8",
+      "#D9EED3",
+      "#F5D5E6",
+      "#DCE2E8"
     ],
     "sequential": [
-      "#F2F2F2",
-      "#7AA6C2",
-      "#004B76"
+      "#FFFFFF",
+      "#B7E1DD",
+      "#2A7B78"
     ],
+    "sequential_maps": {
+      "airy_teal": [
+        "#FFFFFF",
+        "#B7E1DD",
+        "#2A7B78"
+      ],
+      "airy_rose": [
+        "#FFFFFF",
+        "#F6C8D4",
+        "#9E3B5E"
+      ],
+      "airy_blue": [
+        "#FFFFFF",
+        "#C7DFF7",
+        "#2F6699"
+      ],
+      "airy_amber": [
+        "#FFFFFF",
+        "#FCE2C4",
+        "#9C5B27"
+      ]
+    },
     "diverging": [
-      "#0072B2",
-      "#F7F7F7",
-      "#D55E00"
-    ]
+      "#4C9BE8",
+      "#FFFFFF",
+      "#E06C75"
+    ],
+    "background_context": {
+      "color": "#B8C2CC",
+      "alpha": 0.4
+    }
   },
   "legend": {
     "default_mode": "inside",
