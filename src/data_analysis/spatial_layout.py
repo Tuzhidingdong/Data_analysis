@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Iterable, Sequence
 
 
@@ -365,6 +366,27 @@ def find_empty_regions(
                 )
             except (AttributeError, TypeError, ValueError, RuntimeError):
                 continue
+    # Containers may own visible error-bar caps and bar geometry not otherwise
+    # surfaced consistently by Axes.lines, Axes.patches or Axes.collections.
+    for container in list(getattr(ax, "containers", ())):
+        if not _visible(container):
+            continue
+        for child in getattr(container, "get_children", lambda: [])():
+            if not _visible(child):
+                continue
+            if type(child).__name__ == "PathCollection":
+                _mark_collection(occupancy, child, bounds, radius_x, radius_y, renderer)
+            elif type(child).__name__ == "Line2D":
+                _mark_line(occupancy, child, bounds, radius_x, radius_y, renderer)
+            else:
+                try:
+                    _mark_bbox(
+                        occupancy, child.get_window_extent(renderer=renderer), bounds,
+                        radius_x, radius_y,
+                    )
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    continue
+
     for image in list(getattr(ax, "images", ())):
         if _visible(image):
             try:
@@ -1032,3 +1054,694 @@ def create_aligned_column_grid(
         "label_order": label_order,
     }
     return fig, axes, info
+
+
+def _layout_axes_list(fig: Any, axes: Sequence[Any] | None) -> list[Any]:
+    """Flatten nested axes inputs without importing NumPy or Matplotlib."""
+    if axes is None:
+        return list(fig.axes)
+    result: list[Any] = []
+
+    def visit(value: Any) -> None:
+        if value is None or isinstance(value, (str, bytes)):
+            return
+        if hasattr(value, "get_window_extent") and getattr(value, "figure", None) is fig:
+            if value not in result:
+                result.append(value)
+            return
+        try:
+            iterator = iter(value)
+        except TypeError:
+            return
+        for item in iterator:
+            visit(item)
+
+    visit(axes)
+    return result
+
+
+def _bbox_overlaps(first: Any, second: Any, pad_px: float = 0.0) -> bool:
+    return (
+        float(first.x0) - pad_px < float(second.x1)
+        and float(first.x1) + pad_px > float(second.x0)
+        and float(first.y0) - pad_px < float(second.y1)
+        and float(first.y1) + pad_px > float(second.y0)
+    )
+
+
+class _PointBox:
+    """Minimal renderer-space rectangle used for marker extents."""
+
+    def __init__(self, x: float, y: float, radius: float) -> None:
+        self.x0 = x - radius
+        self.x1 = x + radius
+        self.y0 = y - radius
+        self.y1 = y + radius
+
+
+def _segment_hits_bbox(
+    start: tuple[float, float], end: tuple[float, float], bbox: Any, pad_px: float,
+) -> bool:
+    """Liang-Barsky segment/rectangle intersection in renderer pixel coordinates."""
+    x0, y0 = start
+    dx, dy = end[0] - x0, end[1] - y0
+    left, right = float(bbox.x0) - pad_px, float(bbox.x1) + pad_px
+    bottom, top = float(bbox.y0) - pad_px, float(bbox.y1) + pad_px
+    lower, upper = 0.0, 1.0
+    for p, q in (
+        (-dx, x0 - left), (dx, right - x0),
+        (-dy, y0 - bottom), (dy, top - y0),
+    ):
+        if abs(p) <= 1e-15:
+            if q < 0:
+                return False
+            continue
+        ratio = q / p
+        if p < 0:
+            lower = max(lower, ratio)
+        else:
+            upper = min(upper, ratio)
+        if lower > upper:
+            return False
+    return True
+
+
+def _line_hits_bbox(line: Any, bbox: Any, renderer: Any, pad_px: float) -> bool:
+    try:
+        points = line.get_transform().transform(line.get_path().vertices)
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        try:
+            return _bbox_overlaps(line.get_window_extent(renderer=renderer), bbox, pad_px)
+        except Exception:
+            return False
+    has_line = str(line.get_linestyle()).lower() not in {"none", "", " "}
+    marker = line.get_marker()
+    has_marker = marker is not None and str(marker).lower() not in {"none", "", " "}
+    dpi = float(line.figure.dpi)
+    line_pad = float(line.get_linewidth()) * dpi / 144.0
+    marker_pad = float(line.get_markersize()) * dpi / 144.0
+    previous = None
+    for point in points:
+        try:
+            current = (float(point[0]), float(point[1]))
+        except (TypeError, ValueError, IndexError):
+            previous = None
+            continue
+        if not math.isfinite(current[0]) or not math.isfinite(current[1]):
+            previous = None
+            continue
+        if has_marker and _bbox_overlaps(
+            _PointBox(current[0], current[1], marker_pad), bbox, pad_px,
+        ):
+            return True
+        if (
+            has_line and previous is not None
+            and _segment_hits_bbox(previous, current, bbox, pad_px + line_pad)
+        ):
+            return True
+        previous = current
+    return False
+
+
+def _collection_hits_bbox(
+    collection: Any, bbox: Any, renderer: Any, pad_px: float,
+) -> bool:
+    if type(collection).__name__ == "PathCollection":
+        try:
+            points = collection.get_offset_transform().transform(collection.get_offsets())
+            sizes = collection.get_sizes()
+            radius = (
+                math.sqrt(max(float(value) for value in sizes) / math.pi)
+                * float(collection.figure.dpi) / 72.0
+            ) if len(sizes) else 3.0
+            for point in points:
+                x, y = float(point[0]), float(point[1])
+                if math.isfinite(x) and math.isfinite(y) and _bbox_overlaps(
+                    _PointBox(x, y, radius), bbox, pad_px,
+                ):
+                    return True
+            return False
+        except (AttributeError, TypeError, ValueError, RuntimeError, IndexError):
+            pass
+    try:
+        return _bbox_overlaps(
+            collection.get_window_extent(renderer=renderer), bbox, pad_px,
+        )
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return False
+
+
+def _data_artists(ax: Any) -> list[Any]:
+    """Visible curves, markers, patches and container-owned data artists."""
+    result: list[Any] = []
+    seen: set[int] = set()
+
+    def add(artist: Any) -> None:
+        if artist is None or id(artist) in seen or not _visible(artist):
+            return
+        seen.add(id(artist))
+        result.append(artist)
+
+    for name in ("lines", "patches", "collections"):
+        for artist in list(getattr(ax, name, ())):
+            add(artist)
+    for container in list(getattr(ax, "containers", ())):
+        for artist in getattr(container, "get_children", lambda: [])():
+            add(artist)
+    return result
+
+
+def _artist_hits_bbox(artist: Any, bbox: Any, renderer: Any, pad_px: float) -> bool:
+    kind = type(artist).__name__
+    if kind == "Line2D":
+        return _line_hits_bbox(artist, bbox, renderer, pad_px)
+    if kind in {"PathCollection", "QuadMesh", "PolyCollection", "LineCollection"}:
+        return _collection_hits_bbox(artist, bbox, renderer, pad_px)
+    try:
+        return _bbox_overlaps(
+            artist.get_window_extent(renderer=renderer), bbox, pad_px,
+        )
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return False
+
+
+def _full_background_artists(ax: Any, renderer: Any) -> list[Any]:
+    """Image and mesh artists that visually occupy most or all of a panel."""
+    axes_box = ax.get_window_extent(renderer=renderer)
+    panel_area = max(float(axes_box.width) * float(axes_box.height), 1.0)
+    result: list[Any] = list(getattr(ax, "images", ()))
+    for artist in list(getattr(ax, "collections", ())):
+        if type(artist).__name__ not in {"QuadMesh", "PolyCollection"}:
+            continue
+        try:
+            box = artist.get_window_extent(renderer=renderer)
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            continue
+        width = max(0.0, min(box.x1, axes_box.x1) - max(box.x0, axes_box.x0))
+        height = max(0.0, min(box.y1, axes_box.y1) - max(box.y0, axes_box.y0))
+        if width * height / panel_area >= 0.72:
+            result.append(artist)
+    return [item for item in result if _visible(item)]
+
+
+def _has_high_contrast_text_patch(text_artist: Any) -> bool:
+    patch = getattr(text_artist, "get_bbox_patch", lambda: None)()
+    if patch is None or not _visible(patch):
+        return False
+    try:
+        face = patch.get_facecolor()
+        return (
+            len(face) >= 4 and min(float(face[0]), float(face[1]), float(face[2])) >= 0.94
+            and float(face[3]) >= 0.84
+        )
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def _text_axes_position(text_artist: Any, ax: Any) -> tuple[float, float] | None:
+    try:
+        display = text_artist.get_transform().transform(text_artist.get_position())
+        value = ax.transAxes.inverted().transform(display)
+        return float(value[0]), float(value[1])
+    except (AttributeError, TypeError, ValueError, RuntimeError, IndexError):
+        return None
+
+
+def _is_panel_letter(text_artist: Any, ax: Any, axes_box: Any, renderer: Any) -> bool:
+    value = str(text_artist.get_text()).strip()
+    if not re.fullmatch(r"[a-z]", value):
+        return False
+    weight = text_artist.get_fontweight()
+    try:
+        is_bold = str(weight).lower() == "bold" or float(weight) >= 600
+    except (TypeError, ValueError):
+        is_bold = str(weight).lower() == "bold"
+    try:
+        box = text_artist.get_window_extent(renderer=renderer)
+        if not axes_box.contains(
+            (float(box.x0) + float(box.x1)) / 2.0,
+            (float(box.y0) + float(box.y1)) / 2.0,
+        ):
+            return False
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return False
+    position = _text_axes_position(text_artist, ax)
+    return is_bold or (
+        position is not None and position[0] <= 0.28 and position[1] >= 0.72
+    )
+
+
+def _axis_tick_texts(ax: Any, dimension: str) -> list[Any]:
+    axis = ax.xaxis if dimension == "x" else ax.yaxis
+    return [
+        label for label in axis.get_ticklabels()
+        if _visible(label) and str(label.get_text()).strip()
+    ]
+
+
+def _tick_collisions(ax: Any, renderer: Any, pad_px: float) -> list[tuple[str, Any, Any]]:
+    collisions: list[tuple[str, Any, Any]] = []
+    for dimension in ("x", "y"):
+        labels = _axis_tick_texts(ax, dimension)
+        try:
+            labels = sorted(
+                labels,
+                key=lambda item: (
+                    item.get_window_extent(renderer=renderer).x0
+                    if dimension == "x"
+                    else item.get_window_extent(renderer=renderer).y0
+                ),
+            )
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            continue
+        previous = None
+        for label in labels:
+            try:
+                box = label.get_window_extent(renderer=renderer)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+            if previous is not None:
+                prior_label, prior_box = previous
+                overlap = (
+                    _bbox_overlaps(prior_box, box, pad_px)
+                    if dimension == "x"
+                    else (
+                        float(prior_box.y1) + pad_px > float(box.y0)
+                        and float(prior_box.y0) - pad_px < float(box.y1)
+                    )
+                )
+                if overlap:
+                    collisions.append((dimension, prior_label, label))
+            previous = (label, box)
+    return collisions
+
+
+def _axis_decoration_artists(ax: Any) -> list[Any]:
+    result: list[Any] = []
+    for artist in (
+        ax.title, getattr(ax, "_left_title", None), getattr(ax, "_right_title", None),
+        ax.xaxis.label, ax.yaxis.label,
+        ax.xaxis.get_offset_text(), ax.yaxis.get_offset_text(),
+    ):
+        if artist is not None and _visible(artist) and str(artist.get_text()).strip():
+            result.append(artist)
+    for dimension in ("x", "y"):
+        for artist in _axis_tick_texts(ax, dimension):
+            if artist not in result:
+                result.append(artist)
+    return result
+
+
+def _axes_are_related(first: Any, second: Any) -> bool:
+    if first is second or second in list(getattr(first, "child_axes", ())):
+        return True
+    if first in list(getattr(second, "child_axes", ())):
+        return True
+    for dimension in ("x", "y"):
+        try:
+            shared = (
+                first.get_shared_x_axes().joined(first, second)
+                if dimension == "x"
+                else first.get_shared_y_axes().joined(first, second)
+            )
+            if shared:
+                return True
+        except (AttributeError, TypeError, RuntimeError):
+            continue
+    return False
+
+
+def audit_figure_spatial_layout(
+    fig: Any,
+    axes: Sequence[Any] | None = None,
+    *,
+    pad_px: float = 2.0,
+) -> dict[str, Any]:
+    """Detect five renderer-pixel spatial collision classes across a figure.
+
+    Artist references are retained in issues so the autofixer can mutate the
+    precise text or legend object without using a project-specific registry.
+    """
+    if not math.isfinite(float(pad_px)) or float(pad_px) < 0:
+        raise ValueError("pad_px must be finite and non-negative")
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    axis_list = _layout_axes_list(fig, axes)
+    kinds = (
+        "legend_data_collision", "annotation_data_collision",
+        "inter_axes_collision", "tick_label_collision", "in_axes_panel_label",
+    )
+    issues: list[dict[str, Any]] = []
+
+    for index, ax in enumerate(axis_list):
+        axes_box = ax.get_window_extent(renderer=renderer)
+        data_artists = _data_artists(ax)
+        backgrounds = _full_background_artists(ax, renderer)
+        background_ids = {id(item) for item in backgrounds}
+        legend = ax.get_legend()
+        if legend is not None and _visible(legend):
+            try:
+                legend_box = legend.get_window_extent(renderer=renderer)
+                if any(
+                    _artist_hits_bbox(item, legend_box, renderer, pad_px)
+                    for item in data_artists
+                ):
+                    issues.append({
+                        "type": "legend_data_collision", "axes_index": index,
+                        "artist": legend, "bbox": tuple(legend_box.bounds),
+                    })
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                pass
+
+        for text_artist in list(getattr(ax, "texts", ())):
+            if not _visible(text_artist) or getattr(text_artist, "_panel_label", False):
+                continue
+            value = str(text_artist.get_text()).strip()
+            if re.fullmatch(r"[a-z]", value):
+                continue
+            try:
+                text_box = text_artist.get_window_extent(renderer=renderer)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+            protected = _has_high_contrast_text_patch(text_artist)
+            collision = any(
+                _artist_hits_bbox(item, text_box, renderer, pad_px)
+                for item in data_artists
+                if not (protected and id(item) in background_ids)
+            )
+            if not collision and not protected:
+                collision = any(
+                    _bbox_overlaps(
+                        image.get_window_extent(renderer=renderer), text_box, pad_px,
+                    )
+                    for image in backgrounds
+                    if callable(getattr(image, "get_window_extent", None))
+                )
+            if collision:
+                issues.append({
+                    "type": "annotation_data_collision", "axes_index": index,
+                    "artist": text_artist, "bbox": tuple(text_box.bounds),
+                    "text": value,
+                })
+
+        if len(axis_list) > 1:
+            for text_artist in list(getattr(ax, "texts", ())):
+                if (
+                    _visible(text_artist)
+                    and not getattr(text_artist, "_panel_label", False)
+                    and _is_panel_letter(text_artist, ax, axes_box, renderer)
+                ):
+                    box = text_artist.get_window_extent(renderer=renderer)
+                    issues.append({
+                        "type": "in_axes_panel_label", "axes_index": index,
+                        "artist": text_artist, "bbox": tuple(box.bounds),
+                        "text": str(text_artist.get_text()),
+                    })
+
+        for dimension, first, second in _tick_collisions(ax, renderer, pad_px):
+            issues.append({
+                "type": "tick_label_collision", "axes_index": index,
+                "axis_dimension": dimension, "artists": (first, second),
+                "labels": (str(first.get_text()), str(second.get_text())),
+            })
+
+    # Compare axis labels/ticks/titles (including colorbar axes) with neighbouring
+    # panel bodies and decorations. Shared axes and inset axes are not peers here.
+    for first_index, first_ax in enumerate(axis_list):
+        first_decorations = _axis_decoration_artists(first_ax)
+        for second_index in range(first_index + 1, len(axis_list)):
+            second_ax = axis_list[second_index]
+            if _axes_are_related(first_ax, second_ax):
+                continue
+            second_decorations = _axis_decoration_artists(second_ax)
+            first_box = first_ax.get_window_extent(renderer=renderer)
+            second_box = second_ax.get_window_extent(renderer=renderer)
+            collision_artist = None
+            collision_bbox = None
+            for artist in first_decorations:
+                try:
+                    box = artist.get_window_extent(renderer=renderer)
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    continue
+                hit_body = _bbox_overlaps(box, second_box, pad_px)
+                hit_decoration = False
+                for other in second_decorations:
+                    try:
+                        other_box = other.get_window_extent(renderer=renderer)
+                    except (AttributeError, TypeError, ValueError, RuntimeError):
+                        continue
+                    if _visible(other) and _bbox_overlaps(box, other_box, pad_px):
+                        hit_decoration = True
+                        break
+                if hit_body or hit_decoration:
+                    collision_artist, collision_bbox = artist, box
+                    break
+            if collision_artist is None:
+                for artist in second_decorations:
+                    try:
+                        box = artist.get_window_extent(renderer=renderer)
+                    except (AttributeError, TypeError, ValueError, RuntimeError):
+                        continue
+                    if _bbox_overlaps(box, first_box, pad_px):
+                        collision_artist, collision_bbox = artist, box
+                        break
+            if collision_artist is not None:
+                issues.append({
+                    "type": "inter_axes_collision",
+                    "axes_indices": (first_index, second_index),
+                    "artist": collision_artist, "bbox": tuple(collision_bbox.bounds),
+                })
+
+    counts = {kind: 0 for kind in kinds}
+    for issue in issues:
+        counts[issue["type"]] += 1
+    return {"ok": not issues, "issues": issues, "counts": counts}
+
+
+def _move_panel_letter_outside(ax: Any, artist: Any) -> None:
+    """Move a panel letter by a constant display-pixel offset outside its axes."""
+    box = ax.get_window_extent(renderer=ax.figure.canvas.get_renderer())
+    target = ax.transAxes.inverted().transform((float(box.x0) - 5.0, float(box.y1) + 3.0))
+    artist.set_transform(ax.transAxes)
+    artist.set_position((float(target[0]), float(target[1])))
+    artist.set_horizontalalignment("right")
+    artist.set_verticalalignment("bottom")
+    artist.set_clip_on(False)
+    artist._panel_label = True
+
+
+def _fit_region_for_artist(ax: Any, artist: Any, renderer: Any) -> dict[str, Any] | None:
+    try:
+        box = artist.get_window_extent(renderer=renderer)
+        width_mm = float(box.width) / float(ax.figure.dpi) * 25.4
+        height_mm = float(box.height) / float(ax.figure.dpi) * 25.4
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return None
+    regions = _ranked_regions(find_empty_regions(ax, pad_mm=1.5, top_k=60), None)
+    return next((
+        item for item in regions
+        if item["width_mm"] >= width_mm + 3.0
+        and item["height_mm"] >= height_mm + 3.0
+    ), None)
+
+
+def _relocate_legend(ax: Any, legend: Any, profile: dict[str, Any] | None) -> str:
+    legend.set_visible(False)
+    ax.figure.canvas.draw()
+    renderer = ax.figure.canvas.get_renderer()
+    region = _fit_region_for_artist(ax, legend, renderer)
+    if region is not None:
+        x0, y0, width, height = region["bbox_axes"]
+        legend.set_bbox_to_anchor(
+            (x0 + width / 2.0, y0 + height / 2.0), transform=ax.transAxes,
+        )
+        legend.set_loc("center")
+        legend.set_visible(True)
+        return "legend_moved_to_empty_region"
+
+    legend.set_visible(True)
+    from .figure_plotting import ensure_headroom
+    ensure_headroom(ax, top_frac=0.28)
+    ax.figure.canvas.draw()
+    legend.set_bbox_to_anchor((0.5, 0.99), transform=ax.transAxes)
+    legend.set_loc("upper center")
+    ax.figure.canvas.draw()
+    box = legend.get_window_extent(renderer=ax.figure.canvas.get_renderer())
+    if (
+        box.y0 >= ax.get_window_extent().y1 - 0.28 * ax.get_window_extent().height
+        and not any(
+            _artist_hits_bbox(item, box, ax.figure.canvas.get_renderer(), 2.0)
+            for item in _data_artists(ax)
+        )
+    ):
+        return "legend_moved_to_headroom"
+
+    handles = list(
+        getattr(legend, "legend_handles", getattr(legend, "legendHandles", ()))
+    )
+    labels = [str(item.get_text()) for item in legend.get_texts()]
+    title = legend.get_title().get_text()
+    fontsize = legend.get_texts()[0].get_fontsize() if legend.get_texts() else _font_size(profile)
+    columns = int(getattr(legend, "_ncols", max(1, len(labels))))
+    frameon = legend.get_frame().get_visible()
+    legend.remove()
+    ax.legend(
+        handles, labels, title=title, loc="lower center",
+        bbox_to_anchor=(0.5, 1.02), fontsize=fontsize, ncol=columns,
+        frameon=frameon,
+    )
+    return "legend_docked_above_axes"
+
+
+def _relocate_annotation(ax: Any, artist: Any) -> str:
+    backgrounds = _full_background_artists(ax, ax.figure.canvas.get_renderer())
+    if backgrounds:
+        artist.set_bbox({
+            "facecolor": "white", "alpha": 0.90, "edgecolor": "none",
+            "boxstyle": "round,pad=0.25",
+        })
+        artist.set_zorder(max(float(artist.get_zorder()), 10.0))
+        ax.figure.canvas.draw()
+        return "annotation_given_high_contrast_white_background"
+
+    visible = artist.get_visible()
+    artist.set_visible(False)
+    ax.figure.canvas.draw()
+    region = _fit_region_for_artist(ax, artist, ax.figure.canvas.get_renderer())
+    artist.set_visible(visible)
+    if region is not None:
+        x0, y0, width, height = region["bbox_axes"]
+        artist.set_transform(ax.transAxes)
+        artist.set_position((x0 + width / 2.0, y0 + height / 2.0))
+        artist.set_horizontalalignment("center")
+        artist.set_verticalalignment("center")
+        return "annotation_moved_to_empty_region"
+
+    from .figure_plotting import ensure_headroom
+    ensure_headroom(ax, top_frac=0.28)
+    artist.set_transform(ax.transAxes)
+    artist.set_position((0.5, 1.02))
+    artist.set_horizontalalignment("center")
+    artist.set_verticalalignment("bottom")
+    artist.set_clip_on(False)
+    return "annotation_moved_to_top_headroom"
+
+
+def _fix_tick_labels(ax: Any, dimension: str, pass_index: int) -> str:
+    import re as regex
+
+    labels = ax.get_xticklabels() if dimension == "x" else ax.get_yticklabels()
+    texts = [str(item.get_text()) for item in labels]
+    if pass_index == 0:
+        wrapped = []
+        changed = False
+        for value in texts:
+            replacement = regex.sub(r"\s+", "\n", value.strip())
+            if replacement == value:
+                replacement = regex.sub(r"(?<=\w)-(?=\w)", "-\n", value)
+            changed = changed or replacement != value
+            wrapped.append(replacement)
+        if changed:
+            locations = ax.get_xticks() if dimension == "x" else ax.get_yticks()
+            if dimension == "x":
+                ax.set_xticks(locations, labels=wrapped)
+            else:
+                ax.set_yticks(locations, labels=wrapped)
+            return "tick_labels_wrapped_to_two_lines"
+
+    if pass_index >= 2 and len(texts) > 7 and all(
+        regex.fullmatch(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", value.strip())
+        for value in texts
+    ):
+        from matplotlib.ticker import MaxNLocator
+        locator = MaxNLocator(nbins=max(3, len(texts) // 2))
+        (ax.xaxis if dimension == "x" else ax.yaxis).set_major_locator(locator)
+        return "dense_numeric_ticks_downsampled"
+
+    if dimension == "x":
+        ax.tick_params(axis="x", labelrotation=35)
+        for label in ax.get_xticklabels():
+            label.set_horizontalalignment("right")
+        return "tick_labels_rotated_35_degrees"
+    ax.tick_params(axis="y", pad=8.0)
+    for label in ax.get_yticklabels():
+        label.set_horizontalalignment("right")
+    return "vertical_tick_label_padding_adjusted"
+
+
+def _increase_inter_axes_spacing(fig: Any, axes: Sequence[Any], pass_index: int) -> str:
+    engine = getattr(fig, "get_layout_engine", lambda: None)()
+    if engine is not None and callable(getattr(engine, "set", None)):
+        pad = 0.12 + 0.08 * pass_index
+        engine.set(
+            w_pad=pad, h_pad=pad, wspace=0.12 + 0.08 * pass_index,
+            hspace=0.12 + 0.08 * pass_index,
+        )
+        return "constrained_layout_padding_increased"
+    if axes and all(
+        callable(getattr(ax, "get_subplotspec", None))
+        and ax.get_subplotspec() is None for ax in axes
+    ):
+        return "manual_axes_spacing_needed"
+    current_w = float(getattr(fig.subplotpars, "wspace", 0.2))
+    current_h = float(getattr(fig.subplotpars, "hspace", 0.2))
+    fig.subplots_adjust(
+        wspace=current_w + 0.18 + 0.08 * pass_index,
+        hspace=current_h + 0.18 + 0.08 * pass_index,
+    )
+    return "subplot_spacing_increased"
+
+
+def auto_fix_figure_layout(
+    fig: Any,
+    axes: Sequence[Any] | None = None,
+    *,
+    profile: dict[str, Any] | None = None,
+    max_passes: int = 3,
+) -> dict[str, Any]:
+    """Run bounded audit/repair/redraw passes without reducing type sizes."""
+    if isinstance(max_passes, bool) or int(max_passes) < 0:
+        raise ValueError("max_passes must be a non-negative integer")
+    axis_list = _layout_axes_list(fig, axes)
+    actions: list[dict[str, Any]] = []
+    for pass_index in range(int(max_passes)):
+        report = audit_figure_spatial_layout(fig, axis_list)
+        if report["ok"]:
+            break
+        adjusted_spacing = False
+        handled: set[tuple[str, int, int]] = set()
+        for issue in report["issues"]:
+            kind = issue["type"]
+            pair = issue.get("axes_indices")
+            index = int(issue["axes_index"] if "axes_index" in issue else pair[0])
+            ax = axis_list[index] if index < len(axis_list) else None
+            artist = issue.get("artist")
+            marker = (kind, index, id(artist))
+            if marker in handled:
+                continue
+            handled.add(marker)
+            action = None
+            if kind == "in_axes_panel_label" and ax is not None and artist is not None:
+                _move_panel_letter_outside(ax, artist)
+                action = "panel_letter_moved_outside_upper_left"
+            elif kind == "legend_data_collision" and ax is not None and artist is not None:
+                action = _relocate_legend(ax, artist, profile)
+            elif kind == "annotation_data_collision" and ax is not None and artist is not None:
+                action = _relocate_annotation(ax, artist)
+            elif kind == "tick_label_collision" and ax is not None:
+                action = _fix_tick_labels(
+                    ax, str(issue.get("axis_dimension", "x")), pass_index,
+                )
+            elif kind == "inter_axes_collision" and not adjusted_spacing:
+                indices = tuple(pair or (index, index))
+                pair_axes = [axis_list[item] for item in indices if item < len(axis_list)]
+                action = _increase_inter_axes_spacing(fig, pair_axes, pass_index)
+                adjusted_spacing = action != "manual_axes_spacing_needed"
+            if action is not None:
+                actions.append({
+                    "type": action, "issue": kind, "axes_index": index,
+                    "pass": pass_index + 1,
+                })
+        fig.canvas.draw()
+    remaining = audit_figure_spatial_layout(fig, axis_list)["issues"]
+    return {"ok": not remaining, "actions": actions, "remaining_issues": remaining}
