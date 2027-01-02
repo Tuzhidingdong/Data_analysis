@@ -274,8 +274,67 @@ For Data_manager-managed sources, use `da-import-managed` only when the user sup
 Use `da-neware-ndax` only for a complete supported NDAX archive or extracted NDC family. The adapter validates the `data.ndc` type/version, all required version-specific companion files, and consistent member versions before calling the pinned OpenReadout Python reader. Preserve each source member's name, size and SHA-256; write parsed tables only to a separate derived directory. Never silently combine multiple traces, reconstruct missing logged-only capacity/energy values, or infer scientific QC from parser success. Unsupported NDC versions and incomplete bundles must stop with an explicit error. Representative real NDC samples and comparison with the Neware BTSDA export remain necessary before claiming vendor/sample validation.
 
 
-## Figure production
+## Figure production (standard 5-step workflow)
 
-- Multi-panel and complex scientific figures must use the two-stage workflow: call `plan_figure_blueprint()` before drawing to calculate physical-mm layout, information budgets, shared decoration bands and global colours; then call `build_figure_from_blueprint()` and use `draw_blueprint_legend()` for reserved legends.
-- Build axes at the solved absolute-mm positions and populate them with source-derived data; preserve declared aspect ratios, shared colourbars and entity identity from the returned blueprint.
-- Never hand-guess `figsize`, force mixed-aspect panels through black-box layout engines, or enter OCR/multimodal post-render gate-and-rework loops.
+For TEM / SEM / AFM / EDS / optical micrographs, use crop_microscopy_image then create_microscopy_montage for photo-only layouts; defaults preserve the full view, and auto_trim_footer=True is only for a detected instrument black bar. Keep 1.5–2 mm photo gaps; same-scale AFM/EDS rows use shared_colorbar=True.
+For mixed data-plot + microscopy-photo (TEM/SEM/AFM/EDS) multi-row figures, use create_mixed_row_figure() for physical-mm row layout; never put photo and data rows in the same GridSpec or constrained_layout.
+If a source micrograph already has a clear scale bar, never call add_scale_bar() again; if burned-in text is at the upper left, use label_loc="outside upper left" and never cover it with a panel letter.
+Every Cartesian panel must include explicit x/y axis titles; never place microscopy photos directly into Cartesian data-grid cells.
+
+Use the shared figure engine for every scientific figure. Select templates and layouts
+automatically; do not create independent Matplotlib rcParams, export logic or manual
+template-selection prompts.
+
+1. **Plan the physical layout before drawing.** For multi-panel and complex 2D figures, declare leaf axes with `PanelSpec` and recursive arrangements with `RowSpec` / `ColSpec`. Call `plan_figure_blueprint()` before creating axes to calculate the physical-mm canvas, aspect-constrained core boxes, information-weighted widths, typography/tick/legend/colorbar chrome, shared decoration slots and globally stable entity / continuous-field colours. Do not select gallery templates, hand-guess `figsize`, or route the layout through `recommend_panel_layout()` / `create_panel_grid()`.
+
+2. **Build the solved layout.** Call `build_figure_from_blueprint()` to create fixed-size axes at the returned absolute-mm positions, then populate them only with source-derived data. Use the declared projection, right-y-axis, colorbar and shared-decoration reservations from the blueprint; do not repair panel geometry by post-render nudging.
+
+3. **Draw and label the science.** Plot source-derived data and uncertainty only;
+   never invent replicates, units or error bars. Set every axis title with
+   `format_axis_label(..., format_unit=True)` or semantic axis metadata: do not omit
+   axis titles or display dimensionless suffixes. Use mathtext for powers, scientific
+   notation, chemical formulae and symbols (for example `$\beta_3$`); never print
+   code notation such as `4.4e-16` or bare identifiers such as `beta3`. Use
+   Sentence case while preserving conventional tokens (`pH`, `pKa`, `m/z`,
+   `d-spacing`, `eV`).
+   By default, omit per-panel `ax.set_title()` titles from data plots; use only bold
+   `a`, `b`, `c` labels at the upper left and put panel descriptions in the Figure
+   Caption, retaining a minimal group name only for small multiples comparing groups
+   on the same coordinate system (for example, region-based panels). Keep visible glyphs valid; use braced mathtext for chemical
+   scripts/charges, not unsupported macros or bare Unicode scripts. Use the Analysis
+   Run palette registry keyed by stable `sample_id`, never curve position. For molecular
+   diagrams use `molecular_render`, standard CPK colours, MIC for periodic cells and
+   bond < atom < label z-order. For 3D crystals, interfaces, adsorption configurations and MD frames,
+   never use Matplotlib mplot3d or 2D scatter; use render_atomic_structure_3d() with backend="blender" (soft-studio Cycles/EEVEE) or backend="ovito"
+   for high-resolution transparent PNGs, then add vector legends, scale bars and bond labels
+   with compose_structure_with_backdrop() or create_mixed_row_figure().
+   For multi-state 3D comparisons, use compose_atomic_series_figure() after render_atomic_series_3d(..., shared_scale=True) for compact 3–5 mm gaps, a shared external top-title band, adaptive physical Å/nm scale bars and a horizontal element legend; never spread structures across wide grid columns or overlay titles on atoms.
+   For high-contrast or layered 3D structures, optionally use depth slicing, space-filling/polyhedra representation and bicolor bonds; use compose_atomic_series_figure(..., transparent_background=False) for a white opaque composite.
+   Keep each element's color and radius semantics consistent across states and panels.
+   For solid/liquid interfaces, use context_indices + context_transparency to soften solvent layers; enable polyhedra_centers for crystal substrates when useful.
+   For mechanism schematics, conceptual frameworks,
+   and TOC graphics, delegate to the `schematic-figure` skill (pure-code vector Brief
+   → Spec → render workflow, zero AI-generated rasters) and convert the final vector
+   output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
+
+4. **Draw legends in their reserved slots.** Declare panel and shared legend semantics in the blueprint, then call `draw_blueprint_legend(fig_or_ax, blueprint, key, handles, labels)` to place them in the solved `legend_box_mm` using its calculated column count. Keep legends frameless and readable; do not call bare `ax.legend(loc="best")`, use white legend frames, or shrink legend fonts to force a fit.
+
+5. **Preflight and export before handoff.** Run
+   `preflight_figure(...)` and the existing publication preflight checks; do not add,
+   bypass or weaken gate functions. Review the completed figure for blank panels,
+   clipped text and missing content, and resolve any issue in the declared source
+   data or blueprint before export. Do not save temporary PNGs for OCR / multimodal
+   gate-and-rework loops. Final publication assets remain TIFF + SVG (Draft TIFF
+   300 DPI; Publication TIFF 600 DPI, RGB, sRGB ICC, LZW). Persist the Manifest and
+   Preflight JSON; build and schema-validate `figure_table_contract.json` for the
+   writing handoff. Never use `bbox_inches="tight"` to conceal layout defects.
+
+## Figure layout and typography
+- For dense multi-panel figures, declare the complete recursive panel tree and information priorities before drawing; let `plan_figure_blueprint()` reserve all core rectangles and decoration bands before `build_figure_from_blueprint()` creates axes.
+- Use `ColSpec` for equal-width vertical stacks and `RowSpec` for horizontal compositions; declare secondary scales with `PanelSpec.right_y_label` / `right_y_ticks` and shared legend or colorbar bands on the owning container.
+- Prefer `place_inset_in_void()`, `place_annotation_in_void()` and `place_legend_in_void()` for in-axis placement; never shrink annotation fonts or bold non-panel text.
+- Never hardcode panel-letter coordinates or force legends into data; panel-letter anchors, data-frame alignment and mixed-aspect geometry come from the blueprint. Preserve the existing `audit_figure_spatial_layout(fig)["ok"] is True` check before `export_figure()` where that audit is part of the project workflow.
+- For mixed-aspect multi-panel rows, express each panel's aspect and information weight in the blueprint instead of manually tuning `height_ratios`; schematics with circles or equal-scale geometry must use `PanelSpec(equal_mm_coords=True)` and avoid element overlap.
+- For six or fewer discrete colour categories, prefer a horizontal swatch legend over dense horizontal tick labels; visually inspect exported figures and confirm zero overlap before delivery.
+
+For figure colours, use the default **Airy Pastel** high-lightness palette via `load_style_profile()`: use `get_palette_fill_pair()` for pale fills with crisp edges, `build_sequential_colormap()` for white-start monochrome continuous fields, and fade secondary background traces to low-alpha light grey; choose `load_style_profile(preset="classic")` for traditional saturated colours.
