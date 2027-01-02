@@ -493,8 +493,6 @@ def _layout(
         if meta["legend_items"]:
             if meta["legend_position"] == "top":
                 legend_y = content_top
-                if meta["title_height"]:
-                    legend_y += meta["legend_height"]
                 legend_box = _box(inner_x, legend_y, core_width, meta["legend_height"])
             elif meta["legend_position"] == "inside":
                 _, _, _, legend_inside_height = _legend_layout(
