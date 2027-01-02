@@ -408,8 +408,8 @@ def test_spatial_audit_and_autofix_wrap_or_rotate_crowded_horizontal_ticks():
     fig, ax = plt.subplots(figsize=(2.8, 2.4))
     ax.bar(range(6), [1, 2, 3, 2, 1, 2])
     labels = [
-        "Long category one", "Long category two", "Long category three",
-        "Long category four", "Long category five", "Long category six",
+        "Long item", "Wide item", "Deep item",
+        "Plain item", "Short item", "Other item",
     ]
     ax.set_xticks(range(6), labels=labels)
     before = audit_figure_spatial_layout(fig)
