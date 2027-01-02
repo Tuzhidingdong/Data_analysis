@@ -1636,8 +1636,18 @@ def _fix_tick_labels(ax: Any, dimension: str, pass_index: int) -> str:
         wrapped = []
         changed = False
         for value in texts:
-            replacement = regex.sub(r"\s+", "\n", value.strip())
-            if replacement == value:
+            words = value.strip().split()
+            if len(words) > 1:
+                split_at = min(
+                    range(1, len(words)),
+                    key=lambda index: abs(
+                        len(" ".join(words[:index])) - len(" ".join(words[index:]))
+                    ),
+                )
+                replacement = (
+                    " ".join(words[:split_at]) + "\n" + " ".join(words[split_at:])
+                )
+            else:
                 replacement = regex.sub(r"(?<=\w)-(?=\w)", "-\n", value)
             changed = changed or replacement != value
             wrapped.append(replacement)
@@ -1668,7 +1678,6 @@ def _fix_tick_labels(ax: Any, dimension: str, pass_index: int) -> str:
         label.set_horizontalalignment("right")
     return "vertical_tick_label_padding_adjusted"
 
-
 def _increase_inter_axes_spacing(fig: Any, axes: Sequence[Any], pass_index: int) -> str:
     engine = getattr(fig, "get_layout_engine", lambda: None)()
     if engine is not None and callable(getattr(engine, "set", None)):
@@ -1685,10 +1694,31 @@ def _increase_inter_axes_spacing(fig: Any, axes: Sequence[Any], pass_index: int)
         return "manual_axes_spacing_needed"
     current_w = float(getattr(fig.subplotpars, "wspace", 0.2))
     current_h = float(getattr(fig.subplotpars, "hspace", 0.2))
+    increment_w = 0.18 + 0.08 * pass_index
+    increment_h = 0.18 + 0.08 * pass_index
     fig.subplots_adjust(
-        wspace=current_w + 0.18 + 0.08 * pass_index,
-        hspace=current_h + 0.18 + 0.08 * pass_index,
+        wspace=current_w + increment_w, hspace=current_h + increment_h,
     )
+    # Explicit GridSpec spacing overrides subplotpars, so update those grids too.
+    seen: set[int] = set()
+    for ax in axes:
+        try:
+            spec = ax.get_subplotspec()
+            grid = spec.get_gridspec() if spec is not None else None
+        except (AttributeError, TypeError, RuntimeError):
+            grid = None
+        if grid is None or id(grid) in seen:
+            continue
+        seen.add(id(grid))
+        updates = {}
+        grid_w = getattr(grid, "wspace", None)
+        grid_h = getattr(grid, "hspace", None)
+        if grid_w is not None:
+            updates["wspace"] = float(grid_w) + increment_w
+        if grid_h is not None:
+            updates["hspace"] = float(grid_h) + increment_h
+        if updates:
+            grid.update(**updates)
     return "subplot_spacing_increased"
 
 
