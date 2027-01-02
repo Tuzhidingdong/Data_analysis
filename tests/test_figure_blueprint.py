@@ -357,8 +357,8 @@ def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
                 "b",
                 aspect=1.4,
                 legend_items=[
-                    "alpha", "bravo", "charlie",
-                    "delta", "echo", "foxtrot",
+                    "alpha-long", "bravo-long", "charlie-long",
+                    "delta-long", "echo-long", "foxtrot-long",
                 ],
                 legend_position="top",
             ),
