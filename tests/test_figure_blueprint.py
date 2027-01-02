@@ -232,7 +232,12 @@ def test_3d_continuous_panel_allocates_right_axis_and_colorbar_slots():
     )
     panel = blueprint["panels"]["volume"]
     assert panel["right_mm"] > 0
+    assert panel["right_axis_mm"] > 0
     assert panel["colorbar_box_mm"] is not None
+    core = panel["core_box_mm"]
+    assert panel["colorbar_box_mm"]["x_mm"] >= (
+        core["x_mm"] + core["width_mm"] + panel["right_axis_mm"] + 1.9
+    )
     assert blueprint["visual_plan"]["continuous_fields"]["intensity"]["colormap"]
     built = build_figure_from_blueprint(blueprint, profile=_profile())
     assert built["axes"]["volume"].name == "3d"
