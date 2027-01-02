@@ -1371,11 +1371,311 @@ def _axes_are_related(first: Any, second: Any) -> bool:
     return False
 
 
+
+
+def _class_name_in_mro(artist: Any, name: str) -> bool:
+    return any(cls.__name__ == name for cls in type(artist).__mro__)
+
+
+def _legend_handles(legend: Any) -> list[Any]:
+    handles = getattr(legend, "legend_handles", None)
+    if handles is None:
+        handles = getattr(legend, "legendHandles", ())
+    return list(handles or ())
+
+
+def _path_collection_visibility(handle: Any) -> tuple[float, float | None]:
+    """Return the strongest effective marker alpha and largest marker area."""
+    alpha_value = None
+    getter = getattr(handle, "get_alpha", None)
+    if callable(getter):
+        try:
+            alpha_value = getter()
+        except (TypeError, ValueError):
+            alpha_value = None
+    alpha_values: list[float] = []
+    if alpha_value is not None:
+        try:
+            alpha_values.append(float(alpha_value))
+        except (TypeError, ValueError):
+            try:
+                alpha_values.extend(float(value) for value in alpha_value)
+            except (TypeError, ValueError):
+                pass
+    else:
+        for getter_name in ("get_facecolors", "get_edgecolors"):
+            try:
+                colors = getattr(handle, getter_name)()
+                alpha_values.extend(float(color[3]) for color in colors if len(color) > 3)
+            except (AttributeError, TypeError, ValueError, IndexError):
+                continue
+    effective_alpha = max(alpha_values) if alpha_values else 1.0
+    try:
+        sizes = [float(value) for value in handle.get_sizes()]
+    except (AttributeError, TypeError, ValueError):
+        sizes = []
+    return effective_alpha, max(sizes) if sizes else None
+
+
+def _is_top_legend(legend: Any, axes_box: Any, renderer: Any) -> bool:
+    if not _visible(legend):
+        return False
+    try:
+        box = legend.get_window_extent(renderer=renderer)
+    except (AttributeError, TypeError, ValueError, RuntimeError):
+        return False
+    return (
+        float(box.y1) >= float(axes_box.y1) - 2.0
+        and (float(box.y0) + float(box.y1)) / 2.0
+        >= float(axes_box.y0) + 0.55 * float(axes_box.height)
+    )
+
+
+def _panel_label_candidates(ax: Any, axes_box: Any, renderer: Any) -> list[Any]:
+    candidates = []
+    for artist in list(getattr(ax, "texts", ())):
+        if not _visible(artist):
+            continue
+        if getattr(artist, "_panel_label", False) or _is_panel_letter(
+            artist, ax, axes_box, renderer,
+        ):
+            candidates.append(artist)
+    return candidates
+
+
+def _panel_label_decoration_artists(
+    ax: Any, axes_box: Any, renderer: Any,
+) -> list[Any]:
+    decorations: list[Any] = []
+    y_ticks = _axis_tick_texts(ax, "y")
+    if y_ticks:
+        try:
+            top_tick = max(
+                y_ticks,
+                key=lambda item: (
+                    float(item.get_window_extent(renderer=renderer).y0)
+                    + float(item.get_window_extent(renderer=renderer).y1)
+                ) / 2.0,
+            )
+            decorations.append(top_tick)
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            pass
+    y_title = ax.yaxis.label
+    if _visible(y_title) and str(y_title.get_text()).strip():
+        decorations.append(y_title)
+    legend = ax.get_legend()
+    if legend is not None and _is_top_legend(legend, axes_box, renderer):
+        decorations.append(legend)
+    for figure_legend in list(getattr(ax.figure, "legends", ())):
+        if not _is_top_legend(figure_legend, axes_box, renderer):
+            continue
+        try:
+            legend_box = figure_legend.get_window_extent(renderer=renderer)
+            if (
+                float(legend_box.x1) > float(axes_box.x0)
+                and float(legend_box.x0) < float(axes_box.x1)
+            ):
+                decorations.append(figure_legend)
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            continue
+    return decorations
+
+
+def _panel_label_anchor_bounds(ax: Any, renderer: Any) -> tuple[float, float, Any]:
+    axes_box = ax.get_window_extent(renderer=renderer)
+    left, top = float(axes_box.x0), float(axes_box.y1)
+    for tick in _axis_tick_texts(ax, "y"):
+        try:
+            box = tick.get_window_extent(renderer=renderer)
+            center_x = (float(box.x0) + float(box.x1)) / 2.0
+            if center_x < (float(axes_box.x0) + float(axes_box.x1)) / 2.0:
+                left = min(left, float(box.x0))
+                if (
+                    (float(box.y0) + float(box.y1)) / 2.0
+                    >= float(axes_box.y0) + 0.75 * float(axes_box.height)
+                ):
+                    top = max(top, float(box.y1))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            continue
+    y_title = ax.yaxis.label
+    if _visible(y_title) and str(y_title.get_text()).strip():
+        try:
+            box = y_title.get_window_extent(renderer=renderer)
+            if (float(box.x0) + float(box.x1)) / 2.0 < (
+                float(axes_box.x0) + float(axes_box.x1)
+            ) / 2.0:
+                left = min(left, float(box.x0))
+                top = max(top, float(box.y1))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            pass
+    legend = ax.get_legend()
+    if legend is not None and _is_top_legend(legend, axes_box, renderer):
+        try:
+            top = max(top, float(legend.get_window_extent(renderer=renderer).y1))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            pass
+    for figure_legend in list(getattr(ax.figure, "legends", ())):
+        if _is_top_legend(figure_legend, axes_box, renderer):
+            try:
+                box = figure_legend.get_window_extent(renderer=renderer)
+                if float(box.x1) > float(axes_box.x0) and float(box.x0) < float(axes_box.x1):
+                    top = max(top, float(box.y1))
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+    return left, top, axes_box
+
+
+def _anchor_panel_letters(axis_list: Sequence[Any]) -> int:
+    """Jointly anchor panel labels outside each row's axes/decorations envelope."""
+    renderer = axis_list[0].figure.canvas.get_renderer() if axis_list else None
+    if renderer is None:
+        return 0
+    records: list[dict[str, Any]] = []
+    for ax in axis_list:
+        if not _visible(ax):
+            continue
+        axes_box = ax.get_window_extent(renderer=renderer)
+        for artist in _panel_label_candidates(ax, axes_box, renderer):
+            left, top, box = _panel_label_anchor_bounds(ax, renderer)
+            records.append({
+                "ax": ax, "artist": artist, "left": left, "top": top,
+                "center_y": (float(box.y0) + float(box.y1)) / 2.0,
+                "height": float(box.height),
+            })
+    if not records:
+        return 0
+    rows: list[list[dict[str, Any]]] = []
+    for record in sorted(records, key=lambda item: item["center_y"], reverse=True):
+        row = next((
+            candidate for candidate in rows
+            if abs(candidate[0]["center_y"] - record["center_y"])
+            <= 0.35 * min(candidate[0]["height"], record["height"])
+        ), None)
+        if row is None:
+            rows.append([record])
+        else:
+            row.append(record)
+    for row in rows:
+        row_top = max(item["top"] for item in row)
+        for item in row:
+            ax, artist = item["ax"], item["artist"]
+            target = ax.transAxes.inverted().transform((item["left"] - 5.0, row_top + 3.0))
+            artist.set_transform(ax.transAxes)
+            artist.set_position((float(target[0]), float(target[1])))
+            artist.set_horizontalalignment("right")
+            artist.set_verticalalignment("bottom")
+            artist.set_clip_on(False)
+            artist._panel_label = True
+    return len(records)
+
+
+def _canvas_fill_ratio(fig: Any, axis_list: Sequence[Any], renderer: Any) -> float:
+    canvas_box = fig.bbox
+    if float(canvas_box.width) <= 0.0 or float(canvas_box.height) <= 0.0:
+        return 0.0
+    boxes: list[Any] = []
+    for ax in axis_list:
+        if not _visible(ax):
+            continue
+        try:
+            boxes.append(ax.get_window_extent(renderer=renderer))
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            continue
+        for artist in _axis_decoration_artists(ax):
+            if _visible(artist):
+                try:
+                    boxes.append(artist.get_window_extent(renderer=renderer))
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    continue
+        for artist in list(getattr(ax, "texts", ())):
+            if _visible(artist):
+                try:
+                    boxes.append(artist.get_window_extent(renderer=renderer))
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    continue
+        legend = ax.get_legend()
+        if legend is not None and _visible(legend):
+            try:
+                boxes.append(legend.get_window_extent(renderer=renderer))
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+    for legend in list(getattr(fig, "legends", ())):
+        if _visible(legend):
+            try:
+                boxes.append(legend.get_window_extent(renderer=renderer))
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+    if not boxes:
+        return 0.0
+    x0 = max(float(canvas_box.x0), min(float(box.x0) for box in boxes))
+    y0 = max(float(canvas_box.y0), min(float(box.y0) for box in boxes))
+    x1 = min(float(canvas_box.x1), max(float(box.x1) for box in boxes))
+    y1 = min(float(canvas_box.y1), max(float(box.y1) for box in boxes))
+    if x1 <= x0 or y1 <= y0:
+        return 0.0
+    return min(1.0, max(0.0, (x1 - x0) * (y1 - y0) / (
+        float(canvas_box.width) * float(canvas_box.height)
+    )))
+
+
+def compute_compact_grid_heights(
+    row_aspects: Sequence[Any],
+    width_cm: float,
+    *,
+    col_counts: Sequence[int] | None = None,
+    extra_top_cm: float = 0.55,
+    gap_cm: float = 0.35,
+) -> tuple[float, tuple[float, ...]]:
+    """Estimate compact figure height and relative GridSpec row height ratios.
+
+    Each row aspect is width/height (or a width-height pair). Row height is
+    computed from the per-panel width after dividing the canvas width by its columns.
+    """
+    if not row_aspects:
+        raise ValueError("row_aspects must contain at least one row")
+    width, extra_top, gap = float(width_cm), float(extra_top_cm), float(gap_cm)
+    if not math.isfinite(width) or width <= 0.0:
+        raise ValueError("width_cm must be finite and positive")
+    if not math.isfinite(extra_top) or extra_top < 0.0:
+        raise ValueError("extra_top_cm must be finite and non-negative")
+    if not math.isfinite(gap) or gap < 0.0:
+        raise ValueError("gap_cm must be finite and non-negative")
+    counts = list(col_counts) if col_counts is not None else [1] * len(row_aspects)
+    if len(counts) != len(row_aspects):
+        raise ValueError("col_counts must have one positive integer per row")
+    normalized_counts: list[int] = []
+    for count in counts:
+        if isinstance(count, bool) or int(count) != count or int(count) < 1:
+            raise ValueError("col_counts values must be positive integers")
+        normalized_counts.append(int(count))
+    row_heights: list[float] = []
+    for index, aspect in enumerate(row_aspects):
+        if isinstance(aspect, (tuple, list)):
+            if len(aspect) != 2:
+                raise ValueError("aspect pairs must contain width and height")
+            aspect_width, aspect_height = float(aspect[0]), float(aspect[1])
+            if (
+                not math.isfinite(aspect_width) or aspect_width <= 0.0
+                or not math.isfinite(aspect_height) or aspect_height <= 0.0
+            ):
+                raise ValueError("aspect pair values must be finite and positive")
+            ratio = aspect_width / aspect_height
+        else:
+            ratio = float(aspect)
+        if not math.isfinite(ratio) or ratio <= 0.0:
+            raise ValueError("row aspect ratios must be finite and positive")
+        row_heights.append(width / normalized_counts[index] / ratio)
+    largest = max(row_heights)
+    ratios = tuple(height / largest for height in row_heights)
+    total_height = sum(row_heights) + extra_top + gap * (len(row_heights) - 1)
+    return float(total_height), ratios
+
+
 def audit_figure_spatial_layout(
     fig: Any,
     axes: Sequence[Any] | None = None,
     *,
-    pad_px: float = 2.0,
+    pad_px: float = 4.0,
 ) -> dict[str, Any]:
     """Detect five renderer-pixel spatial collision classes across a figure.
 
@@ -1390,6 +1690,8 @@ def audit_figure_spatial_layout(
     kinds = (
         "legend_data_collision", "annotation_data_collision",
         "inter_axes_collision", "tick_label_collision", "in_axes_panel_label",
+        "panel_label_decoration_collision", "distorted_circle_patch",
+        "faint_legend_marker",
     )
     issues: list[dict[str, Any]] = []
 
@@ -1410,11 +1712,67 @@ def audit_figure_spatial_layout(
                         "type": "legend_data_collision", "axes_index": index,
                         "artist": legend, "bbox": tuple(legend_box.bounds),
                     })
+                for handle in _legend_handles(legend):
+                    if not _class_name_in_mro(handle, "PathCollection"):
+                        continue
+                    alpha, largest_size = _path_collection_visibility(handle)
+                    if alpha < 0.65 or (
+                        largest_size is not None and largest_size < 16.0
+                    ):
+                        issues.append({
+                            "type": "faint_legend_marker", "axes_index": index,
+                            "artist": handle, "legend": legend,
+                            "alpha": alpha, "largest_size": largest_size,
+                        })
             except (AttributeError, TypeError, ValueError, RuntimeError):
                 pass
 
+        panel_labels = _panel_label_candidates(ax, axes_box, renderer)
+        decoration_artists = _panel_label_decoration_artists(ax, axes_box, renderer)
+        for panel_label in panel_labels:
+            try:
+                label_box = panel_label.get_window_extent(renderer=renderer)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+            collisions = []
+            for item in decoration_artists:
+                if item is panel_label or not _visible(item):
+                    continue
+                try:
+                    decoration_box = item.get_window_extent(renderer=renderer)
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    continue
+                if _bbox_overlaps(label_box, decoration_box, pad_px):
+                    collisions.append(item)
+            if collisions:
+                issues.append({
+                    "type": "panel_label_decoration_collision",
+                    "axes_index": index, "artist": panel_label,
+                    "decoration_artists": tuple(collisions),
+                    "bbox": tuple(label_box.bounds),
+                    "text": str(panel_label.get_text()),
+                })
+
+        for patch in list(getattr(ax, "patches", ())):
+            if not _visible(patch) or not _class_name_in_mro(patch, "Circle"):
+                continue
+            try:
+                patch_box = patch.get_window_extent(renderer=renderer)
+                width, height = float(patch_box.width), float(patch_box.height)
+            except (AttributeError, TypeError, ValueError, RuntimeError):
+                continue
+            if width > 0.0 and height > 0.0 and abs(width / height - 1.0) > 0.08:
+                issues.append({
+                    "type": "distorted_circle_patch", "axes_index": index,
+                    "artist": patch, "bbox": tuple(patch_box.bounds),
+                    "pixel_aspect_ratio": width / height,
+                })
+
         for text_artist in list(getattr(ax, "texts", ())):
-            if not _visible(text_artist) or getattr(text_artist, "_panel_label", False):
+            if (
+                not _visible(text_artist)
+                or text_artist in panel_labels
+            ):
                 continue
             value = str(text_artist.get_text()).strip()
             if (
@@ -1518,19 +1876,19 @@ def audit_figure_spatial_layout(
     counts = {kind: 0 for kind in kinds}
     for issue in issues:
         counts[issue["type"]] += 1
-    return {"ok": not issues, "issues": issues, "counts": counts}
+    return {
+        "ok": not issues, "issues": issues, "counts": counts,
+        "canvas_fill_ratio": _canvas_fill_ratio(fig, axis_list, renderer),
+    }
 
 
-def _move_panel_letter_outside(ax: Any, artist: Any) -> None:
-    """Move a panel letter by a constant display-pixel offset outside its axes."""
-    box = ax.get_window_extent(renderer=ax.figure.canvas.get_renderer())
-    target = ax.transAxes.inverted().transform((float(box.x0) - 5.0, float(box.y1) + 3.0))
-    artist.set_transform(ax.transAxes)
-    artist.set_position((float(target[0]), float(target[1])))
-    artist.set_horizontalalignment("right")
-    artist.set_verticalalignment("bottom")
-    artist.set_clip_on(False)
-    artist._panel_label = True
+def _move_panel_letter_outside(
+    ax: Any, artist: Any, axes: Sequence[Any] | None = None,
+) -> None:
+    """Move a panel letter outside the joint axes/decorations envelope."""
+    _anchor_panel_letters(list(axes) if axes is not None else [ax])
+    if not getattr(artist, "_panel_label", False):
+        _anchor_panel_letters([ax])
 
 
 def _fit_region_for_artist(ax: Any, artist: Any, renderer: Any) -> dict[str, Any] | None:
@@ -1681,14 +2039,30 @@ def _fix_tick_labels(ax: Any, dimension: str, pass_index: int) -> str:
         label.set_horizontalalignment("right")
     return "vertical_tick_label_padding_adjusted"
 
-def _increase_inter_axes_spacing(fig: Any, axes: Sequence[Any], pass_index: int) -> str:
+def _increase_inter_axes_spacing(
+    fig: Any, axes: Sequence[Any], pass_index: int, *, compact: bool = True,
+) -> str:
     engine = getattr(fig, "get_layout_engine", lambda: None)()
     if engine is not None and callable(getattr(engine, "set", None)):
-        pad = 0.12 + 0.08 * pass_index
-        engine.set(
-            w_pad=pad, h_pad=pad, wspace=0.12 + 0.08 * pass_index,
-            hspace=0.12 + 0.08 * pass_index,
-        )
+        if compact:
+            try:
+                current = engine.get()
+            except (AttributeError, TypeError, ValueError):
+                current = {}
+            if not isinstance(current, dict):
+                current = {}
+            engine.set(
+                w_pad=float(current.get("w_pad", 0.04)) + 0.03,
+                h_pad=float(current.get("h_pad", 0.04)) + 0.03,
+                wspace=float(current.get("wspace", 0.05)) + 0.03,
+                hspace=float(current.get("hspace", 0.06)) + 0.03,
+            )
+        else:
+            pad = 0.12 + 0.08 * pass_index
+            engine.set(
+                w_pad=pad, h_pad=pad, wspace=0.12 + 0.08 * pass_index,
+                hspace=0.12 + 0.08 * pass_index,
+            )
         return "constrained_layout_padding_increased"
     if axes and all(
         callable(getattr(ax, "get_subplotspec", None))
@@ -1697,8 +2071,8 @@ def _increase_inter_axes_spacing(fig: Any, axes: Sequence[Any], pass_index: int)
         return "manual_axes_spacing_needed"
     current_w = float(getattr(fig.subplotpars, "wspace", 0.2))
     current_h = float(getattr(fig.subplotpars, "hspace", 0.2))
-    increment_w = 0.18 + 0.08 * pass_index
-    increment_h = 0.18 + 0.08 * pass_index
+    increment_w = 0.08
+    increment_h = 0.08
     fig.subplots_adjust(
         wspace=current_w + increment_w, hspace=current_h + increment_h,
     )
@@ -1731,12 +2105,25 @@ def auto_fix_figure_layout(
     *,
     profile: dict[str, Any] | None = None,
     max_passes: int = 3,
+    compact: bool = True,
 ) -> dict[str, Any]:
     """Run bounded audit/repair/redraw passes without reducing type sizes."""
     if isinstance(max_passes, bool) or int(max_passes) < 0:
         raise ValueError("max_passes must be a non-negative integer")
     axis_list = _layout_axes_list(fig, axes)
     actions: list[dict[str, Any]] = []
+    engine = getattr(fig, "get_layout_engine", lambda: None)()
+    if compact and engine is not None and callable(getattr(engine, "set", None)):
+        engine.set(w_pad=0.04, h_pad=0.04, wspace=0.05, hspace=0.06)
+    if int(max_passes) > 0:
+        fig.canvas.draw()
+        anchored = _anchor_panel_letters(axis_list)
+        if anchored:
+            actions.append({
+                "type": "panel_letters_jointly_anchored",
+                "count": anchored, "pass": 0,
+            })
+        fig.canvas.draw()
     for pass_index in range(int(max_passes)):
         report = audit_figure_spatial_layout(fig, axis_list)
         if report["ok"]:
@@ -1754,9 +2141,22 @@ def auto_fix_figure_layout(
                 continue
             handled.add(marker)
             action = None
-            if kind == "in_axes_panel_label" and ax is not None and artist is not None:
-                _move_panel_letter_outside(ax, artist)
-                action = "panel_letter_moved_outside_upper_left"
+            if kind in {
+                "in_axes_panel_label", "panel_label_decoration_collision",
+            } and ax is not None and artist is not None:
+                _move_panel_letter_outside(ax, artist, axis_list)
+                action = "panel_letter_jointly_anchored_outside_decorations"
+            elif kind == "distorted_circle_patch" and ax is not None:
+                ax.set_aspect("equal", adjustable="box")
+                action = "circle_geometry_aspect_locked_equal"
+            elif kind == "faint_legend_marker" and artist is not None:
+                setter_alpha = getattr(artist, "set_alpha", None)
+                setter_sizes = getattr(artist, "set_sizes", None)
+                if callable(setter_alpha):
+                    setter_alpha(0.95)
+                if callable(setter_sizes):
+                    setter_sizes([24.0])
+                action = "legend_scatter_marker_visibility_increased"
             elif kind == "legend_data_collision" and ax is not None and artist is not None:
                 action = _relocate_legend(ax, artist, profile)
             elif kind == "annotation_data_collision" and ax is not None and artist is not None:
@@ -1768,7 +2168,9 @@ def auto_fix_figure_layout(
             elif kind == "inter_axes_collision" and not adjusted_spacing:
                 indices = tuple(pair or (index, index))
                 pair_axes = [axis_list[item] for item in indices if item < len(axis_list)]
-                action = _increase_inter_axes_spacing(fig, pair_axes, pass_index)
+                action = _increase_inter_axes_spacing(
+                    fig, pair_axes, pass_index, compact=compact,
+                )
                 adjusted_spacing = action != "manual_axes_spacing_needed"
             if action is not None:
                 actions.append({
@@ -1776,5 +2178,9 @@ def auto_fix_figure_layout(
                     "pass": pass_index + 1,
                 })
         fig.canvas.draw()
-    remaining = audit_figure_spatial_layout(fig, axis_list)["issues"]
-    return {"ok": not remaining, "actions": actions, "remaining_issues": remaining}
+    final_report = audit_figure_spatial_layout(fig, axis_list)
+    remaining = final_report["issues"]
+    return {
+        "ok": not remaining, "actions": actions, "remaining_issues": remaining,
+        "canvas_fill_ratio": final_report["canvas_fill_ratio"],
+    }

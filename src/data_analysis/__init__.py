@@ -86,6 +86,7 @@ from .microscopy_montage import (
 )
 
 from .spatial_layout import (
+    compute_compact_grid_heights,
     audit_figure_spatial_layout,
     auto_fix_figure_layout,
     find_empty_regions,
@@ -111,6 +112,7 @@ __all__ = [
     "normalize_figure_legends",
     "recommend_panel_layout",
     "place_panel_legends",
+    "compute_compact_grid_heights",
     "audit_figure_spatial_layout",
     "auto_fix_figure_layout",
     "find_empty_regions",

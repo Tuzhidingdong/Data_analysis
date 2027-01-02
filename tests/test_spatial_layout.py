@@ -438,3 +438,118 @@ def test_spatial_audit_and_autofix_increase_spacing_for_inter_axes_collision():
     assert fixed["ok"], fixed["remaining_issues"]
     assert any(item["type"] == "subplot_spacing_increased" for item in fixed["actions"])
     plt.close(fig)
+
+
+def test_panel_label_is_anchored_outside_y_axis_decorations_and_top_legend():
+    plt = _plotting()
+    from matplotlib.transforms import IdentityTransform
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, ax = plt.subplots(figsize=(4.8, 3.2))
+    ax.plot([0, 1], [0, 1], label="trace")
+    ax.set_ylabel("Vertical quantity")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.16), ncol=1)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    top_tick = max(
+        ax.get_yticklabels(),
+        key=lambda item: item.get_window_extent(renderer=renderer).y1,
+    )
+    tick_box = top_tick.get_window_extent(renderer=renderer)
+    label = ax.text(
+        0, 0, "a", transform=IdentityTransform(),
+        fontsize=12, fontweight="bold",
+    )
+    label.set_position((
+        (tick_box.x0 + tick_box.x1) / 2.0,
+        (tick_box.y0 + tick_box.y1) / 2.0,
+    ))
+    label._panel_label = True
+    before = audit_figure_spatial_layout(fig)
+    assert any(
+        item["type"] == "panel_label_decoration_collision"
+        for item in before["issues"]
+    )
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    label_box = label.get_window_extent(renderer=fig.canvas.get_renderer())
+    for decoration in (top_tick, ax.yaxis.label, ax.get_legend()):
+        if decoration is not None and decoration.get_visible():
+            assert not label_box.overlaps(
+                decoration.get_window_extent(renderer=fig.canvas.get_renderer())
+            )
+    plt.close(fig)
+
+
+def test_distorted_circle_patch_is_restored_to_pixel_circle():
+    plt = _plotting()
+    from matplotlib.patches import Circle
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, ax = plt.subplots(figsize=(5.0, 2.4))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    circle = Circle((0.5, 0.5), 0.2, fill=False, linewidth=2)
+    ax.add_patch(circle)
+    before = audit_figure_spatial_layout(fig)
+    assert any(item["type"] == "distorted_circle_patch" for item in before["issues"])
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    fig.canvas.draw()
+    box = circle.get_window_extent(renderer=fig.canvas.get_renderer())
+    assert abs(float(box.width) / float(box.height) - 1.0) < 0.02
+    assert ax.get_aspect() == "equal"
+    plt.close(fig)
+
+
+def test_faint_scatter_legend_handle_is_repaired_without_changing_data_points():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, ax = plt.subplots(figsize=(4.8, 3.2))
+    points = ax.scatter([0.45, 0.55], [0.45, 0.55], s=8, alpha=0.2, label="faint")
+    legend = ax.legend(loc="upper right")
+    handles = getattr(legend, "legend_handles", None)
+    if handles is None:
+        handles = legend.legendHandles
+    marker_handle = next(handle for handle in handles if type(handle).__name__ == "PathCollection")
+    before = audit_figure_spatial_layout(fig)
+    assert any(item["type"] == "faint_legend_marker" for item in before["issues"])
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    assert marker_handle.get_alpha() == pytest.approx(0.95)
+    assert marker_handle.get_sizes().tolist() == pytest.approx([24.0])
+    assert points.get_alpha() == pytest.approx(0.2)
+    assert points.get_sizes().tolist() == pytest.approx([8.0])
+    plt.close(fig)
+
+
+def test_compact_grid_height_estimator_and_compact_autofix_fill_ratio():
+    plt = _plotting()
+    from data_analysis.spatial_layout import (
+        audit_figure_spatial_layout,
+        auto_fix_figure_layout,
+        compute_compact_grid_heights,
+    )
+
+    total_height_cm, height_ratios = compute_compact_grid_heights(
+        [2.0, (1.0, 1.0)], 12.0, col_counts=[1, 1],
+    )
+    assert height_ratios[0] < height_ratios[1] * 0.6
+    assert total_height_cm == pytest.approx(18.9)
+
+    fig_width = 12.0 / 2.54
+    fig_height = total_height_cm / 2.54
+    fig, axes = plt.subplots(
+        2, 1, figsize=(fig_width, fig_height), constrained_layout=True,
+        gridspec_kw={"height_ratios": height_ratios},
+    )
+    for index, ax in enumerate(axes):
+        ax.set_xlabel(f"Horizontal axis {index}")
+        ax.set_ylabel(f"Vertical axis {index}")
+    fixed = auto_fix_figure_layout(fig, compact=True)
+    assert fixed["ok"], fixed["remaining_issues"]
+    report = audit_figure_spatial_layout(fig)
+    assert report["canvas_fill_ratio"] > 0.65
+    assert fixed["canvas_fill_ratio"] == pytest.approx(report["canvas_fill_ratio"])
+    plt.close(fig)
