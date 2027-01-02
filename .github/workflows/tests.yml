@@ -58,6 +58,7 @@ jobs:
           src/data_analysis/capabilities.py
           tests/test_capabilities.py
           tests/test_figure_engine.py
+          tests/test_figure_palette.py
           tests/test_neware.py
           src/data_analysis/optional_engine_analysis.py
           tests/test_optional_engine_analysis.py
