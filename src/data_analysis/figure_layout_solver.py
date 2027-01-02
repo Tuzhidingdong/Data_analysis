@@ -8,7 +8,7 @@ resulting positions are committed in one pass before the next measurement.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import math
 from typing import Any, Iterable, Sequence
 
@@ -87,20 +87,6 @@ class _PanelMeasure:
     cbar_bottom_extra: float = 0.0
 
 
-@dataclass
-class _Row:
-    panels: list[Any] = field(default_factory=list)
-    gaps: list[float] = field(default_factory=list)
-
-
-@dataclass
-class _Container:
-    node: Any
-    kind: str
-    panels: list[Any]
-    depth: int
-
-
 
 def _value(node: Any, name: str, default: Any = None) -> Any:
     if isinstance(node, dict):
@@ -153,69 +139,6 @@ def _kind(node: Any) -> str:
 def _children(node: Any) -> list[Any]:
     return list(_value(node, "children", ()) or ())
 
-
-def _walk(node: Any, depth: int = 0) -> tuple[list[Any], list[_Container]]:
-    kind = _kind(node)
-    if kind == "panel":
-        if _value(node, "ax") is None:
-            raise ValueError("PanelNode.ax is required")
-        return [node], []
-    panels: list[Any] = []
-    groups: list[_Container] = []
-    for child in _children(node):
-        child_panels, child_groups = _walk(child, depth + 1)
-        panels.extend(child_panels)
-        groups.extend(child_groups)
-    groups.append(_Container(node, kind, panels, depth))
-    return panels, groups
-
-
-def _compile_rows(root: Any) -> tuple[list[_Row], list[_Container], list[Any], list[float]]:
-    panels, groups = _walk(root)
-
-    def visit(node: Any, depth: int = 0) -> tuple[list[_Row], list[float]]:
-        kind = _kind(node)
-        if kind == "panel":
-            return [_Row([node], [])], []
-        children = _children(node)
-        if kind == "col":
-            rows: list[_Row] = []
-            vertical: list[float] = []
-            gap = float(_value(node, "gap_mm", 3.2))
-            for child_index, child in enumerate(children):
-                child_rows, child_gaps = visit(child, depth + 1)
-                if rows and child_rows:
-                    vertical.append(gap)
-                rows.extend(child_rows)
-                vertical.extend(child_gaps)
-            return rows, vertical[:max(0, len(rows) - 1)]
-
-        child_results = [visit(child, depth + 1) for child in children]
-        count = max((len(result[0]) for result in child_results), default=0)
-        rows = [_Row([], []) for _ in range(count)]
-        raw_gap = _value(node, "gap_mm", None)
-        gap = float(3.0 if raw_gap is None and depth == 0 else
-                    1.8 if raw_gap is None else raw_gap)
-        vertical = [0.0] * max(0, count - 1)
-        for child_rows, child_gaps in child_results:
-            for row_index, incoming in enumerate(child_rows):
-                target = rows[row_index]
-                if not incoming.panels:
-                    continue
-                if target.panels:
-                    target.gaps.append(gap)
-                target.gaps.extend(incoming.gaps)
-                target.panels.extend(incoming.panels)
-            for index, value in enumerate(child_gaps[:len(vertical)]):
-                vertical[index] = max(vertical[index], float(value))
-        for row in rows:
-            row.gaps = row.gaps[:max(0, len(row.panels) - 1)]
-            while len(row.gaps) < max(0, len(row.panels) - 1):
-                row.gaps.append(0.0)
-        return rows, vertical
-
-    rows, vertical_gaps = visit(root)
-    return rows, groups, panels, vertical_gaps
 
 
 def _cax(cbar: Any) -> Any:
@@ -322,15 +245,26 @@ def _measure(fig: Any, panels: list[Any]) -> dict[int, _PanelMeasure]:
         core = _bbox_mm(fig, ax.get_window_extent(renderer))
         if core is None:
             raise RuntimeError("axes core extent unavailable")
-        boxes = [_bbox_mm(fig, ax.get_tightbbox(renderer))]
-        if twin is not None:
-            boxes.append(_bbox_mm(fig, twin.get_tightbbox(renderer)))
-        tight = _union(boxes) or core
-        locked, bounds = _aspect(node, ax, core)
         legend = _value(node, "legend")
+        external_legend = (
+            legend is not None and
+            _value(node, "legend_position", "top") in {"top", "bottom"}
+        )
+        was_visible = getattr(legend, "get_visible", lambda: True)() if external_legend else None
+        if external_legend and was_visible:
+            legend.set_visible(False)
+        try:
+            boxes = [_bbox_mm(fig, ax.get_tightbbox(renderer))]
+            if twin is not None:
+                boxes.append(_bbox_mm(fig, twin.get_tightbbox(renderer)))
+            tight = _union(boxes) or core
+        finally:
+            if external_legend and was_visible:
+                legend.set_visible(True)
+        locked, bounds = _aspect(node, ax, core)
         if legend is not None:
             _lighten_legend(legend)
-            if _value(node, "legend_position", "top") in {"top", "bottom"}:
+            if external_legend:
                 legend.set_in_layout(False)
         cax = _cax(_value(node, "cbar"))
         item = _PanelMeasure(node, ax, twin, core, tight)
@@ -390,7 +324,7 @@ def _panel_cbar(fig: Any, item: _PanelMeasure, core: tuple[float, float, float, 
     thickness = float(_value(node, "cbar_width_mm", 2.2))
     position = _value(node, "cbar_position", "right")
     if position == "right":
-        x0 = max(core[2], tight[2]) if getattr(item.ax, "name", "") == "3d" else core[2]
+        x0 = max(core[2], tight[2])
         rect = (x0 + gap, core[1], x0 + gap + thickness, core[3])
     elif position == "bottom":
         rect = (core[0], tight[1] - gap - thickness, core[2], tight[1] - gap)
@@ -398,29 +332,6 @@ def _panel_cbar(fig: Any, item: _PanelMeasure, core: tuple[float, float, float, 
         raise ValueError("cbar_position must be right or bottom")
     _set_position(cax, fw, fh, rect)
 
-
-def _shared_cbar(fig: Any, group: _Container, members: list[_PanelMeasure],
-                 core_boxes: dict[int, tuple[float, float, float, float]],
-                 fw: float, fh: float) -> None:
-    node = group.node
-    cax = _cax(_value(node, "shared_cbar"))
-    if cax is None or not members:
-        return
-    cores = [core_boxes[id(item.node)] for item in members]
-    tight_boxes = [_translate_tight(item, core_boxes[id(item.node)]) for item in members]
-    x0 = min(box[0] for box in cores)
-    x1 = max(box[2] for box in cores)
-    y0 = min(box[1] for box in cores)
-    y1 = max(box[3] for box in cores)
-    gap = float(_value(node, "shared_cbar_gap_mm", 1.5))
-    width = float(_value(node, "shared_cbar_width_mm", 2.2))
-    if _value(node, "shared_cbar_position", "right") == "right":
-        right = max(box[2] for box in tight_boxes)
-        rect = (right + gap, y0, right + gap + width, y1)
-    else:
-        bottom = min(box[1] for box in tight_boxes)
-        rect = (x0, bottom - gap - width, x1, bottom - gap)
-    _set_position(cax, fw, fh, rect)
 
 
 def _intersection(a: tuple[float, float, float, float],
@@ -439,294 +350,498 @@ def _total_box(fig: Any, item: _PanelMeasure, renderer: Any) -> tuple[float, flo
     return _union(boxes) or item.core
 
 
+def _descendant_panels(node: Any) -> list[Any]:
+    if _kind(node) == "panel":
+        return [node]
+    return [panel for child in _children(node) for panel in _descendant_panels(child)]
+
+
+def _panel_horizontal(item: _PanelMeasure) -> tuple[float, float]:
+    left, right = item.left, item.right
+    if item.cax is not None and _value(item.node, "cbar_position", "right") == "right":
+        right += float(_value(item.node, "cbar_gap_mm", 1.5))
+        right += float(_value(item.node, "cbar_width_mm", 2.2)) + item.cbar_right_extra
+    return left, right
+
+
+def _panel_vertical(item: _PanelMeasure) -> tuple[float, float]:
+    top, bottom = item.top, item.bottom
+    if item.legend is not None:
+        pos = _value(item.node, "legend_position", "top")
+        gap = float(_value(item.node, "legend_gap_mm", 1.2))
+        if pos == "top":
+            top = max(top, item.top + gap + item.legend_height)
+        elif pos == "bottom":
+            bottom = max(bottom, item.bottom + gap + item.legend_height)
+    if item.cax is not None:
+        pos = _value(item.node, "cbar_position", "right")
+        if pos == "right":
+            top = max(top, item.top + item.cbar_top_extra)
+            bottom = max(bottom, item.bottom + item.cbar_bottom_extra)
+        elif pos == "bottom":
+            bottom = max(bottom, item.bottom + float(_value(item.node, "cbar_gap_mm", 1.5))
+                         + float(_value(item.node, "cbar_width_mm", 2.2))
+                         + item.cbar_bottom_extra)
+    return top, bottom
+
+
+def _container_right(node: Any, fig: Any, renderer: Any) -> float:
+    cbar = _value(node, "shared_cbar")
+    if cbar is None or _value(node, "shared_cbar_position", "right") != "right":
+        return 0.0
+    extra = _cbar_overflow(fig, _cax(cbar), renderer)[1]
+    return (float(_value(node, "shared_cbar_gap_mm", 1.5))
+            + float(_value(node, "shared_cbar_width_mm", 2.2)) + extra)
+
+
+def _container_bottom(node: Any, fig: Any, renderer: Any) -> float:
+    cbar = _value(node, "shared_cbar")
+    if cbar is None or _value(node, "shared_cbar_position", "right") != "bottom":
+        return 0.0
+    extra = _cbar_overflow(fig, _cax(cbar), renderer)[3]
+    return (float(_value(node, "shared_cbar_gap_mm", 1.5))
+            + float(_value(node, "shared_cbar_width_mm", 2.2)) + extra)
+
+
+def _container_legend_pad(node: Any, fig: Any, renderer: Any, position: str) -> float:
+    legend = _value(node, "shared_legend")
+    if legend is None or _value(node, "shared_legend_position", "top") != position:
+        return 0.0
+    _, height = _legend_size(fig, legend, renderer)
+    return float(_value(node, "shared_legend_gap_mm", 1.2)) + height
+
+
+def _node_top_overflow_pad(node: Any, measures: dict[int, _PanelMeasure],
+                            fig: Any, renderer: Any) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        return _panel_vertical(measures[id(node)])[0]
+    children = _children(node)
+    if not children:
+        return 0.0
+    if kind == "col":
+        child_pad = _node_top_overflow_pad(children[0], measures, fig, renderer)
+    else:
+        child_pad = max((_node_top_overflow_pad(child, measures, fig, renderer)
+                         for child in children), default=0.0)
+    return child_pad + _container_legend_pad(node, fig, renderer, "top")
+
+
+def _node_top_label_pad(node: Any, label_heights: dict[int, float],
+                        group_heights: dict[int, float]) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        return label_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
+    children = _children(node)
+    if not children:
+        child_pad = 0.0
+    elif kind == "col":
+        child_pad = _node_top_label_pad(children[0], label_heights, group_heights)
+    else:
+        child_pad = max((_node_top_label_pad(child, label_heights, group_heights)
+                         for child in children), default=0.0)
+    own_pad = group_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
+    return max(child_pad, own_pad)
+
+
+def _node_has_external_top_legend(node: Any) -> bool:
+    if _kind(node) == "panel":
+        return (_value(node, "legend") is not None
+                and _value(node, "legend_position", "top") == "top")
+    if (_value(node, "shared_legend") is not None
+            and _value(node, "shared_legend_position", "top") == "top"):
+        return True
+    children = _children(node)
+    if not children:
+        return False
+    visible_children = children[:1] if _kind(node) == "col" else children
+    return any(_node_has_external_top_legend(child) for child in visible_children)
+
+
+def _node_top_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
+                  label_heights: dict[int, float], group_heights: dict[int, float]) -> float:
+    label_pad = _node_top_label_pad(node, label_heights, group_heights)
+    total = _node_top_overflow_pad(node, measures, fig, renderer) + label_pad
+    # Keep the letter box fully above an external legend, rather than only aligning
+    # its anchor with the legend's top edge.
+    if label_pad and _node_has_external_top_legend(node):
+        total += label_pad
+    return total
+
+
+def _node_bottom_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
+                     label_heights: dict[int, float], group_heights: dict[int, float]) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        return _panel_vertical(measures[id(node)])[1]
+    children = _children(node)
+    if not children:
+        return 0.0
+    if kind == "col":
+        child_pad = _node_bottom_pad(children[-1], measures, fig, renderer, label_heights, group_heights)
+    else:
+        child_pad = max((_node_bottom_pad(child, measures, fig, renderer, label_heights, group_heights)
+                         for child in children), default=0.0)
+    return child_pad + max(
+        _container_legend_pad(node, fig, renderer, "bottom"),
+        _container_bottom(node, fig, renderer),
+    )
+
+
+def _row_gap(node: Any, depth: int) -> float:
+    raw = _value(node, "gap_mm", None)
+    return float(3.0 if raw is None and depth == 0 else 1.8 if raw is None else raw)
+
+
+def _node_min_height(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
+                     labels: dict[int, float], group_labels: dict[int, float],
+                     min_row_core_mm: float) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        minimum = _value(node, "min_core_mm", (18.0, 16.0))
+        return max(float(minimum[1]), float(minimum[0]) / _ratio(measures[id(node)]))
+    children = _children(node)
+    if kind == "row":
+        return max(float(min_row_core_mm), max(
+            (_node_min_height(child, measures, fig, renderer, labels, group_labels, min_row_core_mm)
+             for child in children), default=0.0))
+    total = sum(_node_min_height(child, measures, fig, renderer, labels, group_labels, min_row_core_mm)
+                for child in children)
+    for first, second in zip(children, children[1:]):
+        total += _node_bottom_pad(first, measures, fig, renderer, labels, group_labels)
+        total += _node_top_pad(second, measures, fig, renderer, labels, group_labels)
+        total += float(_value(node, "gap_mm", 3.2))
+    return total
+
+
+def _node_required_width(node: Any, target_h: float, measures: dict[int, _PanelMeasure],
+                         fig: Any, renderer: Any, depth: int, labels: dict[int, float],
+                         group_labels: dict[int, float], min_row_core_mm: float,
+                         max_row_core_mm: float) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        item = measures[id(node)]
+        left, right = _panel_horizontal(item)
+        minimum = _value(node, "min_core_mm", (18.0, 16.0))
+        height = max(target_h, float(minimum[1]), float(minimum[0]) / _ratio(item))
+        return left + right + _ratio(item) * height
+    children = _children(node)
+    if kind == "row":
+        child_width = sum(_node_required_width(
+            child, target_h, measures, fig, renderer, depth + 1, labels, group_labels,
+            min_row_core_mm, max_row_core_mm) for child in children)
+        return child_width + _row_gap(node, depth) * max(0, len(children) - 1) + _container_right(node, fig, renderer)
+
+    reserve = _container_right(node, fig, renderer)
+    def stack_height(slot_width: float) -> float:
+        try:
+            return _node_core_height(node, slot_width + reserve, measures, fig, renderer, depth,
+                                    labels, group_labels, min_row_core_mm, max_row_core_mm)
+        except ValueError:
+            return math.inf
+
+    # Width grows with core height. First find the smallest feasible slot width;
+    # then bisect the increasing stack-height function to the requested row height.
+    low, high = 0.0, 1.0
+    while not math.isfinite(stack_height(high)) and high < 1e6:
+        high *= 2.0
+    if not math.isfinite(stack_height(high)):
+        raise ValueError("nested column has no feasible slot width")
+    for _ in range(80):
+        middle = (low + high) / 2.0
+        if math.isfinite(stack_height(middle)):
+            high = middle
+        else:
+            low = middle
+    feasible_width = high
+    minimum_height = stack_height(feasible_width)
+    if minimum_height > target_h + 1e-5:
+        raise ValueError("nested column minimum height exceeds the requested row core height")
+    if minimum_height >= target_h - 1e-5:
+        return feasible_width + reserve
+
+    low = feasible_width
+    high = max(feasible_width + 1.0, feasible_width * 2.0)
+    while stack_height(high) < target_h and high < 1e6:
+        high *= 2.0
+    if stack_height(high) < target_h - 1e-5:
+        raise ValueError("nested column cannot reach the requested row core height")
+    for _ in range(80):
+        middle = (low + high) / 2.0
+        if stack_height(middle) < target_h:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2.0 + reserve
+
+def _node_core_height(node: Any, width: float, measures: dict[int, _PanelMeasure],
+                      fig: Any, renderer: Any, depth: int, labels: dict[int, float],
+                      group_labels: dict[int, float], min_row_core_mm: float,
+                      max_row_core_mm: float) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        item = measures[id(node)]
+        left, right = _panel_horizontal(item)
+        inner = width - left - right
+        minimum = _value(node, "min_core_mm", (18.0, 16.0))
+        if inner + 1e-6 < float(minimum[0]):
+            raise ValueError("available panel width is below min_core_mm")
+        return max(inner / _ratio(item), float(minimum[1]))
+    children = _children(node)
+    if kind == "col":
+        slot_width = width - _container_right(node, fig, renderer)
+        if slot_width <= 0:
+            raise ValueError("container decorations leave no positive slot width")
+        total = 0.0
+        for index, child in enumerate(children):
+            total += _node_core_height(child, slot_width, measures, fig, renderer, depth + 1,
+                                       labels, group_labels, min_row_core_mm, max_row_core_mm)
+            if index + 1 < len(children):
+                next_child = children[index + 1]
+                total += _node_bottom_pad(child, measures, fig, renderer, labels, group_labels)
+                total += float(_value(node, "gap_mm", 3.2))
+                total += _node_top_pad(next_child, measures, fig, renderer, labels, group_labels)
+        return total
+
+    minimum = max(float(min_row_core_mm),
+                  _node_min_height(node, measures, fig, renderer, labels, group_labels, min_row_core_mm))
+    high = max(float(max_row_core_mm), minimum * 2.0)
+    required = _node_required_width(node, minimum, measures, fig, renderer, depth, labels,
+                                    group_labels, min_row_core_mm, max_row_core_mm)
+    if required > width + 1e-5:
+        raise ValueError("measured decorations and minimum core sizes exceed available row width")
+    if _node_required_width(node, high, measures, fig, renderer, depth, labels,
+                            group_labels, min_row_core_mm, max_row_core_mm) <= width:
+        return high
+    low = minimum
+    for _ in range(80):
+        mid = (low + high) / 2.0
+        needed = _node_required_width(node, mid, measures, fig, renderer, depth, labels,
+                                     group_labels, min_row_core_mm, max_row_core_mm)
+        if needed < width:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2.0
+
+
+def _set_label_position(artist: Any, x: float, y: float, fw: float, fh: float) -> None:
+    if artist is not None:
+        artist.set_position((max(0.0, x) / fw, y / fh))
+
+
+def _place_shared_decorations(fig: Any, node: Any, members: list[Any],
+                              measures: dict[int, _PanelMeasure],
+                              core_boxes: dict[int, tuple[float, float, float, float]],
+                              label_heights: dict[int, float], group_heights: dict[int, float],
+                              fw: float, fh: float) -> None:
+    if not members:
+        return
+    boxes = [core_boxes[id(panel)] for panel in members]
+    x0, x1 = min(box[0] for box in boxes), max(box[2] for box in boxes)
+    y0, y1 = min(box[1] for box in boxes), max(box[3] for box in boxes)
+    cbar = _cax(_value(node, "shared_cbar"))
+    if cbar is not None:
+        gap = float(_value(node, "shared_cbar_gap_mm", 1.5))
+        thickness = float(_value(node, "shared_cbar_width_mm", 2.2))
+        if _value(node, "shared_cbar_position", "right") == "right":
+            right = max(_translate_tight(measures[id(panel)], core_boxes[id(panel)])[2] for panel in members)
+            rect = (right + gap, y0, right + gap + thickness, y1)
+        else:
+            bottom = min(core_boxes[id(panel)][1] - measures[id(panel)].bottom for panel in members)
+            rect = (x0, bottom - gap - thickness, x1, bottom - gap)
+        _set_position(cbar, fw, fh, rect)
+    legend = _value(node, "shared_legend")
+    pos = _value(node, "shared_legend_position", "top")
+    if legend is not None and pos in {"top", "bottom"}:
+        gap = float(_value(node, "shared_legend_gap_mm", 1.2))
+        if pos == "top":
+            label_pad = _node_top_label_pad(node, label_heights, group_heights)
+            y = (max(core_boxes[id(panel)][3] + measures[id(panel)].top for panel in members)
+                 + label_pad + gap)
+        else:
+            y = min(core_boxes[id(panel)][1] - measures[id(panel)].bottom for panel in members) - gap
+        _place_legend(legend, fig, fw, fh, (x0 + x1) / 2.0, y, pos)
+
+
+def _walk_groups(node: Any) -> list[Any]:
+    if _kind(node) == "panel":
+        return []
+    return [node, *[group for child in _children(node) for group in _walk_groups(child)]]
+
+
+def _place_node(fig: Any, node: Any, x: float, top: float, width: float, target_h: float,
+                measures: dict[int, _PanelMeasure], cores: dict[int, tuple[float, float, float, float]],
+                panel_labels: dict[int, Any], group_labels: dict[int, Any], fw: float, fh: float,
+                ml: float, renderer: Any, labels: dict[int, float], group_heights: dict[int, float],
+                depth: int, inherited_label_y: float | None, min_row_core_mm: float,
+                max_row_core_mm: float) -> None:
+    kind = _kind(node)
+    if kind == "panel":
+        item = measures[id(node)]
+        left, _ = _panel_horizontal(item)
+        core_w = _ratio(item) * target_h
+        core = (x + left, top - target_h, x + left + core_w, top)
+        _set_position(item.ax, fw, fh, core)
+        if item.twin is not None:
+            _set_position(item.twin, fw, fh, core)
+        cores[id(node)] = core
+        tight = _translate_tight(item, core)
+        _panel_cbar(fig, item, core, tight, fw, fh)
+        pos = _value(node, "legend_position", "top")
+        if item.legend is not None and pos in {"top", "bottom"}:
+            gap = float(_value(node, "legend_gap_mm", 1.2))
+            label_pad = _node_top_label_pad(node, labels, group_heights) if pos == "top" else 0.0
+            y = tight[3] + label_pad + gap if pos == "top" else tight[1] - gap
+            _place_legend(item.legend, fig, fw, fh, (core[0] + core[2]) / 2.0, y, pos)
+        label_y = inherited_label_y
+        if label_y is None:
+            label_y = top + _node_top_pad(node, measures, fig, renderer, labels, group_heights)
+        _set_label_position(panel_labels.get(id(node)), max(ml, core[0] - item.left), label_y, fw, fh)
+        return
+
+    children = _children(node)
+    members = _descendant_panels(node)
+    if kind == "row":
+        label_y = inherited_label_y
+        if label_y is None:
+            label_y = top + _node_top_pad(node, measures, fig, renderer, labels, group_heights)
+        cursor_x = x
+        gap = _row_gap(node, depth)
+        for index, child in enumerate(children):
+            child_width = _node_required_width(child, target_h, measures, fig, renderer, depth + 1,
+                                               labels, group_heights, min_row_core_mm, max_row_core_mm)
+            _place_node(fig, child, cursor_x, top, child_width, target_h, measures, cores,
+                        panel_labels, group_labels, fw, fh, ml, renderer, labels, group_heights,
+                        depth + 1, label_y, min_row_core_mm, max_row_core_mm)
+            cursor_x += child_width + (gap if index + 1 < len(children) else 0.0)
+        label = group_labels.get(id(node))
+        if label is not None:
+            leftmost = min(cores[id(panel)][0] - measures[id(panel)].left for panel in members)
+            _set_label_position(label, max(ml, leftmost), label_y, fw, fh)
+        _place_shared_decorations(
+            fig, node, members, measures, cores, labels, group_heights, fw, fh
+        )
+        return
+
+    slot_width = width - _container_right(node, fig, renderer)
+    label_y = inherited_label_y
+    if label_y is None:
+        label_y = top + _node_top_pad(node, measures, fig, renderer, labels, group_heights)
+    cursor_y = top
+    gap = float(_value(node, "gap_mm", 3.2))
+    for index, child in enumerate(children):
+        child_h = _node_core_height(child, slot_width, measures, fig, renderer, depth + 1,
+                                    labels, group_heights, min_row_core_mm, max_row_core_mm)
+        child_label_y = label_y if index == 0 else None
+        _place_node(fig, child, x, cursor_y, slot_width, child_h, measures, cores,
+                    panel_labels, group_labels, fw, fh, ml, renderer, labels, group_heights,
+                    depth + 1, child_label_y, min_row_core_mm, max_row_core_mm)
+        cursor_y -= child_h
+        if index + 1 < len(children):
+            following = children[index + 1]
+            cursor_y -= (_node_bottom_pad(child, measures, fig, renderer, labels, group_heights)
+                         + gap
+                         + _node_top_pad(following, measures, fig, renderer, labels, group_heights))
+    label = group_labels.get(id(node))
+    if label is not None:
+        leftmost = min(cores[id(panel)][0] - measures[id(panel)].left for panel in members)
+        _set_label_position(label, max(ml, leftmost), label_y, fw, fh)
+    _place_shared_decorations(
+            fig, node, members, measures, cores, labels, group_heights, fw, fh
+        )
+
+
 def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                         margin_mm: tuple[float, float, float, float] = (2.0, 2.0, 2.0, 2.0),
                         profile: Any = None, max_iters: int = 5, tol_mm: float = 0.15,
                         min_row_core_mm: float = 20.0, max_row_core_mm: float = 80.0) -> dict[str, Any]:
-    """Measure renderer bboxes, solve physical-mm geometry, and commit until stable.
-
-    margin_mm is ordered (left, right, top, bottom). Profile is accepted for caller
-    metadata and intentionally does not introduce project-specific layout rules.
-    """
+    """Measure and recursively solve a PanelNode/RowNode/ColNode layout tree."""
     if width_cm <= 0 or max_iters < 1 or tol_mm < 0:
         raise ValueError("width_cm/max_iters must be positive and tol_mm non-negative")
-    if len(margin_mm) != 4 or any(float(v) < 0 for v in margin_mm):
+    if len(margin_mm) != 4 or any(float(value) < 0 for value in margin_mm):
         raise ValueError("margin_mm must contain four non-negative values")
+    _kind(root)
+    panels = _descendant_panels(root)
+    if not panels:
+        raise ValueError("layout root must contain at least one PanelNode")
+    if any(not _children(group) for group in _walk_groups(root)):
+        raise ValueError("RowNode and ColNode containers must contain at least one child")
     if profile is None:
         from .figure_style import load_style_profile
         profile = load_style_profile()
     typography = _value(profile, "typography", {}) or {}
-    rows, groups, panels, vertical_gaps = _compile_rows(root)
-    if not panels:
-        raise ValueError("layout root must contain at least one PanelNode")
     disable_layout = getattr(fig, "set_layout_engine", None)
     if callable(disable_layout):
         disable_layout(None)
+
     fw = float(width_cm) * 10.0
     ml, mr, mt, mb = map(float, margin_mm)
+    panel_labels = getattr(fig, "_layout_solver_labels", None)
+    if panel_labels is None:
+        panel_labels = {}
+        setattr(fig, "_layout_solver_labels", panel_labels)
+    group_labels = getattr(fig, "_layout_solver_group_labels", None)
+    if group_labels is None:
+        group_labels = {}
+        setattr(fig, "_layout_solver_group_labels", group_labels)
+
     previous: dict[int, tuple[float, float, float, float]] | None = None
-    converged = False
-    max_delta = math.inf
+    converged, max_delta = False, math.inf
     measures: dict[int, _PanelMeasure] = {}
-    fh = max(30.0, fw * 0.45)
-    iteration = 0
-    label_artists = getattr(fig, "_layout_solver_labels", None)
-    if label_artists is None:
-        label_artists = {}
-        setattr(fig, "_layout_solver_labels", label_artists)
-    group_label_artists = getattr(fig, "_layout_solver_group_labels", None)
-    if group_label_artists is None:
-        group_label_artists = {}
-        setattr(fig, "_layout_solver_group_labels", group_label_artists)
+    labels: dict[int, float] = {}
+    group_heights: dict[int, float] = {}
+    fh, iteration = max(30.0, fw * 0.45), 0
 
     for iteration in range(1, max_iters + 1):
         measures = _measure(fig, panels)
         for panel in panels:
-            label = _value(panel, "panel_id")
-            if label is not None:
-                _set_panel_label_artist(fig, label_artists, id(panel), label, typography)
-        for group in groups:
-            label = _value(group.node, "panel_id")
-            if label is not None:
-                _set_panel_label_artist(fig, group_label_artists, id(group.node), label, typography)
-        if label_artists or group_label_artists:
+            panel_id = _value(panel, "panel_id")
+            if panel_id is not None:
+                _set_panel_label_artist(fig, panel_labels, id(panel), panel_id, typography)
+        for group in _walk_groups(root):
+            group_id = _value(group, "panel_id")
+            if group_id is not None:
+                _set_panel_label_artist(fig, group_labels, id(group), group_id, typography)
+        if panel_labels or group_labels:
             fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
-        panel_label_heights = {}
-        for panel in panels:
-            artist = label_artists.get(id(panel))
-            if artist is not None:
-                box = artist.get_window_extent(renderer)
-                panel_label_heights[id(panel)] = box.height * 25.4 / fig.dpi
-        group_label_heights = {}
-        for group in groups:
-            artist = group_label_artists.get(id(group.node))
-            if artist is not None:
-                box = artist.get_window_extent(renderer)
-                group_label_heights[id(group)] = box.height * 25.4 / fig.dpi
-        group_first_rows: dict[int, int] = {}
-        group_label_heights_by_row: dict[int, list[float]] = {}
-        group_right = [0.0] * len(rows)
-        group_top = [0.0] * len(rows)
-        group_bottom = [0.0] * len(rows)
-        for group in groups:
-            indexes = [i for i, row in enumerate(rows)
-                       if any(panel in group.panels for panel in row.panels)]
-            if not indexes:
-                continue
-            first_row = min(indexes)
-            group_first_rows[id(group)] = first_row
-            if id(group) in group_label_heights:
-                group_label_heights_by_row.setdefault(first_row, []).append(
-                    group_label_heights[id(group)])
-            cbar = _value(group.node, "shared_cbar")
-            if cbar is not None and _value(group.node, "shared_cbar_position", "right") == "right":
-                overflow = _cbar_overflow(fig, _cax(cbar), renderer)[1]
-                reserve = float(_value(group.node, "shared_cbar_gap_mm", 1.5)) + \
-                          float(_value(group.node, "shared_cbar_width_mm", 2.2)) + overflow
-                for i in indexes:
-                    group_right[i] += reserve
-            legend = _value(group.node, "shared_legend")
-            pos = _value(group.node, "shared_legend_position", "top")
-            top = bottom = 0.0
-            if legend is not None and pos in {"top", "bottom"}:
-                _, legend_h = _legend_size(fig, legend, renderer)
-                gap = float(_value(group.node, "shared_legend_gap_mm", 1.2))
-                member_measures = [measures[id(p)] for p in group.panels]
-                if pos == "top":
-                    own = max((m.top for m in member_measures), default=0.0)
-                    top = own + gap + legend_h
-                else:
-                    own = max((m.bottom for m in member_measures), default=0.0)
-                    bottom = own + gap + legend_h
-            if cbar is not None and _value(group.node, "shared_cbar_position", "right") == "bottom":
-                _, _, _, over = _cbar_overflow(fig, _cax(cbar), renderer)
-                own = max((measures[id(p)].bottom for p in group.panels), default=0.0)
-                bottom = max(bottom, own + float(_value(group.node, "shared_cbar_gap_mm", 1.5)) +
-                             float(_value(group.node, "shared_cbar_width_mm", 2.2)) + over)
-            if top:
-                group_top[min(indexes)] += top
-            if bottom:
-                group_bottom[max(indexes)] += bottom
+        labels = {key: artist.get_window_extent(renderer).height * 25.4 / fig.dpi
+                  for key, artist in panel_labels.items()}
+        group_heights = {key: artist.get_window_extent(renderer).height * 25.4 / fig.dpi
+                         for key, artist in group_labels.items()}
 
-        row_specs = []
-        for row_index, row in enumerate(rows):
-            items = [measures[id(panel)] for panel in row.panels]
-            left = [m.left for m in items]
-            right = [m.right for m in items]
-            cbar_reserve = [
-                float(_value(m.node, "cbar_gap_mm", 1.5)) +
-                float(_value(m.node, "cbar_width_mm", 2.2)) + m.cbar_right_extra
-                if m.cax is not None and _value(m.node, "cbar_position", "right") == "right" else 0.0
-                for m in items
-            ]
-            tops, bottoms = [], []
-            label_heights = list(group_label_heights_by_row.get(row_index, ()))
-            for m in items:
-                top, bottom = m.top, m.bottom
-                if m.legend is not None and _value(m.node, "legend_position", "top") in {"top", "bottom"}:
-                    gap = float(_value(m.node, "legend_gap_mm", 1.2))
-                    if _value(m.node, "legend_position", "top") == "top":
-                        top = max(top, m.top + gap + m.legend_height)
-                    else:
-                        bottom = max(bottom, m.bottom + gap + m.legend_height)
-                if m.cax is not None and _value(m.node, "cbar_position", "right") == "bottom":
-                    bottom = max(bottom, m.bottom + float(_value(m.node, "cbar_gap_mm", 1.5)) +
-                                 float(_value(m.node, "cbar_width_mm", 2.2)) + m.cbar_bottom_extra)
-                tops.append(top)
-                bottoms.append(bottom)
-                if _value(m.node, "panel_id") is not None:
-                    label_heights.append(panel_label_heights.get(id(m.node), 0.0))
-            top_extra = max([*tops, group_top[row_index], 0.0])
-            if label_heights:
-                top_extra += max(label_heights) + 2.0
-            bottom_extra = max([*bottoms, group_bottom[row_index], 0.0])
-            gap_mm = sum(row.gaps)
-            fixed = sum(left) + sum(right) + sum(cbar_reserve) + gap_mm + group_right[row_index]
-            net = fw - ml - mr - fixed
-            if net <= 0:
-                raise ValueError("measured text/decorations leave no positive core width")
-            ratios = []
-            for m in items:
-                if m.locked_aspect is not None:
-                    ratios.append(m.locked_aspect)
-                else:
-                    low, high = m.aspect_bounds or (1.15, 1.75)
-                    weight = float(_value(m.node, "weight", 1.0))
-                    if weight <= 0:
-                        raise ValueError("panel weight must be positive")
-                    ratios.append(min(high, max(low, math.sqrt(low * high) * weight)))
-            # Monotonic one-dimensional bisection: sum(ratio_i * h) == net width.
-            low_h, high_h = 0.0, max_row_core_mm * 2.0
-            for _ in range(72):
-                mid = (low_h + high_h) / 2.0
-                if sum(ratios) * mid < net:
-                    low_h = mid
-                else:
-                    high_h = mid
-            height = max((low_h + high_h) / 2.0, min_row_core_mm,
-                         max(float(_value(m.node, "min_core_mm", (18.0, 16.0))[1]) for m in items),
-                         max(float(_value(m.node, "min_core_mm", (18.0, 16.0))[0]) / r
-                             for m, r in zip(items, ratios)))
-            height = min(height, max_row_core_mm)
-            widths = [r * height for r in ratios]
-            if sum(widths) > net + 1e-5:
-                flexible = [i for i, m in enumerate(items) if m.aspect_bounds is not None]
-                fixed_width = sum(widths[i] for i in range(len(widths)) if i not in flexible)
-                remaining = net - fixed_width
-                if not flexible or remaining <= 0:
-                    raise ValueError("fixed aspect/minimum core constraints exceed available width")
-                total_weight = sum(max(float(_value(items[i].node, "weight", 1.0)), 1e-6)
-                                   for i in flexible)
-                for i in flexible:
-                    weight = max(float(_value(items[i].node, "weight", 1.0)), 1e-6)
-                    widths[i] = remaining * weight / total_weight
-            row_specs.append((items, left, right, cbar_reserve, tops, bottoms,
-                              top_extra, bottom_extra, gap_mm, height, widths))
-
-        fh = mt + mb + sum(spec[6] + spec[9] + spec[7] for spec in row_specs) + sum(vertical_gaps)
+        available_width = fw - ml - mr
+        root_h = _node_core_height(root, available_width, measures, fig, renderer, 0,
+                                   labels, group_heights, min_row_core_mm, max_row_core_mm)
+        top_pad = _node_top_pad(root, measures, fig, renderer, labels, group_heights)
+        bottom_pad = _node_bottom_pad(root, measures, fig, renderer, labels, group_heights)
+        fh = mt + top_pad + root_h + bottom_pad + mb
+        if fh <= 0:
+            raise ValueError("computed figure height must be positive")
         fig.set_size_inches(fw / 25.4, fh / 25.4, forward=True)
+
         core_boxes: dict[int, tuple[float, float, float, float]] = {}
-        y_top = fh - mt
-        for ri, row in enumerate(rows):
-            items, left, right, cbar_reserve, tops, bottoms, top_extra, bottom_extra, _, height, widths = row_specs[ri]
-            y1 = y_top - top_extra
-            y0 = y1 - height
-            x = ml
-            for i, item in enumerate(items):
-                x0 = x + left[i]
-                x1 = x0 + widths[i]
-                core = (x0, y0, x1, y1)
-                _set_position(item.ax, fw, fh, core)
-                if item.twin is not None:
-                    _set_position(item.twin, fw, fh, core)
-                core_boxes[id(item.node)] = core
-                tight = _translate_tight(item, core)
-                _panel_cbar(fig, item, core, tight, fw, fh)
-                pos = _value(item.node, "legend_position", "top")
-                if item.legend is not None and pos in {"top", "bottom"}:
-                    anchor = (tight[3] + float(_value(item.node, "legend_gap_mm", 1.2))
-                              if pos == "top" else tight[1] - float(_value(item.node, "legend_gap_mm", 1.2)))
-                    _place_legend(item.legend, fig, fw, fh, (x0 + x1) / 2.0, anchor, pos)
-                x = x1 + right[i] + cbar_reserve[i]
-                if i < len(row.gaps):
-                    x += row.gaps[i]
-            y_top = y0 - bottom_extra
-            if ri < len(vertical_gaps):
-                y_top -= vertical_gaps[ri]
-
-        for group in groups:
-            members = [measures[id(p)] for p in group.panels if id(p) in measures]
-            if not members:
-                continue
-            _shared_cbar(fig, group, members, core_boxes, fw, fh)
-            legend = _value(group.node, "shared_legend")
-            pos = _value(group.node, "shared_legend_position", "top")
-            if legend is not None and pos in {"top", "bottom"}:
-                x0 = min(core_boxes[id(p)][0] for p in group.panels)
-                x1 = max(core_boxes[id(p)][2] for p in group.panels)
-                if pos == "top":
-                    anchor_y = max(core_boxes[id(p)][3] + measures[id(p)].top for p in group.panels) + \
-                               float(_value(group.node, "shared_legend_gap_mm", 1.2))
-                else:
-                    anchor_y = min(core_boxes[id(p)][1] - measures[id(p)].bottom for p in group.panels) - \
-                               float(_value(group.node, "shared_legend_gap_mm", 1.2))
-                _place_legend(legend, fig, fw, fh, (x0 + x1) / 2.0, anchor_y, pos)
-
-        # All labels assigned to a row share its measured top baseline.
-        row_top_y: dict[int, float] = {}
-        for ri, row in enumerate(rows):
-            items, _, _, _, _, _, top_extra, _, _, _, _ = row_specs[ri]
-            top_y = max(core_boxes[id(m.node)][3] for m in items) + top_extra
-            row_top_y[ri] = top_y
-            for item in items:
-                if _value(item.node, "panel_id") is None:
-                    continue
-                artist = label_artists[id(item.node)]
-                visible_left = core_boxes[id(item.node)][0] - item.left
-                x_label = max(ml, visible_left)
-                artist.set_position((x_label / fw, top_y / fh))
-
-        for group in groups:
-            label = _value(group.node, "panel_id")
-            if label is None or not group.panels:
-                continue
-            first_row = group_first_rows.get(id(group))
-            if first_row is None:
-                continue
-            artist = group_label_artists[id(group.node)]
-            visible_left = min(core_boxes[id(p)][0] - measures[id(p)].left
-                               for p in group.panels if id(p) in core_boxes)
-            x_label = max(ml, visible_left)
-            artist.set_position((x_label / fw, row_top_y[first_row] / fh))
-
+        core_top = fh - mt - top_pad
+        _place_node(fig, root, ml, core_top, available_width, root_h, measures, core_boxes,
+                    panel_labels, group_labels, fw, fh, ml, renderer, labels, group_heights,
+                    0, None, min_row_core_mm, max_row_core_mm)
         fig.canvas.draw()
-        renderer = fig.canvas.get_renderer()
-        positions: dict[int, tuple[float, float, float, float]] = {}
-        axes = []
-        for panel in panels:
-            axes.extend((_value(panel, "ax"), _value(panel, "twin_ax"), _cax(_value(panel, "cbar"))))
-        for group in groups:
-            axes.append(_cax(_value(group.node, "shared_cbar")))
-        for ax in axes:
-            if ax is None:
-                continue
+        positions = {}
+        for ax in fig.axes:
             x0, y0, w, h = ax.get_position().bounds
             positions[id(ax)] = (x0 * fw, y0 * fh, (x0 + w) * fw, (y0 + h) * fh)
         if previous is not None:
-            max_delta = max((max(abs(a - b) for a, b in zip(positions[k], previous[k]))
-                             for k in positions), default=0.0)
+            max_delta = max((max(abs(a - b) for a, b in zip(positions[key], previous[key]))
+                             for key in positions if key in previous), default=0.0)
             if max_delta < tol_mm:
                 converged = True
-                measures = _measure(fig, panels)
                 break
-        else:
-            max_delta = math.inf
         previous = positions
-        measures = _measure(fig, panels)
 
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
+    measures = _measure(fig, panels)
     all_boxes = []
     for ax in fig.axes:
         if getattr(ax, "get_visible", lambda: True)():
@@ -736,6 +851,13 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                 box = None
             if box is not None:
                 all_boxes.append(box)
+    for legend in getattr(fig, "legends", ()):
+        if getattr(legend, "get_visible", lambda: True)():
+            all_boxes.append(_bbox_mm(fig, legend.get_window_extent(renderer)))
+    for panel in panels:
+        legend = measures[id(panel)].legend
+        if legend is not None and getattr(legend, "get_visible", lambda: True)():
+            all_boxes.append(_bbox_mm(fig, legend.get_window_extent(renderer)))
     for artist in fig.texts:
         if getattr(artist, "get_visible", lambda: True)():
             all_boxes.append(_bbox_mm(fig, artist.get_window_extent(renderer)))
@@ -745,24 +867,28 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
         box[2] <= bounds[2] + 1e-6 and box[3] <= bounds[3] + 1e-6
         for box in all_boxes if box is not None
     )
-    overlaps = 0
-    for row in rows:
-        boxes = [_total_box(fig, measures[id(panel)], renderer) for panel in row.panels]
-        for i in range(len(boxes)):
-            for j in range(i + 1, len(boxes)):
-                overlaps += int(_intersection(boxes[i], boxes[j]))
+
+    leaf_boxes = []
+    for panel in panels:
+        item = measures[id(panel)]
+        box = _total_box(fig, item, renderer)
+        label = panel_labels.get(id(panel))
+        if label is not None:
+            box = _union((box, _bbox_mm(fig, label.get_window_extent(renderer)))) or box
+        leaf_boxes.append(box)
+    overlaps = sum(int(_intersection(leaf_boxes[i], leaf_boxes[j]))
+                   for i in range(len(leaf_boxes)) for j in range(i + 1, len(leaf_boxes)))
     core_area = 0.0
     for panel in panels:
         box = _bbox_mm(fig, _value(panel, "ax").get_window_extent(renderer))
         if box is not None:
             core_area += max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
-    efficiency = core_area / (fw * fh) if fw * fh else 0.0
     return {
         "converged": bool(converged),
         "iterations": int(iteration),
         "canvas_cm": [float(width_cm), float(fh / 10.0)],
         "canvas_mm": {"width": float(fw), "height": float(fh)},
-        "fill_efficiency": float(efficiency),
+        "fill_efficiency": float(core_area / (fw * fh)) if fw * fh else 0.0,
         "max_delta_mm": float(max_delta if math.isfinite(max_delta) else 0.0),
         "in_bounds": bool(in_bounds),
         "sibling_overlaps": int(overlaps),
@@ -770,3 +896,4 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
 
 
 __all__ = ["PanelNode", "RowNode", "ColNode", "solve_figure_layout"]
+
