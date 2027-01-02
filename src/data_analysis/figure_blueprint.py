@@ -27,8 +27,6 @@ class PanelSpec:
     min_core_mm: tuple[float, float] = (22.0, 18.0)
     x_ticks: Sequence[str] | int = 0
     y_ticks: Sequence[str] | int = 0
-    categorical_x: bool = False
-    categorical_y: bool = False
     x_label: str = ""
     y_label: str = ""
     right_y_label: str = ""
@@ -39,6 +37,8 @@ class PanelSpec:
     colorbar: dict[str, Any] | None = None
     projection: str | None = None
     equal_mm_coords: bool = False
+    categorical_x: bool = False
+    categorical_y: bool = False
 
 
 @dataclass(frozen=True)
