@@ -1099,9 +1099,13 @@ def build_figure_from_blueprint(
             box["height_mm"] / figure_height,
         ])
 
+    import matplotlib as mpl
     from .figure_plotting import style_axes
 
-    style_axes([*axes.values(), *twins.values()], resolved_profile)
+    # style_axes updates rcParams internally; scope that update so a blueprint
+    # build cannot alter typography or rendering defaults in the caller.
+    with mpl.rc_context():
+        style_axes([*axes.values(), *twins.values()], resolved_profile)
     for twin in twins.values():
         if getattr(twin, "_blueprint_overlay_axis", False):
             twin.set_facecolor("none")
