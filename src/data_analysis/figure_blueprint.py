@@ -561,7 +561,7 @@ def _layout(
                 legend_y = content_top
                 legend_box = _box(inner_x, legend_y, core_width, meta["legend_height"])
             elif meta["legend_position"] == "inside":
-                _, _, _, legend_inside_height = _legend_layout(
+                _, _, legend_inside_height = _legend_layout(
                     meta["legend_items"], core_width, state["legend_mm"]
                 )
                 legend_box = _box(
@@ -662,14 +662,21 @@ def _layout(
             default=0.0,
         )
         child_top = content_top - child_label_h
+        row_top_chrome = max(
+            (child["chrome"][2] for child in meta["children"]),
+            default=0.0,
+        )
         cursor_x = inner_x
         child_bottoms = []
         child_widths = []
         for child in meta["children"]:
             child_width = _required_core_width(child, core_height)
             child_widths.append(child_width)
+            child_layout_top = child_top - (
+                row_top_chrome - child["chrome"][2]
+            )
             child_result = _layout(
-                child, cursor_x, child_top, child_width,
+                child, cursor_x, child_layout_top, child_width,
                 core_height=core_height, label_mode="suppressed", state=state,
             )
             child_bottoms.append(child_result["slot_box_mm"]["y_mm"])
