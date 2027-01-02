@@ -280,6 +280,7 @@ def test_asymmetric_nested_branches_have_global_collision_detection() -> None:
                 PanelNode(ax_c, "c", cbar=bar_c),
             ]),
         ]),
+        width_cm=26.0,
     )
     renderer = fig.canvas.get_renderer()
     boxes = [
