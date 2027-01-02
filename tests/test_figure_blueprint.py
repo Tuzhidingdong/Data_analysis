@@ -1,0 +1,282 @@
+"""Offline acceptance tests for the information-budgeted figure blueprint."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from data_analysis.figure_blueprint import (
+    ColSpec,
+    PanelSpec,
+    RowSpec,
+    build_figure_from_blueprint,
+    draw_blueprint_legend,
+    pack_mm_labels,
+    plan_figure_blueprint,
+)
+
+
+def _plotting():
+    import matplotlib
+
+    matplotlib.use("Agg", force=True)
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
+def _profile():
+    from data_analysis.figure_style import load_style_profile
+
+    return load_style_profile()
+
+
+def _overlap(first, second):
+    return (
+        first.x0 < second.x1
+        and first.x1 > second.x0
+        and first.y0 < second.y1
+        and first.y1 > second.y0
+    )
+
+
+def test_mixed_aspect_row_uses_equal_core_height_and_information_weighted_widths():
+    blueprint = plan_figure_blueprint(
+        RowSpec(children=[
+            PanelSpec("a", aspect=1.0),
+            PanelSpec("b", aspect=(1.5, 1.8), info_weight=1.0),
+        ]),
+        width_cm=17.6,
+        margin_mm=(0.0, 0.0, 0.0, 0.0),
+    )
+    first = blueprint["panels"]["a"]
+    second = blueprint["panels"]["b"]
+    assert first["core_box_mm"]["height_mm"] == pytest.approx(
+        second["core_box_mm"]["height_mm"], abs=1e-7
+    )
+    assert second["core_box_mm"]["width_mm"] > first["core_box_mm"]["width_mm"] * 1.6
+    assert first["slot_box_mm"]["x_mm"] == pytest.approx(0.0)
+    assert second["slot_box_mm"]["x_mm"] + second["slot_box_mm"]["width_mm"] == pytest.approx(
+        176.0, abs=1e-6
+    )
+    assert blueprint["canvas_mm"]["width"] == pytest.approx(176.0)
+    json.dumps(blueprint)
+
+
+def test_nested_rows_and_shared_colorbar_reserve_disjoint_in_bounds_geometry():
+    root = RowSpec(children=[
+        PanelSpec("a", aspect=1.0),
+        RowSpec(
+            panel_id="b",
+            children=[
+                PanelSpec(None, aspect=1.15),
+                PanelSpec(None, aspect=1.45),
+            ],
+            gap_mm=3.0,
+            shared_colorbar={
+                "position": "right",
+                "label": "Field",
+                "ticks": ["0", "1"],
+                "field_id": "nested-field",
+            },
+        ),
+    ])
+    blueprint = plan_figure_blueprint(
+        root,
+        entities=[{"entity_id": "one"}, {"entity_id": "two"}],
+        continuous_fields=["nested-field"],
+    )
+    boxes = [
+        panel["core_box_mm"]
+        for panel in blueprint["panels"].values()
+        if not panel.get("container")
+    ]
+    cbar = blueprint["shared_colorbars"][0]["colorbar_box_mm"]
+    width = blueprint["canvas_mm"]["width"]
+    height = blueprint["canvas_mm"]["height"]
+
+    def inside(box):
+        return (
+            box["x_mm"] >= -1e-8
+            and box["y_mm"] >= -1e-8
+            and box["x_mm"] + box["width_mm"] <= width + 1e-6
+            and box["y_mm"] + box["height_mm"] <= height + 1e-6
+        )
+
+    assert all(inside(box) for box in [*boxes, cbar])
+    for index, first in enumerate(boxes):
+        for second in boxes[index + 1:]:
+            assert not (
+                first["x_mm"] < second["x_mm"] + second["width_mm"]
+                and first["x_mm"] + first["width_mm"] > second["x_mm"]
+                and first["y_mm"] < second["y_mm"] + second["height_mm"]
+                and first["y_mm"] + first["height_mm"] > second["y_mm"]
+            )
+    assert all(
+        not (
+            box["x_mm"] < cbar["x_mm"] + cbar["width_mm"]
+            and box["x_mm"] + box["width_mm"] > cbar["x_mm"]
+            and box["y_mm"] < cbar["y_mm"] + cbar["height_mm"]
+            and box["y_mm"] + box["height_mm"] > cbar["y_mm"]
+        )
+        for box in boxes
+    )
+    assert blueprint["visual_plan"]["continuous_fields"]["nested-field"]["colorbar_key"]
+
+
+def test_row_panel_letters_share_a_pixel_baseline_above_ticks_and_top_legends():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(RowSpec(children=[
+        PanelSpec(
+            "a",
+            aspect=1.0,
+            y_ticks=["low", "middle", "high"],
+            title="Left panel",
+            legend_items=["one", "two", "three", "four", "five"],
+        ),
+        PanelSpec(
+            "b",
+            aspect=1.6,
+            y_ticks=["low", "middle", "high"],
+            title="Right panel",
+            legend_items=[
+                "one", "two", "three", "four", "five",
+                "six", "seven", "eight", "nine", "ten",
+            ],
+        ),
+    ]))
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    fig = built["fig"]
+    for ax in built["axes"].values():
+        ax.plot([0, 1], [0, 1])
+    from matplotlib.lines import Line2D
+
+    for key, labels in (
+        ("a", ["one", "two", "three", "four", "five"]),
+        ("b", ["one", "two", "three", "four", "five",
+               "six", "seven", "eight", "nine", "ten"]),
+    ):
+        draw_blueprint_legend(
+            fig,
+            blueprint,
+            key,
+            [Line2D([], [], label=label) for label in labels],
+            labels,
+            profile=_profile(),
+        )
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    letters = [
+        artist for artist in fig.texts if getattr(artist, "_panel_label", False)
+    ]
+    assert len(letters) == 2
+    letter_boxes = [artist.get_window_extent(renderer) for artist in letters]
+    assert abs(letter_boxes[0].y0 - letter_boxes[1].y0) < 1.0
+
+    for key, letter_box in zip(("a", "b"), letter_boxes):
+        ax = built["axes"][key]
+        for tick in ax.get_yticklabels():
+            if tick.get_visible() and tick.get_text():
+                assert not _overlap(letter_box, tick.get_window_extent(renderer))
+        legend = fig.legends[0 if key == "a" else 1]
+        assert not _overlap(
+            letter_box, legend.get_window_extent(renderer)
+        )
+    plt.close(fig)
+
+
+def test_3d_continuous_panel_allocates_right_axis_and_colorbar_slots():
+    blueprint = plan_figure_blueprint(
+        RowSpec(children=[
+            PanelSpec(
+                "volume",
+                aspect=1.0,
+                projection="3d",
+                right_y_label="Secondary scale",
+                right_y_ticks=["0", "1", "2"],
+                colorbar={
+                    "position": "right",
+                    "label": "Intensity",
+                    "ticks": ["0", "0.5", "1"],
+                    "field_id": "intensity",
+                },
+            ),
+            PanelSpec("adjacent", aspect=(1.5, 1.8)),
+        ]),
+        continuous_fields=[{"field_id": "intensity"}],
+    )
+    panel = blueprint["panels"]["volume"]
+    assert panel["right_mm"] > 0
+    assert panel["colorbar_box_mm"] is not None
+    assert blueprint["visual_plan"]["continuous_fields"]["intensity"]["colormap"]
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    assert built["axes"]["volume"].name == "3d"
+    assert "volume" in built["twin_axes"]
+    assert len(built["caxes"]) == 1
+    first = panel["slot_box_mm"]
+    second = blueprint["panels"]["adjacent"]["slot_box_mm"]
+    assert first["x_mm"] + first["width_mm"] <= second["x_mm"] + 1e-6
+    built["fig"].clf()
+
+
+def test_equal_millimetre_axes_preserve_circle_and_vertical_labels_do_not_overlap():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(PanelSpec(
+        "a", aspect=1.0, equal_mm_coords=True, min_core_mm=(30.0, 30.0)
+    ))
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    ax = built["axes"]["a"]
+    from matplotlib.patches import Circle
+
+    box = blueprint["panels"]["a"]["core_box_mm"]
+    circle = Circle(
+        (box["width_mm"] / 2.0, box["height_mm"] / 2.0),
+        min(box["width_mm"], box["height_mm"]) / 4.0,
+        fill=False,
+    )
+    ax.add_patch(circle)
+    built["fig"].canvas.draw()
+    extent = circle.get_window_extent(built["fig"].canvas.get_renderer())
+    assert abs(extent.width / extent.height - 1.0) < 0.01
+    centers = pack_mm_labels(
+        [(10.0, 6.0), (11.0, 5.0), (12.0, 4.0), (22.0, 5.0)],
+        min_gap_mm=1.2,
+        y_bounds_mm=(0.0, 30.0),
+    )
+    intervals = sorted(
+        (center - height / 2.0, center + height / 2.0)
+        for center, height in zip(centers, (6.0, 5.0, 4.0, 5.0))
+    )
+    assert all(
+        intervals[index][1] + 1.2 <= intervals[index + 1][0] + 1e-8
+        for index in range(len(intervals) - 1)
+    )
+    plt.close(built["fig"])
+
+
+def test_faint_scatter_legend_uses_a_visible_copy_without_mutating_data_points():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(PanelSpec(
+        "scatter", aspect=1.2, legend_items=["faint"], legend_position="top"
+    ))
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    ax = built["axes"]["scatter"]
+    points = ax.scatter([0.2, 0.8], [0.3, 0.7], s=6, alpha=0.15, label="faint")
+    legend = draw_blueprint_legend(
+        built["fig"], blueprint, "scatter", [points], ["faint"], profile=_profile()
+    )
+    handles = getattr(legend, "legend_handles", None)
+    if handles is None:
+        handles = legend.legendHandles
+    marker = next(handle for handle in handles if type(handle).__name__ == "PathCollection")
+    assert marker.get_alpha() == pytest.approx(0.95)
+    assert marker.get_sizes().tolist() == pytest.approx([32.0])
+    assert points.get_alpha() == pytest.approx(0.15)
+    assert points.get_sizes().tolist() == pytest.approx([6.0])
+    built["fig"].canvas.draw()
+    legend_box = legend.get_window_extent(built["fig"].canvas.get_renderer())
+    reserved = blueprint["panels"]["scatter"]["legend_box_mm"]
+    assert legend_box.x0 >= reserved["x_mm"] / blueprint["canvas_mm"]["width"] * (
+        built["fig"].bbox.width
+    ) - 1.0
+    plt.close(built["fig"])
