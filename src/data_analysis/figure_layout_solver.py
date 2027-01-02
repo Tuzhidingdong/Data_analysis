@@ -446,7 +446,29 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
 
     for iteration in range(1, max_iters + 1):
         measures = _measure(fig, panels)
+        label_artists = getattr(fig, "_layout_solver_labels", None)
+        if label_artists is None:
+            label_artists = {}
+            setattr(fig, "_layout_solver_labels", label_artists)
+        for panel in panels:
+            label = _value(panel, "panel_id")
+            if label is None:
+                continue
+            artist = label_artists.get(id(panel))
+            if artist is None:
+                artist = fig.text(0.0, 0.0, str(label), ha="right", va="top")
+                label_artists[id(panel)] = artist
+            else:
+                artist.set_text(str(label))
+        if label_artists:
+            fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
+        panel_label_heights = {}
+        for panel in panels:
+            artist = label_artists.get(id(panel))
+            if artist is not None:
+                box = artist.get_window_extent(renderer)
+                panel_label_heights[id(panel)] = box.height * 25.4 / fig.dpi
         group_right = [0.0] * len(rows)
         group_top = [0.0] * len(rows)
         group_bottom = [0.0] * len(rows)
@@ -512,11 +534,10 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                 tops.append(top)
                 bottoms.append(bottom)
                 if _value(m.node, "panel_id") is not None:
-                    label_heights.append(3.5)
-            if label_heights:
-                max_label_h = max(label_heights)
-                tops = [v + max_label_h + 2.0 for v in tops]
+                    label_heights.append(panel_label_heights.get(id(m.node), 0.0))
             top_extra = max([*tops, group_top[row_index], 0.0])
+            if label_heights:
+                top_extra += max(label_heights) + 2.0
             bottom_extra = max([*bottoms, group_bottom[row_index], 0.0])
             gap_mm = sum(row.gaps)
             fixed = sum(left) + sum(right) + sum(cbar_reserve) + gap_mm + group_right[row_index]
@@ -617,16 +638,7 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                 label = _value(item.node, "panel_id")
                 if label is None:
                     continue
-                if not hasattr(item.node, "_layout_label"):
-                    pass
-                labels = getattr(fig, "_layout_solver_labels", None)
-                if labels is None:
-                    labels = {}
-                    setattr(fig, "_layout_solver_labels", labels)
-                artist = labels.get(id(item.node))
-                if artist is None:
-                    artist = fig.text(0.0, 0.0, str(label), ha="right", va="top")
-                    labels[id(item.node)] = artist
+                artist = label_artists[id(item.node)]
                 artist.set_text(str(label))
                 fig.canvas.draw()
                 renderer_now = fig.canvas.get_renderer()
