@@ -338,3 +338,99 @@ def test_images_and_existing_insets_are_marked_as_occupied():
         )
     plt.close(fig)
 
+
+
+
+def test_spatial_audit_and_autofix_relocate_bar_legend():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, ax = plt.subplots(figsize=(4.5, 3.0))
+    ax.bar([0, 1, 2], [3, 4, 5], label="observations")
+    ax.legend(loc="center", bbox_to_anchor=(0.5, 0.55))
+    before = audit_figure_spatial_layout(fig)
+    assert any(item["type"] == "legend_data_collision" for item in before["issues"])
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    assert any("legend_" in item["type"] for item in fixed["actions"])
+    plt.close(fig)
+
+
+def test_spatial_audit_and_autofix_repair_line_and_full_image_annotations():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.0))
+    axes[0].plot([0, 1], [0, 1], linewidth=3)
+    axes[0].text(0.5, 0.5, "line note", transform=axes[0].transAxes)
+    axes[1].imshow([[0.0, 1.0], [1.0, 0.0]], extent=(0, 1, 0, 1), origin="lower")
+    axes[1].set_aspect("auto")
+    axes[1].text(0.5, 0.5, "image note", transform=axes[1].transAxes)
+    before = audit_figure_spatial_layout(fig)
+    assert sum(
+        item["type"] == "annotation_data_collision" for item in before["issues"]
+    ) >= 2
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    assert axes[1].texts[0].get_bbox_patch() is not None
+    plt.close(fig)
+
+
+def test_spatial_audit_and_autofix_move_in_axes_panel_letters_outside():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, axes = plt.subplots(1, 2, figsize=(6.0, 3.0))
+    labels = []
+    for ax, letter in zip(axes, ("a", "b")):
+        labels.append(ax.text(
+            0.08, 0.92, letter, transform=ax.transAxes,
+            fontsize=12, fontweight="bold",
+        ))
+    before = audit_figure_spatial_layout(fig)
+    assert sum(item["type"] == "in_axes_panel_label" for item in before["issues"]) == 2
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    for ax, label in zip(axes, labels):
+        assert getattr(label, "_panel_label", False)
+        assert label.get_horizontalalignment() == "right"
+        assert label.get_verticalalignment() == "bottom"
+        assert not label.get_clip_on()
+        box = label.get_window_extent(renderer=fig.canvas.get_renderer())
+        assert box.x1 <= ax.get_window_extent().x0 + 1.0
+    plt.close(fig)
+
+
+def test_spatial_audit_and_autofix_wrap_or_rotate_crowded_horizontal_ticks():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, ax = plt.subplots(figsize=(2.8, 2.4))
+    ax.bar(range(6), [1, 2, 3, 2, 1, 2])
+    labels = [
+        "Long category one", "Long category two", "Long category three",
+        "Long category four", "Long category five", "Long category six",
+    ]
+    ax.set_xticks(range(6), labels=labels)
+    before = audit_figure_spatial_layout(fig)
+    assert any(item["type"] == "tick_label_collision" for item in before["issues"])
+    fixed = auto_fix_figure_layout(fig)
+    assert fixed["ok"], fixed["remaining_issues"]
+    assert any("tick_labels_" in item["type"] for item in fixed["actions"])
+    plt.close(fig)
+
+
+def test_spatial_audit_and_autofix_increase_spacing_for_inter_axes_collision():
+    plt = _plotting()
+    from data_analysis.spatial_layout import audit_figure_spatial_layout, auto_fix_figure_layout
+
+    fig, axes = plt.subplots(
+        1, 2, figsize=(5.0, 3.0), gridspec_kw={"wspace": 0.0},
+    )
+    axes[1].set_ylabel("A deliberately long vertical axis label")
+    before = audit_figure_spatial_layout(fig)
+    assert any(item["type"] == "inter_axes_collision" for item in before["issues"])
+    fixed = auto_fix_figure_layout(fig, max_passes=3)
+    assert fixed["ok"], fixed["remaining_issues"]
+    assert any(item["type"] == "subplot_spacing_increased" for item in fixed["actions"])
+    plt.close(fig)
