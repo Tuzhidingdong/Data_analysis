@@ -382,8 +382,9 @@ def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
                 ],
                 legend_position="top",
             ),
-        ]),
+        ], panel_id="row"),
         width_cm=17.6,
+        margin_mm=(0.0, 0.0, 0.0, 0.0),
     )
     left = blueprint["panels"]["a"]["core_box_mm"]
     right_panel = blueprint["panels"]["b"]
@@ -401,17 +402,34 @@ def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
         - right["y_mm"] - right["height_mm"]
     ) < 1e-6
     assert abs(labels["a"]["y_mm"] - labels["b"]["y_mm"]) < 1e-6
-    # The panel letter shares the top chrome rather than occupying a
-    # separate vertical band above the legend reservation.
+    label_band_mm = 11.0 * 0.35278 + 1.2
+    # The row's own label and child labels are centered below their reserved
+    # upper boundary so the full glyph remains inside the canvas.
+    assert labels["row"]["y_mm"] == pytest.approx(
+        blueprint["canvas_mm"]["height"] - label_band_mm / 2.0, abs=1e-6
+    )
     assert labels["b"]["y_mm"] == pytest.approx(
-        legend["y_mm"] + legend["height_mm"], abs=1e-6
+        legend["y_mm"] + legend["height_mm"] - label_band_mm / 2.0,
+        abs=1e-6,
     )
     assert labels["b"]["x_mm"] == pytest.approx(
         right_panel["slot_box_mm"]["x_mm"], abs=1e-6
     )
-    assert right_panel["chrome_mm"]["top"] >= (
-        11.0 * 0.35278 + 1.2
-    )
+    assert right_panel["chrome_mm"]["top"] >= label_band_mm
+
+    plt = _plotting()
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    fig = built["fig"]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    rendered_labels = {
+        artist.get_text(): artist
+        for artist in fig.texts
+        if getattr(artist, "_panel_label", False)
+    }
+    assert rendered_labels["row"].get_window_extent(renderer).y1 <= fig.bbox.y1
+    assert rendered_labels["b"].get_window_extent(renderer).y1 <= fig.bbox.y1
+    plt.close(fig)
 
 
 def test_numeric_tick_strings_are_width_hints_not_forced_positions():

@@ -531,7 +531,7 @@ def _layout(
     left, right, top_chrome, bottom_chrome = meta["chrome"]
     label_band = meta["label_band"] if label_mode == "auto" else 0.0
     label_extra = max(0.0, label_band - top_chrome)
-    label_y = top - label_extra / 2.0 if label_band else None
+    label_y = top - label_band / 2.0 if label_band else None
     if label_band and data.get("panel_id") is not None:
         state["panel_labels"].append({
             "key": str(data["panel_id"]),
@@ -698,7 +698,7 @@ def _layout(
                     "key": str(child["data"]["panel_id"]),
                     "label": str(child["data"]["panel_id"]),
                     "x_mm": float(cursor_x),
-                    "y_mm": float(content_top - child_label_extra / 2.0),
+                    "y_mm": float(content_top - child_label_h / 2.0),
                     "font_size_pt": float(state["panel_label_pt"]),
                 })
             cursor_x += child_width + meta["gap"]
