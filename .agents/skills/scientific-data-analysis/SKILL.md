@@ -285,9 +285,9 @@ Use the shared figure engine for every scientific figure. Select templates and l
 automatically; do not create independent Matplotlib rcParams, export logic or manual
 template-selection prompts.
 
-1. **Plan the physical layout before drawing.** For multi-panel and complex 2D figures, declare leaf axes with `PanelSpec` and recursive arrangements with `RowSpec` / `ColSpec`. Call `plan_figure_blueprint()` before creating axes to calculate the physical-mm canvas, aspect-constrained core boxes, information-weighted widths, typography/tick/legend/colorbar chrome, shared decoration slots and globally stable entity / continuous-field colours. Do not select gallery templates, hand-guess `figsize`, or use separate black-box layout recommenders and grid builders.
+1. **Draw data and visible decorations first.** For standard 2D multi-panel figures, create the Matplotlib axes, draw source-derived data, set axis labels/ticks, and attach the actual colorbar and legend artists. Then declare the rendered topology with `PanelNode` leaves and recursive `RowNode` / `ColNode` containers. Do not estimate text widths or manually guess `figsize`.
 
-2. **Build the solved layout.** Call `build_figure_from_blueprint()` to create fixed-size axes at the returned absolute-mm positions, then populate them only with source-derived data. Use the declared projection, right-y-axis, colorbar and shared-decoration reservations from the blueprint; do not repair panel geometry by post-render nudging.
+2. **Measure, solve and commit actual geometry.** Prefer `solve_figure_layout(fig, root, width_cm=...)` for 2D multi-panel layouts. Supply `PanelNode(ax=..., panel_id=..., aspect=..., weight=..., twin_ax=..., cbar=..., legend=...)`; use `RowNode` / `ColNode` for arbitrary-depth topology and container-level shared decorations. The solver disables Matplotlib layout engines, renders the figure, measures `get_window_extent()` / `get_tightbbox()` with the active renderer, converts extents to physical millimetres, solves aligned core boxes, then commits axes, colorbars, legends and panel letters. Export the committed figure directly. Keep `figure_blueprint.py` available for legacy/predeclared blueprint workflows, but do not mix its post-build sync with the measured solver.
 
 3. **Draw and label the science.** Plot source-derived data and uncertainty only;
    never invent replicates, units or error bars. Set every axis title with
@@ -317,7 +317,7 @@ template-selection prompts.
    → Spec → render workflow, zero AI-generated rasters) and convert the final vector
    output to 600 DPI RGB TIFF + editable SVG for manuscript handoff.
 
-4. **Draw legends in their reserved slots.** Declare panel and shared legend semantics in the blueprint, then call `draw_blueprint_legend(fig_or_ax, blueprint, key, handles, labels)` to place them in the solved `legend_box_mm` using its calculated column count. Keep legends frameless and readable; do not call bare `ax.legend(loc="best")`, use white legend frames, or shrink legend fonts to force a fit.
+4. **Attach and measure legends.** For the measured solver, pass the actual legend artist through `PanelNode(legend=...)` or `RowNode` / `ColNode(shared_legend=...)`; external placement is derived from its rendered bounding box. For the legacy blueprint path, use `draw_blueprint_legend(fig_or_ax, blueprint, key, handles, labels)`. Keep legends frameless and readable; do not use white frames or shrink fonts to force a fit.
 
 5. **Preflight and export before handoff.** Run
    `preflight_figure(...)` and the existing publication preflight checks; do not add,
@@ -330,15 +330,15 @@ template-selection prompts.
    writing handoff. Never use `bbox_inches="tight"` to conceal layout defects.
 
 ## Figure layout and typography
-- For dense multi-panel figures, declare the complete recursive panel tree and information priorities before drawing; let `plan_figure_blueprint()` reserve all core rectangles and decoration bands before `build_figure_from_blueprint()` creates axes.
-- Use `ColSpec` for equal-width vertical stacks and `RowSpec` for horizontal compositions; declare secondary scales with `PanelSpec.right_y_label` / `right_y_ticks` and shared legend or colorbar bands on the owning container.
+- For standard 2D multi-panel figures, draw the actual axes/data/decorations first, then declare the complete recursive `PanelNode` / `RowNode` / `ColNode` tree and call `solve_figure_layout()` so real rendered bounds determine all physical core rectangles and decoration slots. Use `plan_figure_blueprint()` only when a pre-draw blueprint is specifically required.
+- Use `ColNode` for vertical stacks and `RowNode` for horizontal compositions; pass a secondary `twin_ax`, individual `cbar` / `legend`, or container `shared_cbar` / `shared_legend` to the owning node. For legacy blueprints, use `ColSpec`, `RowSpec` and `PanelSpec.right_y_label` / `right_y_ticks`.
 - Prefer `place_inset_in_void()`, `place_annotation_in_void()` and `place_legend_in_void()` for in-axis placement; never shrink annotation fonts or bold non-panel text.
 - Never hardcode panel-letter coordinates or force legends into data; panel-letter anchors, data-frame alignment and mixed-aspect geometry come from the blueprint. Preserve the existing `audit_figure_spatial_layout(fig)["ok"] is True` check before `export_figure()` where that audit is part of the project workflow.
 - For mixed-aspect multi-panel rows, express each panel's aspect and information weight in the blueprint instead of manually tuning `height_ratios`; schematics with circles or equal-scale geometry must use `PanelSpec(equal_mm_coords=True)` and avoid element overlap.
-- After plotting data and legends with `build_figure_from_blueprint()`, call `sync_blueprint_layout(built)` to align colorbars to rendered axes and pull panel letters to the true visible left boundary.
-- Adjacent panels sharing a physical quantity and scale range must use `RowSpec(shared_colorbar=...)` for one shared colorbar; continuously colored 3D surfaces must declare `colorbar`; categorical matrices/heatmaps must set `categorical_x=True, categorical_y=True` with tick counts matching their dimensions.
+- For the measured solver path, call `solve_figure_layout()` after plotting and do not follow it with `sync_blueprint_layout()` or post-hoc auto-fixing. For legacy blueprint-built figures, retain `sync_blueprint_layout(built)`.
+- Adjacent panels sharing a physical quantity and scale range should use `RowNode(shared_cbar=...)` or `ColNode(shared_cbar=...)` for one shared colorbar; legacy blueprint figures use `RowSpec(shared_colorbar=...)`. Continuously colored fields must declare their colorbar; categorical matrices must retain dimension-matched tick counts.
 - **Never call `auto_fix_figure_layout()` on a blueprint-built figure**; post-hoc layout changes invalidate the blueprint's physical millimetre coordinates.
 - Use `contrast_text_color()` for text inside heatmap/color blocks (never add white text backing patches); assign missing/background entities with `neutral_entities`, and reuse real data artists as legend handles so legend colours exactly match plotted data.
 - For six or fewer discrete colour categories, prefer a horizontal swatch legend over dense horizontal tick labels; visually inspect exported figures and confirm zero overlap before delivery.
 
-For figure colours, use the default **Airy Pastel** high-lightness palette via `load_style_profile()`: use `get_palette_fill_pair()` for pale fills with crisp edges, `build_sequential_colormap()` for white-start monochrome heatmaps / continuous fields, and fade secondary background traces to low-alpha light grey; choose `load_style_profile(preset="classic")` for traditional saturated colours.
+For figure colours, use the default **Airy Pastel** high-lightness palette via `load_style_profile()`: use `get_palette_fill_pair()` for pale fills with crisp edges, `build_sequential_colormap()` for white-start sequential fields, `contrast_text_color()` for readable text on color blocks, and `format_blueprint_colorbar()` when formatting legacy blueprint colorbars. Fade secondary background traces to low-alpha light grey; choose `load_style_profile(preset="classic")` for traditional saturated colours.
