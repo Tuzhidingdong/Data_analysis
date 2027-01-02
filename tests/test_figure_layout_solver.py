@@ -274,10 +274,10 @@ def test_asymmetric_nested_branches_have_global_collision_detection() -> None:
     result = solve_figure_layout(
         fig,
         RowNode([
-            PanelNode(ax_a, "a"),
+            PanelNode(ax_a, "a", aspect=1.0),
             ColNode([
-                PanelNode(ax_b, "b", cbar=bar_b),
-                PanelNode(ax_c, "c", cbar=bar_c),
+                PanelNode(ax_b, "b", aspect=1.0, cbar=bar_b),
+                PanelNode(ax_c, "c", aspect=1.0, cbar=bar_c),
             ]),
         ]),
         width_cm=26.0,
