@@ -5,7 +5,7 @@ loaded only by :func:\`build_figure_from_blueprint\` and the legend helper.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 import copy
 import math
 from collections.abc import Mapping, Sequence
@@ -162,6 +162,8 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
     label_band = panel_pt * _PT_MM + 1.2 if data.get("panel_id") else 0.0
 
     if kind:
+        if kind == "row" and data.get("align", "equal_core_height") != "equal_core_height":
+            raise ValueError("RowSpec align must be equal_core_height")
         children_spec = list(data.get("children", ()))
         if not children_spec:
             raise ValueError(f"{path} must contain at least one child")
@@ -332,6 +334,13 @@ def _assign_row_ratios(meta: dict[str, Any]) -> None:
             1e-12,
             sum(1.0 / max(child["ratio"], 1e-12) for child in meta["children"]),
         )
+
+
+def _apply_default_column_gap(meta: dict[str, Any], row_gap_mm: float) -> None:
+    if meta["kind"] == "col" and math.isclose(meta["gap"], 4.0):
+        meta["gap"] = row_gap_mm
+    for child in meta["children"]:
+        _apply_default_column_gap(child, row_gap_mm)
 
 
 def _min_core_height(meta: Mapping[str, Any]) -> float:
@@ -531,6 +540,11 @@ def _layout(
             "equal_mm_coords": bool(data.get("equal_mm_coords", False)),
             "min_core_mm": [meta["min_core_w"], meta["min_core_h"]],
             "aspect_ratio": float(meta["ratio"]),
+            "chrome_mm": {
+                "left": float(left), "right": float(right),
+                "top": float(top_chrome), "bottom": float(bottom_chrome),
+            },
+            "right_mm": float(right),
         }
         if meta["colorbar"] and colorbar_box:
             state["cbar_records"].append({
@@ -654,9 +668,7 @@ def _layout(
             )
             child_results.append(child_result)
             cursor_top = child_result["slot_box_mm"]["y_mm"] - meta["gap"]
-        bottom = child_results[-1]["slot_box_mm"]["y_mm"] + meta["gap"] - bottom_chrome
-        if len(child_results) == 1:
-            bottom = child_results[0]["slot_box_mm"]["y_mm"] - bottom_chrome
+        bottom = child_results[-1]["slot_box_mm"]["y_mm"] - bottom_chrome
         slot_box = _box(x, bottom, width, top - bottom)
         core_box = _box(
             inner_x, bottom + bottom_chrome, inner_width,
@@ -792,6 +804,7 @@ def plan_figure_blueprint(
         raise ValueError("margins leave no usable canvas width")
     meta = _measure(root, resolved_profile, "root", width_mm)
     _assign_row_ratios(meta)
+    _apply_default_column_gap(meta, float(row_gap_mm))
     meta["max_row_core_mm"] = float(max_row_core_mm)
 
     if meta["kind"] == "row":
@@ -1100,7 +1113,6 @@ def draw_blueprint_legend(
     box = record.get("legend_box_mm")
     if box is None:
         raise ValueError(f"panel {key!r} has no external legend reservation")
-    import matplotlib
     from matplotlib.collections import PathCollection
 
     fig = fig_or_ax if hasattr(fig_or_ax, "transFigure") else fig_or_ax.figure
