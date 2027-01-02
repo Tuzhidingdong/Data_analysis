@@ -146,3 +146,43 @@ def _walk(node: Any, depth: int = 0) -> tuple[list[Any], list[_Container]]:
         containers.extend(child_containers)
     containers.append(_Container(node, kind, descendants, depth))
     return descendants, containers
+
+
+def _compile_rows(root: Any) -> tuple[list[_Row], list[_Container], list[Any], list[float]]:
+    panels, containers = _walk(root)
+
+    def visit(node: Any, depth: int = 0) -> tuple[list[_Row], list[float]]:
+        kind = _kind(node)
+        if kind == "panel":
+            return [_Row([node], [0.0])], []
+        children = _children(node)
+        if kind == "col":
+            rows: list[_Row] = []
+            vertical_gaps: list[float] = []
+            gap = float(_value(node, "gap_mm", 3.2))
+            for child_index, child in enumerate(children):
+                child_rows, child_gaps = visit(child, depth + 1)
+                if child_index and rows and child_rows:
+                    vertical_gaps.append(gap)
+                vertical_gaps.extend(child_gaps)
+                rows.extend(child_rows)
+            return rows, vertical_gaps
+
+        # A Row merges corresponding child rows horizontally.  This gives a
+        # deterministic grid interpretation for arbitrary Row/Col nesting.
+        child_results = [visit(child, depth + 1) for child in children]
+        count = max((len(item[0]) for item in child_results), default=0)
+        rows = [_Row([], []) for _ in range(count)]
+        gap_value = _value(node, "gap_mm", None)
+        gap = float(3.0 if gap_value is None and depth == 0 else
+                    1.8 if gap_value is None else gap_value)
+        vertical_gaps = [0.0] * max(0, count - 1)
+        for child_rows, child_gaps in child_results:
+            for row_index in range(count):
+                if row_index >= len(child_rows):
+                    continue
+                incoming = child_rows[row_index]
+                target = rows[row_index]
+                if incoming.panels:
+                    if target.panels:
+                        target.ga
