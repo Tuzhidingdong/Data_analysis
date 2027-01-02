@@ -108,9 +108,28 @@ def _value(node: Any, name: str, default: Any = None) -> Any:
     return getattr(node, name, default)
 
 
-
-def _value(node: Any, name: str, default: Any = None) -> Any:
-    return node.get(name, default) if isinstance(node, dict) else getattr(node, name, default)
+def _set_panel_label_artist(fig: Any, registry: dict[int, Any], key: int,
+                            label: Any, typography: dict[str, Any]) -> Any:
+    style = {
+        "fontsize": float(typography.get("panel_label_pt", 11.0)),
+        "fontweight": typography.get("panel_label_weight", "bold"),
+        "fontfamily": typography.get("panel_label_family", "Arial"),
+        "color": typography.get("text_color", "#000000"),
+    }
+    artist = registry.get(key)
+    if artist is None:
+        artist = fig.text(0.0, 0.0, str(label), ha="left", va="top", **style)
+        registry[key] = artist
+    else:
+        artist.set_text(str(label))
+        artist.set_ha("left")
+        artist.set_va("top")
+        artist.set_fontsize(style["fontsize"])
+        artist.set_fontweight(style["fontweight"])
+        artist.set_fontfamily(style["fontfamily"])
+        artist.set_color(style["color"])
+    artist._panel_label = True
+    return artist
 
 
 def _kind(node: Any) -> str:
@@ -381,22 +400,26 @@ def _panel_cbar(fig: Any, item: _PanelMeasure, core: tuple[float, float, float, 
 
 
 def _shared_cbar(fig: Any, group: _Container, members: list[_PanelMeasure],
+                 core_boxes: dict[int, tuple[float, float, float, float]],
                  fw: float, fh: float) -> None:
     node = group.node
     cax = _cax(_value(node, "shared_cbar"))
     if cax is None or not members:
         return
-    boxes = [item.core for item in members]
-    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
-    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    cores = [core_boxes[id(item.node)] for item in members]
+    tight_boxes = [_translate_tight(item, core_boxes[id(item.node)]) for item in members]
+    x0 = min(box[0] for box in cores)
+    x1 = max(box[2] for box in cores)
+    y0 = min(box[1] for box in cores)
+    y1 = max(box[3] for box in cores)
     gap = float(_value(node, "shared_cbar_gap_mm", 1.5))
     width = float(_value(node, "shared_cbar_width_mm", 2.2))
     if _value(node, "shared_cbar_position", "right") == "right":
-        right = max(max(m.core[2], m.tight[2]) if getattr(m.ax, "name", "") == "3d" else m.core[2]
-                    for m in members)
+        right = max(box[2] for box in tight_boxes)
         rect = (right + gap, y0, right + gap + width, y1)
     else:
-        rect = (x0, y0 - gap - width, x1, y0 - gap)
+        bottom = min(box[1] for box in tight_boxes)
+        rect = (x0, bottom - gap - width, x1, bottom - gap)
     _set_position(cax, fw, fh, rect)
 
 
@@ -429,6 +452,10 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
         raise ValueError("width_cm/max_iters must be positive and tol_mm non-negative")
     if len(margin_mm) != 4 or any(float(v) < 0 for v in margin_mm):
         raise ValueError("margin_mm must contain four non-negative values")
+    if profile is None:
+        from .figure_style import load_style_profile
+        profile = load_style_profile()
+    typography = _value(profile, "typography", {}) or {}
     rows, groups, panels, vertical_gaps = _compile_rows(root)
     if not panels:
         raise ValueError("layout root must contain at least one PanelNode")
@@ -443,24 +470,26 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
     measures: dict[int, _PanelMeasure] = {}
     fh = max(30.0, fw * 0.45)
     iteration = 0
+    label_artists = getattr(fig, "_layout_solver_labels", None)
+    if label_artists is None:
+        label_artists = {}
+        setattr(fig, "_layout_solver_labels", label_artists)
+    group_label_artists = getattr(fig, "_layout_solver_group_labels", None)
+    if group_label_artists is None:
+        group_label_artists = {}
+        setattr(fig, "_layout_solver_group_labels", group_label_artists)
 
     for iteration in range(1, max_iters + 1):
         measures = _measure(fig, panels)
-        label_artists = getattr(fig, "_layout_solver_labels", None)
-        if label_artists is None:
-            label_artists = {}
-            setattr(fig, "_layout_solver_labels", label_artists)
         for panel in panels:
             label = _value(panel, "panel_id")
-            if label is None:
-                continue
-            artist = label_artists.get(id(panel))
-            if artist is None:
-                artist = fig.text(0.0, 0.0, str(label), ha="right", va="top")
-                label_artists[id(panel)] = artist
-            else:
-                artist.set_text(str(label))
-        if label_artists:
+            if label is not None:
+                _set_panel_label_artist(fig, label_artists, id(panel), label, typography)
+        for group in groups:
+            label = _value(group.node, "panel_id")
+            if label is not None:
+                _set_panel_label_artist(fig, group_label_artists, id(group.node), label, typography)
+        if label_artists or group_label_artists:
             fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
         panel_label_heights = {}
@@ -469,6 +498,14 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
             if artist is not None:
                 box = artist.get_window_extent(renderer)
                 panel_label_heights[id(panel)] = box.height * 25.4 / fig.dpi
+        group_label_heights = {}
+        for group in groups:
+            artist = group_label_artists.get(id(group.node))
+            if artist is not None:
+                box = artist.get_window_extent(renderer)
+                group_label_heights[id(group)] = box.height * 25.4 / fig.dpi
+        group_first_rows: dict[int, int] = {}
+        group_label_heights_by_row: dict[int, list[float]] = {}
         group_right = [0.0] * len(rows)
         group_top = [0.0] * len(rows)
         group_bottom = [0.0] * len(rows)
@@ -477,6 +514,11 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                        if any(panel in group.panels for panel in row.panels)]
             if not indexes:
                 continue
+            first_row = min(indexes)
+            group_first_rows[id(group)] = first_row
+            if id(group) in group_label_heights:
+                group_label_heights_by_row.setdefault(first_row, []).append(
+                    group_label_heights[id(group)])
             cbar = _value(group.node, "shared_cbar")
             if cbar is not None and _value(group.node, "shared_cbar_position", "right") == "right":
                 overflow = _cbar_overflow(fig, _cax(cbar), renderer)[1]
@@ -519,7 +561,7 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                 for m in items
             ]
             tops, bottoms = [], []
-            label_heights = []
+            label_heights = list(group_label_heights_by_row.get(row_index, ()))
             for m in items:
                 top, bottom = m.top, m.bottom
                 if m.legend is not None and _value(m.node, "legend_position", "top") in {"top", "bottom"}:
@@ -585,10 +627,11 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
         fh = mt + mb + sum(spec[6] + spec[9] + spec[7] for spec in row_specs) + sum(vertical_gaps)
         fig.set_size_inches(fw / 25.4, fh / 25.4, forward=True)
         core_boxes: dict[int, tuple[float, float, float, float]] = {}
-        y = mb
+        y_top = fh - mt
         for ri, row in enumerate(rows):
             items, left, right, cbar_reserve, tops, bottoms, top_extra, bottom_extra, _, height, widths = row_specs[ri]
-            y0, y1 = y + bottom_extra, y + bottom_extra + height
+            y1 = y_top - top_extra
+            y0 = y1 - height
             x = ml
             for i, item in enumerate(items):
                 x0 = x + left[i]
@@ -608,15 +651,15 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                 x = x1 + right[i] + cbar_reserve[i]
                 if i < len(row.gaps):
                     x += row.gaps[i]
-            y += bottom_extra + height + top_extra
+            y_top = y0 - bottom_extra
             if ri < len(vertical_gaps):
-                y += vertical_gaps[ri]
+                y_top -= vertical_gaps[ri]
 
         for group in groups:
             members = [measures[id(p)] for p in group.panels if id(p) in measures]
             if not members:
                 continue
-            _shared_cbar(fig, group, members, fw, fh)
+            _shared_cbar(fig, group, members, core_boxes, fw, fh)
             legend = _value(group.node, "shared_legend")
             pos = _value(group.node, "shared_legend_position", "top")
             if legend is not None and pos in {"top", "bottom"}:
@@ -630,43 +673,32 @@ def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
                                float(_value(group.node, "shared_legend_gap_mm", 1.2))
                 _place_legend(legend, fig, fw, fh, (x0 + x1) / 2.0, anchor_y, pos)
 
-        # One measured top baseline per row; labels are right-aligned outside core boxes.
+        # All labels assigned to a row share its measured top baseline.
+        row_top_y: dict[int, float] = {}
         for ri, row in enumerate(rows):
-            items, left, _, _, _, _, top_extra, _, _, _, _ = row_specs[ri]
+            items, _, _, _, _, _, top_extra, _, _, _, _ = row_specs[ri]
             top_y = max(core_boxes[id(m.node)][3] for m in items) + top_extra
-            for i, item in enumerate(items):
-                label = _value(item.node, "panel_id")
-                if label is None:
+            row_top_y[ri] = top_y
+            for item in items:
+                if _value(item.node, "panel_id") is None:
                     continue
                 artist = label_artists[id(item.node)]
-                artist.set_text(str(label))
-                fig.canvas.draw()
-                renderer_now = fig.canvas.get_renderer()
-                text_width = artist.get_window_extent(renderer_now).width * 25.4 / fig.dpi
                 visible_left = core_boxes[id(item.node)][0] - item.left
-                x_label = max(ml + text_width, visible_left - 0.8)
+                x_label = max(ml, visible_left)
                 artist.set_position((x_label / fw, top_y / fh))
 
         for group in groups:
             label = _value(group.node, "panel_id")
             if label is None or not group.panels:
                 continue
-            labels = getattr(fig, "_layout_solver_group_labels", None)
-            if labels is None:
-                labels = {}
-                setattr(fig, "_layout_solver_group_labels", labels)
-            artist = labels.get(id(group.node))
-            if artist is None:
-                artist = fig.text(0.0, 0.0, str(label), ha="right", va="top")
-                labels[id(group.node)] = artist
-            artist.set_text(str(label))
-            members = [p for p in group.panels if id(p) in core_boxes]
-            top_y = max(core_boxes[id(p)][3] for p in members) + 4.0
-            visible_left = min(core_boxes[id(p)][0] - measures[id(p)].left for p in members)
-            fig.canvas.draw()
-            width = artist.get_window_extent(fig.canvas.get_renderer()).width * 25.4 / fig.dpi
-            x_label = max(ml + width, visible_left - 0.8)
-            artist.set_position((x_label / fw, top_y / fh))
+            first_row = group_first_rows.get(id(group))
+            if first_row is None:
+                continue
+            artist = group_label_artists[id(group.node)]
+            visible_left = min(core_boxes[id(p)][0] - measures[id(p)].left
+                               for p in group.panels if id(p) in core_boxes)
+            x_label = max(ml, visible_left)
+            artist.set_position((x_label / fw, row_top_y[first_row] / fh))
 
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
