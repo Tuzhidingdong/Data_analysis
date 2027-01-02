@@ -60,6 +60,18 @@ def test_mixed_aspect_row_uses_equal_core_height_and_information_weighted_widths
         176.0, abs=1e-6
     )
     assert blueprint["canvas_mm"]["width"] == pytest.approx(176.0)
+
+    wide = plan_figure_blueprint(
+        PanelSpec(
+            "wide",
+            aspect=3.0,
+            legend_items=["A", "B", "C", "D", "E", "F", "G", "H"],
+        ),
+        width_cm=17.6,
+        margin_mm=(0.0, 0.0, 0.0, 0.0),
+    )
+    assert wide["panels"]["wide"]["legend_ncol"] == 8
+    assert wide["panels"]["wide"]["legend_nrows"] == 1
     json.dumps(blueprint)
 
 
