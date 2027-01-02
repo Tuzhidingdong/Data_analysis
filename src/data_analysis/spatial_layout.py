@@ -1631,7 +1631,7 @@ def compute_compact_grid_heights(
     Each row aspect is width/height (or a width-height pair). Row height is
     computed from the per-panel width after dividing the canvas width by its columns.
     """
-    if not row_aspects:
+    if len(row_aspects) == 0:
         raise ValueError("row_aspects must contain at least one row")
     width, extra_top, gap = float(width_cm), float(extra_top_cm), float(gap_cm)
     if not math.isfinite(width) or width <= 0.0:
@@ -2043,7 +2043,13 @@ def _increase_inter_axes_spacing(
     fig: Any, axes: Sequence[Any], pass_index: int, *, compact: bool = True,
 ) -> str:
     engine = getattr(fig, "get_layout_engine", lambda: None)()
-    if engine is not None and callable(getattr(engine, "set", None)):
+    constrained = engine is not None and _class_name_in_mro(
+        engine, "ConstrainedLayoutEngine",
+    )
+    if (
+        engine is not None and callable(getattr(engine, "set", None))
+        and (not compact or constrained)
+    ):
         if compact:
             try:
                 current = engine.get()
@@ -2113,7 +2119,10 @@ def auto_fix_figure_layout(
     axis_list = _layout_axes_list(fig, axes)
     actions: list[dict[str, Any]] = []
     engine = getattr(fig, "get_layout_engine", lambda: None)()
-    if compact and engine is not None and callable(getattr(engine, "set", None)):
+    constrained = engine is not None and _class_name_in_mro(
+        engine, "ConstrainedLayoutEngine",
+    )
+    if compact and constrained and callable(getattr(engine, "set", None)):
         engine.set(w_pad=0.04, h_pad=0.04, wspace=0.05, hspace=0.06)
     if int(max_passes) > 0:
         fig.canvas.draw()
