@@ -1065,7 +1065,24 @@ def build_figure_from_blueprint(
                 spine.set_visible(False)
         axes[key] = ax
         if spec.get("right_y_label") or spec.get("right_y_ticks"):
-            twin = ax.twinx()
+            if projection == "3d":
+                # mplot3d explicitly rejects twinx(); use a transparent 2D
+                # overlay so the secondary scale remains independent.
+                twin = fig.add_axes(rect, frameon=False)
+                twin.patch.set_alpha(0.0)
+                twin.set_zorder(ax.get_zorder() + 1)
+                twin.xaxis.set_visible(False)
+                twin.yaxis.tick_right()
+                twin.yaxis.set_label_position("right")
+                twin.tick_params(
+                    axis="y", left=False, labelleft=False,
+                    right=True, labelright=True,
+                )
+                for side in ("left", "bottom", "top"):
+                    twin.spines[side].set_visible(False)
+                twin._blueprint_overlay_axis = True
+            else:
+                twin = ax.twinx()
             twin.set_ylabel(str(spec.get("right_y_label", "")))
             _normalise_ticks(twin, spec.get("right_y_ticks", 0), axis_name="y")
             twins[key] = twin
@@ -1085,6 +1102,10 @@ def build_figure_from_blueprint(
     from .figure_plotting import style_axes
 
     style_axes([*axes.values(), *twins.values()], resolved_profile)
+    for twin in twins.values():
+        if getattr(twin, "_blueprint_overlay_axis", False):
+            twin.set_facecolor("none")
+            twin.patch.set_alpha(0.0)
     typography = resolved_profile.get("typography", {})
     for label in blueprint.get("panel_labels", ()):
         artist = fig.text(
