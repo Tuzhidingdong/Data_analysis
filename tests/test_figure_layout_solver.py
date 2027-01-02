@@ -200,3 +200,98 @@ def test_fixed_point_converges_and_only_scatter_legend_proxy_is_lightened() -> N
     assert abs(handle.get_alpha() - 0.95) < 1e-9
     assert abs(scatter.get_alpha() - 0.25) < 1e-9
     plt.close(fig)
+
+def test_ax_owned_external_top_legend_is_not_double_counted() -> None:
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 1], label="Measured series")
+    legend = ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.12))
+    result = solve_figure_layout(
+        fig,
+        RowNode([PanelNode(ax, "a", legend=legend, legend_position="top")]),
+        max_iters=5,
+    )
+    renderer = fig.canvas.get_renderer()
+    legend_box = legend.get_window_extent(renderer)
+    was_visible = legend.get_visible()
+    legend.set_visible(False)
+    axis_box = ax.get_tightbbox(renderer)
+    legend.set_visible(was_visible)
+    label = next(
+        artist for artist in fig.texts
+        if getattr(artist, "_panel_label", False) and artist.get_text() == "a"
+    )
+    assert result["converged"] is True
+    assert result["iterations"] <= 5
+    assert result["max_delta_mm"] < 0.15
+    assert result["in_bounds"] is True
+    assert not _overlap(axis_box, legend_box)
+    assert not _overlap(label.get_window_extent(renderer), legend_box)
+    plt.close(fig)
+
+
+def test_asymmetric_row_with_nested_column_aligns_outer_core_edges() -> None:
+    fig, axes = plt.subplots(3, 1)
+    ax_a, ax_b, ax_c = axes
+    for index, ax in enumerate(axes):
+        ax.plot([0, 1, 2], [index, index + 1, index])
+    result = solve_figure_layout(
+        fig,
+        RowNode([
+            PanelNode(ax_a, "a"),
+            ColNode([PanelNode(ax_b, "b"), PanelNode(ax_c, "c")]),
+        ]),
+    )
+    renderer = fig.canvas.get_renderer()
+    box_a = ax_a.get_window_extent(renderer)
+    box_b = ax_b.get_window_extent(renderer)
+    box_c = ax_c.get_window_extent(renderer)
+    labels = {
+        artist.get_text(): artist.get_window_extent(renderer)
+        for artist in fig.texts if getattr(artist, "_panel_label", False)
+    }
+    assert abs(box_a.y1 - box_b.y1) < 1.5
+    assert abs(box_a.y0 - box_c.y0) < 1.5
+    assert abs(labels["a"].y1 - labels["b"].y1) < 1.0
+    assert result["converged"] is True
+    assert result["sibling_overlaps"] == 0
+    assert result["in_bounds"] is True
+    plt.close(fig)
+
+
+def test_asymmetric_nested_branches_have_global_collision_detection() -> None:
+    from matplotlib.transforms import Bbox
+
+    fig, axes = plt.subplots(3, 1)
+    ax_a, ax_b, ax_c = axes
+    for index, ax in enumerate(axes):
+        ax.plot([0, 1, 2], [index, index + 1, index])
+    ax_b.set_ylabel("A deliberately long vertical axis title for branch B")
+    ax_b.set_xlabel("A long horizontal axis title for branch B")
+    ax_c.set_ylabel("A deliberately long vertical axis title for branch C")
+    ax_c.set_xlabel("A long horizontal axis title for branch C")
+    bar_b = _colorbar(fig, rect=(0.82, 0.2, 0.025, 0.55), label="Long scale title for B")
+    bar_c = _colorbar(fig, rect=(0.88, 0.2, 0.025, 0.55), label="Long scale title for C")
+    result = solve_figure_layout(
+        fig,
+        RowNode([
+            PanelNode(ax_a, "a"),
+            ColNode([
+                PanelNode(ax_b, "b", cbar=bar_b),
+                PanelNode(ax_c, "c", cbar=bar_c),
+            ]),
+        ]),
+    )
+    renderer = fig.canvas.get_renderer()
+    boxes = [
+        ax_a.get_tightbbox(renderer),
+        Bbox.union([ax_b.get_tightbbox(renderer), bar_b.ax.get_tightbbox(renderer)]),
+        Bbox.union([ax_c.get_tightbbox(renderer), bar_c.ax.get_tightbbox(renderer)]),
+    ]
+    assert all(
+        not _overlap(boxes[i], boxes[j])
+        for i in range(len(boxes)) for j in range(i + 1, len(boxes))
+    )
+    assert result["sibling_overlaps"] == 0
+    assert result["in_bounds"] is True
+    plt.close(fig)
+
