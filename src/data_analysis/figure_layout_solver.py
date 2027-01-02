@@ -185,4 +185,50 @@ def _compile_rows(root: Any) -> tuple[list[_Row], list[_Container], list[Any], l
                 target = rows[row_index]
                 if incoming.panels:
                     if target.panels:
-                        target.ga
+                        target.gaps.append(gap)
+                        target.gaps.extend(incoming.gaps[1:] if incoming.gaps else [])
+                    else:
+                        target.gaps.extend(incoming.gaps or [0.0])
+                    target.panels.extend(incoming.panels)
+            for gap_index, value in enumerate(child_gaps[:len(vertical_gaps)]):
+                vertical_gaps[gap_index] = max(vertical_gaps[gap_index], float(value))
+        return rows, vertical_gaps
+
+    rows, vertical_gaps = visit(root)
+    for row in rows:
+        if len(row.gaps) < len(row.panels):
+            row.gaps.extend([0.0] * (len(row.panels) - len(row.gaps)))
+        row.gaps = row.gaps[:len(row.panels)]
+        if row.gaps:
+            row.gaps[0] = 0.0
+    return rows, containers, panels, vertical_gaps
+
+
+def _cax(cbar: Any) -> Any:
+    if cbar is None:
+        return None
+    return getattr(cbar, "ax", cbar)
+
+
+def _union(boxes: Iterable[tuple[float, float, float, float] | None]) -> tuple[float, float, float, float] | None:
+    valid = [box for box in boxes if box is not None]
+    if not valid:
+        return None
+    return (min(b[0] for b in valid), min(b[1] for b in valid),
+            max(b[2] for b in valid), max(b[3] for b in valid))
+
+
+def _bbox_mm(fig: Any, bbox: Any) -> tuple[float, float, float, float] | None:
+    if bbox is None:
+        return None
+    scale = 25.4 / float(fig.dpi)
+    origin_x = float(fig.bbox.x0)
+    origin_y = float(fig.bbox.y0)
+    return tuple((float(value) - (origin_x if index % 2 == 0 else origin_y)) * scale
+                 for index, value in enumerate((bbox.x0, bbox.y0, bbox.x1, bbox.y1)))
+
+
+
+def _legend_box(fig: Any, legend: Any, renderer: Any) -> tuple[float, float, float, float] | None:
+    if legend is None or not getattr(legend, "get_visible", lambda: True)():
+   
