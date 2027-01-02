@@ -14,6 +14,9 @@ from data_analysis.figure_blueprint import (
     pack_mm_labels,
     plan_figure_blueprint,
     sync_blueprint_colorbars,
+    sync_blueprint_layout,
+    contrast_text_color,
+    format_blueprint_colorbar,
 )
 
 
@@ -519,3 +522,167 @@ def test_panel_spec_new_categorical_fields_preserve_legacy_positional_order():
     assert spec.x_label == "X axis label"
     assert spec.categorical_x is False
     assert spec.categorical_y is False
+
+
+
+def test_pass_two_reflows_short_tick_labels_from_solved_core_width():
+    blueprint = plan_figure_blueprint(
+        PanelSpec(
+            "short-ticks",
+            aspect=1.3,
+            x_ticks=["First", "Second", "Third"],
+        ),
+        width_cm=17.6,
+    )
+    panel = blueprint["panels"]["short-ticks"]
+    assert panel["core_box_mm"]["width_mm"] >= 50.0
+    assert panel["x_tick_mode"] == "horizontal"
+
+
+def test_nested_row_default_gap_and_locked_panel_aspect_stay_compact():
+    blueprint = plan_figure_blueprint(
+        RowSpec(children=[
+            PanelSpec("outer", aspect=1.5),
+            RowSpec(children=[
+                PanelSpec("inner-a", aspect=1.2),
+                PanelSpec("inner-b", aspect=1.2),
+            ]),
+        ]),
+        width_cm=17.6,
+    )
+    first = blueprint["panels"]["inner-a"]
+    second = blueprint["panels"]["inner-b"]
+    gap = (
+        second["slot_box_mm"]["x_mm"]
+        - first["slot_box_mm"]["x_mm"]
+        - first["slot_box_mm"]["width_mm"]
+    )
+    assert gap == pytest.approx(2.0, abs=1e-6)
+    assert first["core_box_mm"]["width_mm"] == pytest.approx(
+        first["core_box_mm"]["height_mm"] * first["aspect_ratio"],
+        abs=1e-6,
+    )
+
+
+def test_sync_blueprint_layout_tracks_aspect_shrunk_axes_and_panel_letters():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(
+        RowSpec(children=[
+            PanelSpec(
+                "image",
+                aspect=1.8,
+                min_core_mm=(36.0, 18.0),
+                y_label="Vertical scale",
+                colorbar={"position": "right", "ticks": ["0", "1"]},
+            ),
+            PanelSpec(
+                "peer",
+                aspect=1.8,
+                y_label="Secondary scale",
+            ),
+        ]),
+        width_cm=17.6,
+    )
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    image_axis = built["axes"]["image"]
+    image_axis.imshow([[0, 1], [2, 3]], aspect="equal")
+    built["axes"]["peer"].plot([0, 1], [0, 1])
+    fig = built["fig"]
+    fig.canvas.draw()
+    planned_width = (
+        blueprint["panels"]["image"]["core_box_mm"]["width_mm"]
+        / blueprint["canvas_mm"]["width"]
+    )
+    assert image_axis.get_position().width < planned_width - 1e-3
+
+    sync_blueprint_layout(built)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    cax = next(iter(built["caxes"].values()))
+    axis_box = image_axis.get_position()
+    cbar_box = cax.get_position()
+    figure_width_mm = fig.get_size_inches()[0] * 25.4
+    assert (cbar_box.x0 - axis_box.x1) * figure_width_mm == pytest.approx(
+        1.5, abs=1e-5
+    )
+    assert cbar_box.y0 == pytest.approx(axis_box.y0, abs=1e-6)
+    assert cbar_box.y1 == pytest.approx(axis_box.y1, abs=1e-6)
+
+    labels = {
+        getattr(artist, "_panel_label_key", ""): artist
+        for artist in fig.texts
+        if getattr(artist, "_panel_label", False)
+    }
+    assert set(labels) == {"image", "peer"}
+    first_box = labels["image"].get_window_extent(renderer)
+    second_box = labels["peer"].get_window_extent(renderer)
+    assert abs(first_box.y0 - second_box.y0) < 1.0
+
+    visible_left = [fig.transFigure.transform(
+        (image_axis.get_position().x0, image_axis.get_position().y0)
+    )[0]]
+    visible_left.extend(
+        tick.get_window_extent(renderer).x0
+        for tick in image_axis.yaxis.get_ticklabels()
+        if tick.get_visible() and tick.get_text()
+    )
+    if image_axis.yaxis.label.get_visible() and image_axis.yaxis.label.get_text():
+        visible_left.append(
+            image_axis.yaxis.label.get_window_extent(renderer).x0
+        )
+    gap_px = min(visible_left) - first_box.x1
+    expected_gap_px = 1.5 / figure_width_mm * fig.bbox.width
+    assert gap_px == pytest.approx(expected_gap_px, abs=2.0)
+    plt.close(fig)
+
+
+def test_neutral_entities_use_grey_without_consuming_categorical_colors():
+    blueprint = plan_figure_blueprint(
+        PanelSpec("entities", aspect=1.2),
+        entities=[
+            {"entity_id": "A"},
+            {"entity_id": "NA"},
+            {"entity_id": "B"},
+        ],
+        neutral_entities=("NA",),
+    )
+    colors = blueprint["visual_plan"]["entities"]
+    assert colors["NA"] == {
+        "fill": "#E8ECEF",
+        "edge": "#9AA5B1",
+        "line": "#9AA5B1",
+    }
+    assert colors["A"]["edge"] != colors["B"]["edge"]
+    assert colors["NA"]["edge"] not in {
+        colors["A"]["edge"], colors["B"]["edge"]
+    }
+
+
+def test_contrast_text_color_selects_wcag_higher_contrast_text():
+    assert contrast_text_color("#1B4F72") == "#FFFFFF"
+    assert contrast_text_color("#F2F6FA") == "#1A1A1A"
+    assert contrast_text_color((0.1, 0.2, 0.3, 0.5)) == "#FFFFFF"
+
+
+def test_format_blueprint_colorbar_applies_label_ticks_and_spacing():
+    plt = _plotting()
+    fig, ax = plt.subplots()
+    image = ax.imshow([[0.0, 0.5], [0.5, 1.0]])
+    cbar = fig.colorbar(image, ax=ax)
+    profile = {
+        "typography": {"tick_pt": 9.0, "body_pt": 8.0},
+        "colorbar": {"tick_pad_pt": 3.0},
+    }
+    result = format_blueprint_colorbar(
+        cbar,
+        label="Intensity",
+        ticks=[0.0, 0.5, 1.0],
+        profile=profile,
+        labelpad=6.0,
+    )
+    assert result is cbar
+    assert cbar.ax.yaxis.label.get_text() == "Intensity"
+    assert cbar.ax.yaxis.labelpad == pytest.approx(6.0)
+    assert cbar.get_ticks() == pytest.approx([0.0, 0.5, 1.0])
+    assert cbar.ax.yaxis.get_ticklabels()[0].get_fontsize() == pytest.approx(9.0)
+    plt.close(fig)
