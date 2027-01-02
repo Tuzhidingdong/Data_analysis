@@ -1417,7 +1417,10 @@ def audit_figure_spatial_layout(
             if not _visible(text_artist) or getattr(text_artist, "_panel_label", False):
                 continue
             value = str(text_artist.get_text()).strip()
-            if re.fullmatch(r"[a-z]", value):
+            if (
+                len(axis_list) > 1
+                and _is_panel_letter(text_artist, ax, axes_box, renderer)
+            ):
                 continue
             try:
                 text_box = text_artist.get_window_extent(renderer=renderer)
