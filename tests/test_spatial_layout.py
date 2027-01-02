@@ -363,6 +363,10 @@ def test_spatial_audit_and_autofix_repair_line_and_full_image_annotations():
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.0))
     axes[0].plot([0, 1], [0, 1], linewidth=3)
     axes[0].text(0.5, 0.5, "line note", transform=axes[0].transAxes)
+    axes[0].text(
+        0.5, 0.5, "a", transform=axes[0].transAxes,
+        fontsize=8, fontweight="normal",
+    )
     axes[1].imshow([[0.0, 1.0], [1.0, 0.0]], extent=(0, 1, 0, 1), origin="lower")
     axes[1].set_aspect("auto")
     axes[1].text(0.5, 0.5, "image note", transform=axes[1].transAxes)
