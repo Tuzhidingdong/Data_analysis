@@ -445,6 +445,53 @@ def _core_height_at_width(meta: Mapping[str, Any], width: float) -> float:
     return (low + high) / 2.0
 
 
+def _reflow_legend_chrome(
+    meta: dict[str, Any],
+    width: float,
+    core_height: float | None,
+    legend_mm: float,
+) -> None:
+    """Recompute legend bands using the solved physical width of each node."""
+    left, right, _, bottom = meta["chrome"]
+    inner_width = width - left - right
+    if inner_width <= 0:
+        raise ValueError(f"{meta['path']} has no width for legend layout")
+
+    if meta["kind"] == "panel":
+        ncol, nrows, height = _legend_layout(
+            meta["legend_items"], inner_width, legend_mm
+        )
+        meta["legend_ncol"] = ncol
+        meta["legend_nrows"] = nrows
+        meta["legend_height"] = height if meta["legend_position"] == "top" else 0.0
+        meta["chrome"] = (
+            left,
+            right,
+            meta["title_height"] + meta["legend_height"],
+            bottom,
+        )
+        return
+
+    if meta["kind"] == "row":
+        if core_height is None:
+            core_height = _core_height_at_width(meta, width)
+        for child in meta["children"]:
+            child_width = _required_core_width(child, core_height)
+            _reflow_legend_chrome(child, child_width, core_height, legend_mm)
+    else:
+        for child in meta["children"]:
+            child_height = _core_height_at_width(child, inner_width)
+            _reflow_legend_chrome(child, inner_width, child_height, legend_mm)
+
+    ncol, nrows, height = _legend_layout(
+        meta["legend_items"], inner_width, legend_mm
+    )
+    meta["legend_ncol"] = ncol
+    meta["legend_nrows"] = nrows
+    meta["legend_height"] = height
+    meta["chrome"] = (left, right, height, bottom)
+
+
 def _box(x: float, y: float, width: float, height: float) -> dict[str, float]:
     return {
         "x_mm": float(x),
@@ -854,6 +901,11 @@ def plan_figure_blueprint(
     else:
         solved_height = _core_height_at_width(meta, usable_width)
 
+    legend_mm = float(resolved_profile.get("typography", {}).get(
+        "legend_pt", 8.0
+    )) * _PT_MM
+    _reflow_legend_chrome(meta, usable_width, solved_height, legend_mm)
+
     state: dict[str, Any] = {
         "panels": {},
         "container_panels": {},
@@ -867,9 +919,7 @@ def plan_figure_blueprint(
         "panel_label_pt": float(resolved_profile.get("typography", {}).get(
             "panel_label_pt", 11.0
         )),
-        "legend_mm": float(resolved_profile.get("typography", {}).get(
-            "legend_pt", 8.0
-        )) * _PT_MM,
+        "legend_mm": legend_mm,
     }
     layout = _layout(
         meta, margin[0], 0.0, usable_width,
