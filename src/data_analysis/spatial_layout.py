@@ -1409,7 +1409,7 @@ def _path_collection_visibility(handle: Any) -> tuple[float, float | None]:
                 alpha_values.extend(float(color[3]) for color in colors if len(color) > 3)
             except (AttributeError, TypeError, ValueError, IndexError):
                 continue
-    effective_alpha = max(alpha_values) if alpha_values else 1.0
+    effective_alpha = min(alpha_values) if alpha_values else 1.0
     try:
         sizes = [float(value) for value in handle.get_sizes()]
     except (AttributeError, TypeError, ValueError):
@@ -1511,7 +1511,9 @@ def _panel_label_anchor_bounds(ax: Any, renderer: Any) -> tuple[float, float, An
     legend = ax.get_legend()
     if legend is not None and _is_top_legend(legend, axes_box, renderer):
         try:
-            top = max(top, float(legend.get_window_extent(renderer=renderer).y1))
+            box = legend.get_window_extent(renderer=renderer)
+            left = min(left, float(box.x0))
+            top = max(top, float(box.y1))
         except (AttributeError, TypeError, ValueError, RuntimeError):
             pass
     for figure_legend in list(getattr(ax.figure, "legends", ())):
@@ -1519,6 +1521,7 @@ def _panel_label_anchor_bounds(ax: Any, renderer: Any) -> tuple[float, float, An
             try:
                 box = figure_legend.get_window_extent(renderer=renderer)
                 if float(box.x1) > float(axes_box.x0) and float(box.x0) < float(axes_box.x1):
+                    left = min(left, float(box.x0))
                     top = max(top, float(box.y1))
             except (AttributeError, TypeError, ValueError, RuntimeError):
                 continue
@@ -1677,7 +1680,7 @@ def audit_figure_spatial_layout(
     *,
     pad_px: float = 4.0,
 ) -> dict[str, Any]:
-    """Detect five renderer-pixel spatial collision classes across a figure.
+    """Detect renderer-space collisions and geometry defects across a figure.
 
     Artist references are retained in issues so the autofixer can mutate the
     precise text or legend object without using a project-specific registry.
