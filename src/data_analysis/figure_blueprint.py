@@ -343,11 +343,24 @@ def _apply_default_column_gap(meta: dict[str, Any], row_gap_mm: float) -> None:
         _apply_default_column_gap(child, row_gap_mm)
 
 
+def _apply_row_constraints(
+    meta: dict[str, Any], min_height: float, max_height: float
+) -> None:
+    if meta["kind"] == "row":
+        meta["min_row_core_mm"] = min_height
+        meta["max_row_core_mm"] = max_height
+    for child in meta["children"]:
+        _apply_row_constraints(child, min_height, max_height)
+
+
 def _min_core_height(meta: Mapping[str, Any]) -> float:
     if meta["kind"] == "panel":
         return max(meta["min_core_h"], meta["min_core_w"] / meta["ratio"])
     if meta["kind"] == "row":
-        return max(_min_core_height(child) for child in meta["children"])
+        return max(
+            float(meta.get("min_row_core_mm", 0.0)),
+            max(_min_core_height(child) for child in meta["children"]),
+        )
     return sum(_min_core_height(child) for child in meta["children"]) + (
         len(meta["children"]) - 1
     ) * meta["gap"]
@@ -359,8 +372,11 @@ def _required_core_width(meta: Mapping[str, Any], height: float) -> float:
         core_h = max(height, meta["min_core_h"], meta["min_core_w"] / meta["ratio"])
         return left + right + core_h * meta["ratio"]
     if meta["kind"] == "row":
+        target_height = max(height, _min_core_height(meta))
+        if target_height > float(meta.get("max_row_core_mm", float("inf"))) + 1e-7:
+            raise ValueError("row core height exceeds max_row_core_mm")
         return left + right + sum(
-            _required_core_width(child, height) for child in meta["children"]
+            _required_core_width(child, target_height) for child in meta["children"]
         ) + (len(meta["children"]) - 1) * meta["gap"]
 
     target_height = max(height, _min_core_height(meta))
@@ -411,12 +427,13 @@ def _core_height_at_width(meta: Mapping[str, Any], width: float) -> float:
         ) + (len(meta["children"]) - 1) * meta["gap"]
 
     minimum = _min_core_height(meta)
+    maximum = float(meta.get("max_row_core_mm", 72.0))
     if _required_core_width(meta, minimum) > width + 1e-7:
         raise ValueError("allocated width is below a row's minimum physical width")
     low = minimum
-    high = max(minimum + 1.0, width * 2.0)
-    while _required_core_width(meta, high) < width:
-        high *= 2.0
+    high = maximum
+    if _required_core_width(meta, high) < width - 1e-7:
+        raise ValueError("allocated width requires a row taller than max_row_core_mm")
     for _ in range(56):
         mid = (low + high) / 2.0
         if _required_core_width(meta, mid) < width:
@@ -565,14 +582,15 @@ def _layout(
         state["core_area"] += core_width * core_height
         bottom = slot_y
     elif meta["kind"] == "row":
+        minimum = _min_core_height(meta)
+        maximum = float(meta.get("max_row_core_mm", 72.0))
         if core_height is None:
-            minimum = _min_core_height(meta)
             target = inner_width
             if _required_core_width(meta, minimum) > target + 1e-7:
                 raise ValueError(f"{meta['path']} cannot fit its minimum panel cores")
             low = minimum
-            high = max(minimum + 1.0, meta.get("max_row_core_mm", 72.0))
-            if _required_core_width(meta, high) < target:
+            high = maximum
+            if _required_core_width(meta, high) < target - 1e-7:
                 raise ValueError(f"{meta['path']} exceeds max_row_core_mm")
             for _ in range(56):
                 mid = (low + high) / 2.0
@@ -581,6 +599,10 @@ def _layout(
                 else:
                     high = mid
             core_height = (low + high) / 2.0
+        else:
+            core_height = max(core_height, minimum)
+            if core_height > maximum + 1e-7:
+                raise ValueError(f"{meta['path']} exceeds max_row_core_mm")
         child_label_h = max(
             (child["label_band"] for child in meta["children"]
              if child["data"].get("panel_id")),
@@ -803,7 +825,7 @@ def plan_figure_blueprint(
     meta = _measure(root, resolved_profile, "root", width_mm)
     _assign_row_ratios(meta)
     _apply_default_column_gap(meta, float(row_gap_mm))
-    meta["max_row_core_mm"] = float(max_row_core_mm)
+    _apply_row_constraints(meta, float(min_row_core_mm), float(max_row_core_mm))
 
     if meta["kind"] == "row":
         minimum = max(_min_core_height(meta), float(min_row_core_mm))
@@ -1100,12 +1122,15 @@ def draw_blueprint_legend(
     """Draw one legend into its precomputed physical slot."""
     resolved_profile = _profile_or_default(profile)
     panels = blueprint.get("panels", {})
-    record = panels.get(key)
+    record = next(
+        (
+            item for item in blueprint.get("shared_legends", ())
+            if item["key"] == key
+        ),
+        None,
+    )
     if record is None:
-        record = next(
-            (item for item in blueprint.get("shared_legends", ()) if item["key"] == key),
-            None,
-        )
+        record = panels.get(key)
     if record is None:
         raise KeyError(f"no legend reservation exists for {key!r}")
     box = record.get("legend_box_mm")
