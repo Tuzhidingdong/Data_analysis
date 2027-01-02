@@ -498,7 +498,7 @@ def test_distorted_circle_patch_is_restored_to_pixel_circle():
     fig.canvas.draw()
     box = circle.get_window_extent(renderer=fig.canvas.get_renderer())
     assert abs(float(box.width) / float(box.height) - 1.0) < 0.02
-    assert ax.get_aspect() == "equal"
+    assert ax.get_aspect() == pytest.approx(1.0)
     plt.close(fig)
 
 
