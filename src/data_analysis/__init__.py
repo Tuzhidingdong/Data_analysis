@@ -46,6 +46,15 @@ from .figure_style import (
     get_palette_fill_pair,
     style_profile_path,
 )
+from .figure_blueprint import (
+    PanelSpec,
+    RowSpec,
+    ColSpec,
+    plan_figure_blueprint,
+    build_figure_from_blueprint,
+    draw_blueprint_legend,
+    pack_mm_labels,
+)
 from .figure_manifest import (
     build_figure_contract_entry,
     export_figure_table_contract,
@@ -102,6 +111,13 @@ from .spatial_layout import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "PanelSpec",
+    "RowSpec",
+    "ColSpec",
+    "plan_figure_blueprint",
+    "build_figure_from_blueprint",
+    "draw_blueprint_legend",
+    "pack_mm_labels",
     "figure_publication_gates",
     "style_profile_path",
     "get_palette_fill_pair",
