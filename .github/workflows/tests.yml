@@ -62,6 +62,8 @@ jobs:
           tests/test_neware.py
           src/data_analysis/optional_engine_analysis.py
           tests/test_optional_engine_analysis.py
+          src/data_analysis/spatial_layout.py
+          tests/test_spatial_layout.py
           tests/test_xrd_contracts.py
           tests/test_xrd_cif_pymatgen.py
           tests/test_xrd_phase_search.py
