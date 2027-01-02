@@ -11,6 +11,7 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
 
 from data_analysis.figure_layout_solver import ColNode, PanelNode, RowNode, solve_figure_layout
+from data_analysis.figure_style import load_style_profile
 
 
 def _overlap(first, second) -> bool:
@@ -111,6 +112,78 @@ def test_shared_colorbar_and_top_legend_align_panel_letters() -> None:
     assert abs(label_a_box.y1 - label_b_box.y1) < 1.0
     assert not _overlap(label_a_box, legend_box)
     assert not _overlap(label_b_box, legend_box)
+    assert result["in_bounds"] is True
+    plt.close(fig)
+
+
+def test_two_by_two_col_layout_orders_rows_and_styles_panel_labels() -> None:
+    fig, axes = plt.subplots(2, 2)
+    for index, ax in enumerate(axes.flat):
+        ax.plot([0, 1, 2], [index, index + 1, index])
+    profile = load_style_profile()
+    result = solve_figure_layout(
+        fig,
+        ColNode([
+            RowNode([PanelNode(axes[0, 0], "a"), PanelNode(axes[0, 1], "b")]),
+            RowNode([PanelNode(axes[1, 0], "c"), PanelNode(axes[1, 1], "d")]),
+        ]),
+        profile=profile,
+    )
+    renderer = fig.canvas.get_renderer()
+    top_row = [axes[0, 0].get_window_extent(renderer),
+               axes[0, 1].get_window_extent(renderer)]
+    bottom_row = [axes[1, 0].get_window_extent(renderer),
+                  axes[1, 1].get_window_extent(renderer)]
+    assert min(box.y0 for box in top_row) > max(box.y1 for box in bottom_row)
+
+    labels = {
+        artist.get_text(): artist
+        for artist in fig.texts
+        if getattr(artist, "_panel_label", False)
+    }
+    assert set(labels) == {"a", "b", "c", "d"}
+    typography = profile["typography"]
+    for artist in labels.values():
+        assert artist.get_fontweight() == "bold"
+        assert artist.get_fontsize() == float(typography["panel_label_pt"])
+        assert artist.get_fontfamily() == [typography["panel_label_family"]]
+        assert artist.get_ha() == "left"
+        assert artist.get_va() == "top"
+    assert result["in_bounds"] is True
+    assert result["sibling_overlaps"] == 0
+    plt.close(fig)
+
+
+def test_nested_row_panel_labels_align_above_shared_legend() -> None:
+    fig, (left, right) = plt.subplots(1, 2)
+    first, = left.plot([0, 1, 2], [1, 2, 1], label="Left")
+    second, = right.plot([0, 1, 2], [2, 1, 2], label="Right")
+    shared_legend = fig.legend([first, second], ["L", "R"], loc="upper center")
+    result = solve_figure_layout(
+        fig,
+        RowNode([
+            RowNode([PanelNode(left)], panel_id="a"),
+            RowNode([PanelNode(right)], panel_id="b", shared_legend=shared_legend),
+        ]),
+    )
+    renderer = fig.canvas.get_renderer()
+    labels = {
+        artist.get_text(): artist
+        for artist in fig.texts
+        if getattr(artist, "_panel_label", False)
+    }
+    assert set(labels) == {"a", "b"}
+    label_a = labels["a"].get_window_extent(renderer)
+    label_b = labels["b"].get_window_extent(renderer)
+    legend_box = shared_legend.get_window_extent(renderer)
+    assert abs(label_a.y1 - label_b.y1) < 1.0
+    assert not _overlap(label_a, legend_box)
+    assert not _overlap(label_b, legend_box)
+    for label_box in (label_a, label_b):
+        assert label_box.x0 >= fig.bbox.x0
+        assert label_box.y0 >= fig.bbox.y0
+        assert label_box.x1 <= fig.bbox.x1
+        assert label_box.y1 <= fig.bbox.y1
     assert result["in_bounds"] is True
     plt.close(fig)
 
