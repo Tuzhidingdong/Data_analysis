@@ -46,7 +46,7 @@ class RowSpec:
     """A horizontal recursive container."""
 
     children: Sequence[Any]
-    gap_mm: float = 3.2
+    gap_mm: float | None = None
     align: str = "equal_core_height"
     panel_id: str | None = None
     shared_legend: Sequence[str] = ()
@@ -150,7 +150,13 @@ def _colorbar_chrome(colorbar: Mapping[str, Any] | None, tick_mm: float, body_mm
     raise ValueError("colorbar position must be 'right' or 'bottom'")
 
 
-def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: float):
+def _measure(
+    spec: Any,
+    profile: Mapping[str, Any],
+    path: str,
+    canvas_width_mm: float,
+    parent_kind: str | None = None,
+):
     data = _plain(spec)
     kind = _is_container(spec, data)
     typography = profile.get("typography", {})
@@ -169,11 +175,13 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
         children_spec = list(data.get("children", ()))
         if not children_spec:
             raise ValueError(f"{path} must contain at least one child")
-        gap = float(data.get("gap_mm", 3.2))
+        gap_value = data.get("gap_mm")
+        default_gap = 2.0 if kind == "row" and parent_kind == "row" else 3.2
+        gap = float(default_gap if gap_value is None else gap_value)
         if not math.isfinite(gap) or gap < 0:
             raise ValueError("container gap_mm must be finite and non-negative")
         children = [
-            _measure(child, profile, f"{path}/{index}", canvas_width_mm)
+            _measure(child, profile, f"{path}/{index}", canvas_width_mm, kind)
             for index, child in enumerate(children_spec)
         ]
         shared_legend = [str(item) for item in data.get("shared_legend", ())]
@@ -503,6 +511,74 @@ def _reflow_legend_chrome(
     meta["chrome"] = (left, right, height, bottom)
 
 
+def _reflow_tick_chrome(
+    meta: dict[str, Any],
+    width: float,
+    core_height: float | None,
+    tick_mm: float,
+    body_mm: float,
+) -> None:
+    """Re-evaluate tick orientation from each node's solved physical core width."""
+    left, right, top, _ = meta["chrome"]
+    inner_width = width - left - right
+    if inner_width <= 0:
+        raise ValueError(f"{meta['path']} has no width for tick layout")
+
+    if meta["kind"] == "panel":
+        data = meta["data"]
+        core_width = inner_width
+        if core_height is not None and not meta["flexible"]:
+            core_width = min(
+                inner_width,
+                max(meta["min_core_w"], core_height * meta["ratio"]),
+            )
+        tick_count, max_tick_w, total_tick_w = _tick_stats(
+            data.get("x_ticks", 0), tick_mm * _CHAR_WIDTH
+        )
+        labels = _labels(data.get("x_ticks", 0))
+        can_wrap = any(" " in label or "-" in label for label in labels)
+        if not tick_count:
+            tick_mode = "horizontal"
+            tick_height = 1.0
+        elif total_tick_w <= core_width * 0.90:
+            tick_mode = "horizontal"
+            tick_height = tick_mm * 1.8 + 1.0
+        elif max_tick_w <= core_width * 0.55 and can_wrap:
+            tick_mode = "wrap"
+            tick_height = tick_mm * 3.0 + 1.4
+        else:
+            tick_mode = "rotate_35"
+            tick_height = (
+                max_tick_w * math.sin(math.radians(35.0))
+                + tick_mm * 1.7 + 1.2
+            )
+
+        bottom = 1.6 + (tick_height if tick_count else 0.0)
+        if data.get("x_label"):
+            bottom += body_mm * 2.0 + 1.2
+        if str(data.get("projection") or "").casefold() == "3d":
+            bottom = max(bottom, 6.0)
+        bottom += _colorbar_chrome(meta["colorbar"], tick_mm, body_mm)[3]
+        meta["tick_mode"] = tick_mode
+        meta["chrome"] = (left, right, top, bottom)
+        return
+
+    if meta["kind"] == "row":
+        if core_height is None:
+            core_height = _core_height_at_width(meta, width)
+        for child in meta["children"]:
+            child_width = _required_core_width(child, core_height)
+            _reflow_tick_chrome(
+                child, child_width, core_height, tick_mm, body_mm
+            )
+    else:
+        for child in meta["children"]:
+            child_height = _core_height_at_width(child, inner_width)
+            _reflow_tick_chrome(
+                child, inner_width, child_height, tick_mm, body_mm
+            )
+
+
 def _box(x: float, y: float, width: float, height: float) -> dict[str, float]:
     return {
         "x_mm": float(x),
@@ -548,6 +624,7 @@ def _layout(
         raise ValueError(f"{meta['path']} has no usable width after horizontal chrome")
 
     if meta["kind"] == "panel":
+        fixed_height = core_height is not None
         if core_height is None:
             core_height = max(
                 meta["min_core_h"],
@@ -555,6 +632,13 @@ def _layout(
                 inner_width / meta["ratio"],
             )
         core_width = inner_width
+        if fixed_height and not meta["flexible"]:
+            core_width = max(meta["min_core_w"], core_height * meta["ratio"])
+            if core_width > inner_width + 1e-7:
+                raise ValueError(
+                    f"{meta['path']} cannot preserve its locked aspect in the allocated slot"
+                )
+        core_x = inner_x + max(0.0, (inner_width - core_width) / 2.0)
         core_y = content_top - core_height
         slot_y = core_y - bottom_chrome
         slot_height = top - slot_y
@@ -564,19 +648,19 @@ def _layout(
             if key in state["panels"]:
                 raise ValueError(f"duplicate panel key: {key}")
             state["keys"][meta["path"]] = key
-        core_box = _box(inner_x, core_y, core_width, core_height)
+        core_box = _box(core_x, core_y, core_width, core_height)
         slot_box = _box(x, slot_y, width, slot_height)
         legend_box = None
         if meta["legend_items"]:
             if meta["legend_position"] == "top":
                 legend_y = content_top
-                legend_box = _box(inner_x, legend_y, core_width, meta["legend_height"])
+                legend_box = _box(core_x, legend_y, core_width, meta["legend_height"])
             elif meta["legend_position"] == "inside":
                 _, _, legend_inside_height = _legend_layout(
                     meta["legend_items"], core_width, state["legend_mm"]
                 )
                 legend_box = _box(
-                    inner_x + 1.0,
+                    core_x + 1.0,
                     core_y + core_height - legend_inside_height - 1.0,
                     max(1.0, core_width - 2.0),
                     legend_inside_height,
@@ -593,7 +677,7 @@ def _layout(
                 )
             else:
                 colorbar_box = _box(
-                    inner_x, slot_y + 1.5, core_width, 2.2
+                    core_x, slot_y + 1.5, core_width, 2.2
                 )
         state["panels"][key] = {
             "panel_id": data.get("panel_id"),
@@ -880,6 +964,7 @@ def plan_figure_blueprint(
     profile: Mapping[str, Any] | None = None,
     entities: Sequence[Any] = (),
     continuous_fields: Sequence[Any] = (),
+    neutral_entities: Sequence[str] = (),
     margin_mm: tuple[float, float, float, float] = _DEFAULT_MARGIN,
     row_gap_mm: float = 3.2,
     min_row_core_mm: float = 24.0,
@@ -929,10 +1014,14 @@ def plan_figure_blueprint(
     else:
         solved_height = _core_height_at_width(meta, usable_width)
 
-    legend_mm = float(resolved_profile.get("typography", {}).get(
-        "legend_pt", 8.0
-    )) * _PT_MM
+    typography = resolved_profile.get("typography", {})
+    legend_mm = float(typography.get("legend_pt", 8.0)) * _PT_MM
+    tick_mm = float(typography.get("tick_pt", 8.0)) * _PT_MM
+    body_mm = float(typography.get("body_pt", 7.0)) * _PT_MM
     _reflow_legend_chrome(meta, usable_width, solved_height, legend_mm)
+    _reflow_tick_chrome(
+        meta, usable_width, solved_height, tick_mm, body_mm
+    )
 
     state: dict[str, Any] = {
         "panels": {},
@@ -984,21 +1073,89 @@ def plan_figure_blueprint(
     categorical = list(palette.get("categorical", ()))
     fills = list(palette.get("categorical_fills", ()))
     entity_colors: dict[str, dict[str, str]] = {}
-    for index, entity in enumerate(sorted(entities, key=_entity_id)):
+    neutral_values = (
+        [neutral_entities] if isinstance(neutral_entities, str)
+        else neutral_entities
+    )
+    neutral_keys = {str(item).strip().casefold() for item in neutral_values}
+
+    def entity_data(entity: Any) -> dict[str, Any]:
+        if isinstance(entity, Mapping) or hasattr(entity, "__dataclass_fields__"):
+            return _plain(entity)
+        return {}
+
+    def explicit_entity_style(data: Mapping[str, Any]):
+        raw = data.get("color")
+        style = dict(raw) if isinstance(raw, Mapping) else {}
+        if raw is not None and not isinstance(raw, Mapping):
+            style.update({"fill": raw, "edge": raw, "line": raw})
+        for target, aliases in {
+            "fill": ("fill", "facecolor"),
+            "edge": ("edge", "edgecolor"),
+            "line": ("line",),
+        }.items():
+            for alias in aliases:
+                if data.get(alias) is not None:
+                    style[target] = data[alias]
+                    break
+        if not style:
+            return None
+        fill = style.get("fill", style.get("edge", style.get("line")))
+        edge = style.get("edge", style.get("line", fill))
+        line = style.get("line", edge)
+        return {"fill": str(fill), "edge": str(edge), "line": str(line)}
+
+    def looks_neutral(entity_key: str, data: Mapping[str, Any]) -> bool:
+        values = [entity_key]
+        values.extend(
+            str(data.get(field, ""))
+            for field in ("label", "name", "role", "category", "type")
+        )
+        for value in values:
+            normalized = "".join(
+                character for character in value.casefold() if character.isalnum()
+            )
+            if normalized in {
+                "na", "none", "null", "missing", "unknown", "blank",
+                "background", "control", "notavailable", "notapplicable",
+            }:
+                return True
+            words = value.casefold().replace("-", " ").replace("_", " ").split()
+            if any(
+                word in {"missing", "control", "background", "blank"}
+                for word in words
+            ):
+                return True
+        return False
+
+    palette_index = 0
+    for entity in sorted(entities, key=_entity_id):
         entity_key = _entity_id(entity)
         if entity_key in entity_colors:
             raise ValueError(f"duplicate visual entity id: {entity_key}")
+        data = entity_data(entity)
+        explicit_style = explicit_entity_style(data)
+        forced_neutral = entity_key.casefold() in neutral_keys
+        if forced_neutral or (explicit_style is None and looks_neutral(entity_key, data)):
+            entity_colors[entity_key] = {
+                "fill": "#E8ECEF", "edge": "#9AA5B1", "line": "#9AA5B1"
+            }
+            continue
+        if explicit_style is not None:
+            entity_colors[entity_key] = explicit_style
+            continue
         if not categorical:
             raise ValueError("style profile does not define categorical colours")
-        edge = str(categorical[index % len(categorical)])
+        edge = str(categorical[palette_index % len(categorical)])
         if fills and len(fills) == len(categorical):
-            fill = str(fills[index % len(fills)])
+            fill = str(fills[palette_index % len(fills)])
         else:
             rgb = [int(edge[pos:pos + 2], 16) for pos in (1, 3, 5)]
             fill = "#" + "".join(
                 f"{round(channel * 0.28 + 255 * 0.72):02X}" for channel in rgb
             )
         entity_colors[entity_key] = {"fill": fill, "edge": edge, "line": edge}
+        palette_index += 1
 
     declared_fields: dict[str, Any] = {}
     for item in continuous_fields:
@@ -1145,10 +1302,16 @@ def build_figure_from_blueprint(
         elif panel.get("x_tick_mode") == "wrap":
             for tick in ax.get_xticklabels():
                 label = tick.get_text()
-                if " " in label:
-                    words = label.split()
-                    midpoint = max(1, len(words) // 2)
-                    tick.set_text(" ".join(words[:midpoint]) + "\n" + " ".join(words[midpoint:]))
+                separator = " " if " " in label else "-"
+                if separator not in label:
+                    continue
+                words = label.split(separator)
+                midpoint = max(1, len(words) // 2)
+                first = separator.join(words[:midpoint])
+                second = separator.join(words[midpoint:])
+                if separator == "-":
+                    first += "-"
+                tick.set_text(first + "\n" + second)
         if panel.get("equal_mm_coords"):
             ax.set_aspect("equal", adjustable="box")
             ax.set_xlim(0.0, box["width_mm"])
@@ -1221,6 +1384,7 @@ def build_figure_from_blueprint(
             color=typography.get("text_color", "#000000"),
         )
         artist._panel_label = True
+        artist._panel_label_key = str(label["key"])
 
     return {
         "fig": fig,
@@ -1304,6 +1468,230 @@ def sync_blueprint_colorbars(
             raise ValueError("colorbar position must be 'right' or 'bottom'")
         cax.set_position(rect)
     return built
+
+
+def sync_blueprint_layout(
+    built: Mapping[str, Any],
+    *,
+    cbar_gap_mm: float = 1.5,
+    cbar_width_mm: float = 2.2,
+    label_pad_mm: float = 1.5,
+) -> Mapping[str, Any]:
+    """Synchronize colorbars and panel letters to the rendered axes boundaries."""
+    label_pad_mm = float(label_pad_mm)
+    if not math.isfinite(label_pad_mm) or label_pad_mm < 0:
+        raise ValueError("label_pad_mm must be finite and non-negative")
+
+    sync_blueprint_colorbars(
+        built, gap_mm=cbar_gap_mm, width_mm=cbar_width_mm
+    )
+    fig = built["fig"]
+    blueprint = built["blueprint"]
+    axes = built["axes"]
+    figure_width_mm = float(fig.get_size_inches()[0]) * 25.4
+    if figure_width_mm <= 0 or fig.bbox.width <= 0:
+        raise ValueError("figure must have positive physical and rendered width")
+
+    for axis in axes.values():
+        axis.apply_aspect()
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    artists = [
+        artist for artist in fig.texts
+        if getattr(artist, "_panel_label", False)
+    ]
+    labels = list(blueprint.get("panel_labels", ()))
+    artists_by_key = {
+        str(getattr(artist, "_panel_label_key", "")): artist
+        for artist in artists
+        if getattr(artist, "_panel_label_key", None) is not None
+    }
+    if not artists_by_key and len(artists) == len(labels):
+        artists_by_key = {
+            str(label["key"]): artist
+            for label, artist in zip(labels, artists)
+        }
+
+    margin = blueprint.get("margin_mm", (0.0, 0.0, 0.0, 0.0))
+    left_margin_mm = float(margin[0]) if margin else 0.0
+    margin_left_px = left_margin_mm / figure_width_mm * fig.bbox.width
+    padding_px = label_pad_mm / figure_width_mm * fig.bbox.width
+    figure_height_mm = float(fig.get_size_inches()[1]) * 25.4
+
+    for label in labels:
+        key = str(label["key"])
+        artist = artists_by_key.get(key)
+        if artist is None:
+            continue
+        panel = blueprint.get("panels", {}).get(key, {})
+        if key in axes:
+            candidates = [axes[key]]
+        else:
+            box = panel.get("core_box_mm") or {}
+            x0 = float(box.get("x_mm", 0.0)) / figure_width_mm
+            y0 = float(box.get("y_mm", 0.0)) / figure_height_mm
+            x1 = x0 + float(box.get("width_mm", 0.0)) / figure_width_mm
+            y1 = y0 + float(box.get("height_mm", 0.0)) / figure_height_mm
+            candidates = []
+            for axis in axes.values():
+                position = axis.get_position()
+                center_x = (position.x0 + position.x1) / 2.0
+                center_y = (position.y0 + position.y1) / 2.0
+                if (
+                    x0 - 1e-7 <= center_x <= x1 + 1e-7
+                    and y0 - 1e-7 <= center_y <= y1 + 1e-7
+                ):
+                    candidates.append(axis)
+            candidates.sort(key=lambda axis: axis.get_position().x0)
+            if candidates:
+                candidates = candidates[:1]
+        if not candidates:
+            continue
+
+        axis = candidates[0]
+        axis.apply_aspect()
+        axis_left_px = fig.transFigure.transform(
+            (axis.get_position().x0, axis.get_position().y0)
+        )[0]
+        visible_left_edges = [axis_left_px]
+        for tick_label in axis.yaxis.get_ticklabels():
+            if tick_label.get_visible() and tick_label.get_text():
+                visible_left_edges.append(
+                    tick_label.get_window_extent(renderer).x0
+                )
+        y_label = axis.yaxis.label
+        if y_label.get_visible() and y_label.get_text():
+            visible_left_edges.append(y_label.get_window_extent(renderer).x0)
+        offset = axis.yaxis.get_offset_text()
+        if offset.get_visible() and offset.get_text():
+            visible_left_edges.append(offset.get_window_extent(renderer).x0)
+        visible_left_px = min(visible_left_edges)
+
+        label_extent = artist.get_window_extent(renderer)
+        minimum_anchor_px = (
+            fig.bbox.x0 + margin_left_px + label_extent.width
+        )
+        anchor_px = max(visible_left_px - padding_px, minimum_anchor_px)
+        _, old_y = artist.get_position()
+        artist.set_ha("right")
+        artist.set_position((
+            (anchor_px - fig.bbox.x0) / fig.bbox.width,
+            old_y,
+        ))
+
+    fig.canvas.draw()
+    return built
+
+
+def _rgb_channels(color: str | Sequence[float]) -> tuple[float, float, float]:
+    if isinstance(color, str):
+        value = color.strip()
+        if len(value) != 7 or not value.startswith("#"):
+            raise ValueError("colors must use #RRGGBB notation")
+        try:
+            channels = tuple(
+                int(value[offset:offset + 2], 16) / 255.0
+                for offset in (1, 3, 5)
+            )
+        except ValueError as exc:
+            raise ValueError("colors must use #RRGGBB notation") from exc
+        return channels  # type: ignore[return-value]
+    try:
+        values = list(color)
+    except TypeError as exc:
+        raise ValueError(
+            "background color must be #RRGGBB or an RGB/RGBA sequence"
+        ) from exc
+    if len(values) not in {3, 4}:
+        raise ValueError("RGB/RGBA sequences must contain three or four channels")
+    channels = tuple(float(value) for value in values[:3])
+    if any(
+        not math.isfinite(value) or value < 0.0 or value > 1.0
+        for value in channels
+    ):
+        raise ValueError("RGB/RGBA channels must be finite values between zero and one")
+    return channels  # type: ignore[return-value]
+
+
+def _relative_luminance(color: str | Sequence[float]) -> float:
+    channels = _rgb_channels(color)
+    linear = tuple(
+        value / 12.92 if value <= 0.04045
+        else ((value + 0.055) / 1.055) ** 2.4
+        for value in channels
+    )
+    return (
+        0.2126 * linear[0]
+        + 0.7152 * linear[1]
+        + 0.0722 * linear[2]
+    )
+
+
+def contrast_text_color(
+    bg_color: str | Sequence[float],
+    *,
+    dark: str = "#1A1A1A",
+    light: str = "#FFFFFF",
+) -> str:
+    """Choose whichever supplied text color has the greater WCAG contrast ratio."""
+    background_luminance = _relative_luminance(bg_color)
+    dark_luminance = _relative_luminance(dark)
+    light_luminance = _relative_luminance(light)
+
+    def contrast(first: float, second: float) -> float:
+        lighter, darker = max(first, second), min(first, second)
+        return (lighter + 0.05) / (darker + 0.05)
+
+    return (
+        dark if contrast(background_luminance, dark_luminance)
+        >= contrast(background_luminance, light_luminance)
+        else light
+    )
+
+
+def format_blueprint_colorbar(
+    cbar: Any,
+    *,
+    label: str = "",
+    ticks: Sequence[float] | None = None,
+    profile: Mapping[str, Any] | None = None,
+    labelpad: float = 4.0,
+) -> Any:
+    """Apply consistent typography, fine tick marks and label spacing to a colorbar."""
+    labelpad = float(labelpad)
+    if not math.isfinite(labelpad) or labelpad < 0:
+        raise ValueError("labelpad must be finite and non-negative")
+    resolved_profile = _profile_or_default(profile)
+    typography = resolved_profile.get("typography", {})
+    colorbar_profile = resolved_profile.get("colorbar", {})
+    tick_size = float(typography.get("tick_pt", 8.0))
+    label_size = float(
+        typography.get("colorbar_label_pt", typography.get("body_pt", 7.0))
+    )
+    tick_pad = float(
+        colorbar_profile.get(
+            "tick_pad_pt", typography.get("colorbar_tick_pad_pt", 2.0)
+        )
+    )
+
+    cbar.set_label(str(label), labelpad=labelpad)
+    if ticks is not None:
+        cbar.set_ticks(list(ticks))
+    cbar.ax.tick_params(
+        axis="both",
+        which="both",
+        width=0.6,
+        labelsize=tick_size,
+        pad=tick_pad,
+    )
+    label_axis = (
+        cbar.ax.yaxis
+        if getattr(cbar, "orientation", "vertical") == "vertical"
+        else cbar.ax.xaxis
+    )
+    label_axis.label.set_fontsize(label_size)
+    return cbar
 
 
 def draw_blueprint_legend(
@@ -1432,6 +1820,9 @@ __all__ = [
     "plan_figure_blueprint",
     "build_figure_from_blueprint",
     "sync_blueprint_colorbars",
+    "sync_blueprint_layout",
+    "contrast_text_color",
+    "format_blueprint_colorbar",
     "draw_blueprint_legend",
     "pack_mm_labels",
 ]
