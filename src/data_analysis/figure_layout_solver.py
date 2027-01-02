@@ -411,24 +411,43 @@ def _container_legend_pad(node: Any, fig: Any, renderer: Any, position: str) -> 
     return float(_value(node, "shared_legend_gap_mm", 1.2)) + height
 
 
-def _node_top_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
-                  label_heights: dict[int, float], group_heights: dict[int, float]) -> float:
+def _node_top_overflow_pad(node: Any, measures: dict[int, _PanelMeasure],
+                            fig: Any, renderer: Any) -> float:
     kind = _kind(node)
     if kind == "panel":
-        top, _ = _panel_vertical(measures[id(node)])
-        if _value(node, "panel_id") is not None:
-            top += label_heights.get(id(node), 0.0) + 2.0
-        return top
+        return _panel_vertical(measures[id(node)])[0]
     children = _children(node)
     if not children:
-        return group_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
+        return 0.0
     if kind == "col":
-        child_pad = _node_top_pad(children[0], measures, fig, renderer, label_heights, group_heights)
+        child_pad = _node_top_overflow_pad(children[0], measures, fig, renderer)
     else:
-        child_pad = max((_node_top_pad(child, measures, fig, renderer, label_heights, group_heights)
+        child_pad = max((_node_top_overflow_pad(child, measures, fig, renderer)
                          for child in children), default=0.0)
-    own_label = group_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
-    return max(child_pad, _container_legend_pad(node, fig, renderer, "top")) + own_label
+    return max(child_pad, _container_legend_pad(node, fig, renderer, "top"))
+
+
+def _node_top_label_pad(node: Any, label_heights: dict[int, float],
+                        group_heights: dict[int, float]) -> float:
+    kind = _kind(node)
+    if kind == "panel":
+        return label_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
+    children = _children(node)
+    if not children:
+        child_pad = 0.0
+    elif kind == "col":
+        child_pad = _node_top_label_pad(children[0], label_heights, group_heights)
+    else:
+        child_pad = max((_node_top_label_pad(child, label_heights, group_heights)
+                         for child in children), default=0.0)
+    own_pad = group_heights.get(id(node), 0.0) + 2.0 if _value(node, "panel_id") is not None else 0.0
+    return max(child_pad, own_pad)
+
+
+def _node_top_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
+                  label_heights: dict[int, float], group_heights: dict[int, float]) -> float:
+    return (_node_top_overflow_pad(node, measures, fig, renderer)
+            + _node_top_label_pad(node, label_heights, group_heights))
 
 
 def _node_bottom_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
@@ -493,25 +512,46 @@ def _node_required_width(node: Any, target_h: float, measures: dict[int, _PanelM
         return child_width + _row_gap(node, depth) * max(0, len(children) - 1) + _container_right(node, fig, renderer)
 
     reserve = _container_right(node, fig, renderer)
-    low, high = 0.01, 1.0
-    def stack_height(width: float) -> float:
+    def stack_height(slot_width: float) -> float:
         try:
-            return _node_core_height(node, width + reserve, measures, fig, renderer, depth,
+            return _node_core_height(node, slot_width + reserve, measures, fig, renderer, depth,
                                     labels, group_labels, min_row_core_mm, max_row_core_mm)
         except ValueError:
             return math.inf
-    while stack_height(high) > target_h and high < 1e6:
-        high *= 2.0
-    if stack_height(high) > target_h + 1e-5:
-        raise ValueError("nested column cannot fit the requested row core height")
-    for _ in range(80):
-        mid = (low + high) / 2.0
-        if stack_height(mid) > target_h:
-            low = mid
-        else:
-            high = mid
-    return high + reserve
 
+    # Width grows with core height. First find the smallest feasible slot width;
+    # then bisect the increasing stack-height function to the requested row height.
+    low, high = 0.0, 1.0
+    while not math.isfinite(stack_height(high)) and high < 1e6:
+        high *= 2.0
+    if not math.isfinite(stack_height(high)):
+        raise ValueError("nested column has no feasible slot width")
+    for _ in range(80):
+        middle = (low + high) / 2.0
+        if math.isfinite(stack_height(middle)):
+            high = middle
+        else:
+            low = middle
+    feasible_width = high
+    minimum_height = stack_height(feasible_width)
+    if minimum_height > target_h + 1e-5:
+        raise ValueError("nested column minimum height exceeds the requested row core height")
+    if minimum_height >= target_h - 1e-5:
+        return feasible_width + reserve
+
+    low = feasible_width
+    high = max(feasible_width + 1.0, feasible_width * 2.0)
+    while stack_height(high) < target_h and high < 1e6:
+        high *= 2.0
+    if stack_height(high) < target_h - 1e-5:
+        raise ValueError("nested column cannot reach the requested row core height")
+    for _ in range(80):
+        middle = (low + high) / 2.0
+        if stack_height(middle) < target_h:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2.0 + reserve
 
 def _node_core_height(node: Any, width: float, measures: dict[int, _PanelMeasure],
                       fig: Any, renderer: Any, depth: int, labels: dict[int, float],
@@ -666,7 +706,7 @@ def _place_node(fig: Any, node: Any, x: float, top: float, width: float, target_
     for index, child in enumerate(children):
         child_h = _node_core_height(child, slot_width, measures, fig, renderer, depth + 1,
                                     labels, group_heights, min_row_core_mm, max_row_core_mm)
-        child_label_y = label_y if index == 0 and inherited_label_y is not None else None
+        child_label_y = label_y if index == 0 else None
         _place_node(fig, child, x, cursor_y, slot_width, child_h, measures, cores,
                     panel_labels, group_labels, fw, fh, ml, renderer, labels, group_heights,
                     depth + 1, child_label_y, min_row_core_mm, max_row_core_mm)
