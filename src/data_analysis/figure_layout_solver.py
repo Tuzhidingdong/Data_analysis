@@ -614,6 +614,7 @@ def _set_label_position(artist: Any, x: float, y: float, fw: float, fh: float) -
 def _place_shared_decorations(fig: Any, node: Any, members: list[Any],
                               measures: dict[int, _PanelMeasure],
                               core_boxes: dict[int, tuple[float, float, float, float]],
+                              label_heights: dict[int, float], group_heights: dict[int, float],
                               fw: float, fh: float) -> None:
     if not members:
         return
@@ -636,7 +637,9 @@ def _place_shared_decorations(fig: Any, node: Any, members: list[Any],
     if legend is not None and pos in {"top", "bottom"}:
         gap = float(_value(node, "shared_legend_gap_mm", 1.2))
         if pos == "top":
-            y = max(core_boxes[id(panel)][3] + measures[id(panel)].top for panel in members) + gap
+            label_pad = _node_top_label_pad(node, label_heights, group_heights)
+            y = (max(core_boxes[id(panel)][3] + measures[id(panel)].top for panel in members)
+                 + label_pad + gap)
         else:
             y = min(core_boxes[id(panel)][1] - measures[id(panel)].bottom for panel in members) - gap
         _place_legend(legend, fig, fw, fh, (x0 + x1) / 2.0, y, pos)
@@ -669,7 +672,8 @@ def _place_node(fig: Any, node: Any, x: float, top: float, width: float, target_
         pos = _value(node, "legend_position", "top")
         if item.legend is not None and pos in {"top", "bottom"}:
             gap = float(_value(node, "legend_gap_mm", 1.2))
-            y = tight[3] + gap if pos == "top" else tight[1] - gap
+            label_pad = _node_top_label_pad(node, labels, group_heights) if pos == "top" else 0.0
+            y = tight[3] + label_pad + gap if pos == "top" else tight[1] - gap
             _place_legend(item.legend, fig, fw, fh, (core[0] + core[2]) / 2.0, y, pos)
         label_y = inherited_label_y
         if label_y is None:
@@ -696,7 +700,9 @@ def _place_node(fig: Any, node: Any, x: float, top: float, width: float, target_
         if label is not None:
             leftmost = min(cores[id(panel)][0] - measures[id(panel)].left for panel in members)
             _set_label_position(label, max(ml, leftmost), label_y, fw, fh)
-        _place_shared_decorations(fig, node, members, measures, cores, fw, fh)
+        _place_shared_decorations(
+            fig, node, members, measures, cores, labels, group_heights, fw, fh
+        )
         return
 
     slot_width = width - _container_right(node, fig, renderer)
@@ -722,7 +728,9 @@ def _place_node(fig: Any, node: Any, x: float, top: float, width: float, target_
     if label is not None:
         leftmost = min(cores[id(panel)][0] - measures[id(panel)].left for panel in members)
         _set_label_position(label, max(ml, leftmost), label_y, fw, fh)
-    _place_shared_decorations(fig, node, members, measures, cores, fw, fh)
+    _place_shared_decorations(
+            fig, node, members, measures, cores, labels, group_heights, fw, fh
+        )
 
 
 def solve_figure_layout(fig: Any, root: Any, *, width_cm: float = 17.6,
