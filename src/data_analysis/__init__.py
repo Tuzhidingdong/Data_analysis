@@ -59,6 +59,7 @@ from .figure_blueprint import (
     draw_blueprint_legend,
     pack_mm_labels,
 )
+from .figure_layout_solver import PanelNode, RowNode, ColNode, solve_figure_layout
 from .figure_manifest import (
     build_figure_contract_entry,
     export_figure_table_contract,
@@ -115,6 +116,10 @@ from .spatial_layout import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "PanelNode",
+    "RowNode",
+    "ColNode",
+    "solve_figure_layout",
     "PanelSpec",
     "RowSpec",
     "ColSpec",
