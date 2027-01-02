@@ -619,14 +619,14 @@ def _layout(
                 "key": _cbar_key(key, meta["colorbar"]),
                 "owner_key": key,
                 "field_id": meta["colorbar"].get("field_id"),
-                "colorbar_box_mm": colorbar_box,
+                "colorbar_box_mm": dict(colorbar_box),
                 "colorbar": _json_value(meta["colorbar"]),
                 "shared": False,
             })
         if legend_box:
             state["legend_records"].append({
                 "key": key,
-                "legend_box_mm": legend_box,
+                "legend_box_mm": dict(legend_box),
                 "legend_ncol": meta["legend_ncol"],
                 "legend_nrows": meta["legend_nrows"],
                 "legend_position": meta["legend_position"],
