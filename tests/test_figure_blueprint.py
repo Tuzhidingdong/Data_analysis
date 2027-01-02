@@ -630,9 +630,16 @@ def test_sync_blueprint_layout_tracks_aspect_shrunk_axes_and_panel_letters():
         visible_left.append(
             image_axis.yaxis.label.get_window_extent(renderer).x0
         )
-    gap_px = min(visible_left) - first_box.x1
-    expected_gap_px = 1.5 / figure_width_mm * fig.bbox.width
-    assert gap_px == pytest.approx(expected_gap_px, abs=2.0)
+    margin = blueprint.get("margin_mm", (0.0, 0.0, 0.0, 0.0))
+    minimum_left_px = (
+        fig.bbox.x0
+        + margin[0] / figure_width_mm * fig.bbox.width
+    )
+    expected_anchor_px = max(
+        min(visible_left) - 1.5 / figure_width_mm * fig.bbox.width,
+        minimum_left_px,
+    )
+    assert first_box.x0 == pytest.approx(expected_anchor_px, abs=2.0)
     plt.close(fig)
 
 
