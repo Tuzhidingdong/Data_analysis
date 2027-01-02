@@ -424,7 +424,7 @@ def _node_top_overflow_pad(node: Any, measures: dict[int, _PanelMeasure],
     else:
         child_pad = max((_node_top_overflow_pad(child, measures, fig, renderer)
                          for child in children), default=0.0)
-    return max(child_pad, _container_legend_pad(node, fig, renderer, "top"))
+    return child_pad + _container_legend_pad(node, fig, renderer, "top")
 
 
 def _node_top_label_pad(node: Any, label_heights: dict[int, float],
@@ -463,8 +463,10 @@ def _node_bottom_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, re
     else:
         child_pad = max((_node_bottom_pad(child, measures, fig, renderer, label_heights, group_heights)
                          for child in children), default=0.0)
-    return max(child_pad, _container_legend_pad(node, fig, renderer, "bottom"),
-               _container_bottom(node, fig, renderer))
+    return child_pad + max(
+        _container_legend_pad(node, fig, renderer, "bottom"),
+        _container_bottom(node, fig, renderer),
+    )
 
 
 def _row_gap(node: Any, depth: int) -> float:
