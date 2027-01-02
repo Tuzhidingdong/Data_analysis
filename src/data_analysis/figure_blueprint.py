@@ -246,9 +246,10 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
     left = 1.6 + y_tick_max
     if data.get("y_label"):
         left += body_mm * 1.8 + 1.2
-    right = 1.6 + right_tick_max
+    right_axis_chrome = 1.6 + right_tick_max
     if data.get("right_y_label"):
-        right += body_mm * 1.8 + 1.2
+        right_axis_chrome += body_mm * 1.8 + 1.2
+    right = right_axis_chrome
 
     tick_count, max_tick_w, total_tick_w = _tick_stats(
         data.get("x_ticks", 0), tick_mm * _CHAR_WIDTH
@@ -294,6 +295,7 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
         "label_band": label_band,
         "min_width": left + right + min_w,
         "min_height": top + bottom + min_h,
+        "right_axis_chrome": right_axis_chrome,
         "min_core_w": min_w,
         "min_core_h": min_h,
         "aspect_min": amin,
@@ -526,7 +528,10 @@ def _layout(
             position = str(meta["colorbar"].get("position", "right")).casefold()
             if position == "right":
                 colorbar_box = _box(
-                    x + width - right + 2.0, core_y, 3.6, core_height
+                    x + width - right + meta.get("right_axis_chrome", 0.0) + 2.0,
+                    core_y,
+                    3.6,
+                    core_height,
                 )
             else:
                 colorbar_box = _box(
@@ -560,6 +565,7 @@ def _layout(
                 "top": float(top_chrome), "bottom": float(bottom_chrome),
             },
             "right_mm": float(right),
+            "right_axis_mm": float(meta.get("right_axis_chrome", 0.0)),
         }
         if meta["colorbar"] and colorbar_box:
             state["cbar_records"].append({
