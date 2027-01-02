@@ -43,7 +43,7 @@ def load_style_profile(
     profile_path = (
         Path(path).expanduser().resolve()
         if path is not None
-        else style_profile_path(preset or "default")
+        else style_profile_path(preset if preset is not None else "default")
     )
     if not profile_path.is_file():
         raise FileNotFoundError(f"figure style profile not found: {profile_path}")
