@@ -444,10 +444,29 @@ def _node_top_label_pad(node: Any, label_heights: dict[int, float],
     return max(child_pad, own_pad)
 
 
+def _node_has_external_top_legend(node: Any) -> bool:
+    if _kind(node) == "panel":
+        return (_value(node, "legend") is not None
+                and _value(node, "legend_position", "top") == "top")
+    if (_value(node, "shared_legend") is not None
+            and _value(node, "shared_legend_position", "top") == "top"):
+        return True
+    children = _children(node)
+    if not children:
+        return False
+    visible_children = children[:1] if _kind(node) == "col" else children
+    return any(_node_has_external_top_legend(child) for child in visible_children)
+
+
 def _node_top_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
                   label_heights: dict[int, float], group_heights: dict[int, float]) -> float:
-    return (_node_top_overflow_pad(node, measures, fig, renderer)
-            + _node_top_label_pad(node, label_heights, group_heights))
+    label_pad = _node_top_label_pad(node, label_heights, group_heights)
+    total = _node_top_overflow_pad(node, measures, fig, renderer) + label_pad
+    # Keep the letter box fully above an external legend, rather than only aligning
+    # its anchor with the legend's top edge.
+    if label_pad and _node_has_external_top_legend(node):
+        total += label_pad
+    return total
 
 
 def _node_bottom_pad(node: Any, measures: dict[int, _PanelMeasure], fig: Any, renderer: Any,
