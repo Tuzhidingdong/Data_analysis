@@ -322,3 +322,63 @@ def test_faint_scatter_legend_uses_a_visible_copy_without_mutating_data_points()
         built["fig"].bbox.width
     ) - 1.0
     plt.close(built["fig"])
+
+
+
+def test_inside_legend_reservation_is_contained_in_panel_core():
+    blueprint = plan_figure_blueprint(
+        PanelSpec(
+            "a",
+            aspect=1.2,
+            legend_items=["x", "y"],
+            legend_position="inside",
+        )
+    )
+    panel = blueprint["panels"]["a"]
+    core = panel["core_box_mm"]
+    legend = panel["legend_box_mm"]
+
+    assert legend is not None
+    assert legend["x_mm"] >= core["x_mm"]
+    assert legend["y_mm"] >= core["y_mm"]
+    assert legend["x_mm"] + legend["width_mm"] <= (
+        core["x_mm"] + core["width_mm"]
+    )
+    assert legend["y_mm"] + legend["height_mm"] <= (
+        core["y_mm"] + core["height_mm"]
+    )
+
+
+def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
+    blueprint = plan_figure_blueprint(
+        RowSpec(children=[
+            PanelSpec("a", aspect=1.0),
+            PanelSpec(
+                "b",
+                aspect=1.4,
+                legend_items=[
+                    "alpha", "bravo", "charlie",
+                    "delta", "echo", "foxtrot",
+                ],
+                legend_position="top",
+            ),
+        ]),
+        width_cm=17.6,
+    )
+    left = blueprint["panels"]["a"]["core_box_mm"]
+    right_panel = blueprint["panels"]["b"]
+    right = right_panel["core_box_mm"]
+    legend = right_panel["legend_box_mm"]
+    labels = {
+        item["key"]: item
+        for item in blueprint["panel_labels"]
+    }
+
+    assert right_panel["legend_nrows"] == 2
+    assert abs(left["y_mm"] - right["y_mm"]) < 1e-6
+    assert abs(
+        left["y_mm"] + left["height_mm"]
+        - right["y_mm"] - right["height_mm"]
+    ) < 1e-6
+    assert abs(labels["a"]["y_mm"] - labels["b"]["y_mm"]) < 1e-6
+    assert labels["b"]["y_mm"] > legend["y_mm"] + legend["height_mm"]
