@@ -13,6 +13,7 @@ from data_analysis.figure_blueprint import (
     draw_blueprint_legend,
     pack_mm_labels,
     plan_figure_blueprint,
+    sync_blueprint_colorbars,
 )
 
 
@@ -138,6 +139,24 @@ def test_nested_rows_and_shared_colorbar_reserve_disjoint_in_bounds_geometry():
 
     plt = _plotting()
     built = build_figure_from_blueprint(blueprint, profile=_profile())
+    for ax in built["axes"].values():
+        ax.plot([0, 1], [0, 1])
+    built["fig"].canvas.draw()
+    sync_blueprint_colorbars(built)
+    shared_record = next(
+        record for record in blueprint["shared_colorbars"] if record.get("shared")
+    )
+    shared_axes = [
+        built["axes"][key] for key in shared_record["member_keys"]
+    ]
+    shared_positions = [axis.get_position() for axis in shared_axes]
+    shared_cax = next(iter(built["caxes"].values())).get_position()
+    assert shared_cax.y0 == pytest.approx(
+        min(position.y0 for position in shared_positions), abs=1e-6
+    )
+    assert shared_cax.y1 == pytest.approx(
+        max(position.y1 for position in shared_positions), abs=1e-6
+    )
     from matplotlib.lines import Line2D
 
     shared_legend = draw_blueprint_legend(
@@ -243,12 +262,13 @@ def test_3d_continuous_panel_allocates_right_axis_and_colorbar_slots():
         continuous_fields=[{"field_id": "intensity"}],
     )
     panel = blueprint["panels"]["volume"]
-    assert panel["right_mm"] > 0
+    assert panel["right_mm"] >= 12.5
+    assert panel["right_axis_mm"] >= 12.5
     assert panel["right_axis_mm"] > 0
     assert panel["colorbar_box_mm"] is not None
     core = panel["core_box_mm"]
     assert panel["colorbar_box_mm"]["x_mm"] >= (
-        core["x_mm"] + core["width_mm"] + panel["right_axis_mm"] + 1.9
+        core["x_mm"] + core["width_mm"] + panel["right_axis_mm"] + 1.4
     )
     assert blueprint["visual_plan"]["continuous_fields"]["intensity"]["colormap"]
     built = build_figure_from_blueprint(blueprint, profile=_profile())
@@ -382,3 +402,85 @@ def test_row_core_data_frames_align_with_two_row_top_legend_and_panel_labels():
     ) < 1e-6
     assert abs(labels["a"]["y_mm"] - labels["b"]["y_mm"]) < 1e-6
     assert labels["b"]["y_mm"] > legend["y_mm"] + legend["height_mm"]
+
+
+def test_numeric_tick_strings_are_width_hints_not_forced_positions():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(
+        PanelSpec("numeric", aspect=1.2, y_ticks=["0", "50", "100", "150"])
+    )
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    ax = built["axes"]["numeric"]
+    ax.plot([0, 1], [0, 150])
+    built["fig"].canvas.draw()
+
+    ticks = ax.get_yticks()
+    assert len(ticks) > 0
+    assert list(ticks) != pytest.approx([0, 1, 2, 3])
+    assert ax.get_ylim()[1] >= 150
+    plt.close(built["fig"])
+
+
+def test_sync_blueprint_colorbars_follows_aspect_shrunk_image_axes():
+    plt = _plotting()
+    blueprint = plan_figure_blueprint(
+        PanelSpec(
+            "image",
+            aspect=2.0,
+            min_core_mm=(36.0, 18.0),
+            colorbar={"position": "right", "ticks": ["0", "1"]},
+        )
+    )
+    built = build_figure_from_blueprint(blueprint, profile=_profile())
+    ax = built["axes"]["image"]
+    ax.imshow([[0, 1], [2, 3], [4, 5], [6, 7]], aspect="equal")
+    built["fig"].canvas.draw()
+    sync_blueprint_colorbars(built)
+
+    ax_box = ax.get_position()
+    cax = next(iter(built["caxes"].values()))
+    cbar_box = cax.get_position()
+    assert cbar_box.y0 == pytest.approx(ax_box.y0, abs=1e-6)
+    assert cbar_box.y1 == pytest.approx(ax_box.y1, abs=1e-6)
+    figure_width_mm = built["fig"].get_size_inches()[0] * 25.4
+    assert cbar_box.width * figure_width_mm == pytest.approx(2.2, abs=1e-6)
+    plt.close(built["fig"])
+
+
+def test_compact_two_by_two_blueprint_shares_panel_letters_with_title_chrome():
+    blueprint = plan_figure_blueprint(
+        ColSpec(children=[
+            RowSpec(children=[
+                PanelSpec("a", aspect=1.2, title="Panel A"),
+                PanelSpec("b", aspect=1.2, title="Panel B"),
+            ]),
+            RowSpec(children=[
+                PanelSpec("c", aspect=1.2, title="Panel C"),
+                PanelSpec("d", aspect=1.2, title="Panel D"),
+            ]),
+        ]),
+        width_cm=17.6,
+    )
+    assert blueprint["fill_efficiency"] > 0.78
+    labels = {item["key"]: item for item in blueprint["panel_labels"]}
+    assert labels["a"]["y_mm"] == pytest.approx(labels["b"]["y_mm"], abs=1e-7)
+    assert labels["c"]["y_mm"] == pytest.approx(labels["d"]["y_mm"], abs=1e-7)
+
+    legacy_height = blueprint["canvas_mm"]["height"] + 2 * (
+        11.0 * 0.35278 + 1.2
+    )
+    legacy_efficiency = (
+        blueprint["fill_efficiency"]
+        * blueprint["canvas_mm"]["height"]
+        / legacy_height
+    )
+    assert blueprint["fill_efficiency"] > legacy_efficiency * 1.05
+    for key in ("a", "b", "c", "d"):
+        panel = blueprint["panels"][key]
+        slot = panel["slot_box_mm"]
+        core = panel["core_box_mm"]
+        slot_top = slot["y_mm"] + slot["height_mm"]
+        core_top = core["y_mm"] + core["height_mm"]
+        assert slot_top - core_top == pytest.approx(
+            panel["chrome_mm"]["top"], abs=1e-6
+        )

@@ -52,6 +52,7 @@ from .figure_blueprint import (
     ColSpec,
     plan_figure_blueprint,
     build_figure_from_blueprint,
+    sync_blueprint_colorbars,
     draw_blueprint_legend,
     pack_mm_labels,
 )
@@ -116,6 +117,7 @@ __all__ = [
     "ColSpec",
     "plan_figure_blueprint",
     "build_figure_from_blueprint",
+    "sync_blueprint_colorbars",
     "draw_blueprint_legend",
     "pack_mm_labels",
     "figure_publication_gates",

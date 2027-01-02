@@ -14,7 +14,7 @@ from typing import Any
 
 _PT_MM = 0.35278
 _CHAR_WIDTH = 0.56
-_DEFAULT_MARGIN = (2.5, 2.5, 2.5, 2.5)
+_DEFAULT_MARGIN = (1.8, 1.8, 1.8, 1.8)
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,8 @@ class PanelSpec:
     min_core_mm: tuple[float, float] = (22.0, 18.0)
     x_ticks: Sequence[str] | int = 0
     y_ticks: Sequence[str] | int = 0
+    categorical_x: bool = False
+    categorical_y: bool = False
     x_label: str = ""
     y_label: str = ""
     right_y_label: str = ""
@@ -44,7 +46,7 @@ class RowSpec:
     """A horizontal recursive container."""
 
     children: Sequence[Any]
-    gap_mm: float = 4.0
+    gap_mm: float = 3.2
     align: str = "equal_core_height"
     panel_id: str | None = None
     shared_legend: Sequence[str] = ()
@@ -56,7 +58,7 @@ class ColSpec:
     """A vertical recursive container with equal child slot widths."""
 
     children: Sequence[Any]
-    gap_mm: float = 4.0
+    gap_mm: float = 3.2
     panel_id: str | None = None
     shared_legend: Sequence[str] = ()
     shared_colorbar: dict[str, Any] | None = None
@@ -113,7 +115,7 @@ def _legend_layout(items: Sequence[str], available_mm: float, font_mm: float) ->
     labels = [str(item) for item in items]
     if not labels:
         return 0, 0, 0.0
-    widths = [max(font_mm * 2.2, len(item) * font_mm * _CHAR_WIDTH + 5.0) for item in labels]
+    widths = [max(font_mm * 2.2, len(item) * font_mm * _CHAR_WIDTH + 6.0) for item in labels]
     candidates: list[tuple[int, float, int]] = []
     for columns in range(1, len(labels) + 1):
         column_widths = [
@@ -138,11 +140,11 @@ def _colorbar_chrome(colorbar: Mapping[str, Any] | None, tick_mm: float, body_mm
     position = str(colorbar.get("position", "right")).casefold()
     tick_count, tick_max, _ = _tick_stats(colorbar.get("ticks", 0), tick_mm * _CHAR_WIDTH)
     if position == "right":
-        return (0.0, 2.0 + 3.6 + (tick_max if tick_count else 0.0) + (
+        return (0.0, 1.5 + 2.2 + (tick_max if tick_count else 0.0) + (
             body_mm * 1.5 if colorbar.get("label") else 0.0
         ), 0.0, 0.0)
     if position == "bottom":
-        return (0.0, 0.0, 0.0, 2.0 + 3.2 + (tick_mm * 1.7 if tick_count else 0.0) + (
+        return (0.0, 0.0, 0.0, 1.5 + 2.2 + (tick_mm * 1.7 if tick_count else 0.0) + (
             body_mm * 1.8 if colorbar.get("label") else 0.0
         ))
     raise ValueError("colorbar position must be 'right' or 'bottom'")
@@ -167,7 +169,7 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
         children_spec = list(data.get("children", ()))
         if not children_spec:
             raise ValueError(f"{path} must contain at least one child")
-        gap = float(data.get("gap_mm", 4.0))
+        gap = float(data.get("gap_mm", 3.2))
         if not math.isfinite(gap) or gap < 0:
             raise ValueError("container gap_mm must be finite and non-negative")
         children = [
@@ -239,16 +241,23 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
     if not (math.isfinite(min_w) and math.isfinite(min_h) and min_w > 0 and min_h > 0):
         raise ValueError(f"{path}.min_core_mm must contain two finite positive values")
 
-    _, y_tick_max, _ = _tick_stats(data.get("y_ticks", 0), tick_mm * _CHAR_WIDTH)
-    _, right_tick_max, _ = _tick_stats(
+    y_tick_count, y_tick_max, _ = _tick_stats(
+        data.get("y_ticks", 0), tick_mm * _CHAR_WIDTH
+    )
+    right_tick_count, right_tick_max, _ = _tick_stats(
         data.get("right_y_ticks", 0), tick_mm * _CHAR_WIDTH
     )
-    left = 1.6 + y_tick_max
+    left = 1.6 + y_tick_max if y_tick_count or data.get("y_label") else 0.0
     if data.get("y_label"):
         left += body_mm * 1.8 + 1.2
-    right_axis_chrome = 1.6 + right_tick_max
+    right_axis_chrome = (
+        1.6 + right_tick_max if right_tick_count or data.get("right_y_label") else 0.0
+    )
     if data.get("right_y_label"):
         right_axis_chrome += body_mm * 1.8 + 1.2
+    if str(data.get("projection") or "").casefold() == "3d":
+        left = max(left, 5.0)
+        right_axis_chrome = max(right_axis_chrome, 12.5)
     right = right_axis_chrome
 
     tick_count, max_tick_w, total_tick_w = _tick_stats(
@@ -269,6 +278,8 @@ def _measure(spec: Any, profile: Mapping[str, Any], path: str, canvas_width_mm: 
     bottom = 1.6 + (tick_height if tick_count else 0.0)
     if data.get("x_label"):
         bottom += body_mm * 2.0 + 1.2
+    if str(data.get("projection") or "").casefold() == "3d":
+        bottom = max(bottom, 6.0)
 
     title_height = body_mm * 1.75 + 1.2 if data.get("title") else 0.0
     legend_items = [str(item) for item in data.get("legend_items", ())]
@@ -339,7 +350,7 @@ def _assign_row_ratios(meta: dict[str, Any]) -> None:
 
 
 def _apply_default_column_gap(meta: dict[str, Any], row_gap_mm: float) -> None:
-    if meta["kind"] == "col" and math.isclose(meta["gap"], 4.0):
+    if meta["kind"] == "col" and math.isclose(meta["gap"], 3.2):
         meta["gap"] = row_gap_mm
     for child in meta["children"]:
         _apply_default_column_gap(child, row_gap_mm)
@@ -519,7 +530,8 @@ def _layout(
     data = meta["data"]
     left, right, top_chrome, bottom_chrome = meta["chrome"]
     label_band = meta["label_band"] if label_mode == "auto" else 0.0
-    label_y = top - label_band / 2.0 if label_band else None
+    label_extra = max(0.0, label_band - top_chrome)
+    label_y = top - label_extra / 2.0 if label_band else None
     if label_band and data.get("panel_id") is not None:
         state["panel_labels"].append({
             "key": str(data["panel_id"]),
@@ -529,8 +541,7 @@ def _layout(
             "font_size_pt": float(state["panel_label_pt"]),
         })
 
-    content_top = top - label_band
-    content_top -= top_chrome
+    content_top = top - label_extra - top_chrome
     inner_x = x + left
     inner_width = width - left - right
     if inner_width <= 0:
@@ -575,21 +586,22 @@ def _layout(
             position = str(meta["colorbar"].get("position", "right")).casefold()
             if position == "right":
                 colorbar_box = _box(
-                    x + width - right + meta.get("right_axis_chrome", 0.0) + 2.0,
+                    x + width - right + meta.get("right_axis_chrome", 0.0) + 1.5,
                     core_y,
-                    3.6,
+                    2.2,
                     core_height,
                 )
             else:
                 colorbar_box = _box(
-                    inner_x, slot_y + 1.8, core_width, 3.2
+                    inner_x, slot_y + 1.5, core_width, 2.2
                 )
         state["panels"][key] = {
             "panel_id": data.get("panel_id"),
             "spec": {
                 item: _json_value(data.get(item))
                 for item in (
-                    "x_ticks", "y_ticks", "x_label", "y_label", "right_y_label",
+                    "x_ticks", "y_ticks", "categorical_x", "categorical_y",
+                    "x_label", "y_label", "right_y_label",
                     "right_y_ticks", "title", "legend_items", "legend_position",
                     "projection", "equal_mm_coords",
                 )
@@ -661,11 +673,12 @@ def _layout(
              if child["data"].get("panel_id")),
             default=0.0,
         )
-        child_top = content_top - child_label_h
         row_top_chrome = max(
             (child["chrome"][2] for child in meta["children"]),
             default=0.0,
         )
+        child_label_extra = max(0.0, child_label_h - row_top_chrome)
+        child_top = content_top - child_label_extra
         cursor_x = inner_x
         child_bottoms = []
         child_widths = []
@@ -685,14 +698,14 @@ def _layout(
                     "key": str(child["data"]["panel_id"]),
                     "label": str(child["data"]["panel_id"]),
                     "x_mm": float(cursor_x),
-                    "y_mm": float(child_top + child_label_h / 2.0),
+                    "y_mm": float(content_top - child_label_extra / 2.0),
                     "font_size_pt": float(state["panel_label_pt"]),
                 })
             cursor_x += child_width + meta["gap"]
         if meta["legend_items"]:
             shared_legend_box = _box(
                 inner_x,
-                top - label_band - meta["legend_height"],
+                top - label_extra - meta["legend_height"],
                 inner_width,
                 meta["legend_height"],
             )
@@ -711,17 +724,17 @@ def _layout(
             inner_x,
             bottom + bottom_chrome,
             inner_width,
-            max(0.0, top - label_band - top_chrome - child_label_h - (
+            max(0.0, content_top - child_label_extra - row_top_chrome - (
                 bottom + bottom_chrome
             )),
         )
         if meta["colorbar"]:
             cb = meta["colorbar"]
             if str(cb.get("position", "right")).casefold() == "right":
-                cb_box = _box(x + width - right + 2.0, bottom + bottom_chrome, 3.6,
+                cb_box = _box(x + width - right + 1.5, bottom + bottom_chrome, 2.2,
                               max(1.0, core_box["height_mm"]))
             else:
-                cb_box = _box(inner_x, bottom + 1.8, inner_width, 3.2)
+                cb_box = _box(inner_x, bottom + 1.5, inner_width, 2.2)
             owner = str(data.get("panel_id") or meta["path"])
             state["cbar_records"].append({
                 "key": _cbar_key(owner, cb),
@@ -730,6 +743,10 @@ def _layout(
                 "colorbar_box_mm": cb_box,
                 "colorbar": _json_value(cb),
                 "shared": True,
+                "member_keys": [
+                    panel_key for panel_path, panel_key in state["keys"].items()
+                    if panel_path.startswith(meta["path"] + "/")
+                ],
             })
         if data.get("panel_id") is not None:
             state["container_panels"][str(data["panel_id"])] = {
@@ -756,7 +773,7 @@ def _layout(
         )
         if meta["legend_items"]:
             shared_legend_box = _box(
-                inner_x, top - label_band - meta["legend_height"],
+                inner_x, top - label_extra - meta["legend_height"],
                 inner_width, meta["legend_height"],
             )
             owner = str(data.get("panel_id") or meta["path"])
@@ -771,10 +788,10 @@ def _layout(
         if meta["colorbar"]:
             cb = meta["colorbar"]
             if str(cb.get("position", "right")).casefold() == "right":
-                cb_box = _box(x + width - right + 2.0, bottom + bottom_chrome,
-                              3.6, max(1.0, core_box["height_mm"]))
+                cb_box = _box(x + width - right + 1.5, bottom + bottom_chrome,
+                              2.2, max(1.0, core_box["height_mm"]))
             else:
-                cb_box = _box(inner_x, bottom + 1.8, inner_width, 3.2)
+                cb_box = _box(inner_x, bottom + 1.5, inner_width, 2.2)
             owner = str(data.get("panel_id") or meta["path"])
             state["cbar_records"].append({
                 "key": _cbar_key(owner, cb),
@@ -783,6 +800,10 @@ def _layout(
                 "colorbar_box_mm": cb_box,
                 "colorbar": _json_value(cb),
                 "shared": True,
+                "member_keys": [
+                    panel_key for panel_path, panel_key in state["keys"].items()
+                    if panel_path.startswith(meta["path"] + "/")
+                ],
             })
         if data.get("panel_id") is not None:
             state["container_panels"][str(data["panel_id"])] = {
@@ -860,7 +881,7 @@ def plan_figure_blueprint(
     entities: Sequence[Any] = (),
     continuous_fields: Sequence[Any] = (),
     margin_mm: tuple[float, float, float, float] = _DEFAULT_MARGIN,
-    row_gap_mm: float = 4.5,
+    row_gap_mm: float = 3.2,
     min_row_core_mm: float = 24.0,
     max_row_core_mm: float = 72.0,
 ) -> dict[str, Any]:
@@ -1044,13 +1065,17 @@ def plan_figure_blueprint(
     }
 
 
-def _normalise_ticks(axis: Any, value: Any, *, axis_name: str) -> None:
+def _normalise_ticks(
+    axis: Any, value: Any, *, axis_name: str, categorical: bool = False
+) -> None:
     if isinstance(value, int):
         if value > 0:
             from matplotlib.ticker import MaxNLocator
 
             locator = MaxNLocator(nbins=value)
             getattr(axis, f"{axis_name}axis").set_major_locator(locator)
+        return
+    if not categorical:
         return
     labels = _labels(value)
     if labels:
@@ -1105,8 +1130,14 @@ def build_figure_from_blueprint(
         ax.set_ylabel(str(spec.get("y_label", "")))
         if spec.get("title"):
             ax.set_title(str(spec["title"]))
-        _normalise_ticks(ax, spec.get("x_ticks", 0), axis_name="x")
-        _normalise_ticks(ax, spec.get("y_ticks", 0), axis_name="y")
+        _normalise_ticks(
+            ax, spec.get("x_ticks", 0), axis_name="x",
+            categorical=bool(spec.get("categorical_x", False)),
+        )
+        _normalise_ticks(
+            ax, spec.get("y_ticks", 0), axis_name="y",
+            categorical=bool(spec.get("categorical_y", False)),
+        )
         if panel.get("x_tick_mode") == "rotate_35":
             for tick in ax.get_xticklabels():
                 tick.set_rotation(35)
@@ -1147,7 +1178,10 @@ def build_figure_from_blueprint(
             else:
                 twin = ax.twinx()
             twin.set_ylabel(str(spec.get("right_y_label", "")))
-            _normalise_ticks(twin, spec.get("right_y_ticks", 0), axis_name="y")
+            _normalise_ticks(
+                twin, spec.get("right_y_ticks", 0), axis_name="y",
+                categorical=bool(spec.get("categorical_y", False)),
+            )
             twins[key] = twin
 
     for record in blueprint.get("shared_colorbars", ()):
@@ -1198,6 +1232,80 @@ def build_figure_from_blueprint(
     }
 
 
+def sync_blueprint_colorbars(
+    built: Mapping[str, Any], *, gap_mm: float = 1.5, width_mm: float = 2.2
+) -> Mapping[str, Any]:
+    """Align blueprint colorbars to rendered axes after their aspect is applied."""
+    gap_mm = float(gap_mm)
+    width_mm = float(width_mm)
+    if not math.isfinite(gap_mm) or gap_mm < 0:
+        raise ValueError("gap_mm must be finite and non-negative")
+    if not math.isfinite(width_mm) or width_mm <= 0:
+        raise ValueError("width_mm must be finite and positive")
+
+    fig = built["fig"]
+    blueprint = built["blueprint"]
+    axes = built["axes"]
+    twins = built.get("twin_axes", {})
+    caxes = list(built.get("caxes", {}).values())
+    records = list(blueprint.get("shared_colorbars", ()))
+    if len(caxes) != len(records):
+        raise ValueError("built colorbar axes do not match blueprint colorbar records")
+    figure_width_mm, figure_height_mm = (
+        float(value) * 25.4 for value in fig.get_size_inches()
+    )
+
+    for record, cax in zip(records, caxes):
+        owner_key = str(record.get("owner_key", ""))
+        if record.get("shared"):
+            member_keys = list(record.get("member_keys", ()))
+            members = [
+                (str(key), axes[str(key)])
+                for key in member_keys if str(key) in axes
+            ]
+        else:
+            members = [(owner_key, axes[owner_key])] if owner_key in axes else []
+        if not members:
+            raise ValueError(
+                f"cannot resolve data axes for blueprint colorbar {record.get('key')!r}"
+            )
+
+        aligned_axes = []
+        for member_key, axis in members:
+            axis.apply_aspect()
+            aligned_axes.append(axis)
+            twin = twins.get(member_key)
+            if twin is not None:
+                twin.apply_aspect()
+                aligned_axes.append(twin)
+        positions = [axis.get_position() for axis in aligned_axes]
+        x0 = min(position.x0 for position in positions)
+        x1 = max(position.x1 for position in positions)
+        y0 = min(position.y0 for position in positions)
+        y1 = max(position.y1 for position in positions)
+        colorbar_position = str(
+            (record.get("colorbar") or {}).get("position", "right")
+        ).casefold()
+        if colorbar_position == "right":
+            rect = [
+                x1 + gap_mm / figure_width_mm,
+                y0,
+                width_mm / figure_width_mm,
+                y1 - y0,
+            ]
+        elif colorbar_position == "bottom":
+            rect = [
+                x0,
+                y0 - (gap_mm + width_mm) / figure_height_mm,
+                x1 - x0,
+                width_mm / figure_height_mm,
+            ]
+        else:
+            raise ValueError("colorbar position must be 'right' or 'bottom'")
+        cax.set_position(rect)
+    return built
+
+
 def draw_blueprint_legend(
     fig_or_ax: Any,
     blueprint: Mapping[str, Any],
@@ -1232,6 +1340,15 @@ def draw_blueprint_legend(
         duplicate = copy.copy(handle)
         if isinstance(duplicate, PathCollection):
             duplicate.set_alpha(0.95)
+            for getter, setter in (
+                (duplicate.get_facecolors, duplicate.set_facecolors),
+                (duplicate.get_edgecolors, duplicate.set_edgecolors),
+            ):
+                colors = getter()
+                if getattr(colors, "size", 0):
+                    colors = colors.copy()
+                    colors[:, 3] = 0.95
+                    setter(colors)
             duplicate.set_sizes([32.0])
         copied_handles.append(duplicate)
     width = float(blueprint["canvas_mm"]["width"])
@@ -1253,6 +1370,10 @@ def draw_blueprint_legend(
         "bbox_to_anchor": anchor,
         "bbox_transform": fig.transFigure,
         "fontsize": fontsize,
+        "handlelength": 1.4,
+        "handletextpad": 0.45,
+        "columnspacing": 0.9,
+        "borderaxespad": 0.0,
         "mode": None,
     }
     if hasattr(fig_or_ax, "transFigure"):
@@ -1310,6 +1431,7 @@ __all__ = [
     "ColSpec",
     "plan_figure_blueprint",
     "build_figure_from_blueprint",
+    "sync_blueprint_colorbars",
     "draw_blueprint_legend",
     "pack_mm_labels",
 ]
