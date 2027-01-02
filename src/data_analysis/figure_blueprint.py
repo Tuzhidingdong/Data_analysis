@@ -1568,13 +1568,10 @@ def sync_blueprint_layout(
             visible_left_edges.append(offset.get_window_extent(renderer).x0)
         visible_left_px = min(visible_left_edges)
 
-        label_extent = artist.get_window_extent(renderer)
-        minimum_anchor_px = (
-            fig.bbox.x0 + margin_left_px + label_extent.width
-        )
+        minimum_anchor_px = fig.bbox.x0 + margin_left_px
         anchor_px = max(visible_left_px - padding_px, minimum_anchor_px)
         _, old_y = artist.get_position()
-        artist.set_ha("right")
+        artist.set_ha("left")
         artist.set_position((
             (anchor_px - fig.bbox.x0) / fig.bbox.width,
             old_y,
